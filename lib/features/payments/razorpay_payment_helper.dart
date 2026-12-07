@@ -3,7 +3,6 @@ import 'package:get/get.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 import '../../core/constants/api_endpoints.dart';
-import '../../core/constants/app_constants.dart';
 import '../../core/services/dio_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
@@ -15,72 +14,72 @@ class RazorpayGatewayConfig {
     required this.keyId,
     required this.isLive,
     required this.isConfigured,
+    required this.source,
   });
 
   final String provider;
   final String keyId;
   final bool isLive;
   final bool isConfigured;
+  final String source;
 
   static Future<RazorpayGatewayConfig> fetchForHospital(
     ApiServices api,
     int hospitalId,
   ) async {
-    Map<String, dynamic>? paymentSettings;
-    var isLive = false;
-
+    // Primary: backend public config endpoint (resolves hospital override or server .env)
     try {
-      final path = ApiEndpoints.getPaymentSettingsByHospital.replaceAll(
-        '{id}',
-        '$hospitalId',
+      final res = await api.get(
+        ApiEndpoints.patientPaymentConfig,
+        queryParameters: {'hospital_id': hospitalId},
       );
-      final res = await api.get(path);
       final body = res.data;
       if (body is Map && body['data'] is Map) {
         final data = Map<String, dynamic>.from(body['data'] as Map);
-        isLive = data['is_live'] == true || data['is_live'] == 1;
-        final nested = data['settings'];
-        if (nested is Map) {
-          paymentSettings = {
-            ...Map<String, dynamic>.from(nested),
-            'provider': data['provider'] ?? 'razorpay',
-            'is_live': isLive,
-          };
-        } else {
-          paymentSettings = data;
+        final keyId = (data['key_id'] ?? '').toString().trim();
+        if (keyId.isNotEmpty) {
+          return RazorpayGatewayConfig(
+            provider: (data['provider'] ?? 'razorpay').toString(),
+            keyId: keyId,
+            isLive: data['is_live'] == true || data['is_live'] == 1,
+            isConfigured: true,
+            source: (data['source'] ?? 'backend_env').toString(),
+          );
         }
       }
-    } catch (_) {
-      // Fallback to consolidated /hospital/settings endpoint
-    }
+    } catch (_) {}
 
-    if (paymentSettings == null) {
-      try {
-        final res = await api.get(
-          ApiEndpoints.getHospitalSettings,
-          queryParameters: {'hospital_id': hospitalId},
-        );
-        final body = res.data;
-        if (body is Map && body['data'] is Map) {
-          final data = Map<String, dynamic>.from(body['data'] as Map);
-          final ps = data['payment_settings'];
-          if (ps is Map) {
-            paymentSettings = Map<String, dynamic>.from(ps);
-            isLive =
-                paymentSettings['is_live'] == true ||
-                paymentSettings['is_live'] == 1;
+    // Fallback: consolidated /hospital/settings endpoint
+    try {
+      final res = await api.get(
+        ApiEndpoints.getHospitalSettings,
+        queryParameters: {'hospital_id': hospitalId},
+      );
+      final body = res.data;
+      if (body is Map && body['data'] is Map) {
+        final data = Map<String, dynamic>.from(body['data'] as Map);
+        final ps = data['payment_settings'];
+        if (ps is Map) {
+          final keyId = (ps['key_id'] ?? '').toString().trim();
+          if (keyId.isNotEmpty) {
+            return RazorpayGatewayConfig(
+              provider: (ps['provider'] ?? 'razorpay').toString(),
+              keyId: keyId,
+              isLive: ps['is_live'] == true || ps['is_live'] == 1,
+              isConfigured: true,
+              source: (ps['source'] ?? 'backend_env').toString(),
+            );
           }
         }
-      } catch (_) {}
-    }
+      }
+    } catch (_) {}
 
-    final keyId = (paymentSettings?['key_id'] ?? '').toString().trim();
-    final provider = (paymentSettings?['provider'] ?? 'razorpay').toString();
-    return RazorpayGatewayConfig(
-      provider: provider,
-      keyId: keyId,
-      isLive: isLive,
-      isConfigured: keyId.isNotEmpty,
+    return const RazorpayGatewayConfig(
+      provider: 'razorpay',
+      keyId: '',
+      isLive: false,
+      isConfigured: false,
+      source: 'none',
     );
   }
 }
@@ -156,7 +155,6 @@ class _RazorpayPaymentModal extends StatefulWidget {
 
 class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
   final ApiServices _api = Get.find<ApiServices>();
-  final AuthController _auth = Get.find<AuthController>();
   final Razorpay _razorpay = Razorpay();
 
   late final TextEditingController _amountCtrl;
@@ -229,16 +227,6 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
       return;
     }
 
-    final cfg = _config;
-    if (cfg == null || !cfg.isConfigured) {
-      Get.snackbar(
-        'Razorpay Not Configured',
-        'Please configure Razorpay Key ID & Secret in Admin Settings first.',
-        snackPosition: SnackPosition.BOTTOM,
-      );
-      return;
-    }
-
     setState(() => _processing = true);
     try {
       final orderRes = await _api.post(
@@ -270,6 +258,13 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
           ? Map<String, dynamic>.from(data['hospital'] as Map)
           : <String, dynamic>{};
 
+      final resolvedKey = (data['razorpay_key'] ?? _config?.keyId ?? '')
+          .toString()
+          .trim();
+      if (resolvedKey.isEmpty) {
+        throw Exception('Razorpay key was not provided by the backend.');
+      }
+
       _pendingPaymentId = int.tryParse('${data['payment_id'] ?? ''}');
       final gatewayOrderId = (order['id'] ?? '').toString();
       if (gatewayOrderId.isEmpty) {
@@ -277,7 +272,7 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
       }
 
       final options = <String, dynamic>{
-        'key': cfg.keyId,
+        'key': resolvedKey,
         'amount': order['amount'] ?? (amount * 100).round(),
         'currency': order['currency'] ?? 'INR',
         'name': (hospitalMap['name'] ?? 'Witte Dental Hospital').toString(),
@@ -382,9 +377,6 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cfg = _config;
-    final canConfigure =
-        _auth.roleId == AppConstants.roleIdAdmin ||
-        _auth.roleId == AppConstants.roleIdSuperAdmin;
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -432,7 +424,7 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
                 padding: EdgeInsets.symmetric(vertical: 28),
                 child: Center(child: CircularProgressIndicator()),
               )
-            else if (cfg == null || !cfg.isConfigured) ...[
+            else if (cfg == null || !cfg.isConfigured)
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
@@ -443,35 +435,12 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
                     color: AppTheme.warningColor.withValues(alpha: 0.4),
                   ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Razorpay Gateway Not Configured',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Hospital #${widget.hospitalId} has no Razorpay Key ID saved yet.',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                    if (canConfigure) ...[
-                      const SizedBox(height: 10),
-                      OutlinedButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                          Get.toNamed(AppConstants.adminSettingsRoute);
-                        },
-                        icon: const Icon(Icons.settings_rounded, size: 16),
-                        label: const Text('Configure in Settings'),
-                      ),
-                    ],
-                  ],
+                child: Text(
+                  'Razorpay credentials are unavailable on the backend server right now.',
+                  style: theme.textTheme.bodySmall,
                 ),
-              ),
-            ] else ...[
+              )
+            else ...[
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(
@@ -494,7 +463,7 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Key: ${_maskedKey(cfg.keyId)}',
+                        'Server Key: ${_maskedKey(cfg.keyId)}',
                         style: theme.textTheme.bodySmall?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),

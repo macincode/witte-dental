@@ -191,6 +191,11 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                     onTap: () => Get.toNamed(AppConstants.doctorEarningsRoute),
                   ),
                   _QuickActionTile(
+                    icon: Icons.receipt_long_rounded,
+                    title: 'My Payslip',
+                    onTap: () => Get.toNamed(AppConstants.payslipRoute),
+                  ),
+                  _QuickActionTile(
                     icon: Icons.cleaning_services,
                     title: 'Sterilization Logs',
                     onTap: () =>

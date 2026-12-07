@@ -131,6 +131,11 @@ class RoleBasedNavigation {
         route: AppConstants.billings,
       ),
       NavigationItem(
+        title: 'Staff Payslips',
+        icon: Icons.receipt_long_rounded,
+        route: AppConstants.payslipRoute,
+      ),
+      NavigationItem(
         title: 'Business Profile',
         icon: Icons.business_rounded,
         route: AppConstants.businessProfileRoute,
@@ -179,6 +184,11 @@ class RoleBasedNavigation {
         title: 'My Earnings',
         icon: Icons.monetization_on_rounded,
         route: AppConstants.doctorEarningsRoute,
+      ),
+      NavigationItem(
+        title: 'My Payslip',
+        icon: Icons.receipt_long_rounded,
+        route: AppConstants.payslipRoute,
       ),
       NavigationItem(
         title: 'Profile & Password',
@@ -303,6 +313,11 @@ class RoleBasedNavigation {
     }
 
     items.addAll([
+      NavigationItem(
+        title: 'My Payslip',
+        icon: Icons.receipt_long_rounded,
+        route: AppConstants.payslipRoute,
+      ),
       NavigationItem(
         title: 'Audit Logs',
         icon: Icons.fact_check_rounded,

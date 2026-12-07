@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../core/constants/api_endpoints.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/services/dio_service.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../shared/widgets/hospital_ui.dart';
@@ -81,6 +82,11 @@ class _DoctorEarningsScreenState extends State<DoctorEarningsScreen> {
       appBar: AppBar(
         title: const Text('My Earnings'),
         actions: [
+          IconButton(
+            tooltip: 'View Payslip PDF',
+            icon: const Icon(Icons.receipt_long_rounded),
+            onPressed: () => Get.toNamed(AppConstants.payslipRoute),
+          ),
           const HospitalThemeAction(),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _loadEarnings),
         ],
@@ -111,6 +117,16 @@ class _DoctorEarningsScreenState extends State<DoctorEarningsScreen> {
                                   fontWeight: FontWeight.bold,
                                   color: scheme.onPrimaryContainer,
                                 ),
+                          ),
+                          const SizedBox(height: 12),
+                          FilledButton.tonalIcon(
+                            onPressed: () =>
+                                Get.toNamed(AppConstants.payslipRoute),
+                            icon: const Icon(
+                              Icons.picture_as_pdf_rounded,
+                              size: 18,
+                            ),
+                            label: const Text('View & Download Payslip'),
                           ),
                         ],
                       ),

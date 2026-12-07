@@ -32,6 +32,7 @@ import '../../features/doctors/doctor_earnings_screen.dart';
 import '../../features/onboarding/presentation/pages/onboarding_screen.dart';
 import '../../features/patients/patient_dashboard.dart';
 import '../../features/patients/patient_portal_screens.dart';
+import '../../features/payroll/payslip_screen.dart';
 import '../../features/settings/app_icon_settings_page.dart';
 import '../../features/settings/business_profile_screen.dart';
 import '../../features/settings/profile_security_screen.dart';
@@ -119,6 +120,20 @@ class AppPages {
       page: () => const StaffDashboardScreen(),
       middlewares: [
         RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdStaff]),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.payslipRoute,
+      page: () => const PayslipScreen(),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+          ],
+        ),
       ],
     ),
 

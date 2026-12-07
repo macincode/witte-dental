@@ -46,6 +46,7 @@ class AppConstants {
 
   // Staff Routes
   static const String staffDashboard = '/staff';
+  static const String payslipRoute = '/payslip';
 
   // Patient Routes
   static const String patientDashboard = '/patient';

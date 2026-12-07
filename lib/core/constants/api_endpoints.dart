@@ -131,6 +131,7 @@ class ApiEndpoints {
   static const String doctorConsultantDetails = '/doctor_consultant_details';
   static const String paymentList = '/payment_list';
   static const String patientPaymentHistory = '/patient-payments/history/{id}';
+  static const String patientPaymentConfig = '/patient-payments/config';
   static const String createPatientPaymentOrder =
       '/patient-payments/create-order';
   static const String verifyPatientPayment = '/patient-payments/verify';

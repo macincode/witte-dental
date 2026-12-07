@@ -38,9 +38,8 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
   String _geminiKey = '';
   String _geminiModel = 'gemini-3.8-flash';
   String _razorpayKeyId = '';
-  String _razorpayKeySecret = '';
-  String _razorpayWebhookSecret = '';
   bool _razorpayLive = false;
+  String _razorpaySource = 'backend_env';
 
   @override
   void initState() {
@@ -75,39 +74,29 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
           }
           if (pay is Map) {
             _razorpayKeyId = (pay['key_id'] ?? '').toString();
-            _razorpayKeySecret = (pay['key_secret'] ?? '').toString();
-            _razorpayWebhookSecret = (pay['webhook_secret'] ?? '').toString();
             _razorpayLive = pay['is_live'] == true || pay['is_live'] == 1;
+            _razorpaySource = (pay['source'] ?? 'backend_env').toString();
           }
         });
       }
 
-      try {
-        final payRes = await _api.get(
-          ApiEndpoints.getPaymentSettingsByHospital.replaceAll(
-            '{id}',
-            '$_hospitalId',
-          ),
-        );
-        final payBody = payRes.data;
-        if (mounted && payBody is Map && payBody['data'] is Map) {
-          final pData = Map<String, dynamic>.from(payBody['data'] as Map);
-          final nested = pData['settings'] is Map
-              ? Map<String, dynamic>.from(pData['settings'] as Map)
-              : pData;
-          setState(() {
-            _razorpayKeyId = (nested['key_id'] ?? _razorpayKeyId).toString();
-            _razorpayKeySecret = (nested['key_secret'] ?? _razorpayKeySecret)
-                .toString();
-            _razorpayWebhookSecret =
-                (nested['webhook_secret'] ?? _razorpayWebhookSecret).toString();
-            _razorpayLive =
-                pData['is_live'] == true ||
-                pData['is_live'] == 1 ||
-                _razorpayLive;
-          });
-        }
-      } catch (_) {}
+      if (_razorpayKeyId.isEmpty) {
+        try {
+          final payRes = await _api.get(
+            ApiEndpoints.patientPaymentConfig,
+            queryParameters: {'hospital_id': _hospitalId},
+          );
+          final payBody = payRes.data;
+          if (mounted && payBody is Map && payBody['data'] is Map) {
+            final pData = Map<String, dynamic>.from(payBody['data'] as Map);
+            setState(() {
+              _razorpayKeyId = (pData['key_id'] ?? '').toString();
+              _razorpayLive = pData['is_live'] == true || pData['is_live'] == 1;
+              _razorpaySource = (pData['source'] ?? 'backend_env').toString();
+            });
+          }
+        } catch (_) {}
+      }
     } catch (_) {
       // Keep UI functional with local preferences even if settings fetch fails
     } finally {
@@ -247,180 +236,6 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
     }
   }
 
-  Future<void> _openPaymentGatewayConfigDialog() async {
-    final keyIdCtrl = TextEditingController(text: _razorpayKeyId);
-    final keySecretCtrl = TextEditingController(text: _razorpayKeySecret);
-    final webhookCtrl = TextEditingController(text: _razorpayWebhookSecret);
-    var isLive = _razorpayLive;
-    var showSecret = false;
-    var showWebhook = false;
-    var saving = false;
-
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            8,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Razorpay Gateway Configuration',
-                  style: Theme.of(ctx).textTheme.titleLarge,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Configure Razorpay API credentials for branch #$_hospitalId. Patient checkout uses the Key ID stored here.',
-                  style: Theme.of(ctx).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: keyIdCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Razorpay Key ID *',
-                    hintText: 'rzp_test_... or rzp_live_...',
-                    prefixIcon: Icon(Icons.key_rounded),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: keySecretCtrl,
-                  obscureText: !showSecret,
-                  decoration: InputDecoration(
-                    labelText: 'Razorpay Key Secret *',
-                    prefixIcon: const Icon(Icons.lock_outline_rounded),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        showSecret
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                      ),
-                      onPressed: () =>
-                          setModalState(() => showSecret = !showSecret),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: webhookCtrl,
-                  obscureText: !showWebhook,
-                  decoration: InputDecoration(
-                    labelText: 'Webhook Secret (Optional)',
-                    prefixIcon: const Icon(Icons.webhook_rounded),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        showWebhook
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined,
-                      ),
-                      onPressed: () =>
-                          setModalState(() => showWebhook = !showWebhook),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Live Mode'),
-                  subtitle: Text(
-                    isLive
-                        ? 'Processing real transactions in production'
-                        : 'Using Razorpay Test sandbox credentials',
-                  ),
-                  value: isLive,
-                  onChanged: (v) => setModalState(() => isLive = v),
-                ),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: saving
-                      ? null
-                      : () async {
-                          final kid = keyIdCtrl.text.trim();
-                          final ksec = keySecretCtrl.text.trim();
-                          if (kid.isEmpty || ksec.isEmpty) {
-                            Get.snackbar(
-                              'Required Fields',
-                              'Key ID and Key Secret are required.',
-                              snackPosition: SnackPosition.BOTTOM,
-                            );
-                            return;
-                          }
-                          setModalState(() => saving = true);
-                          try {
-                            final res = await _api.put(
-                              ApiEndpoints.updatePaymentSettings,
-                              data: {
-                                'hospital_id': _hospitalId,
-                                'provider': 'razorpay',
-                                'is_live': isLive,
-                                'settings': {
-                                  'key_id': kid,
-                                  'key_secret': ksec,
-                                  'webhook_secret': webhookCtrl.text.trim(),
-                                },
-                              },
-                            );
-                            final ok =
-                                res.statusCode != null && res.statusCode! < 300;
-                            if (ok && ctx.mounted) {
-                              Navigator.of(ctx).pop(true);
-                            } else {
-                              Get.snackbar(
-                                'Error',
-                                ApiServices.extractErrorMessage(res.data),
-                                snackPosition: SnackPosition.BOTTOM,
-                              );
-                            }
-                          } catch (e) {
-                            Get.snackbar(
-                              'Error',
-                              '$e',
-                              snackPosition: SnackPosition.BOTTOM,
-                            );
-                          } finally {
-                            if (ctx.mounted) {
-                              setModalState(() => saving = false);
-                            }
-                          }
-                        },
-                  icon: saving
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const Icon(Icons.save_rounded),
-                  label: Text(saving ? 'Saving...' : 'Save Razorpay Settings'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-
-    if (saved == true) {
-      await _loadHospitalSettings();
-      Get.snackbar(
-        'Saved',
-        'Razorpay gateway settings saved for hospital #$_hospitalId.',
-        snackPosition: SnackPosition.BOTTOM,
-      );
-    }
-  }
-
   Future<void> _testWhatsapp() async {
     try {
       final res = await _api.post(
@@ -550,15 +365,14 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                       title: const Text('Payment Gateway (Razorpay)'),
                       subtitle: Text(
                         _razorpayKeyId.isNotEmpty || paymentConfigured
-                            ? '${_razorpayLive ? 'LIVE' : 'TEST'} • Key: ${_razorpayKeyId.isNotEmpty ? _razorpayKeyId : 'Configured'}'
-                            : 'Tap to add Razorpay Key ID & Secret',
+                            ? '${_razorpaySource == 'backend_env' ? 'Managed by Backend' : 'Branch Override'} • ${_razorpayLive ? 'LIVE' : 'TEST'}'
+                            : 'Configured on backend server environment',
                       ),
                       trailing: HospitalStatusBadge(
                         label: _razorpayKeyId.isNotEmpty || paymentConfigured
-                            ? (_razorpayLive ? 'Live' : 'Test Active')
-                            : 'Pending',
+                            ? (_razorpayLive ? 'Live' : 'Active')
+                            : 'Backend',
                       ),
-                      onTap: _openPaymentGatewayConfigDialog,
                     ),
                     const Divider(height: 1),
                     ListTile(
