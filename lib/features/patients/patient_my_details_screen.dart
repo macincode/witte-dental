@@ -6,10 +6,11 @@ import '../../core/services/dio_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
-import '../payments/razorpay_payment_helper.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/medical_reports_section.dart';
 import '../shared/widgets/role_based_drawer.dart';
+import 'patient_payments_content.dart';
+import 'patient_profile_edit_sheet.dart';
 
 /// Full Patient Clinical Record view (equivalent to frontend `/patients/UHID-...`)
 /// supporting both UHID cross-branch lookup and numeric member ID records.
@@ -36,6 +37,7 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
   List<Map<String, dynamic>> _treatments = [];
   List<Map<String, dynamic>> _appointments = [];
   List<Map<String, dynamic>> _prescriptions = [];
+  List<WebTreatmentPaymentItem> _treatmentPayments = [];
   List<Map<String, dynamic>> _payments = [];
   List<Map<String, dynamic>> _labCases = [];
   List<Map<String, dynamic>> _dicomFiles = [];
@@ -171,7 +173,11 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
 
         final gRes = globalResults[0];
         if (gRes is Map && gRes['data'] is Map) {
-          baseProfile.addAll(Map<String, dynamic>.from(gRes['data'] as Map));
+          for (final entry in (gRes['data'] as Map).entries) {
+            if (entry.value != null && entry.value.toString() != 'null') {
+              baseProfile['${entry.key}'] = entry.value;
+            }
+          }
         }
 
         final cRes = globalResults[1];
@@ -180,7 +186,11 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
           final info = cMap['patient_info'] is Map
               ? Map<String, dynamic>.from(cMap['patient_info'] as Map)
               : cMap;
-          baseProfile.addAll(info);
+          for (final entry in info.entries) {
+            if (entry.value != null && entry.value.toString() != 'null') {
+              baseProfile[entry.key] = entry.value;
+            }
+          }
         }
 
         final diagRes = globalResults[2];
@@ -214,6 +224,9 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
             pid > 0 ? '$pid' : uhid,
           ),
         ),
+        _safePost(ApiEndpoints.listPaymentTrans, {
+          'patient_id': pid > 0 ? pid : uhid,
+        }),
       ]);
 
       _appointments = _extractList(detailResults[0]);
@@ -236,6 +249,7 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
       _prescriptions = flatPresc;
 
       _payments = _extractList(detailResults[2]);
+      _treatmentPayments = extractTreatmentPayments(detailResults[5]);
 
       _labCases = _extractList(detailResults[3]).where((c) {
         final cid = (c['patientId'] ?? '').toString();
@@ -465,10 +479,29 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Demographics & Emergency Contact',
-                  style: Theme.of(context).textTheme.titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Demographics & Emergency Contact',
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: () => PatientProfileEditSheet.show(
+                        context,
+                        initialProfile: _profile,
+                        onSaved: (updated) {
+                          if (mounted) {
+                            setState(() => _profile = updated);
+                          }
+                        },
+                      ),
+                      icon: const Icon(Icons.edit_outlined, size: 16),
+                      label: const Text('Edit'),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 10),
                 _kv('Date of Birth', formatAppointmentDate(_profile['dob'])),
@@ -476,10 +509,14 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                 _kv('Address', (_profile['address'] ?? '-').toString()),
                 _kv(
                   'Emergency Contact',
-                  '${_profile['primary_contact_name'] ?? '-'} (${_profile['relationship'] ?? '-'})',
+                  (_profile['primary_contact_name'] ?? '-').toString(),
                 ),
                 _kv(
-                  'Emergency Mobile',
+                  'Relationship',
+                  (_profile['relationship'] ?? '-').toString(),
+                ),
+                _kv(
+                  'Alt Contact',
                   (_profile['contact_mobile'] ?? '-').toString(),
                 ),
               ],
@@ -703,77 +740,19 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
   }
 
   Widget _buildPaymentsTab() {
-    final payBtn = SizedBox(
-      width: double.infinity,
-      child: FilledButton.icon(
-        onPressed: _memberId <= 0
-            ? null
-            : () => RazorpayPaymentSheet.show(
-                context,
-                patientId: _memberId,
-                patientName: _fullName,
-                patientPhone: _profile['phone']?.toString(),
-                patientEmail: _profile['email']?.toString(),
-                onSuccess: _loadDetails,
-              ),
-        icon: const Icon(Icons.credit_card_rounded),
-        label: const Text('Pay Online via Razorpay'),
-      ),
-    );
-
-    if (_payments.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            payBtn,
-            const SizedBox(height: 24),
-            const Expanded(
-              child: HospitalEmptyState(
-                icon: Icons.receipt_long_outlined,
-                title: 'No payment transactions yet',
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: _payments.length + 1,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (_, idx) {
-        if (idx == 0) return payBtn;
-        final p = _payments[idx - 1];
-        return Card(
-          child: ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.receipt_long)),
-            title: Text(
-              (p['description'] ?? 'Dental Payment').toString(),
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(
-              formatAppointmentDate(p['created_at'] ?? p['paid_at']),
-            ),
-            trailing: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  '₹${p['amount'] ?? p['paid_amt'] ?? 0}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.successColor,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                HospitalStatusBadge(label: (p['status'] ?? 'paid').toString()),
-              ],
-            ),
-          ),
-        );
-      },
+    final hospitalId =
+        int.tryParse('${_profile['hospital_id'] ?? ''}') ??
+        _auth.activeHospitalId ??
+        1;
+    return PatientPaymentsContent(
+      treatmentPayments: _treatmentPayments,
+      onlineReceipts: _payments,
+      patientId: _memberId,
+      patientName: _fullName,
+      patientPhone: _profile['phone']?.toString(),
+      patientEmail: _profile['email']?.toString(),
+      hospitalId: hospitalId,
+      onPaymentSuccess: _loadDetails,
     );
   }
 

@@ -50,10 +50,13 @@ class AppTheme {
       case 'booked':
         return primaryColor;
       case 'pending':
+      case 'partial':
       case 'waiting':
       case 'rescheduled':
       case 'low stock':
         return warningColor;
+      case 'due':
+      case 'unpaid':
       case 'cancelled':
       case 'cancel':
       case 'suspended':

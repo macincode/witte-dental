@@ -525,3 +525,197 @@ WebAppointmentInfo extractWebAppointmentInfo(Map<String, dynamic> apt) {
     branchName: branchName,
   );
 }
+
+class WebTreatmentPaymentItem {
+  const WebTreatmentPaymentItem({
+    required this.title,
+    required this.methodSummary,
+    required this.typeOrTooth,
+    required this.doctorName,
+    required this.dateDisplay,
+    required this.totalAmount,
+    required this.discountAmount,
+    required this.discountedTotal,
+    required this.paidAmount,
+    required this.dueAmount,
+    required this.statusLabel,
+    this.appointmentId,
+    this.treatmentId,
+  });
+
+  final String title;
+  final String methodSummary;
+  final String typeOrTooth;
+  final String doctorName;
+  final String dateDisplay;
+  final double totalAmount;
+  final double discountAmount;
+  final double discountedTotal;
+  final double paidAmount;
+  final double dueAmount;
+  final String statusLabel;
+  final int? appointmentId;
+  final int? treatmentId;
+}
+
+/// Parses `POST /list_payment_trans` response rows using the exact math of
+/// `payment.jsx` (`getPaymentCalculation`, `paidDisplay`, and `due`).
+List<WebTreatmentPaymentItem> extractTreatmentPayments(dynamic rawBody) {
+  List<dynamic> rawRows = const [];
+  if (rawBody is Map && rawBody['data'] is List) {
+    rawRows = rawBody['data'] as List;
+  } else if (rawBody is List) {
+    rawRows = rawBody;
+  }
+  if (rawRows.isEmpty) return const [];
+
+  final results = <WebTreatmentPaymentItem>[];
+  for (final entry in rawRows.whereType<Map>()) {
+    final row = Map<String, dynamic>.from(entry);
+    final paymentList = row['payment'] is List
+        ? (row['payment'] as List).whereType<Map>().toList()
+        : <Map>[row];
+    if (paymentList.isEmpty) continue;
+
+    final p = Map<String, dynamic>.from(paymentList.first);
+    final services = p['services'] is List
+        ? (p['services'] as List).whereType<Map>().toList()
+        : const <Map>[];
+
+    double totalAmount = _toDoubleValue(p['total']) ?? 0;
+    final titles = <String>[];
+    final methods = <String>[];
+    final types = <String>[];
+    int? appointmentId;
+    int? treatmentId;
+
+    for (final svc in services) {
+      appointmentId ??= int.tryParse('${svc['appointment_id'] ?? ''}');
+      treatmentId ??= int.tryParse('${svc['treatment_id'] ?? ''}');
+
+      final rawPt = svc['patient_treatment'];
+      Map<String, dynamic> pt = {};
+      if (rawPt is Map) {
+        pt = Map<String, dynamic>.from(rawPt);
+      } else if (rawPt is String && rawPt.trim().startsWith('{')) {
+        try {
+          final decoded = jsonDecode(rawPt);
+          if (decoded is Map) pt = Map<String, dynamic>.from(decoded);
+        } catch (_) {}
+      }
+
+      final type = (pt['type'] ?? '').toString().trim();
+      final tooth = (pt['tooth'] ?? '').toString().trim();
+      final typeLabel = (type == 'tooth' && tooth.isNotEmpty)
+          ? 'Tooth $tooth'
+          : (type.isNotEmpty ? type : 'general');
+      if (!types.contains(typeLabel)) types.add(typeLabel);
+
+      final prob = pt['problem'];
+      final probName = prob is Map
+          ? (prob['name'] ?? '').toString().trim()
+          : '';
+      final fallbackName = (svc['treatment_name'] ?? '').toString().trim();
+      final title = probName.isNotEmpty ? probName : fallbackName;
+      if (title.isNotEmpty && !titles.contains(title)) titles.add(title);
+
+      final itemsPr = pt['itemsPr'];
+      if (itemsPr is List) {
+        for (final item in itemsPr.whereType<Map>()) {
+          final mname = (item['mname'] ?? item['name'] ?? '').toString().trim();
+          if (mname.isNotEmpty && !methods.contains(mname)) methods.add(mname);
+          if ((_toDoubleValue(p['total']) ?? 0) <= 0) {
+            totalAmount += _toDoubleValue(item['price'] ?? item['cost']) ?? 0;
+          }
+        }
+      }
+    }
+
+    if (appointmentId == null && p['appointment_id'] != null) {
+      final rawAptIds = p['appointment_id'];
+      if (rawAptIds is List && rawAptIds.isNotEmpty) {
+        appointmentId = int.tryParse('${rawAptIds.first}');
+      } else if (rawAptIds is String && rawAptIds.trim().startsWith('[')) {
+        try {
+          final decoded = jsonDecode(rawAptIds);
+          if (decoded is List && decoded.isNotEmpty) {
+            appointmentId = int.tryParse('${decoded.first}');
+          }
+        } catch (_) {}
+      } else {
+        appointmentId = int.tryParse('$rawAptIds');
+      }
+    }
+
+    final discountType = (p['discount_type'] ?? '')
+        .toString()
+        .trim()
+        .toLowerCase();
+    final discountInput = _toDoubleValue(p['discount']) ?? 0;
+    final explicitDiscountAmt = _toDoubleValue(p['discount_amt']) ?? 0;
+
+    double discountValue = 0;
+    if (discountType == 'discount' && discountInput > 0) {
+      discountValue = (totalAmount * discountInput / 100).roundToDouble();
+    } else if (discountType == 'flatrate' && discountInput > 0) {
+      discountValue =
+          (discountInput > totalAmount ? totalAmount : discountInput)
+              .roundToDouble();
+    } else if (explicitDiscountAmt > 0) {
+      discountValue = explicitDiscountAmt;
+    }
+
+    final discountedTotal = (totalAmount - discountValue) < 0
+        ? 0.0
+        : (totalAmount - discountValue);
+    final paidAmount =
+        _toDoubleValue(p['already_paid_amount'] ?? p['paid_amt']) ?? 0;
+    final rawBalance = _toDoubleValue(p['balance_amount']);
+    final dueAmount = discountedTotal > 0
+        ? ((discountedTotal - paidAmount) > 0
+              ? (discountedTotal - paidAmount)
+              : 0.0)
+        : (rawBalance != null && rawBalance > 0 ? rawBalance : 0.0);
+
+    final doctors = p['doctors'] is List
+        ? (p['doctors'] as List)
+              .whereType<Map>()
+              .map((d) => formatDoctorName(d['name'] ?? d['first_name']))
+              .where((s) => s.isNotEmpty && s != 'Doctor')
+              .toSet()
+              .join(', ')
+        : '';
+
+    final dateDisplay = formatDisplayDate(
+      row['date'] ?? p['date'] ?? p['updated_at'],
+    );
+    final String statusLabel;
+    if (dueAmount > 0.01) {
+      statusLabel = paidAmount > 0 ? 'Partial' : 'Due';
+    } else {
+      statusLabel = 'Paid';
+    }
+
+    results.add(
+      WebTreatmentPaymentItem(
+        title: titles.isNotEmpty ? titles.join(', ') : 'Dental Treatment',
+        methodSummary: methods.isNotEmpty ? methods.join(', ') : '-',
+        typeOrTooth: types.isNotEmpty ? types.join(', ') : 'general',
+        doctorName: doctors.isNotEmpty ? doctors : '-',
+        dateDisplay: dateDisplay.isNotEmpty ? dateDisplay : '-',
+        totalAmount: totalAmount,
+        discountAmount: discountValue,
+        discountedTotal: discountedTotal,
+        paidAmount: paidAmount,
+        dueAmount: dueAmount,
+        statusLabel: statusLabel,
+        appointmentId: appointmentId,
+        treatmentId: treatmentId,
+      ),
+    );
+  }
+
+  // Sort most recent first (matching web's response.data.reverse())
+  results.sort((a, b) => b.dateDisplay.compareTo(a.dateDisplay));
+  return results;
+}

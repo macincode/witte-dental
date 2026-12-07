@@ -12,6 +12,7 @@ import '../../core/services/local_notification_service.dart';
 import '../../core/services/security_service.dart';
 import '../../core/storage/hive_service.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
+import '../patients/patient_profile_edit_sheet.dart';
 import '../shared/widgets/role_based_drawer.dart';
 
 class ProfileSecurityScreen extends StatefulWidget {
@@ -33,6 +34,7 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
   bool _submitting = false;
   bool _pushEnabled = true;
   bool _syncingPush = false;
+  Map<String, dynamic> _patientProfile = {};
 
   @override
   void initState() {
@@ -40,6 +42,54 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
     _pushEnabled =
         HiveService.getSetting<bool>(StorageKeys.notificationsEnabled) ?? true;
     _security.refreshBiometricCapabilities();
+    _loadPatientProfile();
+  }
+
+  Future<void> _loadPatientProfile() async {
+    final user = _auth.currentUser;
+    if (user == null || user.roleId != AppConstants.roleIdPatient) return;
+
+    final selected = _auth.selectedMember ?? const <String, dynamic>{};
+    final merged = <String, dynamic>{
+      'id': selected['id'] ?? user.id,
+      'first_name': selected['first_name'] ?? user.name,
+      'surname': selected['surname'] ?? '',
+      'email': selected['email'] ?? user.email,
+      'phone': selected['phone'] ?? user.phone,
+      'global_patient_id':
+          selected['global_patient_id'] ?? user.globalPatientId,
+      ...selected,
+    };
+    if (mounted) setState(() => _patientProfile = merged);
+
+    final uhid =
+        (merged['global_patient_id'] ??
+                user.globalPatientId ??
+                user.patientRegNo ??
+                '')
+            .toString()
+            .trim();
+    if (uhid.isEmpty) return;
+
+    try {
+      final res = await _api.get(
+        ApiEndpoints.patientByGlobalId.replaceAll('{id}', uhid),
+      );
+      final body = res.data;
+      if (body is Map && body['data'] is Map && mounted) {
+        setState(() {
+          _patientProfile = {
+            ...merged,
+            ...Map<String, dynamic>.from(body['data'] as Map),
+          };
+        });
+      }
+    } catch (_) {}
+  }
+
+  String _displayVal(dynamic v) {
+    final s = (v ?? '').toString().trim();
+    return (s.isEmpty || s == 'null') ? '-' : s;
   }
 
   @override
@@ -253,6 +303,70 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
             ),
           ),
           const SizedBox(height: 16),
+
+          if (roleId == AppConstants.roleIdPatient) ...[
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.contact_phone_outlined,
+                          color: scheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Personal & Emergency Details',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                        FilledButton.tonalIcon(
+                          onPressed: () => PatientProfileEditSheet.show(
+                            context,
+                            initialProfile: _patientProfile,
+                            onSaved: (updated) {
+                              if (mounted) {
+                                setState(() => _patientProfile = updated);
+                              }
+                            },
+                          ),
+                          icon: const Icon(Icons.edit_outlined, size: 16),
+                          label: const Text('Edit'),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 20),
+                    _profileRow(
+                      'Address',
+                      _displayVal(_patientProfile['address']),
+                    ),
+                    _profileRow(
+                      'Profession',
+                      _displayVal(_patientProfile['profession']),
+                    ),
+                    _profileRow(
+                      'Emergency Contact',
+                      _displayVal(_patientProfile['primary_contact_name']),
+                    ),
+                    _profileRow(
+                      'Relationship',
+                      _displayVal(_patientProfile['relationship']),
+                    ),
+                    _profileRow(
+                      'Alt Contact',
+                      _displayVal(_patientProfile['contact_mobile']),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
 
           // App Security & Privacy Controls
           Card(
@@ -484,6 +598,27 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
             ),
           ),
           const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  Widget _profileRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 140,
+            child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
+          ),
         ],
       ),
     );

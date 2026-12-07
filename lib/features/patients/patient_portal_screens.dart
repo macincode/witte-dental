@@ -10,6 +10,7 @@ import '../payments/razorpay_payment_helper.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/medical_reports_section.dart';
 import '../shared/widgets/role_based_drawer.dart';
+import 'patient_payments_content.dart';
 
 dynamic _resolveActivePatientParam(AuthController auth) {
   final member = auth.selectedMember;
@@ -881,6 +882,7 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
 
   bool _isLoading = true;
   String? _error;
+  List<WebTreatmentPaymentItem> _treatmentPayments = [];
   List<Map<String, dynamic>> _payments = [];
 
   @override
@@ -896,28 +898,50 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
     });
     try {
       final patientId = _resolveNumericMemberId(_auth) ?? 0;
-      final hospitalId = _auth.activeHospitalId ?? 1;
-      final url = ApiEndpoints.patientPaymentHistory.replaceAll(
-        '{id}',
-        patientId.toString(),
+      final patientParam = _resolveActivePatientParam(_auth);
+      final memberHosp = int.tryParse(
+        '${_auth.selectedMember?['hospital_id'] ?? ''}',
       );
+      final hospitalId = memberHosp ?? _auth.activeHospitalId ?? 1;
 
-      final response = await _api.get(
-        url,
-        queryParameters: {'hospital_id': hospitalId},
-      );
-      final body = response.data;
+      final historyFuture = patientId > 0
+          ? _api
+                .get(
+                  ApiEndpoints.patientPaymentHistory.replaceAll(
+                    '{id}',
+                    patientId.toString(),
+                  ),
+                  queryParameters: {'hospital_id': hospitalId},
+                )
+                .then<dynamic>((r) => r.data)
+                .catchError((_) => null)
+          : Future<dynamic>.value(null);
+
+      final transFuture = _api
+          .post(
+            ApiEndpoints.listPaymentTrans,
+            data: {'patient_id': patientId > 0 ? patientId : patientParam},
+          )
+          .then<dynamic>((r) => r.data)
+          .catchError((_) => null);
+
+      final results = await Future.wait<dynamic>([transFuture, historyFuture]);
+      final treatmentList = extractTreatmentPayments(results[0]);
+
+      final historyBody = results[1];
       List<dynamic> rawList = [];
-      if (body is Map) {
-        final data = body['data'];
+      if (historyBody is Map) {
+        final data = historyBody['data'];
         if (data is List) {
           rawList = data;
         } else if (data is Map && data['data'] is List) {
           rawList = data['data'] as List;
         }
       }
+
       if (mounted) {
         setState(() {
+          _treatmentPayments = treatmentList;
           _payments = rawList
               .whereType<Map>()
               .map((e) => Map<String, dynamic>.from(e))
@@ -933,21 +957,31 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final patientId = _resolveNumericMemberId(_auth) ?? 0;
+    final user = _auth.currentUser;
+    final selected = _auth.selectedMember;
+    final memberName =
+        '${selected?['first_name'] ?? ''} ${selected?['surname'] ?? ''}'.trim();
+    final name = memberName.isNotEmpty
+        ? memberName
+        : (user?.name ?? 'Patient').toString();
+    final hospitalId =
+        int.tryParse('${selected?['hospital_id'] ?? ''}') ??
+        _auth.activeHospitalId ??
+        1;
+
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
-          final memberId = _resolveNumericMemberId(_auth) ?? 0;
-          if (memberId <= 0) return;
-          final user = _auth.currentUser;
-          final name = (user?.name ?? 'Patient').toString();
+          if (patientId <= 0) return;
           RazorpayPaymentSheet.show(
             context,
-            patientId: memberId,
+            patientId: patientId,
             patientName: name,
-            patientPhone: user?.phone,
-            patientEmail: user?.email,
-            hospitalId: _auth.activeHospitalId ?? 1,
+            patientPhone: (selected?['phone'] ?? user?.phone)?.toString(),
+            patientEmail: (selected?['email'] ?? user?.email)?.toString(),
+            hospitalId: hospitalId,
             onSuccess: _load,
           );
         },
@@ -967,83 +1001,16 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
           ? Center(child: Text(_error!))
           : RefreshIndicator(
               onRefresh: _load,
-              child: _payments.isEmpty
-                  ? ListView(
-                      children: const [
-                        SizedBox(height: 120),
-                        Center(child: Text('No payment records found.')),
-                      ],
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(12),
-                      itemCount: _payments.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (_, i) {
-                        final p = _payments[i];
-                        final amount = (p['amount'] ?? 0).toString();
-                        final desc = (p['description'] ?? 'Dental Payment')
-                            .toString();
-                        final status = (p['status'] ?? 'pending').toString();
-
-                        return Card(
-                          child: ListTile(
-                            onTap: () => HospitalDetailSheet.show(
-                              context,
-                              title: desc,
-                              subtitle: 'Payment Receipt',
-                              badge: status.toUpperCase(),
-                              icon: Icons.receipt_long_rounded,
-                              fields: [
-                                HospitalDetailField(
-                                  label: 'Amount',
-                                  value: '₹$amount',
-                                  icon: Icons.payments_outlined,
-                                ),
-                                HospitalDetailField(
-                                  label: 'Payment Method',
-                                  value: (p['payment_method'] ?? 'online')
-                                      .toString(),
-                                  icon: Icons.credit_card_outlined,
-                                ),
-                                HospitalDetailField(
-                                  label: 'Date',
-                                  value: (p['created_at'] ?? '').toString(),
-                                  icon: Icons.schedule_rounded,
-                                ),
-                              ],
-                            ),
-                            leading: const CircleAvatar(
-                              child: Icon(Icons.receipt_long),
-                            ),
-                            title: Text(
-                              desc,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            subtitle: Text(
-                              '${p['payment_method'] ?? 'online'} • ${p['created_at'] ?? ''}',
-                            ),
-                            trailing: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Text(
-                                  '₹$amount',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                Text(
-                                  status.toUpperCase(),
-                                  style: Theme.of(context).textTheme.labelSmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
+              child: PatientPaymentsContent(
+                treatmentPayments: _treatmentPayments,
+                onlineReceipts: _payments,
+                patientId: patientId,
+                patientName: name,
+                patientPhone: (selected?['phone'] ?? user?.phone)?.toString(),
+                patientEmail: (selected?['email'] ?? user?.email)?.toString(),
+                hospitalId: hospitalId,
+                onPaymentSuccess: _load,
+              ),
             ),
     );
   }
