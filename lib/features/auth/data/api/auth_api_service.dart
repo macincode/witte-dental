@@ -94,9 +94,17 @@ class AuthApiService {
   }
 
   // Hospital Dashboard - /api/dashboard/home
-  Future<HospitalDashboardResponse> getHospitalDashboard(int hospitalId) async {
+  Future<HospitalDashboardResponse> getHospitalDashboard(
+    int hospitalId, {
+    String? month,
+  }) async {
+    final query = {
+      'hospital_id': hospitalId,
+      if (month != null && month.isNotEmpty) 'month': month,
+    };
     final response = await _apiService.get(
-      '${ApiEndpoints.dashboardHome}?hospital_id=$hospitalId',
+      ApiEndpoints.dashboardHome,
+      queryParameters: query,
     );
     if (response.data is Map) {
       return HospitalDashboardResponse.fromJson(

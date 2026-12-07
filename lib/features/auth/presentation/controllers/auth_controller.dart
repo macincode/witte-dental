@@ -377,9 +377,13 @@ class AuthController extends GetxController {
 
   // Load Hospital Dashboard without mutating admin dashboard state
   Future<HospitalDashboardResponse> loadHospitalDashboard(
-    int hospitalId,
-  ) async {
-    final response = await _authRepository.getHospitalDashboard(hospitalId);
+    int hospitalId, {
+    String? month,
+  }) async {
+    final response = await _authRepository.getHospitalDashboard(
+      hospitalId,
+      month: month,
+    );
     _hospitalDashboard.value = response;
     return response;
   }

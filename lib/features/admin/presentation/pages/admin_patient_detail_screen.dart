@@ -6,7 +6,9 @@ import '../../../../core/services/dio_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/treatment_formatter.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../payments/razorpay_payment_helper.dart';
 import '../../../shared/widgets/hospital_ui.dart';
+import '../../../shared/widgets/medical_reports_section.dart';
 import '../controllers/admin_patient_controller.dart';
 import 'patientList_management.dart';
 
@@ -42,12 +44,13 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
   List<Map<String, dynamic>> _payments = [];
   List<Map<String, dynamic>> _labCases = [];
   List<Map<String, dynamic>> _dicomFiles = [];
+  int _medicalReportsCount = 0;
 
   @override
   void initState() {
     super.initState();
     _patient = Map<String, dynamic>.from(widget.patient);
-    _tabController = TabController(length: 6, vsync: this);
+    _tabController = TabController(length: 7, vsync: this);
     _loadAllDetails();
   }
 
@@ -172,6 +175,14 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
 
       // 6. DICOM files
       _dicomFiles = _extractList(results[5]);
+
+      // 7. Pre-fetch Medical Reports count badge
+      if (pid > 0) {
+        final repRes = await _safePost(ApiEndpoints.getPatientMedicalReport, {
+          'patient_id': pid,
+        });
+        _medicalReportsCount = _extractList(repRes).length;
+      }
     } catch (_) {
       // Graceful fallback; partial tabs remain accessible
     } finally {
@@ -445,6 +456,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                   Tab(text: 'Prescriptions (${_prescriptions.length})'),
                   Tab(text: 'Payments (${_payments.length})'),
                   Tab(text: 'Lab Cases (${_labCases.length})'),
+                  Tab(text: 'Reports ($_medicalReportsCount)'),
                   Tab(text: 'DICOM (${_dicomFiles.length})'),
                 ],
               ),
@@ -461,6 +473,14 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                   _buildPrescriptionsTab(),
                   _buildPaymentsTab(),
                   _buildLabCasesTab(),
+                  MedicalReportsSection(
+                    patientId: _patientId,
+                    onCountChanged: (c) {
+                      if (mounted && c != _medicalReportsCount) {
+                        setState(() => _medicalReportsCount = c);
+                      }
+                    },
+                  ),
                   _buildDicomTab(),
                 ],
               ),
@@ -707,18 +727,48 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
   }
 
   Widget _buildPaymentsTab() {
+    final collectButton = SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        onPressed: _patientId <= 0
+            ? null
+            : () => RazorpayPaymentSheet.show(
+                context,
+                patientId: _patientId,
+                patientName: _fullName,
+                patientPhone: _patient['phone']?.toString(),
+                patientEmail: _patient['email']?.toString(),
+                onSuccess: _loadAllDetails,
+              ),
+        icon: const Icon(Icons.credit_card_rounded),
+        label: const Text('Collect Payment via Razorpay'),
+      ),
+    );
+
     if (_payments.isEmpty) {
-      return const HospitalEmptyState(
-        icon: Icons.receipt_long_outlined,
-        title: 'No payment transactions yet',
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            collectButton,
+            const SizedBox(height: 24),
+            const Expanded(
+              child: HospitalEmptyState(
+                icon: Icons.receipt_long_outlined,
+                title: 'No payment transactions yet',
+              ),
+            ),
+          ],
+        ),
       );
     }
     return ListView.separated(
       padding: const EdgeInsets.all(16),
-      itemCount: _payments.length,
+      itemCount: _payments.length + 1,
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (_, idx) {
-        final p = _payments[idx];
+        if (idx == 0) return collectButton;
+        final p = _payments[idx - 1];
         final amt = (p['amount'] ?? p['paid_amt'] ?? p['total_amt'] ?? 0)
             .toString();
         final desc = (p['description'] ?? p['payment_mode'] ?? 'Clinic Payment')

@@ -6,7 +6,9 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/services/dio_service.dart';
 import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
+import '../payments/razorpay_payment_helper.dart';
 import '../shared/widgets/hospital_ui.dart';
+import '../shared/widgets/medical_reports_section.dart';
 import '../shared/widgets/role_based_drawer.dart';
 
 dynamic _resolveActivePatientParam(AuthController auth) {
@@ -403,91 +405,121 @@ class _PatientHistoryScreenState extends State<PatientHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      drawer: const RoleBasedDrawer(),
-      appBar: AppBar(
-        title: const Text('Medical History'),
-        actions: [
-          const HospitalThemeAction(),
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
-        ],
-      ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? Center(child: Text(_error!))
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: _records.isEmpty
-                  ? ListView(
-                      children: const [
-                        SizedBox(height: 120),
-                        Center(child: Text('No medical history records.')),
-                      ],
-                    )
-                  : ListView.separated(
-                      padding: const EdgeInsets.all(12),
-                      itemCount: _records.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
-                      itemBuilder: (_, i) {
-                        final r = _records[i];
-                        final flags = <String>[
-                          if ('${r['astjma'] ?? ''}' == '1' ||
-                              '${r['astjma'] ?? ''}'.toLowerCase() == 'yes')
-                            'Asthma',
-                          if ('${r['diabets'] ?? ''}' == '1' ||
-                              '${r['diabets'] ?? ''}'.toLowerCase() == 'yes')
-                            'Diabetes',
-                          if ('${r['heart_problem'] ?? ''}' == '1' ||
-                              '${r['heart_problem'] ?? ''}'.toLowerCase() ==
-                                  'yes')
-                            'Heart Condition',
-                          if ('${r['epilepsy'] ?? ''}' == '1' ||
-                              '${r['epilepsy'] ?? ''}'.toLowerCase() == 'yes')
-                            'Epilepsy',
-                          if ('${r['blood_disease'] ?? ''}' == '1' ||
-                              '${r['blood_disease'] ?? ''}'.toLowerCase() ==
-                                  'yes')
-                            'Blood Disorder',
-                        ];
+    final memberId = _resolveNumericMemberId(_auth) ?? 0;
 
-                        return Card(
-                          child: ListTile(
-                            onTap: () => HospitalDetailSheet.show(
-                              context,
-                              title: (r['med_ran_id'] ?? 'Medical Record')
-                                  .toString(),
-                              subtitle: 'Health Screening Record',
-                              icon: Icons.medical_information_rounded,
-                              fields: [
-                                HospitalDetailField(
-                                  label: 'Reported Conditions',
-                                  value: flags.isEmpty
-                                      ? 'None reported'
-                                      : flags.join(', '),
-                                  icon: Icons.health_and_safety_outlined,
-                                ),
-                              ],
-                              notes: (r['other_conditions'] ?? '').toString(),
-                            ),
-                            leading: const CircleAvatar(
-                              child: Icon(Icons.medical_information),
-                            ),
-                            title: Text(
-                              (r['med_ran_id'] ?? 'Medical Record').toString(),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        drawer: const RoleBasedDrawer(),
+        appBar: AppBar(
+          title: const Text('Medical History & Reports'),
+          actions: [
+            const HospitalThemeAction(),
+            IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
+          ],
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: 'Medical History'),
+              Tab(text: 'Medical Reports'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                ? Center(child: Text(_error!))
+                : RefreshIndicator(
+                    onRefresh: _load,
+                    child: _records.isEmpty
+                        ? ListView(
+                            children: const [
+                              SizedBox(height: 120),
+                              Center(
+                                child: Text('No medical history records.'),
                               ),
-                            ),
-                            subtitle: Text(
-                              'Conditions: ${flags.isEmpty ? 'None reported' : flags.join(', ')}'
-                              '${(r['other_conditions'] ?? '').toString().isNotEmpty ? '\nNotes: ${r['other_conditions']}' : ''}',
-                            ),
+                            ],
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.all(12),
+                            itemCount: _records.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (_, i) {
+                              final r = _records[i];
+                              final flags = <String>[
+                                if ('${r['astjma'] ?? ''}' == '1' ||
+                                    '${r['astjma'] ?? ''}'.toLowerCase() ==
+                                        'yes')
+                                  'Asthma',
+                                if ('${r['diabets'] ?? ''}' == '1' ||
+                                    '${r['diabets'] ?? ''}'.toLowerCase() ==
+                                        'yes')
+                                  'Diabetes',
+                                if ('${r['heart_problem'] ?? ''}' == '1' ||
+                                    '${r['heart_problem'] ?? ''}'
+                                            .toLowerCase() ==
+                                        'yes')
+                                  'Heart Condition',
+                                if ('${r['epilepsy'] ?? ''}' == '1' ||
+                                    '${r['epilepsy'] ?? ''}'.toLowerCase() ==
+                                        'yes')
+                                  'Epilepsy',
+                                if ('${r['blood_disease'] ?? ''}' == '1' ||
+                                    '${r['blood_disease'] ?? ''}'
+                                            .toLowerCase() ==
+                                        'yes')
+                                  'Blood Disorder',
+                              ];
+
+                              return Card(
+                                child: ListTile(
+                                  onTap: () => HospitalDetailSheet.show(
+                                    context,
+                                    title: (r['med_ran_id'] ?? 'Medical Record')
+                                        .toString(),
+                                    subtitle: 'Health Screening Record',
+                                    icon: Icons.medical_information_rounded,
+                                    fields: [
+                                      HospitalDetailField(
+                                        label: 'Reported Conditions',
+                                        value: flags.isEmpty
+                                            ? 'None reported'
+                                            : flags.join(', '),
+                                        icon: Icons.health_and_safety_outlined,
+                                      ),
+                                    ],
+                                    notes: (r['other_conditions'] ?? '')
+                                        .toString(),
+                                  ),
+                                  leading: const CircleAvatar(
+                                    child: Icon(Icons.medical_information),
+                                  ),
+                                  title: Text(
+                                    (r['med_ran_id'] ?? 'Medical Record')
+                                        .toString(),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    'Conditions: ${flags.isEmpty ? 'None reported' : flags.join(', ')}'
+                                    '${(r['other_conditions'] ?? '').toString().isNotEmpty ? '\nNotes: ${r['other_conditions']}' : ''}',
+                                  ),
+                                ),
+                              );
+                            },
                           ),
-                        );
-                      },
-                    ),
+                  ),
+            MedicalReportsSection(
+              patientId: memberId,
+              canUpload: true,
+              canDelete: false,
             ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -559,6 +591,25 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       drawer: const RoleBasedDrawer(),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () {
+          final memberId = _resolveNumericMemberId(_auth) ?? 0;
+          if (memberId <= 0) return;
+          final user = _auth.currentUser;
+          final name = (user?.name ?? 'Patient').toString();
+          RazorpayPaymentSheet.show(
+            context,
+            patientId: memberId,
+            patientName: name,
+            patientPhone: user?.phone,
+            patientEmail: user?.email,
+            hospitalId: _auth.activeHospitalId ?? 1,
+            onSuccess: _load,
+          );
+        },
+        icon: const Icon(Icons.credit_card_rounded),
+        label: const Text('Pay Online'),
+      ),
       appBar: AppBar(
         title: const Text('My Payments'),
         actions: [

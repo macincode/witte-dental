@@ -1,13 +1,16 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
+import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 
 import '../../data/models/hospital_dashboard_response.dart';
 import '../controllers/hospital_dashboard_controller.dart';
+import '../widgets/appointment_calendar_card.dart';
 
 class HospitalDashboardScreen extends StatefulWidget {
   const HospitalDashboardScreen({
@@ -123,6 +126,20 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                       textColor,
                       isDark,
                     ),
+                    const SizedBox(height: 18),
+                    _buildSectionHeader(
+                      context,
+                      'Lifetime Practice Overview',
+                      textColor,
+                    ),
+                    const SizedBox(height: 10),
+                    _buildLifetimeStatsRow(
+                      context,
+                      data.stats,
+                      cardColor,
+                      textColor,
+                      isDark,
+                    ),
                     const SizedBox(height: 20),
                     _buildSectionHeader(
                       context,
@@ -135,6 +152,38 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                       cardColor,
                       textColor,
                       isDark,
+                    ),
+                    const SizedBox(height: 20),
+                    _buildSectionHeader(
+                      context,
+                      'Schedule & Appointment Calendar',
+                      textColor,
+                    ),
+                    const SizedBox(height: 10),
+                    AppointmentCalendarCard(
+                      appointmentsByDate: _controller.appointmentsByDate,
+                      isLoading: _controller.calendarLoading,
+                      onMonthChanged: (m) =>
+                          _controller.loadDashboard(month: m),
+                    ),
+                    const SizedBox(height: 18),
+                    _buildAppointmentsStrip(
+                      context,
+                      title:
+                          "Today's Appointments (${data.todayAppointments.length})",
+                      items: data.todayAppointments,
+                      emptyLabel: 'No appointments scheduled today.',
+                      accentColor: AppTheme.primaryColor,
+                    ),
+                    const SizedBox(height: 14),
+                    _buildAppointmentsStrip(
+                      context,
+                      title:
+                          'Upcoming 7-Day Visits (${_controller.upcomingAppointments.length})',
+                      items: _controller.upcomingAppointments,
+                      emptyLabel:
+                          'No upcoming appointments in the next 7 days.',
+                      accentColor: AppTheme.successColor,
                     ),
                     const SizedBox(height: 20),
                     _buildSectionHeader(
@@ -184,6 +233,81 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 20),
+                    _buildSectionHeader(
+                      context,
+                      'Retention & Collections',
+                      textColor,
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildRetentionCard(
+                            context,
+                            data.patientRetention,
+                            cardColor,
+                            textColor,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: _buildPaymentCard(
+                            context,
+                            data.paymentStats,
+                            cardColor,
+                            textColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 20),
+                    _buildSectionHeader(context, 'Top Treatments', textColor),
+                    const SizedBox(height: 12),
+                    _buildTopTreatmentsCard(
+                      context,
+                      data.topTreatments,
+                      cardColor,
+                      textColor,
+                      isDark,
+                    ),
+                    const SizedBox(height: 20),
+                    _buildSectionHeader(
+                      context,
+                      'Doctor Performance',
+                      textColor,
+                    ),
+                    const SizedBox(height: 12),
+                    _buildDoctorPerformanceCard(
+                      context,
+                      data.doctorPerformance,
+                      cardColor,
+                      textColor,
+                      isDark,
+                    ),
+                    const SizedBox(height: 20),
+                    _buildSectionHeader(context, 'Peak Hours', textColor),
+                    const SizedBox(height: 12),
+                    _buildPeakHoursCard(
+                      context,
+                      data.peakHours,
+                      cardColor,
+                      textColor,
+                      isDark,
+                    ),
+                    if (data.quickStats.popularTreatments.isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      _buildSectionHeader(
+                        context,
+                        'Most Requested Treatments',
+                        textColor,
+                      ),
+                      const SizedBox(height: 12),
+                      _buildPopularTreatmentsWrap(
+                        context,
+                        data.quickStats.popularTreatments,
+                      ),
+                    ],
                     const SizedBox(height: 20),
                     _buildSectionHeader(
                       context,
@@ -254,9 +378,6 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
 
   void _showCalendarScheduleSheet(BuildContext context) {
     final data = _controller.dashboardData;
-    final appointmentsByDate = data?.calendarData.appointmentsByDate ?? [];
-    final todayAppts = data?.todayAppointments ?? [];
-    final upcomingAppts = data?.upcomingAppointments ?? [];
     final currentMonth = data?.calendarData.currentMonth ?? 'Schedule';
 
     showModalBottomSheet<void>(
@@ -266,12 +387,12 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
       builder: (ctx) => SafeArea(
         child: DraggableScrollableSheet(
           expand: false,
-          initialChildSize: 0.65,
-          minChildSize: 0.4,
-          maxChildSize: 0.9,
+          initialChildSize: 0.78,
+          minChildSize: 0.45,
+          maxChildSize: 0.94,
           builder: (_, scrollCtrl) => ListView(
             controller: scrollCtrl,
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             children: [
               Row(
                 children: [
@@ -300,113 +421,233 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              if (todayAppts.isNotEmpty) ...[
-                Text(
-                  "Today's Appointments (${todayAppts.length})",
-                  style: Theme.of(ctx).textTheme.titleSmall,
+              const SizedBox(height: 12),
+              Obx(
+                () => AppointmentCalendarCard(
+                  appointmentsByDate: _controller.appointmentsByDate,
+                  isLoading: _controller.calendarLoading,
+                  onMonthChanged: (m) => _controller.loadDashboard(month: m),
                 ),
-                const SizedBox(height: 8),
-                ...todayAppts.take(8).map((raw) {
-                  final m = raw is Map
-                      ? Map<String, dynamic>.from(raw)
-                      : <String, dynamic>{};
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      dense: true,
-                      leading: const Icon(Icons.today_rounded),
-                      title: Text(
-                        (m['patient_name'] ??
-                                '${m['patient_first_name'] ?? ''} ${m['patient_surname'] ?? ''}')
-                            .toString()
-                            .trim(),
-                      ),
-                      subtitle: Text(
-                        '${formatDoctorName(m['doctor_name'])} • ${formatTreatmentSummary(m)}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: Text(
-                        (m['appointment_time'] ?? '').toString(),
-                        style: Theme.of(ctx).textTheme.labelSmall,
-                      ),
-                    ),
-                  );
-                }),
-                const SizedBox(height: 14),
-              ],
-              if (upcomingAppts.isNotEmpty) ...[
-                Text(
-                  'Upcoming Appointments (${upcomingAppts.length})',
-                  style: Theme.of(ctx).textTheme.titleSmall,
-                ),
-                const SizedBox(height: 8),
-                ...upcomingAppts.take(8).map((raw) {
-                  final m = raw is Map
-                      ? Map<String, dynamic>.from(raw)
-                      : <String, dynamic>{};
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(
-                      dense: true,
-                      leading: const Icon(Icons.event_rounded),
-                      title: Text(
-                        (m['patient_name'] ??
-                                '${m['patient_first_name'] ?? ''} ${m['patient_surname'] ?? ''}')
-                            .toString()
-                            .trim(),
-                      ),
-                      subtitle: Text(
-                        '${formatAppointmentDate(m['appointment_date'])} ${m['appointment_time'] ?? ''}',
-                      ),
-                    ),
-                  );
-                }),
-                const SizedBox(height: 14),
-              ],
-              if (appointmentsByDate.isNotEmpty) ...[
-                Text(
-                  'Calendar Breakdown',
-                  style: Theme.of(ctx).textTheme.titleSmall,
-                ),
-                const SizedBox(height: 8),
-                ...appointmentsByDate.take(15).map((raw) {
-                  final m = raw is Map
-                      ? Map<String, dynamic>.from(raw)
-                      : <String, dynamic>{};
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 6),
-                    child: ListTile(
-                      dense: true,
-                      leading: const Icon(
-                        Icons.calendar_today_rounded,
-                        size: 18,
-                      ),
-                      title: Text(
-                        formatAppointmentDate(
-                          m['date'] ?? m['appointment_date'] ?? m.toString(),
-                        ),
-                      ),
-                      trailing: HospitalStatusBadge(
-                        label: '${m['count'] ?? m['total'] ?? 1} visits',
-                      ),
-                    ),
-                  );
-                }),
-              ],
-              if (todayAppts.isEmpty &&
-                  upcomingAppts.isEmpty &&
-                  appointmentsByDate.isEmpty)
-                const HospitalEmptyState(
-                  icon: Icons.event_available_outlined,
-                  title: 'No appointments on calendar yet',
-                  subtitle: 'Open All Visits to view or book appointments.',
-                ),
+              ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildLifetimeStatsRow(
+    BuildContext context,
+    HospitalStats stats,
+    Color cardColor,
+    Color textColor,
+    bool isDark,
+  ) {
+    final compactFmt = NumberFormat.compactCurrency(
+      locale: 'en_IN',
+      symbol: '₹',
+      decimalDigits: 1,
+    );
+    return Row(
+      children: [
+        Expanded(
+          child: _LifetimeMiniCard(
+            label: 'Lifetime Revenue',
+            value: compactFmt.format(stats.lifetimeRevenue),
+            icon: Icons.currency_rupee_rounded,
+            color: AppTheme.successColor,
+            cardColor: cardColor,
+            textColor: textColor,
+            isDark: isDark,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _LifetimeMiniCard(
+            label: 'All Patients',
+            value: '${stats.lifetimePatients}',
+            icon: Icons.groups_rounded,
+            color: _primaryBlue,
+            cardColor: cardColor,
+            textColor: textColor,
+            isDark: isDark,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: _LifetimeMiniCard(
+            label: 'All Visits',
+            value: '${stats.lifetimeAppointments}',
+            icon: Icons.event_available_rounded,
+            color: _purple,
+            cardColor: cardColor,
+            textColor: textColor,
+            isDark: isDark,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildAppointmentsStrip(
+    BuildContext context, {
+    required String title,
+    required List<dynamic> items,
+    required String emptyLabel,
+    required Color accentColor,
+  }) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.schedule_rounded, size: 18, color: accentColor),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () =>
+                      Get.toNamed(AppConstants.appointmentListManagement),
+                  child: const Text('View All'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            if (items.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(emptyLabel, style: theme.textTheme.bodySmall),
+              )
+            else
+              ...items.take(5).map((raw) {
+                final m = raw is Map
+                    ? Map<String, dynamic>.from(raw)
+                    : <String, dynamic>{};
+                final patient =
+                    (m['patient_name'] ??
+                            '${m['patient_first_name'] ?? ''} ${m['patient_surname'] ?? ''}')
+                        .toString()
+                        .trim();
+                final doctor = formatDoctorName(m['doctor_name']);
+                final treatment = formatTreatmentSummary(m);
+                final date = formatAppointmentDate(m['appointment_date']);
+                final time = (m['appointment_time'] ?? '').toString();
+                final status =
+                    (m['status'] ?? m['appointment_status'] ?? 'pending')
+                        .toString();
+                return ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  onTap: () => HospitalDetailSheet.show(
+                    context,
+                    title: patient.isNotEmpty ? patient : 'Patient Visit',
+                    subtitle: '$date ${time.isNotEmpty ? '• $time' : ''}',
+                    badge: status,
+                    icon: Icons.calendar_today_rounded,
+                    fields: [
+                      HospitalDetailField(label: 'Treatment', value: treatment),
+                      HospitalDetailField(label: 'Doctor', value: doctor),
+                      HospitalDetailField(
+                        label: 'Time',
+                        value: time.isNotEmpty ? time : 'Scheduled',
+                      ),
+                    ],
+                  ),
+                  leading: CircleAvatar(
+                    radius: 16,
+                    backgroundColor: accentColor.withValues(alpha: 0.12),
+                    child: Icon(
+                      Icons.person_outline_rounded,
+                      size: 16,
+                      color: accentColor,
+                    ),
+                  ),
+                  title: Text(
+                    patient.isNotEmpty ? patient : 'Patient',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    '$doctor • $treatment',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  trailing: HospitalStatusBadge(label: status),
+                );
+              }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPopularTreatmentsWrap(
+    BuildContext context,
+    List<PopularTreatment> popular,
+  ) {
+    final theme = Theme.of(context);
+    return Wrap(
+      spacing: 10,
+      runSpacing: 10,
+      children: popular.take(6).map((item) {
+        return SizedBox(
+          width: (MediaQuery.of(context).size.width - 50) / 2,
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 14,
+                        backgroundColor: _purple.withValues(alpha: 0.14),
+                        child: Text(
+                          '${item.count}',
+                          style: TextStyle(
+                            color: _purple,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '${item.percentage.toStringAsFixed(0)}%',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: _purple,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    item.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }).toList(),
     );
   }
 
@@ -446,7 +687,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
             _buildTrendCard(
               'Total Patients',
               stats.totalPatients.toString(),
-              stats.trends.patients.direction ?? 'flat',
+              stats.trends.patients.direction,
               Icons.people_alt_rounded,
               _lightBlue,
               cardColor,
@@ -456,7 +697,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
             _buildTrendCard(
               'Revenue',
               '₹${stats.monthlyRevenue}', // Format appropriately
-              stats.trends.revenue.direction ?? 'flat',
+              stats.trends.revenue.direction,
               Icons.currency_rupee_rounded,
               const Color(0xFF00C853), // Green for money
               cardColor,
@@ -466,7 +707,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
             _buildTrendCard(
               'Appointments',
               stats.todayAppointments.toString(),
-              stats.trends.appointments.direction ?? 'flat',
+              stats.trends.appointments.direction,
               Icons.calendar_today_rounded,
               _purple,
               cardColor,
@@ -1013,151 +1254,6 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
     );
   }
 
-  Widget _buildKeyMetricsGrid(
-    BuildContext context,
-    HospitalStats stats,
-    Color cardColor,
-    Color textColor,
-    bool isDark,
-  ) {
-    return GridView.count(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisCount: 2,
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
-      childAspectRatio: 1.2,
-      children: [
-        _buildMetricCard(
-          'Total Patients',
-          stats.totalPatients.toString(),
-          '${stats.trends.patients.value}% from last month',
-          stats.trends.patients.direction,
-          Icons.people_alt_rounded,
-          _lightBlue,
-          cardColor,
-          textColor,
-          isDark,
-        ),
-        _buildMetricCard(
-          'Appointments',
-          '${stats.todayAppointments}/${stats.monthlyAppointments}',
-          'Today / This Month',
-          'flat',
-          Icons.calendar_today_rounded,
-          _purple,
-          cardColor,
-          textColor,
-          isDark,
-        ),
-        _buildMetricCard(
-          'Monthly Revenue',
-          '₹${(stats.monthlyRevenue / 1000).toStringAsFixed(0)}k',
-          '${stats.trends.revenue.value}% from last month',
-          stats.trends.revenue.direction,
-          Icons.currency_rupee_rounded,
-          const Color(0xFF00C853),
-          cardColor,
-          textColor,
-          isDark,
-        ),
-        _buildMetricCard(
-          'Active Staff',
-          stats.activeStaff.toString(),
-          'Currently on duty',
-          'flat',
-          Icons.medical_services_rounded,
-          _orange,
-          cardColor,
-          textColor,
-          isDark,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildMetricCard(
-    String title,
-    String value,
-    String subtitle,
-    String trend,
-    IconData icon,
-    Color accentColor,
-    Color cardColor,
-    Color textColor,
-    bool isDark,
-  ) {
-    final isUp = trend == 'up';
-    final trendIcon = isUp
-        ? Icons.trending_up
-        : (trend == 'down' ? Icons.trending_down : null);
-    final trendColor = isUp
-        ? Colors.green
-        : (trend == 'down' ? Colors.red : null);
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          if (!isDark)
-            BoxShadow(
-              color: Colors.grey.withValues(alpha: 0.08),
-              blurRadius: 15,
-              offset: const Offset(0, 5),
-            ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: accentColor, size: 18),
-              ),
-              if (trendIcon != null)
-                Icon(trendIcon, color: trendColor, size: 20),
-            ],
-          ),
-          const Spacer(),
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 12,
-              color: isDark ? Colors.grey[400] : Colors.grey[600],
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: textColor,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            style: TextStyle(
-              fontSize: 10,
-              color: isDark ? Colors.grey[500] : Colors.grey[500],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildTopTreatmentsCard(
     BuildContext context,
     List<TopTreatment> treatments,
@@ -1299,7 +1395,14 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                   radius: 20,
                   backgroundColor: _primaryBlue.withValues(alpha: 0.1),
                   child: Text(
-                    doctor.name.split(' ').map((n) => n[0]).take(2).join(),
+                    doctor.name
+                        .trim()
+                        .split(RegExp(r'\s+'))
+                        .where((n) => n.isNotEmpty)
+                        .map((n) => n[0])
+                        .take(2)
+                        .join()
+                        .toUpperCase(),
                     style: TextStyle(
                       color: _primaryBlue,
                       fontWeight: FontWeight.bold,
@@ -1908,6 +2011,73 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _LifetimeMiniCard extends StatelessWidget {
+  const _LifetimeMiniCard({
+    required this.label,
+    required this.value,
+    required this.icon,
+    required this.color,
+    required this.cardColor,
+    required this.textColor,
+    required this.isDark,
+  });
+
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+  final Color cardColor;
+  final Color textColor;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 16, color: color),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 16,
+              color: textColor,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              color: isDark ? Colors.grey[400] : Colors.grey[600],
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
       ),
     );
   }

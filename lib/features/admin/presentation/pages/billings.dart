@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
+import 'package:witte_dental_pms/features/payments/razorpay_payment_helper.dart';
 import 'package:witte_dental_pms/features/shared/widgets/admin_bottom_nav.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
@@ -184,6 +185,11 @@ class _BillingScreenState extends State<BillingScreen> {
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       bottomNavigationBar: AdminBottomNavBar.forCurrentUser(),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _openCollectRazorpayPicker,
+        icon: const Icon(Icons.credit_card_rounded),
+        label: const Text('Razorpay'),
+      ),
       appBar: AppBar(
         title: const Text('Accounts & Billings'),
         actions: [
@@ -395,6 +401,113 @@ class _BillingScreenState extends State<BillingScreen> {
           ),
         );
       },
+    );
+  }
+
+  Future<void> _openCollectRazorpayPicker() async {
+    List<Map<String, dynamic>> patients = [];
+    try {
+      final res = await _api.get(ApiEndpoints.getPatientList);
+      final body = res.data;
+      final raw = body is Map && body['data'] is List
+          ? body['data'] as List
+          : (body is List ? body : const []);
+      patients = raw
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    } catch (_) {}
+
+    if (!mounted) return;
+    if (patients.isEmpty) {
+      Get.snackbar(
+        'No Patients Found',
+        'Register or select a patient first to collect an online payment.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
+
+    var searchQuery = '';
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final filtered = patients.where((pt) {
+            final text = pt.values.join(' ').toLowerCase();
+            return searchQuery.isEmpty ||
+                text.contains(searchQuery.toLowerCase());
+          }).toList();
+          return SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(ctx).size.height * 0.68,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Select Patient for Razorpay Payment',
+                          style: Theme.of(ctx).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          decoration: const InputDecoration(
+                            hintText: 'Search patient by name or phone...',
+                            prefixIcon: Icon(Icons.search_rounded),
+                          ),
+                          onChanged: (v) =>
+                              setModalState(() => searchQuery = v),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: filtered.length,
+                      itemBuilder: (_, idx) {
+                        final pt = filtered[idx];
+                        final pid = int.tryParse('${pt['id'] ?? 0}') ?? 0;
+                        final name =
+                            '${pt['first_name'] ?? ''} ${pt['surname'] ?? pt['sur_name'] ?? ''}'
+                                .trim();
+                        final phone = (pt['phone'] ?? '').toString();
+                        final email = (pt['email'] ?? '').toString();
+                        return ListTile(
+                          leading: const CircleAvatar(
+                            child: Icon(Icons.person_outline_rounded),
+                          ),
+                          title: Text(name.isNotEmpty ? name : 'Patient #$pid'),
+                          subtitle: Text(phone.isNotEmpty ? phone : 'ID: $pid'),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                          onTap: () {
+                            Navigator.of(ctx).pop();
+                            RazorpayPaymentSheet.show(
+                              context,
+                              patientId: pid,
+                              patientName: name.isNotEmpty
+                                  ? name
+                                  : 'Patient #$pid',
+                              patientPhone: phone,
+                              patientEmail: email,
+                              onSuccess: _loadData,
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

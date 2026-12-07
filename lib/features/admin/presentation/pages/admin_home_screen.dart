@@ -2,12 +2,17 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
+import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/controllers/language_controller.dart';
 import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
+import 'package:witte_dental_pms/core/services/dio_service.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_dashboard_controller.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:witte_dental_pms/features/dashboard/data/models/hospital_dashboard_response.dart';
 import 'package:witte_dental_pms/features/dashboard/presentation/screens/hospital_dashboard_screen.dart';
+import 'package:witte_dental_pms/features/dashboard/presentation/widgets/appointment_calendar_card.dart';
 import 'package:witte_dental_pms/features/shared/widgets/admin_bottom_nav.dart';
 import 'package:witte_dental_pms/features/shared/widgets/network_aware_widget.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
@@ -24,6 +29,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   final authController = Get.find<AuthController>();
   DateTime? _lastBackPressed;
 
+  bool _loadingCalendarStats = false;
+  HospitalDashboardData? _branchHomeData;
+  Map<String, List<Map<String, dynamic>>> _appointmentsByDate = {};
+  int? _loadedHospitalId;
+  String? _loadedHospitalName;
+
   // Brand Colors
   final Color _primaryBlue = const Color(0xFF145BD9);
   final Color _lightBlue = const Color(0xFF07BDFF);
@@ -32,9 +43,67 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   void initState() {
     super.initState();
     Get.put(AdminDashboardController(Get.find()));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      authController.loadAdminDashboard();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await authController.loadAdminDashboard();
+      await _loadActiveBranchOverview();
     });
+  }
+
+  Future<void> _loadActiveBranchOverview({String? month}) async {
+    final hospitals = authController.adminDashboard?.data.hospitals ?? const [];
+    final activeId =
+        authController.activeHospitalId ??
+        (hospitals.isNotEmpty ? hospitals.first.id : null);
+    if (activeId == null) return;
+
+    var branchName = 'Branch Overview';
+    for (final h in hospitals) {
+      if (h.id == activeId) {
+        branchName = h.name;
+        break;
+      }
+    }
+
+    if (mounted) {
+      setState(() {
+        _loadingCalendarStats = true;
+        _loadedHospitalId = activeId;
+        _loadedHospitalName = branchName;
+      });
+    }
+
+    try {
+      final homeRes = await authController.loadHospitalDashboard(
+        activeId,
+        month: month,
+      );
+      List<dynamic>? rawList;
+      try {
+        final aptRes = await Get.find<ApiServices>().get(
+          ApiEndpoints.getAppointmentList,
+        );
+        final body = aptRes.data;
+        if (body is Map && body['data'] is List) {
+          rawList = body['data'] as List;
+        } else if (body is List) {
+          rawList = body;
+        }
+      } catch (_) {}
+
+      if (mounted) {
+        setState(() {
+          _branchHomeData = homeRes.data;
+          _appointmentsByDate = buildCalendarAppointmentsMap(
+            rawAppointments: rawList,
+            calendarDataRaw: homeRes.data.calendarData.appointmentsByDate,
+          );
+        });
+      }
+    } catch (_) {
+      // Non-fatal; admin overview still works
+    } finally {
+      if (mounted) setState(() => _loadingCalendarStats = false);
+    }
   }
 
   IconData _getThemeIcon(AppThemeMode mode) {
@@ -82,7 +151,10 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             }
 
             return RefreshIndicator(
-              onRefresh: authController.loadAdminDashboard,
+              onRefresh: () async {
+                await authController.loadAdminDashboard();
+                await _loadActiveBranchOverview();
+              },
               color: _primaryBlue,
               child: CustomScrollView(
                 physics: const BouncingScrollPhysics(),
@@ -108,6 +180,21 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                           adminDashboard.data.stats,
                           isDark,
                         ),
+                        if (_branchHomeData != null ||
+                            _loadingCalendarStats) ...[
+                          const SizedBox(height: 22),
+                          _buildBranchSnapshotHeader(context),
+                          const SizedBox(height: 10),
+                          if (_branchHomeData != null)
+                            _buildBranchQuickMetrics(_branchHomeData!),
+                          const SizedBox(height: 12),
+                          AppointmentCalendarCard(
+                            appointmentsByDate: _appointmentsByDate,
+                            isLoading: _loadingCalendarStats,
+                            onMonthChanged: (m) =>
+                                _loadActiveBranchOverview(month: m),
+                          ),
+                        ],
                         const SizedBox(height: 24),
                         _buildSectionTitle(context, 'Hospital Branches'),
                         _buildHospitalsList(
@@ -436,6 +523,137 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildBranchSnapshotHeader(BuildContext context) {
+    final name = _loadedHospitalName ?? 'Active Branch';
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Schedule & Stats',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 0.4,
+                ),
+              ),
+              Text(
+                name,
+                style: Theme.of(context).textTheme.bodySmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
+        if (_loadedHospitalId != null)
+          TextButton.icon(
+            onPressed: () {
+              Get.to(
+                () => HospitalDashboardScreen(
+                  hospitalId: _loadedHospitalId!,
+                  hospitalName: name,
+                ),
+              );
+            },
+            icon: const Icon(Icons.analytics_outlined, size: 18),
+            label: const Text('Full Stats'),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildBranchQuickMetrics(HospitalDashboardData data) {
+    final fmt = NumberFormat.compactCurrency(
+      locale: 'en_IN',
+      symbol: '₹',
+      decimalDigits: 1,
+    );
+    return Row(
+      children: [
+        Expanded(
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    fmt.format(data.stats.monthlyRevenue),
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: _primaryBlue,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Monthly Revenue',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${data.stats.monthlyAppointments}',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF10B981),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'Month Visits',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${data.delayStats.onTimePercentage}%',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF8B5CF6),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'On-Time Rate',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 

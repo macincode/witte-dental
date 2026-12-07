@@ -131,6 +131,11 @@ class ApiEndpoints {
   static const String doctorConsultantDetails = '/doctor_consultant_details';
   static const String paymentList = '/payment_list';
   static const String patientPaymentHistory = '/patient-payments/history/{id}';
+  static const String createPatientPaymentOrder =
+      '/patient-payments/create-order';
+  static const String verifyPatientPayment = '/patient-payments/verify';
+  static const String getPaymentSettingsByHospital =
+      '/hospital/settings/payment/{id}';
   static const String patientPrescriptionList = '/patient_prescription_list';
   static const String patientPrescriptionListMapping =
       '/patient_prescription_list_mapping';
@@ -189,4 +194,9 @@ class ApiEndpoints {
   static const String storeTreatmentMethod = '/storetreatmentmethod';
   static const String getMedicalRecords = '/medical_record_list';
   static const String storeMedicalRecord = '/store_medical_record';
+  static const String getMedicalCategories = '/medicalCategoryList';
+  static const String getPatientMedicalReport = '/getPatientMedicalReport';
+  static const String savePatientMedicalReport = '/savePatientMedicalReport';
+  static const String deletePatientMedicalReport =
+      '/deletePatientMedicalReport';
 }

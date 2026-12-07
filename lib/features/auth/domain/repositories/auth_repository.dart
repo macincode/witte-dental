@@ -67,8 +67,11 @@ class AuthRepository {
   }
 
   // Hospital Dashboard
-  Future<HospitalDashboardResponse> getHospitalDashboard(int hospitalId) async {
-    return _apiService.getHospitalDashboard(hospitalId);
+  Future<HospitalDashboardResponse> getHospitalDashboard(
+    int hospitalId, {
+    String? month,
+  }) async {
+    return _apiService.getHospitalDashboard(hospitalId, month: month);
   }
 
   Future<Map<String, dynamic>> getRoleBasedDashboard() {

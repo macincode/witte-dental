@@ -117,6 +117,9 @@ class HospitalStats {
     required this.activeStaff,
     required this.pendingAppointments,
     required this.completedTreatments,
+    required this.lifetimePatients,
+    required this.lifetimeAppointments,
+    required this.lifetimeRevenue,
     required this.trends,
   });
 
@@ -129,6 +132,9 @@ class HospitalStats {
       activeStaff: _asInt(json['active_staff']),
       pendingAppointments: _asInt(json['pending_appointments']),
       completedTreatments: _asInt(json['completed_treatments']),
+      lifetimePatients: _asInt(json['lifetime_patients']),
+      lifetimeAppointments: _asInt(json['lifetime_appointments']),
+      lifetimeRevenue: _asDouble(json['lifetime_revenue']),
       trends: Trends.fromJson(_asMap(json['trends'])),
     );
   }
@@ -139,6 +145,9 @@ class HospitalStats {
   final int activeStaff;
   final int pendingAppointments;
   final int completedTreatments;
+  final int lifetimePatients;
+  final int lifetimeAppointments;
+  final double lifetimeRevenue;
   final Trends trends;
 }
 
