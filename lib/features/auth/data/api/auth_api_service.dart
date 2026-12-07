@@ -98,9 +98,12 @@ class AuthApiService {
     final response = await _apiService.get(
       '${ApiEndpoints.dashboardHome}?hospital_id=$hospitalId',
     );
-    return HospitalDashboardResponse.fromJson(
-      response.data as Map<String, dynamic>,
-    );
+    if (response.data is Map) {
+      return HospitalDashboardResponse.fromJson(
+        Map<String, dynamic>.from(response.data as Map),
+      );
+    }
+    throw Exception(ApiServices.extractErrorMessage(response.data));
   }
 
   // Role-based dashboard - /api/dashboard/role-based

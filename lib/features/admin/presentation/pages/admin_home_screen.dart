@@ -77,7 +77,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
             final adminDashboard = authController.adminDashboard;
             if (adminDashboard == null) {
-              return const Center(child: Text('No data available'));
+              return _buildEmptyState(context);
             }
 
             return RefreshIndicator(
@@ -597,12 +597,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       itemBuilder: (context, index) {
         final hospital = hospitals[index];
 
-        // Handle both Hospital objects and Map<String, dynamic>
         final bool isMain;
         final String city;
         final String state;
         final int hospitalId;
         final String hospitalName;
+        final String hospitalCode;
 
         if (hospital is Map<String, dynamic>) {
           isMain = hospital['is_main'] ?? false;
@@ -611,6 +611,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           state = address?['state'] ?? '';
           hospitalId = hospital['id'];
           hospitalName = hospital['name'];
+          hospitalCode = hospital['code']?.toString() ?? '';
         } else {
           // Assume it's a Hospital object
           isMain = hospital.isMain;
@@ -618,6 +619,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           state = hospital.address?['state'] ?? '';
           hospitalId = hospital.id;
           hospitalName = hospital.name;
+          hospitalCode = hospital.code?.toString() ?? '';
         }
 
         return DecoratedBox(
@@ -737,7 +739,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                           const SizedBox(height: 4),
                           // Code & License
                           Text(
-                            'Code: ${hospital.code}',
+                            'Code: $hospitalCode',
                             style: TextStyle(
                               color: isDark
                                   ? Colors.grey[500]
@@ -760,6 +762,64 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _buildEmptyState(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: _primaryBlue.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.dashboard_outlined,
+                size: 40,
+                color: _primaryBlue,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'No data available',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Dashboard data is currently unavailable. Please reload to continue.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              height: 45,
+              child: ElevatedButton.icon(
+                onPressed: () {
+                  authController.clearError();
+                  authController.loadAdminDashboard();
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _primaryBlue,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  elevation: 0,
+                ),
+                icon: const Icon(Icons.dashboard_rounded),
+                label: const Text('Go to Dashboard'),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

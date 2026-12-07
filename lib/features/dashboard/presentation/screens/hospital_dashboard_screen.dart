@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 
 import '../../data/models/hospital_dashboard_response.dart';
 import '../controllers/hospital_dashboard_controller.dart';
@@ -27,11 +28,33 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
   final Color _orange = const Color(0xFFFF9F43);
 
   late HospitalDashboardController _controller;
+  late final String _controllerTag;
 
   @override
   void initState() {
     super.initState();
-    _controller = Get.put(HospitalDashboardController(widget.hospitalId));
+    _controllerTag = 'hospital_${widget.hospitalId}';
+    _controller = Get.put(
+      HospitalDashboardController(widget.hospitalId),
+      tag: _controllerTag,
+    );
+  }
+
+  @override
+  void dispose() {
+    if (Get.isRegistered<HospitalDashboardController>(tag: _controllerTag)) {
+      Get.delete<HospitalDashboardController>(tag: _controllerTag);
+    }
+    super.dispose();
+  }
+
+  void _goToDashboard() {
+    if (Navigator.of(context).canPop()) {
+      Get.back();
+      return;
+    }
+    final authController = Get.find<AuthController>();
+    Get.offAllNamed(authController.getDashboardRouteForCurrentUser());
   }
 
   @override
@@ -47,15 +70,38 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
       backgroundColor: backgroundColor,
       body: Obx(() {
         if (_controller.isLoading) {
-          return Center(child: CircularProgressIndicator(color: _primaryBlue));
+          return Column(
+            children: [
+              _buildFallbackAppBar(context, isDark),
+              Expanded(
+                child: Center(
+                  child: CircularProgressIndicator(color: _primaryBlue),
+                ),
+              ),
+            ],
+          );
         }
 
         if (_controller.errorMessage.isNotEmpty) {
-          return _buildErrorState(context, _controller.errorMessage);
+          return Column(
+            children: [
+              _buildFallbackAppBar(context, isDark),
+              Expanded(
+                child: _buildErrorState(context, _controller.errorMessage),
+              ),
+            ],
+          );
         }
 
         final data = _controller.dashboardData;
-        if (data == null) return const Center(child: Text('No data available'));
+        if (data == null) {
+          return Column(
+            children: [
+              _buildFallbackAppBar(context, isDark),
+              Expanded(child: _buildEmptyState(context, textColor)),
+            ],
+          );
+        }
 
         return RefreshIndicator(
           onRefresh: _controller.loadDashboard,
@@ -1584,24 +1630,123 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
     );
   }
 
+  PreferredSizeWidget _buildFallbackAppBar(BuildContext context, bool isDark) {
+    return AppBar(
+      elevation: 0,
+      backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+      leading: IconButton(
+        icon: Icon(
+          Icons.arrow_back_ios_new_rounded,
+          color: isDark ? Colors.white : Colors.black87,
+        ),
+        onPressed: _goToDashboard,
+      ),
+      title: Text(
+        widget.hospitalName,
+        style: TextStyle(
+          color: isDark ? Colors.white : Colors.black87,
+          fontWeight: FontWeight.bold,
+          fontSize: 20,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(BuildContext context, Color textColor) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.dashboard_outlined,
+              size: 56,
+              color: _primaryBlue.withValues(alpha: 0.7),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'No data available',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: textColor,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Unable to find dashboard details for ${widget.hospitalName}.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _controller.loadDashboard,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Retry'),
+                ),
+                const SizedBox(width: 12),
+                ElevatedButton.icon(
+                  onPressed: _goToDashboard,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _primaryBlue,
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: const Icon(Icons.dashboard_rounded),
+                  label: const Text('Go to Dashboard'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildErrorState(BuildContext context, String error) {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(
-            Icons.error_outline_rounded,
-            size: 48,
-            color: Colors.redAccent,
-          ),
-          const SizedBox(height: 16),
-          Text(error, style: const TextStyle(color: Colors.redAccent)),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: _controller.loadDashboard,
-            child: const Text('Retry'),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(
+              Icons.error_outline_rounded,
+              size: 48,
+              color: Colors.redAccent,
+            ),
+            const SizedBox(height: 16),
+            Text(
+              error,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.redAccent),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _controller.loadDashboard,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: const Text('Retry'),
+                ),
+                const SizedBox(width: 12),
+                ElevatedButton.icon(
+                  onPressed: _goToDashboard,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _primaryBlue,
+                    foregroundColor: Colors.white,
+                  ),
+                  icon: const Icon(Icons.dashboard_rounded),
+                  label: const Text('Go to Dashboard'),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

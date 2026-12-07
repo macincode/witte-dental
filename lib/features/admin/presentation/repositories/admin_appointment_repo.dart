@@ -46,9 +46,17 @@ class AdminAppointmentRepository {
   }
 
   Future<List<dynamic>> getDoctorAppointments(int doctorId) async {
+    final allAppointments = await getAppointmentList();
+    final filtered = allAppointments.where((raw) {
+      if (raw is! Map) return false;
+      return raw['doctor_id']?.toString() == doctorId.toString();
+    }).toList();
+    if (filtered.isNotEmpty) return filtered;
+
+    final today = DateTime.now().toIso8601String().split('T').first;
     final response = await _apiService.post(
       ApiEndpoints.doctorAppointments,
-      data: {'id': doctorId},
+      data: {'doctor_id': doctorId, 'appointment_date': today},
     );
     if (response.data is Map && response.data['data'] is List) {
       return response.data['data'] as List<dynamic>;

@@ -375,17 +375,13 @@ class AuthController extends GetxController {
     }
   }
 
-  // Load Hospital Dashboard
-  Future<void> loadHospitalDashboard(int hospitalId) async {
-    try {
-      _isLoading.value = true;
-      final response = await _authRepository.getHospitalDashboard(hospitalId);
-      _hospitalDashboard.value = response;
-    } catch (e) {
-      _errorMessage.value = 'Failed to load hospital dashboard: $e';
-    } finally {
-      _isLoading.value = false;
-    }
+  // Load Hospital Dashboard without mutating admin dashboard state
+  Future<HospitalDashboardResponse> loadHospitalDashboard(
+    int hospitalId,
+  ) async {
+    final response = await _authRepository.getHospitalDashboard(hospitalId);
+    _hospitalDashboard.value = response;
+    return response;
   }
 
   String getDashboardRouteForCurrentUser() {

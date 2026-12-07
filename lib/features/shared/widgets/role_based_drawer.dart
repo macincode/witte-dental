@@ -232,58 +232,65 @@ class RoleBasedDrawer extends StatelessWidget {
                     final item = navigationItems[index];
                     final isCurrentRoute = Get.currentRoute == item.route;
 
-                    return Container(
-                      margin: const EdgeInsets.symmetric(
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(
                         horizontal: 8,
                         vertical: 1,
                       ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
+                      child: Material(
                         color: isCurrentRoute
                             ? const Color(0xFF07BDFF).withValues(alpha: 0.12)
                             : Colors.transparent,
-                      ),
-                      child: ListTile(
-                        dense: true,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 2,
-                        ),
-                        leading: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: isCurrentRoute
-                                ? const Color(0xFF07BDFF)
-                                : Colors.grey.shade200,
+                        borderRadius: BorderRadius.circular(8),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          dense: true,
+                          shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(8),
                           ),
-                          child: Icon(
-                            item.icon,
-                            color: isCurrentRoute
-                                ? Colors.white
-                                : Colors.grey.shade700,
-                            size: 16,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 2,
                           ),
-                        ),
-                        title: Text(
-                          item.title,
-                          style: TextStyle(
-                            color: isCurrentRoute
-                                ? const Color(0xFF07BDFF)
-                                : Theme.of(context).textTheme.bodyMedium?.color,
-                            fontWeight: isCurrentRoute
-                                ? FontWeight.w600
-                                : FontWeight.w500,
-                            fontSize: 14,
+                          leading: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: isCurrentRoute
+                                  ? const Color(0xFF07BDFF)
+                                  : Colors.grey.shade200,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(
+                              item.icon,
+                              color: isCurrentRoute
+                                  ? Colors.white
+                                  : Colors.grey.shade700,
+                              size: 16,
+                            ),
                           ),
+                          title: Text(
+                            item.title,
+                            style: TextStyle(
+                              color: isCurrentRoute
+                                  ? const Color(0xFF07BDFF)
+                                  : Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.color,
+                              fontWeight: isCurrentRoute
+                                  ? FontWeight.w600
+                                  : FontWeight.w500,
+                              fontSize: 14,
+                            ),
+                          ),
+                          onTap: () {
+                            Navigator.pop(context);
+                            if (!isCurrentRoute) {
+                              Get.toNamed(item.route);
+                            }
+                          },
                         ),
-                        onTap: () {
-                          Navigator.pop(context);
-                          if (!isCurrentRoute) {
-                            Get.toNamed(item.route);
-                          }
-                        },
                       ),
                     );
                   },

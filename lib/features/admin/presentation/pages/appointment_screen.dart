@@ -119,6 +119,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                   crossAxisCount: 2,
                   crossAxisSpacing: 16,
                   mainAxisSpacing: 16,
+                  childAspectRatio: 0.92,
                   children: [
                     DashboardCard(
                       title: 'Total Appointments',
@@ -224,6 +225,7 @@ class AppointmentDialogHelper {
                   Obx(() {
                     final patients = patientController.adminPatientList;
                     return DropdownButtonFormField<int>(
+                      isExpanded: true,
                       initialValue: selectedPatientId,
                       decoration: const InputDecoration(labelText: 'Patient *'),
                       items: patients.map((p) {
@@ -246,6 +248,7 @@ class AppointmentDialogHelper {
                   Obx(() {
                     final doctors = doctorController.adminDoctorList;
                     return DropdownButtonFormField<int>(
+                      isExpanded: true,
                       initialValue: selectedDoctorId,
                       decoration: const InputDecoration(labelText: 'Doctor *'),
                       items: doctors.map((d) {

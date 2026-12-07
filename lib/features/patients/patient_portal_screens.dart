@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/constants/api_endpoints.dart';
 import '../../core/services/dio_service.dart';
+import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../shared/widgets/role_based_drawer.dart';
 
@@ -120,20 +121,17 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                       separatorBuilder: (_, __) => const SizedBox(height: 8),
                       itemBuilder: (_, i) {
                         final item = _appointments[i];
-                        final treatment =
-                            (item['patient_treatment'] ??
-                                    item['treatment_name'] ??
-                                    'Dental Consultation')
-                                .toString();
-                        final doctor =
-                            (item['doctor_name'] ??
-                                    item['doctor_first_name'] ??
-                                    'Doctor')
-                                .toString();
+                        final treatment = formatTreatmentSummary(item);
+                        final doctor = formatDoctorName(
+                          item['doctor_name'] ?? item['doctor_first_name'],
+                        );
                         final status =
                             (item['appointment_status'] ?? 'Scheduled')
                                 .toString();
                         final branch = (item['hospital_name'] ?? '').toString();
+                        final date = formatAppointmentDate(
+                          item['appointment_date'],
+                        );
 
                         return Card(
                           child: ListTile(
@@ -147,7 +145,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                               ),
                             ),
                             subtitle: Text(
-                              'Dr. $doctor • ${item['appointment_date'] ?? ''} ${item['appointment_time'] ?? ''}'
+                              '$doctor • $date ${item['appointment_time'] ?? ''}'
                               '${branch.isNotEmpty ? '\nBranch: $branch' : ''}',
                             ),
                             isThreeLine: branch.isNotEmpty,

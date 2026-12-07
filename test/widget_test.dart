@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/navigation/role_based_navigation.dart';
+import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/auth/data/models/user_model.dart';
 
 void main() {
@@ -123,5 +124,27 @@ void main() {
       expect(routes, isNot(contains(AppConstants.sterilizationLogsRoute)));
       expect(routes, isNot(contains(AppConstants.billings)));
     });
+  });
+
+  group('Treatment and appointment formatters', () {
+    test('parses JSON patient_treatment into readable text', () {
+      final summary = formatTreatmentSummary({
+        'treatment_name': null,
+        'patient_treatment': '{"type":"general","problem":{"id":1,"name":"Dental Caries"},"items":[{"name":"Root Canal Treatment"}],"itemsPr":[{"mname":"Rotary Endodontic Method"}],"discountPrice":2000}',
+      });
+      expect(
+        summary,
+        'Root Canal Treatment • Rotary Endodontic Method (Dental Caries) • ₹2000',
+      );
+    });
+
+    test(
+      'formats doctor name without duplicating Dr. prefix and cleans date',
+      () {
+        expect(formatDoctorName('Dr. John Smith'), 'Dr. John Smith');
+        expect(formatDoctorName('Priya'), 'Dr. Priya');
+        expect(formatAppointmentDate('2026-12-02 10:10:00'), '2026-12-02');
+      },
+    );
   });
 }

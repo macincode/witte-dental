@@ -1,3 +1,29 @@
+Map<String, dynamic> _asMap(dynamic value) {
+  if (value is Map<String, dynamic>) return value;
+  if (value is Map) return Map<String, dynamic>.from(value);
+  return <String, dynamic>{};
+}
+
+List<dynamic> _asList(dynamic value) {
+  if (value is List) return value;
+  if (value is Map) return value.values.toList();
+  return <dynamic>[];
+}
+
+int _asInt(dynamic value, [int fallback = 0]) {
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  if (value is String) return int.tryParse(value) ?? fallback;
+  return fallback;
+}
+
+double _asDouble(dynamic value, [double fallback = 0.0]) {
+  if (value is double) return value;
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value) ?? fallback;
+  return fallback;
+}
+
 class HospitalDashboardResponse {
   HospitalDashboardResponse({
     required this.status,
@@ -7,9 +33,9 @@ class HospitalDashboardResponse {
 
   factory HospitalDashboardResponse.fromJson(Map<String, dynamic> json) {
     return HospitalDashboardResponse(
-      status: json['status'] ?? false,
-      message: json['message'] ?? '',
-      data: HospitalDashboardData.fromJson(json['data'] ?? {}),
+      status: json['status'] == true,
+      message: json['message']?.toString() ?? '',
+      data: HospitalDashboardData.fromJson(_asMap(json['data'])),
     );
   }
   final bool status;
@@ -39,38 +65,30 @@ class HospitalDashboardData {
   factory HospitalDashboardData.fromJson(Map<String, dynamic> json) {
     return HospitalDashboardData(
       hospitalId: json['hospital_id']?.toString() ?? '',
-      stats: HospitalStats.fromJson(json['stats'] ?? {}),
-      todayAppointments: json['today_appointments'] ?? [],
-      upcomingAppointments: json['upcoming_appointments'] ?? [],
-      recentActivities:
-          (json['recent_activities'] as List?)
-              ?.map((e) => RecentActivity.fromJson(e))
-              .toList() ??
-          [],
-      calendarData: CalendarData.fromJson(json['calendar_data'] ?? {}),
-      revenueChart: RevenueChart.fromJson(json['revenue_chart'] ?? {}),
-      quickStats: QuickStats.fromJson(json['quick_stats'] ?? {}),
-      topTreatments:
-          (json['top_treatments'] as List?)
-              ?.map((e) => TopTreatment.fromJson(e))
-              .toList() ??
-          [],
-      doctorPerformance:
-          (json['doctor_performance'] as List?)
-              ?.map((e) => DoctorPerformance.fromJson(e))
-              .toList() ??
-          [],
+      stats: HospitalStats.fromJson(_asMap(json['stats'])),
+      todayAppointments: _asList(json['today_appointments']),
+      upcomingAppointments: _asList(json['upcoming_appointments']),
+      recentActivities: _asList(json['recent_activities'])
+          .map((e) => RecentActivity.fromJson(_asMap(e)))
+          .toList(),
+      calendarData: CalendarData.fromJson(_asMap(json['calendar_data'])),
+      revenueChart: RevenueChart.fromJson(_asMap(json['revenue_chart'])),
+      quickStats: QuickStats.fromJson(_asMap(json['quick_stats'])),
+      topTreatments: _asList(json['top_treatments'])
+          .map((e) => TopTreatment.fromJson(_asMap(e)))
+          .toList(),
+      doctorPerformance: _asList(json['doctor_performance'])
+          .map((e) => DoctorPerformance.fromJson(_asMap(e)))
+          .toList(),
       patientRetention: PatientRetention.fromJson(
-        json['patient_retention'] ?? {},
+        _asMap(json['patient_retention']),
       ),
-      paymentStats: PaymentStats.fromJson(json['payment_stats'] ?? {}),
-      peakHours:
-          (json['peak_hours'] as List?)
-              ?.map((e) => PeakHour.fromJson(e))
-              .toList() ??
-          [],
-      delayStats: DelayStats.fromJson(json['delay_stats'] ?? {}),
-      meta: Meta.fromJson(json['meta'] ?? {}),
+      paymentStats: PaymentStats.fromJson(_asMap(json['payment_stats'])),
+      peakHours: _asList(json['peak_hours'])
+          .map((e) => PeakHour.fromJson(_asMap(e)))
+          .toList(),
+      delayStats: DelayStats.fromJson(_asMap(json['delay_stats'])),
+      meta: Meta.fromJson(_asMap(json['meta'])),
     );
   }
   final String hospitalId;
@@ -104,14 +122,14 @@ class HospitalStats {
 
   factory HospitalStats.fromJson(Map<String, dynamic> json) {
     return HospitalStats(
-      totalPatients: json['total_patients'] ?? 0,
-      todayAppointments: json['today_appointments'] ?? 0,
-      monthlyRevenue: (json['monthly_revenue'] ?? 0).toDouble(),
-      monthlyAppointments: json['monthly_appointments'] ?? 0,
-      activeStaff: json['active_staff'] ?? 0,
-      pendingAppointments: json['pending_appointments'] ?? 0,
-      completedTreatments: json['completed_treatments'] ?? 0,
-      trends: Trends.fromJson(json['trends'] ?? {}),
+      totalPatients: _asInt(json['total_patients']),
+      todayAppointments: _asInt(json['today_appointments']),
+      monthlyRevenue: _asDouble(json['monthly_revenue']),
+      monthlyAppointments: _asInt(json['monthly_appointments']),
+      activeStaff: _asInt(json['active_staff']),
+      pendingAppointments: _asInt(json['pending_appointments']),
+      completedTreatments: _asInt(json['completed_treatments']),
+      trends: Trends.fromJson(_asMap(json['trends'])),
     );
   }
   final int totalPatients;
@@ -133,9 +151,9 @@ class Trends {
 
   factory Trends.fromJson(Map<String, dynamic> json) {
     return Trends(
-      patients: TrendData.fromJson(json['patients'] ?? {}),
-      appointments: TrendData.fromJson(json['appointments'] ?? {}),
-      revenue: TrendData.fromJson(json['revenue'] ?? {}),
+      patients: TrendData.fromJson(_asMap(json['patients'])),
+      appointments: TrendData.fromJson(_asMap(json['appointments'])),
+      revenue: TrendData.fromJson(_asMap(json['revenue'])),
     );
   }
   final TrendData patients;
@@ -148,8 +166,8 @@ class TrendData {
 
   factory TrendData.fromJson(Map<String, dynamic> json) {
     return TrendData(
-      value: json['value'] ?? 0,
-      direction: json['direction'] ?? 'up',
+      value: _asInt(json['value']),
+      direction: json['direction']?.toString() ?? 'up',
     );
   }
   final int value;
@@ -166,10 +184,10 @@ class RecentActivity {
 
   factory RecentActivity.fromJson(Map<String, dynamic> json) {
     return RecentActivity(
-      type: json['type'] ?? '',
-      message: json['message'] ?? '',
-      time: json['time'] ?? '',
-      icon: json['icon'] ?? '',
+      type: json['type']?.toString() ?? '',
+      message: json['message']?.toString() ?? '',
+      time: json['time']?.toString() ?? '',
+      icon: json['icon']?.toString() ?? '',
     );
   }
   final String type;
@@ -183,8 +201,8 @@ class CalendarData {
 
   factory CalendarData.fromJson(Map<String, dynamic> json) {
     return CalendarData(
-      currentMonth: json['current_month'] ?? '',
-      appointmentsByDate: json['appointments_by_date'] ?? [],
+      currentMonth: json['current_month']?.toString() ?? '',
+      appointmentsByDate: _asList(json['appointments_by_date']),
     );
   }
   final String currentMonth;
@@ -200,13 +218,11 @@ class RevenueChart {
 
   factory RevenueChart.fromJson(Map<String, dynamic> json) {
     return RevenueChart(
-      monthlyData:
-          (json['monthly_data'] as List?)
-              ?.map((e) => MonthlyData.fromJson(e))
-              .toList() ??
-          [],
-      totalRevenue: (json['total_revenue'] ?? 0).toDouble(),
-      growthPercentage: (json['growth_percentage'] ?? 0).toDouble(),
+      monthlyData: _asList(json['monthly_data'])
+          .map((e) => MonthlyData.fromJson(_asMap(e)))
+          .toList(),
+      totalRevenue: _asDouble(json['total_revenue']),
+      growthPercentage: _asDouble(json['growth_percentage']),
     );
   }
   final List<MonthlyData> monthlyData;
@@ -223,9 +239,9 @@ class MonthlyData {
 
   factory MonthlyData.fromJson(Map<String, dynamic> json) {
     return MonthlyData(
-      month: json['month'] ?? '',
-      revenue: (json['revenue'] ?? 0).toDouble(),
-      appointments: json['appointments'] ?? 0,
+      month: json['month']?.toString() ?? '',
+      revenue: _asDouble(json['revenue']),
+      appointments: _asInt(json['appointments']),
     );
   }
   final String month;
@@ -242,13 +258,11 @@ class QuickStats {
   factory QuickStats.fromJson(Map<String, dynamic> json) {
     return QuickStats(
       patientDemographics: PatientDemographics.fromJson(
-        json['patient_demographics'] ?? {},
+        _asMap(json['patient_demographics']),
       ),
-      popularTreatments:
-          (json['popular_treatments'] as List?)
-              ?.map((e) => PopularTreatment.fromJson(e))
-              .toList() ??
-          [],
+      popularTreatments: _asList(json['popular_treatments'])
+          .map((e) => PopularTreatment.fromJson(_asMap(e)))
+          .toList(),
     );
   }
   final PatientDemographics patientDemographics;
@@ -263,13 +277,11 @@ class PatientDemographics {
 
   factory PatientDemographics.fromJson(Map<String, dynamic> json) {
     return PatientDemographics(
-      ageGroups:
-          (json['age_groups'] as List?)
-              ?.map((e) => AgeGroup.fromJson(e))
-              .toList() ??
-          [],
+      ageGroups: _asList(json['age_groups'])
+          .map((e) => AgeGroup.fromJson(_asMap(e)))
+          .toList(),
       genderDistribution: GenderDistribution.fromJson(
-        json['gender_distribution'] ?? {},
+        _asMap(json['gender_distribution']),
       ),
     );
   }
@@ -282,8 +294,8 @@ class GenderDistribution {
 
   factory GenderDistribution.fromJson(Map<String, dynamic> json) {
     return GenderDistribution(
-      male: GenderData.fromJson(json['male'] ?? {}),
-      female: GenderData.fromJson(json['female'] ?? {}),
+      male: GenderData.fromJson(_asMap(json['male'])),
+      female: GenderData.fromJson(_asMap(json['female'])),
     );
   }
   final GenderData male;
@@ -295,8 +307,8 @@ class GenderData {
 
   factory GenderData.fromJson(Map<String, dynamic> json) {
     return GenderData(
-      count: json['count'] ?? 0,
-      percentage: (json['percentage'] ?? 0).toDouble(),
+      count: _asInt(json['count']),
+      percentage: _asDouble(json['percentage']),
     );
   }
   final int count;
@@ -312,9 +324,9 @@ class PatientRetention {
 
   factory PatientRetention.fromJson(Map<String, dynamic> json) {
     return PatientRetention(
-      newPatientsThisMonth: json['new_patients_this_month'] ?? 0,
-      returningPatients: json['returning_patients'] ?? 0,
-      retentionRate: (json['retention_rate'] ?? 0).toDouble(),
+      newPatientsThisMonth: _asInt(json['new_patients_this_month']),
+      returningPatients: _asInt(json['returning_patients']),
+      retentionRate: _asDouble(json['retention_rate']),
     );
   }
   final int newPatientsThisMonth;
@@ -331,9 +343,9 @@ class PaymentStats {
 
   factory PaymentStats.fromJson(Map<String, dynamic> json) {
     return PaymentStats(
-      collectedThisMonth: (json['collected_this_month'] ?? 0).toDouble(),
-      pendingPayments: (json['pending_payments'] ?? 0).toDouble(),
-      collectionRate: (json['collection_rate'] ?? 0).toDouble(),
+      collectedThisMonth: _asDouble(json['collected_this_month']),
+      pendingPayments: _asDouble(json['pending_payments']),
+      collectionRate: _asDouble(json['collection_rate']),
     );
   }
   final double collectedThisMonth;
@@ -350,9 +362,9 @@ class AgeGroup {
 
   factory AgeGroup.fromJson(Map<String, dynamic> json) {
     return AgeGroup(
-      range: json['range'] ?? '',
-      count: json['count'] ?? 0,
-      percentage: (json['percentage'] ?? 0).toDouble(),
+      range: json['range']?.toString() ?? '',
+      count: _asInt(json['count']),
+      percentage: _asDouble(json['percentage']),
     );
   }
   final String range;
@@ -369,9 +381,9 @@ class PopularTreatment {
 
   factory PopularTreatment.fromJson(Map<String, dynamic> json) {
     return PopularTreatment(
-      name: json['name'] ?? '',
-      count: json['count'] ?? 0,
-      percentage: (json['percentage'] ?? 0).toDouble(),
+      name: json['name']?.toString() ?? '',
+      count: _asInt(json['count']),
+      percentage: _asDouble(json['percentage']),
     );
   }
   final String name;
@@ -388,9 +400,9 @@ class TopTreatment {
 
   factory TopTreatment.fromJson(Map<String, dynamic> json) {
     return TopTreatment(
-      name: json['name'] ?? '',
-      count: json['count'] ?? 0,
-      revenue: (json['revenue'] ?? 0).toDouble(),
+      name: json['name']?.toString() ?? '',
+      count: _asInt(json['count']),
+      revenue: _asDouble(json['revenue']),
     );
   }
   final String name;
@@ -408,10 +420,10 @@ class DoctorPerformance {
 
   factory DoctorPerformance.fromJson(Map<String, dynamic> json) {
     return DoctorPerformance(
-      name: json['name'] ?? '',
-      patientsTreated: json['patients_treated'] ?? 0,
-      revenue: (json['revenue'] ?? 0).toDouble(),
-      rating: (json['rating'] ?? 0).toDouble(),
+      name: json['name']?.toString() ?? '',
+      patientsTreated: _asInt(json['patients_treated']),
+      revenue: _asDouble(json['revenue']),
+      rating: _asDouble(json['rating']),
     );
   }
   final String name;
@@ -425,8 +437,8 @@ class PeakHour {
 
   factory PeakHour.fromJson(Map<String, dynamic> json) {
     return PeakHour(
-      time: json['time'] ?? '',
-      appointments: json['appointments'] ?? 0,
+      time: json['time']?.toString() ?? '',
+      appointments: _asInt(json['appointments']),
     );
   }
   final String time;
@@ -443,10 +455,10 @@ class DelayStats {
 
   factory DelayStats.fromJson(Map<String, dynamic> json) {
     return DelayStats(
-      totalAppointments: json['total_appointments'] ?? 0,
-      delayedAppointments: json['delayed_appointments'] ?? 0,
-      avgDelayMinutes: json['avg_delay_minutes'] ?? 0,
-      onTimePercentage: json['on_time_percentage'] ?? 100,
+      totalAppointments: _asInt(json['total_appointments']),
+      delayedAppointments: _asInt(json['delayed_appointments']),
+      avgDelayMinutes: _asInt(json['avg_delay_minutes']),
+      onTimePercentage: _asInt(json['on_time_percentage'], 100),
     );
   }
   final int totalAppointments;
@@ -464,9 +476,9 @@ class Meta {
 
   factory Meta.fromJson(Map<String, dynamic> json) {
     return Meta(
-      lastUpdated: json['last_updated'] ?? '',
-      refreshInterval: json['refresh_interval'] ?? 300,
-      timezone: json['timezone'] ?? 'UTC',
+      lastUpdated: json['last_updated']?.toString() ?? '',
+      refreshInterval: _asInt(json['refresh_interval'], 300),
+      timezone: json['timezone']?.toString() ?? 'UTC',
     );
   }
   final String lastUpdated;

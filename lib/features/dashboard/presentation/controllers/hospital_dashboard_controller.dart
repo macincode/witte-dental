@@ -33,11 +33,8 @@ class HospitalDashboardController extends GetxController {
       _errorMessage.value = '';
 
       final authController = Get.find<AuthController>();
-      await authController.loadHospitalDashboard(hospitalId);
-
-      if (authController.hospitalDashboard != null) {
-        _dashboardData.value = authController.hospitalDashboard!.data;
-      }
+      final response = await authController.loadHospitalDashboard(hospitalId);
+      _dashboardData.value = response.data;
     } catch (e) {
       _errorMessage.value = 'Failed to load hospital dashboard: $e';
     } finally {
