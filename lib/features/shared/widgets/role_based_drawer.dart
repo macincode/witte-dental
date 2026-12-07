@@ -28,7 +28,7 @@ class RoleBasedDrawer extends StatelessWidget {
             children: [
               // Modern Header with Gradient
               Container(
-                height: 160,
+                height: 180,
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
@@ -62,7 +62,7 @@ class RoleBasedDrawer extends StatelessWidget {
                               Text(
                                 user.email,
                                 style: TextStyle(
-                                  color: Colors.white.withOpacity(0.9),
+                                  color: Colors.white.withValues(alpha: 0.9),
                                   fontSize: 11,
                                 ),
                               ),
@@ -73,10 +73,10 @@ class RoleBasedDrawer extends StatelessWidget {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.2),
+                                  color: Colors.white.withValues(alpha: 0.2),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
-                                    color: Colors.white.withOpacity(0.3),
+                                    color: Colors.white.withValues(alpha: 0.3),
                                   ),
                                 ),
                                 child: Text(
@@ -105,7 +105,7 @@ class RoleBasedDrawer extends StatelessWidget {
                                 color: Colors.white,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withOpacity(0.1),
+                                    color: Colors.black.withValues(alpha: 0.1),
                                     blurRadius: 8,
                                     offset: const Offset(0, 2),
                                   ),
@@ -177,7 +177,7 @@ class RoleBasedDrawer extends StatelessWidget {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8),
                         color: isCurrentRoute
-                            ? const Color(0xFF07BDFF).withOpacity(0.1)
+                            ? const Color(0xFF07BDFF).withValues(alpha: 0.1)
                             : Colors.transparent,
                       ),
                       child: ListTile(

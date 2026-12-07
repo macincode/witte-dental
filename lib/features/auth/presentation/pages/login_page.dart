@@ -25,7 +25,7 @@ class _LoginPageState extends State<LoginPage> {
 
     return NetworkAwareWidget(
       child: Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.surface,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           elevation: 0,
@@ -168,7 +168,7 @@ class _LoginPageState extends State<LoginPage> {
                       fillColor: Theme.of(context)
                           .colorScheme
                           .surfaceContainerHighest
-                          .withOpacity(0.3),
+                          .withValues(alpha: 0.3),
                       enabledBorder: OutlineInputBorder(
                         borderSide: const BorderSide(color: Colors.grey),
                         borderRadius: BorderRadius.circular(12),
@@ -178,7 +178,7 @@ class _LoginPageState extends State<LoginPage> {
                           color: Theme.of(context)
                               .colorScheme
                               .primary
-                              .withOpacity(0.7),
+                              .withValues(alpha: 0.7),
                           width: 2,
                         ),
                         borderRadius: BorderRadius.circular(12),
@@ -222,7 +222,7 @@ class _LoginPageState extends State<LoginPage> {
                           color: Theme.of(context)
                               .colorScheme
                               .primary
-                              .withOpacity(0.7),
+                              .withValues(alpha: 0.7),
                           width: 2,
                         ),
                         borderRadius: BorderRadius.circular(12),
@@ -239,7 +239,7 @@ class _LoginPageState extends State<LoginPage> {
                       fillColor: Theme.of(context)
                           .colorScheme
                           .surfaceContainerHighest
-                          .withOpacity(0.3),
+                          .withValues(alpha: 0.3),
                     ),
                     obscureText: true,
                   ),
@@ -302,13 +302,22 @@ class _LoginPageState extends State<LoginPage> {
                           onPressed: authController.isLoading
                               ? null
                               : () {
-                                  authController
-                                    ..clearError()
-                                    ..login(
-                                      emailController.text.trim(),
-                                      passwordController.text,
-                                      // selectedRole: selectedRole,
-                                    );
+                                  authController.clearError();
+
+                                  final email = emailController.text.trim();
+                                  final password = passwordController.text;
+
+                                  if (email.isEmpty || password.isEmpty) {
+                                    // Handle validation
+                                    return;
+                                  }
+
+                                  // Use business admin login as default
+                                  // In a real app, you'd determine this based on role selection
+                                  authController.businessAdminLogin(
+                                    email,
+                                    password,
+                                  );
                                 },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.transparent,
@@ -338,46 +347,6 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                         ),
                       ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 24),
-
-                  // Demo Credentials
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color:
-                          Theme.of(context).colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'demo_credentials'.tr,
-                          style:
-                              Theme.of(context).textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant,
-                                  ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Doctor: doctor@demo.com / password',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                        Text(
-                          'Patient: patient@demo.com / password',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                        Text(
-                          'Admin: admin@demo.com / password',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                      ],
                     ),
                   ),
                 ],

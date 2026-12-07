@@ -39,6 +39,7 @@
         android:requestLegacyExternalStorage="false"
         android:largeHeap="true"
         android:hardwareAccelerated="true"
+        android:enableOnBackInvokedCallback="true"
         android:theme="@style/LaunchTheme">
         
         <activity
@@ -76,6 +77,10 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+            
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
             
         <provider
             android:name="androidx.core.content.FileProvider"

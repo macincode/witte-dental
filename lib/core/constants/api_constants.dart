@@ -1,12 +1,15 @@
 class ApiEndpoints {
   // Base URL
-  static const String baseUrl = 'http://192.168.29.198:8000/api';
+  static const String baseUrl = 'https://witte.macincode.com/api';
 
   // Auth
+  static const String superAdminLogin = '/superadmin/login';
   static const String adminLogin = '/admin/login';
+  static const String staffLogin = '/login';
   static const String logout = '/logout';
 
   // Dashboard & Analytics
+  static const String superAdminDashboard = '/superadmin/dashboard';
   static const String adminDashboard = '/admin/dashboard';
   static const String dashboardHome = '/dashboard/home';
   static const String getCounts = '/counts';

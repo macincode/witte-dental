@@ -1,24 +1,27 @@
 import 'package:get/get.dart';
-import 'package:witte_dental_pms/features/admin/appointmentList_management.dart';
-import 'package:witte_dental_pms/features/admin/appointment_screen.dart';
-import 'package:witte_dental_pms/features/admin/billings.dart';
-import 'package:witte_dental_pms/features/admin/doctorList_management.dart';
-import 'package:witte_dental_pms/features/admin/doctor_screen.dart';
-import 'package:witte_dental_pms/features/admin/inquiries_screen.dart';
-import 'package:witte_dental_pms/features/admin/inquiryList_management.dart';
-import 'package:witte_dental_pms/features/admin/inventoryList_management.dart';
-import 'package:witte_dental_pms/features/admin/inventory_screen.dart';
-import 'package:witte_dental_pms/features/admin/patientList_management.dart';
-import 'package:witte_dental_pms/features/admin/patient_screen.dart';
-import 'package:witte_dental_pms/features/admin/pharmacyList_management.dart';
-import 'package:witte_dental_pms/features/admin/pharmacy_screen.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/admin_home_screen.dart';
-import 'package:witte_dental_pms/features/admin/staffList_management.dart';
-import 'package:witte_dental_pms/features/admin/staff_screen.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/appointmentList_management.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/appointment_screen.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/billings.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/doctorList_management.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/doctor_screen.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/inquiries_screen.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/inquiryList_management.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/inventoryList_management.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/inventory_screen.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/patientList_management.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/patient_screen.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/pharmacyList_management.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/pharmacy_screen.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/staffList_management.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/staff_screen.dart';
+import 'package:witte_dental_pms/features/patients/presentation/screens/patient_details_screen.dart';
+import 'package:witte_dental_pms/features/patients/presentation/screens/patient_list_screen.dart';
+import 'package:witte_dental_pms/features/staff/presentation/screens/staff_details_screen.dart';
+import 'package:witte_dental_pms/features/staff/presentation/screens/staff_list_screen.dart';
 
 import '../../core/constants/app_constants.dart';
 import '../../core/middleware/auth_middleware.dart';
-import '../../features/admin/dashboard.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/doctors/doctor_dashboard.dart';
 import '../../features/onboarding/presentation/pages/onboarding_screen.dart';
@@ -70,7 +73,7 @@ class AppPages {
     ),
     GetPage(
       name: AppConstants.adminDashboard,
-      page: AdminDashboard.new,
+      page: AdminHomeScreen.new,
       middlewares: [RoleMiddleware(requiredRole: AppConstants.roleAdmin)],
     ),
     GetPage(
@@ -142,6 +145,26 @@ class AppPages {
       name: AppConstants.pharmacyListManagement,
       page: () => const PharmacylistManagement(),
       middlewares: [RoleMiddleware(requiredRole: AppConstants.roleAdmin)],
+    ),
+    GetPage(
+      name: '/patient-list',
+      page: () => const PatientListScreen(),
+      middlewares: [AuthMiddleware()],
+    ),
+    GetPage(
+      name: '/patient-details',
+      page: () => const PatientDetailsScreen(),
+      middlewares: [AuthMiddleware()],
+    ),
+    GetPage(
+      name: '/staff-list',
+      page: () => const StaffListScreen(),
+      middlewares: [AuthMiddleware()],
+    ),
+    GetPage(
+      name: '/staff-details',
+      page: () => const StaffDetailsScreen(),
+      middlewares: [AuthMiddleware()],
     ),
     GetPage(
       name: AppConstants.billings,
