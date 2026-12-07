@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
+import 'package:witte_dental_pms/features/shared/widgets/admin_bottom_nav.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
 
@@ -182,6 +183,7 @@ class _BillingScreenState extends State<BillingScreen> {
 
     return Scaffold(
       drawer: const RoleBasedDrawer(),
+      bottomNavigationBar: AdminBottomNavBar.forCurrentUser(),
       appBar: AppBar(
         title: const Text('Accounts & Billings'),
         actions: [

@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../../../core/controllers/theme_controller.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/treatment_formatter.dart';
 
 /// Quick Light / Dark / System theme menu button for any AppBar.
 class HospitalThemeAction extends StatelessWidget {
@@ -392,6 +393,93 @@ class HospitalDetailSheet {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Renders AI clinical summary HTML/markdown cleanly without raw HTML tags.
+class HospitalFormattedSummary extends StatelessWidget {
+  const HospitalFormattedSummary({required this.rawSummary, super.key});
+
+  final String rawSummary;
+
+  @override
+  Widget build(BuildContext context) {
+    final blocks = parseSummaryBlocks(rawSummary);
+    final scheme = Theme.of(context).colorScheme;
+
+    if (blocks.isEmpty) {
+      return const Text('No clinical summary available.');
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: blocks.map((block) {
+        if (block.isHeading) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 4),
+            child: Row(
+              children: [
+                Container(
+                  width: 4,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: scheme.primary,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    block.text,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      color: scheme.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        if (block.isBullet) {
+          return Padding(
+            padding: const EdgeInsets.only(left: 8, bottom: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 7),
+                  child: Container(
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: scheme.secondary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    block.text,
+                    style: Theme.of(context).textTheme.bodyMedium
+                        ?.copyWith(height: 1.45),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            block.text,
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(height: 1.45),
+          ),
+        );
+      }).toList(),
     );
   }
 }

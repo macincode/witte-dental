@@ -1,7 +1,10 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:witte_dental_pms/core/constants/app_constants.dart';
+import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 
 import '../../data/models/hospital_dashboard_response.dart';
 import '../controllers/hospital_dashboard_controller.dart';
@@ -239,11 +242,171 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
         ),
       ),
       actions: [
+        const HospitalThemeAction(),
         IconButton(
+          tooltip: 'Calendar & Schedule',
           icon: Icon(Icons.calendar_month_outlined, color: _primaryBlue),
-          onPressed: () {}, // Future: Filter by date
+          onPressed: () => _showCalendarScheduleSheet(context),
         ),
       ],
+    );
+  }
+
+  void _showCalendarScheduleSheet(BuildContext context) {
+    final data = _controller.dashboardData;
+    final appointmentsByDate = data?.calendarData.appointmentsByDate ?? [];
+    final todayAppts = data?.todayAppointments ?? [];
+    final upcomingAppts = data?.upcomingAppointments ?? [];
+    final currentMonth = data?.calendarData.currentMonth ?? 'Schedule';
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.65,
+          minChildSize: 0.4,
+          maxChildSize: 0.9,
+          builder: (_, scrollCtrl) => ListView(
+            controller: scrollCtrl,
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Branch Schedule • $currentMonth',
+                          style: Theme.of(ctx).textTheme.titleLarge,
+                        ),
+                        Text(
+                          widget.hospitalName,
+                          style: Theme.of(ctx).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.of(ctx).pop();
+                      Get.toNamed(AppConstants.appointmentListManagement);
+                    },
+                    icon: const Icon(Icons.list_alt_rounded, size: 16),
+                    label: const Text('All Visits'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              if (todayAppts.isNotEmpty) ...[
+                Text(
+                  "Today's Appointments (${todayAppts.length})",
+                  style: Theme.of(ctx).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                ...todayAppts.take(8).map((raw) {
+                  final m = raw is Map
+                      ? Map<String, dynamic>.from(raw)
+                      : <String, dynamic>{};
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.today_rounded),
+                      title: Text(
+                        (m['patient_name'] ??
+                                '${m['patient_first_name'] ?? ''} ${m['patient_surname'] ?? ''}')
+                            .toString()
+                            .trim(),
+                      ),
+                      subtitle: Text(
+                        '${formatDoctorName(m['doctor_name'])} • ${formatTreatmentSummary(m)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: Text(
+                        (m['appointment_time'] ?? '').toString(),
+                        style: Theme.of(ctx).textTheme.labelSmall,
+                      ),
+                    ),
+                  );
+                }),
+                const SizedBox(height: 14),
+              ],
+              if (upcomingAppts.isNotEmpty) ...[
+                Text(
+                  'Upcoming Appointments (${upcomingAppts.length})',
+                  style: Theme.of(ctx).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                ...upcomingAppts.take(8).map((raw) {
+                  final m = raw is Map
+                      ? Map<String, dynamic>.from(raw)
+                      : <String, dynamic>{};
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    child: ListTile(
+                      dense: true,
+                      leading: const Icon(Icons.event_rounded),
+                      title: Text(
+                        (m['patient_name'] ??
+                                '${m['patient_first_name'] ?? ''} ${m['patient_surname'] ?? ''}')
+                            .toString()
+                            .trim(),
+                      ),
+                      subtitle: Text(
+                        '${formatAppointmentDate(m['appointment_date'])} ${m['appointment_time'] ?? ''}',
+                      ),
+                    ),
+                  );
+                }),
+                const SizedBox(height: 14),
+              ],
+              if (appointmentsByDate.isNotEmpty) ...[
+                Text(
+                  'Calendar Breakdown',
+                  style: Theme.of(ctx).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                ...appointmentsByDate.take(15).map((raw) {
+                  final m = raw is Map
+                      ? Map<String, dynamic>.from(raw)
+                      : <String, dynamic>{};
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    child: ListTile(
+                      dense: true,
+                      leading: const Icon(
+                        Icons.calendar_today_rounded,
+                        size: 18,
+                      ),
+                      title: Text(
+                        formatAppointmentDate(
+                          m['date'] ?? m['appointment_date'] ?? m.toString(),
+                        ),
+                      ),
+                      trailing: HospitalStatusBadge(
+                        label: '${m['count'] ?? m['total'] ?? 1} visits',
+                      ),
+                    ),
+                  );
+                }),
+              ],
+              if (todayAppts.isEmpty &&
+                  upcomingAppts.isEmpty &&
+                  appointmentsByDate.isEmpty)
+                const HospitalEmptyState(
+                  icon: Icons.event_available_outlined,
+                  title: 'No appointments on calendar yet',
+                  subtitle: 'Open All Visits to view or book appointments.',
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

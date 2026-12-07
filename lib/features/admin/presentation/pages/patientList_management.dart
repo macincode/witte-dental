@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_patient_controller.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/admin_patient_detail_screen.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 
 class PatientlistManagement extends StatefulWidget {
@@ -31,60 +32,7 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
   }
 
   void _openPatientDetail(BuildContext context, Map<String, dynamic> patient) {
-    final patientName =
-        (patient['name'] ??
-                '${patient['first_name'] ?? ''} ${patient['surname'] ?? ''}')
-            .toString()
-            .trim();
-    final globalId = patient['global_patient_id']?.toString() ?? '';
-    final regNo = (patient['patient_reg_no'] ?? 'N/A').toString();
-    final isActive = patient['status'] == 1;
-
-    HospitalDetailSheet.show(
-      context,
-      title: patientName.isNotEmpty ? patientName : 'Patient',
-      subtitle: globalId.isNotEmpty ? '$globalId • $regNo' : regNo,
-      badge: isActive ? 'Active' : 'Inactive',
-      icon: Icons.person_outline_rounded,
-      fields: [
-        HospitalDetailField(
-          label: 'Mobile Number',
-          value: (patient['phone'] ?? '').toString(),
-          icon: Icons.phone_rounded,
-        ),
-        HospitalDetailField(
-          label: 'Email Address',
-          value: (patient['email'] ?? '').toString(),
-          icon: Icons.email_outlined,
-        ),
-        HospitalDetailField(
-          label: 'Age & Gender',
-          value:
-              '${patient['age'] ?? 'N/A'} yrs • ${patient['gender'] ?? 'N/A'}',
-          icon: Icons.badge_outlined,
-        ),
-        HospitalDetailField(
-          label: 'Address',
-          value: (patient['address'] ?? '').toString(),
-          icon: Icons.location_on_outlined,
-        ),
-        HospitalDetailField(
-          label: 'Registered Date',
-          value: (patient['created_at'] ?? '').toString().split(' ').first,
-          icon: Icons.calendar_today_outlined,
-        ),
-      ],
-      actions: [
-        FilledButton.icon(
-          onPressed: () {
-            Navigator.of(context).pop();
-            AddPatientHelper.addPatientSheet(context, patientData: patient);
-          },
-          icon: const Icon(Icons.edit_rounded, size: 18),
-          label: const Text('Edit Patient'),
-        ),
-      ],
-    );
+    Get.to(() => AdminPatientDetailScreen(patient: patient));
   }
 
   void _filterPatients(String query) {
@@ -831,11 +779,16 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                                       ),
                                                       content:
                                                           SingleChildScrollView(
-                                                            child: Text(
-                                                              summary.isNotEmpty
-                                                                  ? summary
-                                                                  : 'No summary returned.',
-                                                            ),
+                                                            child:
+                                                                summary
+                                                                    .isNotEmpty
+                                                                ? HospitalFormattedSummary(
+                                                                    rawSummary:
+                                                                        summary,
+                                                                  )
+                                                                : const Text(
+                                                                    'No summary returned.',
+                                                                  ),
                                                           ),
                                                       actions: [
                                                         TextButton(

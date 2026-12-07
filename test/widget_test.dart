@@ -148,6 +148,25 @@ void main() {
         expect(formatAppointmentDate('2026-12-02 10:10:00'), '2026-12-02');
       },
     );
+
+    test('strips HTML tags and extracts headings/bullets for AI Summary', () {
+      const html =
+          '<h3>Clinical Overview</h3><p>Patient stable &amp; recovering.</p><ul><li>Amoxicillin <strong>500mg</strong></li></ul>';
+      final plain = stripHtmlSummary(html);
+      expect(plain.contains('<'), isFalse);
+      expect(plain.contains('&amp;'), isFalse);
+      expect(plain, contains('Patient stable & recovering.'));
+
+      final blocks = parseSummaryBlocks(html);
+      expect(
+        blocks.any((b) => b.isHeading && b.text == 'Clinical Overview'),
+        isTrue,
+      );
+      expect(
+        blocks.any((b) => b.isBullet && b.text == 'Amoxicillin 500mg'),
+        isTrue,
+      );
+    });
   });
 
   group('Hospital Light and Dark AppTheme', () {

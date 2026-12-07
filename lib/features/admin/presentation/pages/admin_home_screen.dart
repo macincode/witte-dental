@@ -8,6 +8,7 @@ import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_dashboard_controller.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/dashboard/presentation/screens/hospital_dashboard_screen.dart';
+import 'package:witte_dental_pms/features/shared/widgets/admin_bottom_nav.dart';
 import 'package:witte_dental_pms/features/shared/widgets/network_aware_widget.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
 
@@ -63,6 +64,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         child: Scaffold(
           backgroundColor: backgroundColor,
           drawer: const RoleBasedDrawer(),
+          bottomNavigationBar: AdminBottomNavBar.forCurrentUser(),
           body: Obx(() {
             if (authController.isLoading) {
               return Center(
@@ -518,7 +520,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         } else if (title == 'Today') {
           Get.toNamed(AppConstants.appointmentListManagement);
         } else if (title == 'Hospitals') {
-          Get.toNamed(AppConstants.businessProfileRoute);
+          Get.toNamed(AppConstants.hospitalsListRoute);
         }
       },
       child: Container(

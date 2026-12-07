@@ -151,6 +151,14 @@ class ApiEndpoints {
   static const String getHospitalSettings = '/hospital/settings';
   static const String updatePaymentSettings = '/hospital/settings/payment';
   static const String updateWhatsappSettings = '/hospital/settings/whatsapp';
+  static const String updateNotificationSettings =
+      '/hospital/settings/notifications';
+  static const String updateAiSettings = '/hospital/settings/ai-settings';
+  static const String testWhatsappConnection =
+      '/hospital/settings/test-whatsapp';
+
+  // Treatment & Mapping
+  static const String treatmentPlanMappingList = '/treatment_plan_mapping_list';
 
   // Notifications & Enquiries
   static const String getNotifications = '/get_notificationsList';

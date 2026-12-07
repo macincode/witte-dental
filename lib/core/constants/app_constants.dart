@@ -64,6 +64,9 @@ class AppConstants {
   // Admin / Operations Routes
   static const String adminHomeScreen = '/admin';
   static const String adminDashboard = '/admin_dashboard';
+  static const String hospitalsListRoute = '/admin_hospitals';
+  static const String adminSettingsRoute = '/admin_settings';
+  static const String adminPatientDetailRoute = '/admin_patient-detail';
   static const String inquiryScreen = '/admin_inquiries';
   static const String inquiryListManagement = '/admin_inquiry-management';
   static const String appointmentScreen = '/admin_appointments';

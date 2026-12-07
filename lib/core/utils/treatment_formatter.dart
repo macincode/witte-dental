@@ -68,7 +68,7 @@ String formatTreatmentSummary(Map<String, dynamic> appointment) {
     addNamesFromList(map['itemsP'], const ['sname', 'name']);
   }
 
-  String diagnosis = '';
+  var diagnosis = '';
   final problem = map['problem'];
   if (problem is Map) {
     diagnosis = (problem['name'] ?? problem['dname'] ?? '').toString().trim();
@@ -116,4 +116,102 @@ String formatAppointmentDate(dynamic rawDate) {
     return str.split('T').first;
   }
   return str;
+}
+
+/// Strips HTML tags/entities (such as Gemini clinical report HTML) into clean
+/// plain text with structured line breaks and bullets.
+String stripHtmlSummary(String rawHtml) {
+  var text = rawHtml.trim();
+  if (text.isEmpty) return '';
+
+  text = text
+      .replaceAll(RegExp(r'^```html\s*', caseSensitive: false), '')
+      .replaceAll(RegExp(r'\s*```$'), '');
+
+  text = text
+      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+      .replaceAll(
+        RegExp('</(p|div|h1|h2|h3|h4|h5|h6|ul|ol|tr)>', caseSensitive: false),
+        '\n',
+      )
+      .replaceAll(RegExp('<li[^>]*>', caseSensitive: false), '\n• ')
+      .replaceAll(RegExp('</li>', caseSensitive: false), '')
+      .replaceAll(RegExp('<[^>]+>'), '');
+
+  text = text
+      .replaceAll('&nbsp;', ' ')
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+      .trim();
+
+  return text;
+}
+
+class SummaryBlock {
+  const SummaryBlock({
+    required this.text,
+    this.isHeading = false,
+    this.isBullet = false,
+  });
+
+  final String text;
+  final bool isHeading;
+  final bool isBullet;
+}
+
+/// Parses an HTML or Markdown-ish AI clinical summary into structured blocks
+/// (section headings, bullet points, paragraphs) with zero raw HTML tags.
+List<SummaryBlock> parseSummaryBlocks(String rawHtml) {
+  var source = rawHtml
+      .replaceAll(RegExp(r'^```html\s*', caseSensitive: false), '')
+      .replaceAll(RegExp(r'\s*```$'), '')
+      .trim();
+  if (source.isEmpty) return const [];
+
+  final blocks = <SummaryBlock>[];
+
+  // Tokenize headings and list items while falling back to plain text lines.
+  source = source
+      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+      .replaceAllMapped(
+        RegExp(
+          '<h[1-6][^>]*>(.*?)</h[1-6]>',
+          caseSensitive: false,
+          dotAll: true,
+        ),
+        (m) => '\n@@HEADING@@${stripHtmlSummary(m.group(1) ?? '')}\n',
+      )
+      .replaceAllMapped(
+        RegExp('<li[^>]*>(.*?)</li>', caseSensitive: false, dotAll: true),
+        (m) => '\n@@BULLET@@${stripHtmlSummary(m.group(1) ?? '')}\n',
+      );
+
+  final cleaned = stripHtmlSummary(source);
+  for (final rawLine in cleaned.split('\n')) {
+    final line = rawLine.trim();
+    if (line.isEmpty) continue;
+    if (line.startsWith('@@HEADING@@')) {
+      final h = line.substring('@@HEADING@@'.length).trim();
+      if (h.isNotEmpty) blocks.add(SummaryBlock(text: h, isHeading: true));
+    } else if (line.startsWith('@@BULLET@@')) {
+      final b = line.substring('@@BULLET@@'.length).trim();
+      if (b.isNotEmpty) blocks.add(SummaryBlock(text: b, isBullet: true));
+    } else if (line.startsWith('• ')) {
+      blocks.add(SummaryBlock(text: line.substring(2).trim(), isBullet: true));
+    } else if (line.startsWith('### ') || line.startsWith('## ')) {
+      blocks.add(
+        SummaryBlock(
+          text: line.replaceFirst(RegExp(r'^#{1,6}\s+'), '').trim(),
+          isHeading: true,
+        ),
+      );
+    } else {
+      blocks.add(SummaryBlock(text: line));
+    }
+  }
+  return blocks;
 }

@@ -3,8 +3,10 @@ import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_patient_controller.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/admin_patient_detail_screen.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/patientList_management.dart';
+import 'package:witte_dental_pms/features/shared/widgets/admin_bottom_nav.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
 
@@ -29,62 +31,7 @@ class _PatientScreenState extends State<PatientScreen> {
   }
 
   void _openPatientDetail(Map<String, dynamic> p) {
-    final name = (p['name'] ?? '${p['first_name'] ?? ''} ${p['surname'] ?? ''}')
-        .toString()
-        .trim();
-    final uhid = (p['global_patient_id'] ?? p['patient_reg_no'] ?? 'N/A')
-        .toString();
-    final isActive = p['status'] == 1;
-
-    HospitalDetailSheet.show(
-      context,
-      title: name.isNotEmpty ? name : 'Patient',
-      subtitle: 'ID: $uhid',
-      badge: isActive ? 'Active' : 'Inactive',
-      icon: Icons.person_outline_rounded,
-      fields: [
-        HospitalDetailField(
-          label: 'Mobile Number',
-          value: (p['phone'] ?? '').toString(),
-          icon: Icons.phone_rounded,
-        ),
-        HospitalDetailField(
-          label: 'Email Address',
-          value: (p['email'] ?? '').toString(),
-          icon: Icons.email_outlined,
-        ),
-        HospitalDetailField(
-          label: 'Age & Gender',
-          value: '${p['age'] ?? 'N/A'} yrs • ${p['gender'] ?? 'N/A'}',
-          icon: Icons.badge_outlined,
-        ),
-        HospitalDetailField(
-          label: 'UHID / Reg No',
-          value: [
-            if ((p['global_patient_id'] ?? '').toString().isNotEmpty)
-              p['global_patient_id'].toString(),
-            if ((p['patient_reg_no'] ?? '').toString().isNotEmpty)
-              p['patient_reg_no'].toString(),
-          ].join(' • '),
-          icon: Icons.qr_code_rounded,
-        ),
-        HospitalDetailField(
-          label: 'Address',
-          value: (p['address'] ?? '').toString(),
-          icon: Icons.location_on_outlined,
-        ),
-      ],
-      actions: [
-        FilledButton.icon(
-          onPressed: () {
-            Navigator.of(context).pop();
-            Get.toNamed(AppConstants.patientListManagement);
-          },
-          icon: const Icon(Icons.list_alt_rounded, size: 18),
-          label: const Text('Open Directory & AI Summary'),
-        ),
-      ],
-    );
+    Get.to(() => AdminPatientDetailScreen(patient: p));
   }
 
   @override
@@ -92,6 +39,7 @@ class _PatientScreenState extends State<PatientScreen> {
     return NetworkAwareWidget(
       child: Scaffold(
         drawer: const RoleBasedDrawer(),
+        bottomNavigationBar: AdminBottomNavBar.forCurrentUser(),
         appBar: AppBar(
           title: const Text('Patients'),
           actions: [

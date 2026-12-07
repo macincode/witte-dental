@@ -1,5 +1,7 @@
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/admin_home_screen.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/admin_settings_screen.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/hospital_branches_screen.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/appointmentList_management.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/appointment_screen.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/billings.dart';
@@ -253,6 +255,34 @@ class AppPages {
     GetPage(
       name: AppConstants.adminDashboard,
       page: AdminHomeScreen.new,
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [AppConstants.staffCategoryAdmin],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.hospitalsListRoute,
+      page: () => const HospitalBranchesScreen(),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [AppConstants.staffCategoryAdmin],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.adminSettingsRoute,
+      page: () => const AdminSettingsScreen(),
       middlewares: [
         RoleMiddleware(
           allowedRoleIds: const [
