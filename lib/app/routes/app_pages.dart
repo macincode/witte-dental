@@ -23,153 +23,575 @@ import 'package:witte_dental_pms/features/staff/presentation/screens/staff_list_
 import '../../core/constants/app_constants.dart';
 import '../../core/middleware/auth_middleware.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
+import '../../features/clinical_ops/presentation/pages/clinical_ops_screen.dart';
+import '../../features/doctors/doctor_appointments_screen.dart';
 import '../../features/doctors/doctor_dashboard.dart';
+import '../../features/doctors/doctor_earnings_screen.dart';
 import '../../features/onboarding/presentation/pages/onboarding_screen.dart';
 import '../../features/patients/patient_dashboard.dart';
+import '../../features/patients/patient_portal_screens.dart';
 import '../../features/settings/app_icon_settings_page.dart';
-// import '../../features/splash/bindings/splash_binding.dart';
+import '../../features/settings/business_profile_screen.dart';
+import '../../features/settings/profile_security_screen.dart';
 import '../../features/splash/splash_page.dart';
+import '../../features/staff/presentation/pages/staff_dashboard_screen.dart';
+import '../../features/superadmin/presentation/pages/admin_notifications_screen.dart';
+import '../../features/superadmin/presentation/pages/super_admin_dashboard_screen.dart';
 
 class AppPages {
   static final routes = [
-    GetPage(
-      name: AppConstants.splashRoute,
-      page: () => const SplashPage(),
-      // binding: SplashBinding(),
-    ),
+    GetPage(name: AppConstants.splashRoute, page: () => const SplashPage()),
     GetPage(
       name: AppConstants.onboardingRoute,
       page: () => const OnboardingScreen(),
     ),
-    GetPage(
-      name: AppConstants.loginRoute,
-      page: () => const LoginPage(),
-    ),
+    GetPage(name: AppConstants.loginRoute, page: () => const LoginPage()),
 
     GetPage(
       name: AppConstants.appIconSettings,
       page: () => const AppIconSettingsPage(),
       middlewares: [AuthMiddleware()],
     ),
+    GetPage(
+      name: AppConstants.profileSecurityRoute,
+      page: () => const ProfileSecurityScreen(),
+      middlewares: [AuthMiddleware()],
+    ),
+    GetPage(
+      name: AppConstants.businessProfileRoute,
+      page: () => const BusinessProfileScreen(),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [AppConstants.staffCategoryAdmin],
+        ),
+      ],
+    ),
+
+    // Super Admin routes
+    GetPage(
+      name: AppConstants.superAdminDashboard,
+      page: () => const SuperAdminDashboardScreen(),
+      middlewares: [
+        RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdSuperAdmin]),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.superAdminNotifications,
+      page: () => const AdminNotificationsScreen(),
+      middlewares: [
+        RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdSuperAdmin]),
+      ],
+    ),
 
     // Doctor routes
     GetPage(
       name: AppConstants.doctorDashboard,
       page: () => const DoctorDashboard(),
-      middlewares: [RoleMiddleware(requiredRole: AppConstants.roleDoctor)],
+      middlewares: [
+        RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdDoctor]),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.doctorAppointmentsRoute,
+      page: () => const DoctorAppointmentsScreen(),
+      middlewares: [
+        RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdDoctor]),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.doctorEarningsRoute,
+      page: () => const DoctorEarningsScreen(),
+      middlewares: [
+        RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdDoctor]),
+      ],
+    ),
+
+    // Staff routes
+    GetPage(
+      name: AppConstants.staffDashboard,
+      page: () => const StaffDashboardScreen(),
+      middlewares: [
+        RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdStaff]),
+      ],
     ),
 
     // Patient routes
     GetPage(
       name: AppConstants.patientDashboard,
       page: () => const PatientDashboard(),
-      middlewares: [RoleMiddleware(requiredRole: AppConstants.rolePatient)],
+      middlewares: [
+        RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdPatient]),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.patientAppointmentsRoute,
+      page: () => const PatientAppointmentsScreen(),
+      middlewares: [
+        RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdPatient]),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.patientPrescriptionsRoute,
+      page: () => const PatientPrescriptionsScreen(),
+      middlewares: [
+        RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdPatient]),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.patientHistoryRoute,
+      page: () => const PatientHistoryScreen(),
+      middlewares: [
+        RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdPatient]),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.patientPaymentsRoute,
+      page: () => const PatientPaymentsScreen(),
+      middlewares: [
+        RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdPatient]),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.patientFamilyRoute,
+      page: () => const PatientFamilyScreen(),
+      middlewares: [
+        RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdPatient]),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.patientEnquiryRoute,
+      page: () => const PatientEnquiryScreen(),
+      middlewares: [
+        RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdPatient]),
+      ],
     ),
 
-    // Admin routes
+    // Clinical Operations routes
+    GetPage(
+      name: AppConstants.labCasesRoute,
+      page: () => const ClinicalOpsScreen(module: 'lab_cases'),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+            AppConstants.roleIdPatient,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryClinicalAssistant,
+            AppConstants.staffCategoryLaboratory,
+          ],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.sterilizationLogsRoute,
+      page: () => const ClinicalOpsScreen(module: 'sterilization_logs'),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryClinicalAssistant,
+            AppConstants.staffCategoryLaboratory,
+            AppConstants.staffCategoryRadiology,
+          ],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.auditLogsRoute,
+      page: () => const ClinicalOpsScreen(module: 'audit_logs'),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryClinicalAssistant,
+            AppConstants.staffCategoryLaboratory,
+            AppConstants.staffCategoryRadiology,
+            AppConstants.staffCategoryPharmacist,
+            AppConstants.staffCategoryAuditor,
+            AppConstants.staffCategoryMaid,
+          ],
+        ),
+      ],
+    ),
+
+    // Admin & Operations routes (shared with permitted staff categories per RBAC)
     GetPage(
       name: AppConstants.adminHomeScreen,
       page: () => const AdminHomeScreen(),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [AppConstants.staffCategoryAdmin],
+        ),
+      ],
     ),
     GetPage(
       name: AppConstants.adminDashboard,
       page: AdminHomeScreen.new,
-      middlewares: [RoleMiddleware(requiredRole: AppConstants.roleAdmin)],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [AppConstants.staffCategoryAdmin],
+        ),
+      ],
     ),
     GetPage(
       name: AppConstants.inquiryScreen,
       page: () => const InquiryScreen(),
-      middlewares: [RoleMiddleware(requiredRole: AppConstants.roleAdmin)],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryClinicalAssistant,
+          ],
+        ),
+      ],
     ),
     GetPage(
       name: AppConstants.inquiryListManagement,
       page: () => const InquirylistManagement(),
-      middlewares: [RoleMiddleware(requiredRole: AppConstants.roleAdmin)],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryClinicalAssistant,
+          ],
+        ),
+      ],
     ),
     GetPage(
       name: AppConstants.appointmentScreen,
       page: () => const AppointmentScreen(),
-      middlewares: [RoleMiddleware(requiredRole: AppConstants.roleAdmin)],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryClinicalAssistant,
+          ],
+        ),
+      ],
     ),
     GetPage(
       name: AppConstants.appointmentListManagement,
       page: () => const AppointmentlistManagement(),
-      middlewares: [RoleMiddleware(requiredRole: AppConstants.roleAdmin)],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryClinicalAssistant,
+          ],
+        ),
+      ],
     ),
     GetPage(
       name: AppConstants.patientScreen,
       page: () => const PatientScreen(),
-      middlewares: [RoleMiddleware(requiredRole: AppConstants.roleAdmin)],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryClinicalAssistant,
+            AppConstants.staffCategoryLaboratory,
+            AppConstants.staffCategoryRadiology,
+            AppConstants.staffCategoryPharmacist,
+          ],
+        ),
+      ],
     ),
     GetPage(
       name: AppConstants.patientListManagement,
       page: () => const PatientlistManagement(),
-      middlewares: [RoleMiddleware(requiredRole: AppConstants.roleAdmin)],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryClinicalAssistant,
+            AppConstants.staffCategoryLaboratory,
+            AppConstants.staffCategoryRadiology,
+            AppConstants.staffCategoryPharmacist,
+          ],
+        ),
+      ],
     ),
     GetPage(
       name: AppConstants.doctorScreen,
       page: () => const DoctorScreen(),
-      middlewares: [RoleMiddleware(requiredRole: AppConstants.roleAdmin)],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [AppConstants.staffCategoryAdmin],
+        ),
+      ],
     ),
     GetPage(
       name: AppConstants.doctorListManagement,
       page: () => const DoctorlistManagement(),
-      middlewares: [RoleMiddleware(requiredRole: AppConstants.roleAdmin)],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [AppConstants.staffCategoryAdmin],
+        ),
+      ],
     ),
     GetPage(
       name: AppConstants.staffScreen,
       page: () => const StaffScreen(),
-      middlewares: [RoleMiddleware(requiredRole: AppConstants.roleAdmin)],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [AppConstants.staffCategoryAdmin],
+        ),
+      ],
     ),
     GetPage(
       name: AppConstants.staffListManagement,
       page: () => const StafflistManagement(),
-      middlewares: [RoleMiddleware(requiredRole: AppConstants.roleAdmin)],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [AppConstants.staffCategoryAdmin],
+        ),
+      ],
     ),
     GetPage(
       name: AppConstants.inventoryScreen,
       page: () => const InventoryScreen(),
-      middlewares: [RoleMiddleware(requiredRole: AppConstants.roleAdmin)],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryLaboratory,
+            AppConstants.staffCategoryRadiology,
+            AppConstants.staffCategoryPharmacist,
+          ],
+        ),
+      ],
     ),
     GetPage(
       name: AppConstants.inventoryListManagement,
       page: () => const InventorylistManagement(),
-      middlewares: [RoleMiddleware(requiredRole: AppConstants.roleAdmin)],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryLaboratory,
+            AppConstants.staffCategoryRadiology,
+            AppConstants.staffCategoryPharmacist,
+          ],
+        ),
+      ],
     ),
     GetPage(
       name: AppConstants.pharmacyScreen,
       page: () => const PharmacyScreen(),
-      middlewares: [RoleMiddleware(requiredRole: AppConstants.roleAdmin)],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryPharmacist,
+          ],
+        ),
+      ],
     ),
     GetPage(
       name: AppConstants.pharmacyListManagement,
       page: () => const PharmacylistManagement(),
-      middlewares: [RoleMiddleware(requiredRole: AppConstants.roleAdmin)],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryPharmacist,
+          ],
+        ),
+      ],
     ),
     GetPage(
       name: '/patient-list',
       page: () => const PatientListScreen(),
-      middlewares: [AuthMiddleware()],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryClinicalAssistant,
+            AppConstants.staffCategoryLaboratory,
+            AppConstants.staffCategoryRadiology,
+            AppConstants.staffCategoryPharmacist,
+          ],
+        ),
+      ],
     ),
     GetPage(
       name: '/patient-details',
       page: () => const PatientDetailsScreen(),
-      middlewares: [AuthMiddleware()],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryClinicalAssistant,
+            AppConstants.staffCategoryLaboratory,
+            AppConstants.staffCategoryRadiology,
+            AppConstants.staffCategoryPharmacist,
+          ],
+        ),
+      ],
     ),
     GetPage(
       name: '/staff-list',
       page: () => const StaffListScreen(),
-      middlewares: [AuthMiddleware()],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [AppConstants.staffCategoryAdmin],
+        ),
+      ],
     ),
     GetPage(
       name: '/staff-details',
       page: () => const StaffDetailsScreen(),
-      middlewares: [AuthMiddleware()],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [AppConstants.staffCategoryAdmin],
+        ),
+      ],
     ),
     GetPage(
       name: AppConstants.billings,
       page: () => const BillingScreen(),
-      middlewares: [RoleMiddleware(requiredRole: AppConstants.roleAdmin)],
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryAuditor,
+          ],
+        ),
+      ],
     ),
   ];
 }

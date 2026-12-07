@@ -4,7 +4,6 @@ import 'package:get/get.dart';
 import '../../../../core/controllers/theme_controller.dart';
 import '../../../shared/widgets/network_aware_widget.dart';
 import '../controllers/auth_controller.dart';
-import '../widgets/role_selection_widget.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -14,14 +13,97 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final emailController = TextEditingController();
+  final identifierController = TextEditingController();
   final passwordController = TextEditingController();
-  String? selectedRole;
+
+  String _loginMode = 'staff'; // 'staff' or 'patient'
+  bool _obscurePassword = true;
+  bool _showMemberPicker = false;
+  List<Map<String, dynamic>> _members = [];
+  Map<String, dynamic>? _selectedMember;
+
+  @override
+  void dispose() {
+    identifierController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleSubmit(AuthController authController) async {
+    authController.clearError();
+    final identifier = identifierController.text.trim();
+    final password = passwordController.text;
+
+    if (identifier.isEmpty) {
+      Get.snackbar(
+        'Validation',
+        _loginMode == 'staff'
+            ? 'Please enter your email or phone number'
+            : 'Please enter your phone number or email',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
+
+    // Patient phone flow: look up family profiles first via /check_patient_mobile
+    if (_loginMode == 'patient' &&
+        !identifier.contains('@') &&
+        !_showMemberPicker &&
+        _selectedMember == null) {
+      final res = await authController.checkPatientMobile(identifier);
+      if (res['status'] == true) {
+        final rawList = (res['members_list'] as List?) ?? [];
+        final parsed = rawList
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+        if (parsed.isNotEmpty) {
+          setState(() {
+            _members = parsed;
+            _showMemberPicker = true;
+          });
+          return;
+        }
+        // Fallback when no sub-members exist: proceed straight to password
+        if (res['parent_user'] is Map) {
+          setState(() {
+            _selectedMember = Map<String, dynamic>.from(
+              res['parent_user'] as Map,
+            );
+            _showMemberPicker = false;
+          });
+        }
+      }
+      if (password.isEmpty) return;
+    }
+
+    if (password.isEmpty) {
+      Get.snackbar(
+        'Validation',
+        'Please enter your password',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
+
+    final memberId = _selectedMember?['id'] is int
+        ? _selectedMember!['id'] as int
+        : int.tryParse(_selectedMember?['id']?.toString() ?? '');
+
+    await authController.enhancedLogin(
+      identifier: identifier,
+      password: password,
+      expectedMode: _loginMode,
+      memberId: memberId,
+      selectedMember: _selectedMember,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final authController = Get.find<AuthController>();
     final themeController = Get.find<ThemeController>();
+    final colorScheme = Theme.of(context).colorScheme;
 
     return NetworkAwareWidget(
       child: Scaffold(
@@ -91,104 +173,174 @@ class _LoginPageState extends State<LoginPage> {
         ),
         body: SafeArea(
           child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // App Logo/Title
-                  Container(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: SizedBox(
                     width: MediaQuery.of(context).size.width * 0.5,
-                    height: 100,
-                    decoration: const BoxDecoration(),
+                    height: 96,
                     child: Image.asset(
                       'assets/images/login_logo.png',
                       fit: BoxFit.contain,
                     ),
                   ),
-                  // const SizedBox(height: 5),
-//                 ShaderMask(
-//   shaderCallback: (bounds) {
-//     return  LinearGradient(
-//       colors: [
-//         Theme.of(context).colorScheme.secondary,
-//         Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'app_subtitle'.tr,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyLarge
+                      ?.copyWith(color: colorScheme.onSecondary),
+                ),
+                const SizedBox(height: 28),
 
-//       ],
-//       begin: Alignment.topLeft,
-//       end: Alignment.bottomRight,
-//     ).createShader(
-//       Rect.fromLTWH(0, 0, bounds.width, bounds.height),
-//     );
-//   },
-//   child: Text(
-//     'app_name'.tr,
-//     style: const TextStyle(
-//       fontSize: 32,
-//       fontWeight: FontWeight.bold,
-//       color: Colors.white, // IMPORTANT
-//     ),
-//   ),
-// ),
-
-                  const SizedBox(height: 8),
-                  Text(
-                    'app_subtitle'.tr,
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                          color: Theme.of(context).colorScheme.onSecondary,
-                        ),
+                // Login Mode Toggle: Staff/Admin/Doctor vs Patient
+                Container(
+                  decoration: BoxDecoration(
+                    color: colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.4,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: colorScheme.outline.withValues(alpha: 0.2),
+                    ),
                   ),
-                  const SizedBox(height: 32),
+                  padding: const EdgeInsets.all(4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _buildModeButton(
+                          context,
+                          mode: 'staff',
+                          icon: Icons.medical_services_outlined,
+                          label: 'Staff / Doctor / Admin',
+                        ),
+                      ),
+                      Expanded(
+                        child: _buildModeButton(
+                          context,
+                          mode: 'patient',
+                          icon: Icons.person_outline,
+                          label: 'Patient Portal',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
 
-                  // Role Selection
-                  RoleSelectionWidget(
-                    selectedRole: selectedRole,
-                    onRoleChanged: (role) {
+                if (_showMemberPicker) ...[
+                  Text(
+                    'Select Patient Profile',
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 8),
+                  ..._members.map((member) {
+                    final fullName =
+                        '${member['first_name'] ?? ''} ${member['surname'] ?? ''}'
+                            .trim();
+                    final uhid =
+                        member['global_patient_id']?.toString() ??
+                        member['patient_reg_no']?.toString() ??
+                        'Primary Account';
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: colorScheme.primary.withValues(
+                            alpha: 0.12,
+                          ),
+                          child: Icon(Icons.person, color: colorScheme.primary),
+                        ),
+                        title: Text(fullName.isNotEmpty ? fullName : 'Patient'),
+                        subtitle: Text(uhid),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () {
+                          setState(() {
+                            _selectedMember = member;
+                            _showMemberPicker = false;
+                          });
+                        },
+                      ),
+                    );
+                  }),
+                  TextButton(
+                    onPressed: () {
                       setState(() {
-                        selectedRole = role;
+                        _showMemberPicker = false;
+                        _members = [];
+                        _selectedMember = null;
                       });
                     },
+                    child: const Text('Back to Phone Number'),
                   ),
-                  const SizedBox(height: 24),
-
-                  // Email Field
-                  TextField(
-                    controller: emailController,
-                    decoration: InputDecoration(
-                      labelText: 'email'.tr,
-                      labelStyle: context.theme.textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSecondary,
-                        fontWeight: FontWeight.bold,
+                ] else ...[
+                  if (_selectedMember != null)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: colorScheme.primary.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(12),
                       ),
-                      prefixIcon: const Icon(
-                        Icons.email,
-                        color: Color(0xff9ca3af),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.account_circle,
+                            color: colorScheme.primary,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Profile: ${_selectedMember!['first_name'] ?? ''} ${_selectedMember!['surname'] ?? ''}'
+                                  .trim(),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              setState(() {
+                                _selectedMember = null;
+                                if (_members.isNotEmpty) {
+                                  _showMemberPicker = true;
+                                }
+                              });
+                            },
+                            child: const Text('Change'),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                  TextField(
+                    controller: identifierController,
+                    onChanged: (_) {
+                      if (_selectedMember != null || _members.isNotEmpty) {
+                        setState(() {
+                          _selectedMember = null;
+                          _members = [];
+                          _showMemberPicker = false;
+                        });
+                      }
+                    },
+                    decoration: InputDecoration(
+                      labelText: _loginMode == 'staff'
+                          ? 'Email or Phone'
+                          : 'Phone Number or Email',
+                      prefixIcon: Icon(
+                        _loginMode == 'staff' ? Icons.email : Icons.phone,
+                        color: const Color(0xff9ca3af),
                       ),
                       filled: true,
-                      fillColor: Theme.of(context)
-                          .colorScheme
-                          .surfaceContainerHighest
-                          .withValues(alpha: 0.3),
-                      enabledBorder: OutlineInputBorder(
-                        borderSide: const BorderSide(color: Colors.grey),
-                        borderRadius: BorderRadius.circular(12),
+                      fillColor: colorScheme.surfaceContainerHighest.withValues(
+                        alpha: 0.3,
                       ),
-                      focusedBorder: OutlineInputBorder(
-                        borderSide: BorderSide(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .primary
-                              .withValues(alpha: 0.7),
-                          width: 2,
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      disabledBorder: OutlineInputBorder(
-                        borderSide: const BorderSide(color: Colors.grey),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      errorBorder: OutlineInputBorder(
-                        borderSide: const BorderSide(color: Colors.red),
+                      border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
@@ -196,81 +348,63 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Password Field
-                  TextField(
-                    controller: passwordController,
-                    decoration: InputDecoration(
-                      labelText: 'password'.tr,
-                      labelStyle: context.theme.textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSecondary,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      prefixIcon: const Icon(
-                        Icons.lock,
-                        color: Color(0xff9ca3af),
-                      ),
-                      suffixIcon: const Icon(
-                        Icons.visibility_rounded,
-                        color: Color(0xff9ca3af),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderSide: const BorderSide(color: Colors.grey),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderSide: BorderSide(
-                          color: Theme.of(context)
-                              .colorScheme
-                              .primary
-                              .withValues(alpha: 0.7),
-                          width: 2,
+                  if (_loginMode == 'staff' ||
+                      identifierController.text.contains('@') ||
+                      _selectedMember != null) ...[
+                    TextField(
+                      controller: passwordController,
+                      obscureText: _obscurePassword,
+                      decoration: InputDecoration(
+                        labelText: 'password'.tr,
+                        prefixIcon: const Icon(
+                          Icons.lock,
+                          color: Color(0xff9ca3af),
                         ),
-                        borderRadius: BorderRadius.circular(12),
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscurePassword
+                                ? Icons.visibility_rounded
+                                : Icons.visibility_off_rounded,
+                            color: const Color(0xff9ca3af),
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _obscurePassword = !_obscurePassword;
+                            });
+                          },
+                        ),
+                        filled: true,
+                        fillColor: colorScheme.surfaceContainerHighest
+                            .withValues(alpha: 0.3),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      disabledBorder: OutlineInputBorder(
-                        borderSide: const BorderSide(color: Colors.grey),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      errorBorder: OutlineInputBorder(
-                        borderSide: const BorderSide(color: Colors.red),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      filled: true,
-                      fillColor: Theme.of(context)
-                          .colorScheme
-                          .surfaceContainerHighest
-                          .withValues(alpha: 0.3),
                     ),
-                    obscureText: true,
-                  ),
-                  const SizedBox(height: 24),
+                    const SizedBox(height: 20),
+                  ],
 
-                  // Error Message
                   Obx(() {
                     if (authController.errorMessage.isNotEmpty) {
                       return Container(
                         padding: const EdgeInsets.all(12),
                         margin: const EdgeInsets.only(bottom: 16),
                         decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.errorContainer,
+                          color: colorScheme.errorContainer,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Row(
                           children: [
                             Icon(
                               Icons.error,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .onErrorContainer,
+                              color: colorScheme.onErrorContainer,
                             ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
                                 authController.errorMessage,
                                 style: TextStyle(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onErrorContainer,
+                                  color: colorScheme.onErrorContainer,
                                 ),
                               ),
                             ),
@@ -281,7 +415,6 @@ class _LoginPageState extends State<LoginPage> {
                     return const SizedBox.shrink();
                   }),
 
-                  // Login Button
                   Obx(
                     () => SizedBox(
                       width: double.infinity,
@@ -290,8 +423,8 @@ class _LoginPageState extends State<LoginPage> {
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: [
-                              Theme.of(context).colorScheme.secondary,
-                              Theme.of(context).colorScheme.primary,
+                              colorScheme.secondary,
+                              colorScheme.primary,
                             ],
                             begin: Alignment.bottomLeft,
                             end: Alignment.topRight,
@@ -301,24 +434,7 @@ class _LoginPageState extends State<LoginPage> {
                         child: ElevatedButton(
                           onPressed: authController.isLoading
                               ? null
-                              : () {
-                                  authController.clearError();
-
-                                  final email = emailController.text.trim();
-                                  final password = passwordController.text;
-
-                                  if (email.isEmpty || password.isEmpty) {
-                                    // Handle validation
-                                    return;
-                                  }
-
-                                  // Use business admin login as default
-                                  // In a real app, you'd determine this based on role selection
-                                  authController.businessAdminLogin(
-                                    email,
-                                    password,
-                                  );
-                                },
+                              : () => _handleSubmit(authController),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.transparent,
                             shadowColor: Colors.transparent,
@@ -338,7 +454,13 @@ class _LoginPageState extends State<LoginPage> {
                                   ),
                                 )
                               : Text(
-                                  'login'.tr,
+                                  (_loginMode == 'patient' &&
+                                          !identifierController.text.contains(
+                                            '@',
+                                          ) &&
+                                          _selectedMember == null)
+                                      ? 'Continue'
+                                      : 'login'.tr,
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w600,
                                     fontSize: 16,
@@ -350,9 +472,61 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                 ],
-              ),
+              ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildModeButton(
+    BuildContext context, {
+    required String mode,
+    required IconData icon,
+    required String label,
+  }) {
+    final isSelected = _loginMode == mode;
+    final colorScheme = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: () {
+        setState(() {
+          _loginMode = mode;
+          _showMemberPicker = false;
+          _selectedMember = null;
+          _members = [];
+        });
+        Get.find<AuthController>().clearError();
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? colorScheme.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: isSelected ? Colors.white : colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isSelected
+                      ? Colors.white
+                      : colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

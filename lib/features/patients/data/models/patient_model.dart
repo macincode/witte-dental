@@ -7,9 +7,13 @@ class PatientListResponse {
 
   factory PatientListResponse.fromJson(Map<String, dynamic> json) {
     return PatientListResponse(
-      status: json['status'] ?? false,
-      message: json['message'] ?? '',
-      data: (json['data'] as List?)?.map((e) => Patient.fromJson(e)).toList() ??
+      status: json['status'] == true,
+      message: (json['message'] ?? '').toString(),
+      data:
+          (json['data'] as List?)
+              ?.whereType<Map>()
+              .map((e) => Patient.fromJson(Map<String, dynamic>.from(e)))
+              .toList() ??
           [],
     );
   }
@@ -37,27 +41,44 @@ class Patient {
     required this.relationship,
     required this.status,
     required this.createdAt,
+    this.globalPatientId,
+    this.patientRegNo,
+    this.patientType,
+    this.aadharNumber,
+    this.contactMobile,
   });
 
   factory Patient.fromJson(Map<String, dynamic> json) {
     return Patient(
-      id: json['id'] ?? 0,
-      userId: json['user_id'] ?? 0,
-      firstName: json['first_name'] ?? '',
-      surname: json['surname'] ?? '',
-      email: json['email'] ?? '',
-      phone: json['phone'] ?? '',
-      dob: json['dob'] ?? '',
-      age: json['age'] ?? 0,
-      gender: json['gender'] ?? '',
-      image: json['image'] ?? '',
-      address: json['address'] ?? '',
-      profession: json['profession'] ?? '',
-      primaryContactName: json['primary_contact_name'] ?? '',
-      relationship: json['relationship'] ?? '',
-      status: json['status'] ?? 0,
-      createdAt: json['created_at'] ?? '',
+      id: _toInt(json['id']) ?? 0,
+      userId: _toInt(json['user_id']) ?? 0,
+      firstName: (json['first_name'] ?? json['name'] ?? '').toString(),
+      surname: (json['surname'] ?? '').toString(),
+      email: (json['email'] ?? '').toString(),
+      phone: (json['phone'] ?? '').toString(),
+      dob: (json['dob'] ?? '').toString(),
+      age: _toInt(json['age']) ?? 0,
+      gender: (json['gender'] ?? '').toString(),
+      image: (json['image'] ?? '').toString(),
+      address: (json['address'] ?? '').toString(),
+      profession: (json['profession'] ?? '').toString(),
+      primaryContactName: (json['primary_contact_name'] ?? '').toString(),
+      relationship: (json['relationship'] ?? '').toString(),
+      status: _toInt(json['status']) ?? 0,
+      createdAt: (json['created_at'] ?? '').toString(),
+      globalPatientId: (json['global_patient_id'] ?? json['patient_unique_id'])
+          ?.toString(),
+      patientRegNo: json['patient_reg_no']?.toString(),
+      patientType: json['patient_type']?.toString(),
+      aadharNumber: json['aadhar_number']?.toString(),
+      contactMobile: json['contact_mobile']?.toString(),
     );
+  }
+
+  static int? _toInt(dynamic val) {
+    if (val == null) return null;
+    if (val is int) return val;
+    return int.tryParse(val.toString());
   }
 
   final int id;
@@ -76,6 +97,11 @@ class Patient {
   final String relationship;
   final int status;
   final String createdAt;
+  final String? globalPatientId;
+  final String? patientRegNo;
+  final String? patientType;
+  final String? aadharNumber;
+  final String? contactMobile;
 
-  String get fullName => '$firstName $surname';
+  String get fullName => '$firstName $surname'.trim();
 }

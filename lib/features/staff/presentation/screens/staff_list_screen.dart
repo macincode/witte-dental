@@ -14,8 +14,9 @@ class StaffListScreen extends StatelessWidget {
     // END: Controller Binding
 
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final backgroundColor =
-        isDark ? const Color(0xFF121212) : const Color(0xFFF8F9FD);
+    final backgroundColor = isDark
+        ? const Color(0xFF121212)
+        : const Color(0xFFF8F9FD);
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -40,7 +41,8 @@ class StaffListScreen extends StatelessWidget {
           Obx(() {
             if (controller.isLoading.value) {
               return const SliverFillRemaining(
-                  child: Center(child: CircularProgressIndicator()));
+                child: Center(child: CircularProgressIndicator()),
+              );
             }
 
             // Replace 'filteredStaff' with your actual list variable
@@ -50,11 +52,16 @@ class StaffListScreen extends StatelessWidget {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.people_outline,
-                          size: 48, color: Colors.grey[400]),
+                      Icon(
+                        Icons.people_outline,
+                        size: 48,
+                        color: Colors.grey[400],
+                      ),
                       const SizedBox(height: 16),
-                      Text('No staff members found',
-                          style: TextStyle(color: Colors.grey[500])),
+                      Text(
+                        'No staff members found',
+                        style: TextStyle(color: Colors.grey[500]),
+                      ),
                     ],
                   ),
                 ),
@@ -77,8 +84,10 @@ class StaffListScreen extends StatelessWidget {
         backgroundColor: const Color(0xFF145BD9),
         elevation: 4,
         icon: const Icon(Icons.add, color: Colors.white),
-        label: const Text('Add Staff',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        label: const Text(
+          'Add Staff',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
       ),
     );
   }
@@ -103,96 +112,108 @@ class StaffListScreen extends StatelessWidget {
 
   // --- List View Mode ---
   Widget _buildListView(
-      BuildContext context, List<dynamic> staffList, bool isDark) {
+    BuildContext context,
+    List<dynamic> staffList,
+    bool isDark,
+  ) {
     return SliverList(
-      delegate: SliverChildBuilderDelegate(
-        (context, index) {
-          final staff = staffList[index];
-          return Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+      delegate: SliverChildBuilderDelegate((context, index) {
+        final staff = staffList[index];
+        return Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: [
+              if (!isDark)
+                BoxShadow(
+                  color: Colors.grey.withValues(alpha: 0.05),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
               borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                if (!isDark)
-                  BoxShadow(
-                      color: Colors.grey.withValues(alpha: 0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4)),
-              ],
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () {
-                  Get.toNamed('/staff-details', arguments: staff);
-                },
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    children: [
-                      // Avatar
-                      _buildAvatar(staff.image, 56),
-                      const SizedBox(width: 16),
+              onTap: () {
+                Get.toNamed('/staff-details', arguments: staff);
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    // Avatar
+                    _buildAvatar(staff.image, 56),
+                    const SizedBox(width: 16),
 
-                      // Info
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              staff.fullName,
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.white : Colors.black87,
-                              ),
+                    // Info
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            staff.fullName,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                              color: isDark ? Colors.white : Colors.black87,
                             ),
-                            const SizedBox(height: 4),
-                            Text(
-                              staff.staffCategory,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: Color(0xFF145BD9),
-                                fontWeight: FontWeight.w600,
-                              ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            staff.staffCategory,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: Color(0xFF145BD9),
+                              fontWeight: FontWeight.w600,
                             ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                Icon(Icons.phone_outlined,
-                                    size: 12, color: Colors.grey[500]),
-                                const SizedBox(width: 4),
-                                Text(
-                                  staff.phone,
-                                  style: TextStyle(
-                                      color: Colors.grey[500], fontSize: 12),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.phone_outlined,
+                                size: 12,
+                                color: Colors.grey[500],
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                staff.phone,
+                                style: TextStyle(
+                                  color: Colors.grey[500],
+                                  fontSize: 12,
                                 ),
-                              ],
-                            ),
-                          ],
-                        ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
+                    ),
 
-                      // Arrow
-                      Icon(Icons.arrow_forward_ios_rounded,
-                          size: 16, color: Colors.grey[400]),
-                    ],
-                  ),
+                    // Arrow
+                    Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 16,
+                      color: Colors.grey[400],
+                    ),
+                  ],
                 ),
               ),
             ),
-          );
-        },
-        childCount: staffList.length,
-      ),
+          ),
+        );
+      }, childCount: staffList.length),
     );
   }
 
   // --- Grid View Mode ---
   Widget _buildGridView(
-      BuildContext context, List<dynamic> staffList, bool isDark) {
+    BuildContext context,
+    List<dynamic> staffList,
+    bool isDark,
+  ) {
     return SliverGrid(
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
@@ -200,127 +221,139 @@ class StaffListScreen extends StatelessWidget {
         crossAxisSpacing: 16,
         mainAxisSpacing: 16,
       ),
-      delegate: SliverChildBuilderDelegate(
-        (context, index) {
-          final staff = staffList[index];
-          return DecoratedBox(
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                if (!isDark)
-                  BoxShadow(
-                      color: Colors.grey.withValues(alpha: 0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4)),
-              ],
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(20),
-                onTap: () {
-                  Get.toNamed('/staff-details', arguments: staff);
-                },
-                child: Column(
-                  children: [
-                    // Image section (60% height)
-                    Expanded(
-                      flex: 6,
-                      child: Container(
-                        width: double.infinity,
-                        decoration: const BoxDecoration(
-                          borderRadius: BorderRadius.only(
-                            topLeft: Radius.circular(20),
-                            topRight: Radius.circular(20),
-                          ),
-                        ),
-                        child: ClipRRect(
-                          borderRadius: const BorderRadius.only(
-                            topLeft: Radius.circular(20),
-                            topRight: Radius.circular(20),
-                          ),
-                          child: staff.image != null && staff.image!.isNotEmpty
-                              ? CachedNetworkImage(
-                                  imageUrl: staff.image!,
-                                  fit: BoxFit.cover,
-                                  placeholder: (context, url) => Container(
-                                    color: Colors.grey[200],
-                                    child: const Icon(Icons.person,
-                                        size: 40, color: Colors.grey),
-                                  ),
-                                  errorWidget: (context, url, error) =>
-                                      Container(
-                                    color: Colors.grey[200],
-                                    child: const Icon(Icons.person,
-                                        size: 40, color: Colors.grey),
-                                  ),
-                                )
-                              : Container(
-                                  color: Colors.grey[200],
-                                  child: const Icon(Icons.person,
-                                      size: 40, color: Colors.grey),
-                                ),
-                        ),
-                      ),
-                    ),
-                    // Content section (40% height)
-                    Expanded(
-                      flex: 4,
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              staff.fullName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                                color: isDark ? Colors.white : Colors.black87,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Staff ID: #${staff.id}',
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: Colors.grey[600],
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            // Info chips row
-                            Row(
-                              children: [
-                                _buildInfoChip(staff.staffCategory, Icons.work,
-                                    Colors.blue),
-                                const SizedBox(width: 4),
-                                _buildInfoChip(
-                                    staff.gender[0], Icons.wc, Colors.purple),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              staff.phone ?? 'No Phone',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.grey[600],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
+      delegate: SliverChildBuilderDelegate((context, index) {
+        final staff = staffList[index];
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              if (!isDark)
+                BoxShadow(
+                  color: Colors.grey.withValues(alpha: 0.05),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
                 ),
+            ],
+          ),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: () {
+                Get.toNamed('/staff-details', arguments: staff);
+              },
+              child: Column(
+                children: [
+                  // Image section (60% height)
+                  Expanded(
+                    flex: 6,
+                    child: Container(
+                      width: double.infinity,
+                      decoration: const BoxDecoration(
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(20),
+                          topRight: Radius.circular(20),
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: const BorderRadius.only(
+                          topLeft: Radius.circular(20),
+                          topRight: Radius.circular(20),
+                        ),
+                        child: staff.image != null && staff.image!.isNotEmpty
+                            ? CachedNetworkImage(
+                                imageUrl: staff.image!,
+                                fit: BoxFit.cover,
+                                placeholder: (context, url) => Container(
+                                  color: Colors.grey[200],
+                                  child: const Icon(
+                                    Icons.person,
+                                    size: 40,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                                errorWidget: (context, url, error) => Container(
+                                  color: Colors.grey[200],
+                                  child: const Icon(
+                                    Icons.person,
+                                    size: 40,
+                                    color: Colors.grey,
+                                  ),
+                                ),
+                              )
+                            : Container(
+                                color: Colors.grey[200],
+                                child: const Icon(
+                                  Icons.person,
+                                  size: 40,
+                                  color: Colors.grey,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ),
+                  // Content section (40% height)
+                  Expanded(
+                    flex: 4,
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            staff.fullName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                              color: isDark ? Colors.white : Colors.black87,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Staff ID: #${staff.id}',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          // Info chips row
+                          Row(
+                            children: [
+                              _buildInfoChip(
+                                staff.staffCategory,
+                                Icons.work,
+                                Colors.blue,
+                              ),
+                              const SizedBox(width: 4),
+                              _buildInfoChip(
+                                staff.gender[0],
+                                Icons.wc,
+                                Colors.purple,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            staff.phone ?? 'No Phone',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.grey[600],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          );
-        },
-        childCount: staffList.length,
-      ),
+          ),
+        );
+      }, childCount: staffList.length),
     );
   }
 
@@ -413,9 +446,10 @@ class _SearchFilterHeader extends StatelessWidget {
                 boxShadow: [
                   if (!isDark)
                     BoxShadow(
-                        color: Colors.grey.withValues(alpha: 0.1),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4)),
+                      color: Colors.grey.withValues(alpha: 0.1),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
                 ],
               ),
               child: TextField(
@@ -424,8 +458,10 @@ class _SearchFilterHeader extends StatelessWidget {
                 decoration: InputDecoration(
                   hintText: 'Search staff...',
                   hintStyle: TextStyle(color: Colors.grey[500], fontSize: 14),
-                  prefixIcon:
-                      Icon(Icons.search_rounded, color: Colors.grey[400]),
+                  prefixIcon: Icon(
+                    Icons.search_rounded,
+                    color: Colors.grey[400],
+                  ),
                   border: InputBorder.none,
                   contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 ),
@@ -441,8 +477,9 @@ class _SearchFilterHeader extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           _buildActionButton(
-            icon:
-                isGridView ? Icons.view_list_rounded : Icons.grid_view_rounded,
+            icon: isGridView
+                ? Icons.view_list_rounded
+                : Icons.grid_view_rounded,
             onTap: onToggleView,
             isDark: isDark,
             bgColor: cardColor,
@@ -470,13 +507,17 @@ class _SearchFilterHeader extends StatelessWidget {
           boxShadow: [
             if (!isDark)
               BoxShadow(
-                  color: Colors.grey.withValues(alpha: 0.1),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4)),
+                color: Colors.grey.withValues(alpha: 0.1),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
           ],
         ),
-        child: Icon(icon,
-            color: isDark ? Colors.white : const Color(0xFF145BD9), size: 22),
+        child: Icon(
+          icon,
+          color: isDark ? Colors.white : const Color(0xFF145BD9),
+          size: 22,
+        ),
       ),
     );
   }

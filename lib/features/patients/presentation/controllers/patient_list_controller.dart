@@ -6,8 +6,9 @@ import '../../data/api/patient_api_service.dart';
 import '../../data/models/patient_model.dart';
 
 class PatientListController extends GetxController {
-  final PatientApiService _apiService =
-      PatientApiService(Get.find<ApiServices>());
+  final PatientApiService _apiService = PatientApiService(
+    Get.find<ApiServices>(),
+  );
 
   final RxList<Patient> patients = <Patient>[].obs;
   final RxList<Patient> filteredPatients = <Patient>[].obs;
@@ -54,13 +55,15 @@ class PatientListController extends GetxController {
 
   void applyFilters() {
     final filtered = patients.where((patient) {
-      final matchesSearch = searchQuery.value.isEmpty ||
-          patient.fullName
-              .toLowerCase()
-              .contains(searchQuery.value.toLowerCase()) ||
+      final matchesSearch =
+          searchQuery.value.isEmpty ||
+          patient.fullName.toLowerCase().contains(
+            searchQuery.value.toLowerCase(),
+          ) ||
           patient.phone.contains(searchQuery.value);
 
-      final matchesGender = selectedGender.value == 'All' ||
+      final matchesGender =
+          selectedGender.value == 'All' ||
           patient.gender == selectedGender.value;
 
       return matchesSearch && matchesGender;

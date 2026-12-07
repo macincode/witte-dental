@@ -16,151 +16,214 @@ class RoleBasedDrawer extends StatelessWidget {
       final user = authController.currentUser;
       if (user == null) return const SizedBox.shrink();
 
-      final navigationItems = RoleBasedNavigation.getNavigationItems(
-        authController.getRoleFromRoleId(user.roleId),
+      final navigationItems = RoleBasedNavigation.getNavigationItemsForUser(
+        roleId: user.roleId,
+        staffCategoryId: user.staffCategoryId,
+        isOwner: authController.isOwner,
       );
+      final roleSlug = authController.getRoleFromRoleId(user.roleId);
+      final hospitals = authController.availableHospitals;
+      final activeHospital = authController.currentHospital;
 
       return SizedBox(
-        width: 260,
+        width: 276,
         child: Drawer(
-          backgroundColor: Colors.white,
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
           child: Column(
             children: [
               // Modern Header with Gradient
               Container(
-                height: 180,
+                padding: const EdgeInsets.only(bottom: 12),
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [
-                      Color(0xFF145BD9), // Light Sea Green
-                      Color(0xFF07BDFF), // Sea Green
-                    ],
+                    colors: [Color(0xFF145BD9), Color(0xFF07BDFF)],
                   ),
                 ),
                 child: SafeArea(
+                  bottom: false,
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // User Info on Left
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                user.name,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                user.email,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  fontSize: 11,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                    color: Colors.white.withValues(alpha: 0.3),
-                                  ),
-                                ),
-                                child: Text(
-                                  _getRoleDisplayName(
-                                    authController
-                                        .getRoleFromRoleId(user.roleId),
-                                  ),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        // Profile Avatar on Right
-                        Stack(
+                        Row(
                           children: [
-                            Container(
-                              width: 50,
-                              height: 50,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.white,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.1),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    user.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    user.email.isNotEmpty
+                                        ? user.email
+                                        : user.phone,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.9,
+                                      ),
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.2,
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.3,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      _getRoleDisplayName(
+                                        roleSlug,
+                                        staffCategoryName:
+                                            authController.staffCategoryName,
+                                      ),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
-                              child: Center(
-                                child: Text(
-                                  user.name.isNotEmpty
-                                      ? user.name[0].toUpperCase()
-                                      : 'U',
-                                  style: TextStyle(
-                                    color: _getRoleColor(
-                                      authController
-                                          .getRoleFromRoleId(user.roleId),
-                                    ),
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
                             ),
-                            Positioned(
-                              bottom: 0,
-                              right: 0,
-                              child: Container(
-                                width: 18,
-                                height: 18,
-                                decoration: BoxDecoration(
-                                  color: _getRoleColor(
-                                    authController
-                                        .getRoleFromRoleId(user.roleId),
+                            Stack(
+                              children: [
+                                Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: const BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Colors.white,
                                   ),
-                                  shape: BoxShape.circle,
-                                  border:
-                                      Border.all(color: Colors.white, width: 2),
-                                ),
-                                child: Icon(
-                                  _getRoleIcon(
-                                    authController
-                                        .getRoleFromRoleId(user.roleId),
+                                  child: Center(
+                                    child: Text(
+                                      user.name.isNotEmpty
+                                          ? user.name[0].toUpperCase()
+                                          : 'U',
+                                      style: TextStyle(
+                                        color: _getRoleColor(roleSlug),
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                                   ),
-                                  color: Colors.white,
-                                  size: 10,
                                 ),
-                              ),
+                                Positioned(
+                                  bottom: 0,
+                                  right: 0,
+                                  child: Container(
+                                    width: 18,
+                                    height: 18,
+                                    decoration: BoxDecoration(
+                                      color: _getRoleColor(roleSlug),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: Colors.white,
+                                        width: 2,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      _getRoleIcon(roleSlug),
+                                      color: Colors.white,
+                                      size: 10,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
+                        if (!authController.isSuperAdmin &&
+                            hospitals.length > 1 &&
+                            activeHospital != null) ...[
+                          const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: DropdownButtonHideUnderline(
+                              child: DropdownButton<int>(
+                                isExpanded: true,
+                                dropdownColor: const Color(0xFF145BD9),
+                                iconEnabledColor: Colors.white,
+                                value: int.tryParse(
+                                  activeHospital['id']?.toString() ?? '',
+                                ),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                items: hospitals.map((h) {
+                                  final id =
+                                      int.tryParse(h['id']?.toString() ?? '') ??
+                                      0;
+                                  return DropdownMenuItem<int>(
+                                    value: id,
+                                    child: Text(
+                                      (h['name'] ?? 'Branch').toString(),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  );
+                                }).toList(),
+                                onChanged: (selectedId) async {
+                                  if (selectedId == null) return;
+                                  final target = hospitals.firstWhereOrNull(
+                                    (h) =>
+                                        int.tryParse(
+                                          h['id']?.toString() ?? '',
+                                        ) ==
+                                        selectedId,
+                                  );
+                                  if (target != null) {
+                                    await authController.switchHospital(target);
+                                    if (context.mounted) {
+                                      Navigator.pop(context);
+                                    }
+                                    Get.offAllNamed(
+                                      authController
+                                          .getDashboardRouteForCurrentUser(),
+                                    );
+                                  }
+                                },
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
                 ),
               ),
 
-              // Navigation Items with Modern Design
+              // Navigation Items
               Expanded(
                 child: ListView.builder(
                   padding: const EdgeInsets.symmetric(vertical: 6),
@@ -177,7 +240,7 @@ class RoleBasedDrawer extends StatelessWidget {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(8),
                         color: isCurrentRoute
-                            ? const Color(0xFF07BDFF).withValues(alpha: 0.1)
+                            ? const Color(0xFF07BDFF).withValues(alpha: 0.12)
                             : Colors.transparent,
                       ),
                       child: ListTile(
@@ -192,14 +255,14 @@ class RoleBasedDrawer extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: isCurrentRoute
                                 ? const Color(0xFF07BDFF)
-                                : Colors.grey.shade100,
+                                : Colors.grey.shade200,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Icon(
                             item.icon,
                             color: isCurrentRoute
                                 ? Colors.white
-                                : Colors.grey.shade600,
+                                : Colors.grey.shade700,
                             size: 16,
                           ),
                         ),
@@ -208,23 +271,13 @@ class RoleBasedDrawer extends StatelessWidget {
                           style: TextStyle(
                             color: isCurrentRoute
                                 ? const Color(0xFF07BDFF)
-                                : Colors.grey.shade800,
+                                : Theme.of(context).textTheme.bodyMedium?.color,
                             fontWeight: isCurrentRoute
                                 ? FontWeight.w600
                                 : FontWeight.w500,
                             fontSize: 14,
                           ),
                         ),
-                        trailing: isCurrentRoute
-                            ? Container(
-                                width: 4,
-                                height: 4,
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFF07BDFF),
-                                  shape: BoxShape.circle,
-                                ),
-                              )
-                            : null,
                         onTap: () {
                           Navigator.pop(context);
                           if (!isCurrentRoute) {
@@ -237,16 +290,21 @@ class RoleBasedDrawer extends StatelessWidget {
                 ),
               ),
 
-              // Bottom Actions with Modern Style
+              // Bottom Actions
               Container(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade50,
-                  border: Border(top: BorderSide(color: Colors.grey.shade200)),
+                  border: Border(
+                    top: BorderSide(
+                      color: Theme.of(context).dividerColor
+                          .withValues(alpha: 0.3),
+                    ),
+                  ),
                 ),
                 child: Column(
                   children: [
                     _buildBottomAction(
+                      context,
                       icon: Icons.settings_outlined,
                       title: 'settings'.tr,
                       onTap: () {
@@ -254,8 +312,9 @@ class RoleBasedDrawer extends StatelessWidget {
                         Get.toNamed(AppConstants.appIconSettings);
                       },
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 10),
                     _buildBottomAction(
+                      context,
                       icon: Icons.logout_outlined,
                       title: 'logout'.tr,
                       isDestructive: true,
@@ -264,7 +323,6 @@ class RoleBasedDrawer extends StatelessWidget {
                         authController.logout();
                       },
                     ),
-                    const SizedBox(height: 16),
                   ],
                 ),
               ),
@@ -275,7 +333,8 @@ class RoleBasedDrawer extends StatelessWidget {
     });
   }
 
-  Widget _buildBottomAction({
+  Widget _buildBottomAction(
+    BuildContext context, {
     required IconData icon,
     required String title,
     required VoidCallback onTap,
@@ -296,17 +355,20 @@ class RoleBasedDrawer extends StatelessWidget {
           children: [
             Icon(
               icon,
-              color: isDestructive ? Colors.red.shade600 : Colors.grey.shade700,
+              color: isDestructive
+                  ? Colors.red.shade600
+                  : Theme.of(context).iconTheme.color,
               size: 18,
             ),
             const SizedBox(width: 12),
             Text(
               title,
               style: TextStyle(
-                color:
-                    isDestructive ? Colors.red.shade600 : Colors.grey.shade800,
+                color: isDestructive
+                    ? Colors.red.shade600
+                    : Theme.of(context).textTheme.bodyMedium?.color,
                 fontWeight: FontWeight.w500,
-                fontSize: 18,
+                fontSize: 15,
               ),
             ),
           ],
@@ -317,14 +379,16 @@ class RoleBasedDrawer extends StatelessWidget {
 
   Color _getRoleColor(String role) {
     switch (role) {
+      case AppConstants.roleSuperAdmin:
+        return const Color(0xFF6C5CE7);
       case AppConstants.roleDoctor:
-        return const Color(0xFF07BDFF); // Sea Green
+        return const Color(0xFF07BDFF);
       case AppConstants.rolePatient:
-        return const Color(0xFF145BD9); // Light Sea Green
+        return const Color(0xFF145BD9);
       case AppConstants.roleAdmin:
-        return const Color(0xFF4682B4); // Steel Blue
+        return const Color(0xFF4682B4);
       case AppConstants.roleStaff:
-        return const Color(0xFF9370DB); // Medium Purple
+        return const Color(0xFF9370DB);
       default:
         return Colors.grey;
     }
@@ -332,6 +396,8 @@ class RoleBasedDrawer extends StatelessWidget {
 
   IconData _getRoleIcon(String role) {
     switch (role) {
+      case AppConstants.roleSuperAdmin:
+        return Icons.security;
       case AppConstants.roleDoctor:
         return Icons.medical_services;
       case AppConstants.rolePatient:
@@ -345,8 +411,10 @@ class RoleBasedDrawer extends StatelessWidget {
     }
   }
 
-  String _getRoleDisplayName(String role) {
+  String _getRoleDisplayName(String role, {String staffCategoryName = ''}) {
     switch (role) {
+      case AppConstants.roleSuperAdmin:
+        return 'Super Admin';
       case AppConstants.roleDoctor:
         return 'Doctor';
       case AppConstants.rolePatient:
@@ -354,6 +422,9 @@ class RoleBasedDrawer extends StatelessWidget {
       case AppConstants.roleAdmin:
         return 'Administrator';
       case AppConstants.roleStaff:
+        if (staffCategoryName.isNotEmpty && staffCategoryName != 'Unknown') {
+          return 'Staff • $staffCategoryName';
+        }
         return 'Staff Member';
       default:
         return 'User';

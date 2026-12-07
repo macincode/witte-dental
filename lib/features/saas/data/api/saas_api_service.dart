@@ -10,10 +10,7 @@ class SaasApiService {
   }
 
   Future<void> createSaasPlan(Map<String, dynamic> planData) async {
-    await _apiService.post(
-      ApiEndpoints.createSaasPlan,
-      data: planData,
-    );
+    await _apiService.post(ApiEndpoints.createSaasPlan, data: planData);
   }
 
   Future<void> getBusinessProfile() async {

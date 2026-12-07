@@ -10,17 +10,47 @@ class User extends HiveObject {
     required this.email,
     required this.phone,
     required this.roleId,
+    this.staffCategoryId,
+    this.staffCategoryName,
+    this.hospitalId,
+    this.globalPatientId,
+    this.patientRegNo,
+    this.image,
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
+    final firstName = (json['first_name'] ?? '').toString().trim();
+    final surname = (json['surname'] ?? '').toString().trim();
+    final combined = '$firstName $surname'.trim();
+    final rawName = (json['name'] ?? '').toString().trim();
+    final resolvedName = rawName.isNotEmpty
+        ? rawName
+        : (combined.isNotEmpty
+              ? combined
+              : (json['email'] ?? 'User').toString());
+
     return User(
-      id: json['id'],
-      name: json['name'],
-      email: json['email'],
-      phone: json['phone'],
-      roleId: json['role_id'],
+      id: _toInt(json['id']) ?? 0,
+      name: resolvedName,
+      email: (json['email'] ?? '').toString(),
+      phone: (json['phone'] ?? '').toString(),
+      roleId: _toInt(json['role_id']) ?? 0,
+      staffCategoryId: _toInt(json['staff_category_id']),
+      staffCategoryName: (json['staff_category_name'] ?? json['staff_category'])
+          ?.toString(),
+      hospitalId: _toInt(json['hospital_id']),
+      globalPatientId: json['global_patient_id']?.toString(),
+      patientRegNo: json['patient_reg_no']?.toString(),
+      image: json['image']?.toString(),
     );
   }
+
+  static int? _toInt(dynamic value) {
+    if (value == null) return null;
+    if (value is int) return value;
+    return int.tryParse(value.toString());
+  }
+
   @HiveField(0)
   final int id;
 
@@ -35,4 +65,22 @@ class User extends HiveObject {
 
   @HiveField(4)
   final int roleId;
+
+  @HiveField(5)
+  final int? staffCategoryId;
+
+  @HiveField(6)
+  final String? staffCategoryName;
+
+  @HiveField(7)
+  final int? hospitalId;
+
+  @HiveField(8)
+  final String? globalPatientId;
+
+  @HiveField(9)
+  final String? patientRegNo;
+
+  @HiveField(10)
+  final String? image;
 }

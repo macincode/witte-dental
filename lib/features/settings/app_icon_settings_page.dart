@@ -25,16 +25,15 @@ class AppIconSettingsPage extends StatelessWidget {
             children: [
               Text(
                 'choose_app_icon'.tr,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               Text(
                 'icon_selection_desc'.tr,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 24),
               Expanded(
@@ -71,8 +70,8 @@ class AppIconSettingsPage extends StatelessWidget {
                                     color: isSelected
                                         ? Theme.of(context).colorScheme.primary
                                         : Theme.of(context)
-                                            .colorScheme
-                                            .surfaceContainerHighest,
+                                              .colorScheme
+                                              .surfaceContainerHighest,
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Icon(
@@ -80,20 +79,18 @@ class AppIconSettingsPage extends StatelessWidget {
                                     size: 24,
                                     color: isSelected
                                         ? Theme.of(context)
-                                            .colorScheme
-                                            .onPrimary
+                                              .colorScheme
+                                              .onPrimary
                                         : Theme.of(context)
-                                            .colorScheme
-                                            .onSurfaceVariant,
+                                              .colorScheme
+                                              .onSurfaceVariant,
                                   ),
                                 ),
                                 const SizedBox(height: 8),
                                 Flexible(
                                   child: Text(
                                     icon.name,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
+                                    style: Theme.of(context).textTheme.bodySmall
                                         ?.copyWith(
                                           fontWeight: isSelected
                                               ? FontWeight.bold
@@ -112,8 +109,9 @@ class AppIconSettingsPage extends StatelessWidget {
                                       vertical: 2,
                                     ),
                                     decoration: BoxDecoration(
-                                      color:
-                                          Theme.of(context).colorScheme.primary,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary,
                                       borderRadius: BorderRadius.circular(4),
                                     ),
                                     child: Text(

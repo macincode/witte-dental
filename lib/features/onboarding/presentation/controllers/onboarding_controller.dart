@@ -39,22 +39,12 @@ class OnboardingController extends GetxController
     fadeAnimation = Tween<double>(
       begin: 0,
       end: 1,
-    ).animate(
-      CurvedAnimation(
-        parent: fadeController,
-        curve: Curves.easeInOut,
-      ),
-    );
+    ).animate(CurvedAnimation(parent: fadeController, curve: Curves.easeInOut));
 
-    slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.3),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: slideController,
-        curve: Curves.easeOutCubic,
-      ),
-    );
+    slideAnimation =
+        Tween<Offset>(begin: const Offset(0, 0.3), end: Offset.zero).animate(
+          CurvedAnimation(parent: slideController, curve: Curves.easeOutCubic),
+        );
 
     _startAnimations();
   }

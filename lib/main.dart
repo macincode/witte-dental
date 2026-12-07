@@ -145,11 +145,7 @@ class WitteDentalApp extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  Icons.error_outline,
-                  color: Colors.red.shade700,
-                  size: 48,
-                ),
+                Icon(Icons.error_outline, color: Colors.red.shade700, size: 48),
                 const SizedBox(height: 16),
                 Text(
                   'Something went wrong',
@@ -164,10 +160,7 @@ class WitteDentalApp extends StatelessWidget {
                   config.AppConfig.isDebug
                       ? errorDetails.exception.toString()
                       : 'Please restart the app',
-                  style: TextStyle(
-                    color: Colors.red.shade600,
-                    fontSize: 14,
-                  ),
+                  style: TextStyle(color: Colors.red.shade600, fontSize: 14),
                   textAlign: TextAlign.center,
                 ),
               ],

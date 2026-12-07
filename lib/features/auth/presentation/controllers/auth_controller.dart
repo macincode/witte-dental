@@ -5,6 +5,7 @@ import 'package:witte_dental_pms/features/auth/data/models/user_model.dart';
 import 'package:witte_dental_pms/features/auth/domain/repositories/auth_repository.dart';
 import 'package:witte_dental_pms/features/dashboard/data/models/admin_dashboard_response.dart';
 import 'package:witte_dental_pms/features/dashboard/data/models/hospital_dashboard_response.dart';
+
 import '../../../../core/constants/app_constants.dart';
 
 class AuthController extends GetxController {
@@ -16,13 +17,26 @@ class AuthController extends GetxController {
       Rx<AdminDashboardResponse?>(null);
   final Rx<HospitalDashboardResponse?> _hospitalDashboard =
       Rx<HospitalDashboardResponse?>(null);
+  final Rx<Map<String, dynamic>?> _currentBusiness = Rx<Map<String, dynamic>?>(
+    null,
+  );
+  final Rx<Map<String, dynamic>?> _currentHospital = Rx<Map<String, dynamic>?>(
+    null,
+  );
+  final RxList<dynamic> _businesses = <dynamic>[].obs;
+  final RxList<dynamic> _patientMembers = <dynamic>[].obs;
+  final Rx<Map<String, dynamic>?> _selectedMember = Rx<Map<String, dynamic>?>(
+    null,
+  );
   final RxBool _isLoading = false.obs;
   final RxString _errorMessage = ''.obs;
 
   User? get currentUser => _authResponse.value?.data;
-  dynamic get currentBusiness => _authResponse.value?.currentBusiness;
-  dynamic get currentHospital => _authResponse.value?.currentHospital;
-  List<dynamic>? get businesses => _authResponse.value?.businesses;
+  Map<String, dynamic>? get currentBusiness => _currentBusiness.value;
+  Map<String, dynamic>? get currentHospital => _currentHospital.value;
+  List<dynamic>? get businesses => _businesses;
+  List<dynamic> get patientMembers => _patientMembers;
+  Map<String, dynamic>? get selectedMember => _selectedMember.value;
   String? get userType => _authResponse.value?.userType;
   String? get token => _authResponse.value?.token;
   AdminDashboardResponse? get adminDashboard => _adminDashboard.value;
@@ -31,82 +45,327 @@ class AuthController extends GetxController {
   String get errorMessage => _errorMessage.value;
   bool get isLoggedIn => _authRepository.isLoggedIn();
 
+  // RBAC getters aligned with backend EnsureRoleAccess & frontend routeAccess
+  int get roleId => currentUser?.roleId ?? 0;
+  int? get staffCategoryId => currentUser?.staffCategoryId;
+  String get staffCategoryName => currentUser?.staffCategoryName ?? '';
+  bool get isOwner => _authResponse.value?.isOwner ?? false;
+  bool get isSuperAdmin => roleId == AppConstants.roleIdSuperAdmin;
+  bool get isAdmin => roleId == AppConstants.roleIdAdmin;
+  bool get isAdminStaff =>
+      roleId == AppConstants.roleIdStaff &&
+      staffCategoryId == AppConstants.staffCategoryAdmin;
+  bool get isDoctor => roleId == AppConstants.roleIdDoctor;
+  bool get isStaff => roleId == AppConstants.roleIdStaff;
+  bool get isPatient => roleId == AppConstants.roleIdPatient;
+
+  int? get activeBusinessId {
+    final bizId = _currentBusiness.value?['id'];
+    if (bizId != null) return int.tryParse(bizId.toString());
+    if (_businesses.isNotEmpty && _businesses.first is Map) {
+      return int.tryParse((_businesses.first as Map)['id']?.toString() ?? '');
+    }
+    return null;
+  }
+
+  int? get activeHospitalId {
+    final hospId = _currentHospital.value?['id'];
+    if (hospId != null) return int.tryParse(hospId.toString());
+    return currentUser?.hospitalId;
+  }
+
+  List<Map<String, dynamic>> get availableHospitals {
+    final biz = _currentBusiness.value;
+    if (biz != null && biz['hospitals'] is List) {
+      return (biz['hospitals'] as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .where((h) => h['has_access'] != false)
+          .toList();
+    }
+    return [];
+  }
+
+  bool hasAccess(
+    List<int> allowedRoles, {
+    List<int>? staffCategories,
+    bool ownerOnly = false,
+  }) {
+    if (roleId == 0 || !allowedRoles.contains(roleId)) {
+      return false;
+    }
+    if (roleId == AppConstants.roleIdStaff &&
+        staffCategories != null &&
+        staffCategories.isNotEmpty) {
+      if (staffCategoryId == null ||
+          !staffCategories.contains(staffCategoryId)) {
+        return false;
+      }
+    }
+    if (ownerOnly && !isOwner) {
+      return false;
+    }
+    return true;
+  }
+
   void checkAuthStatus() {
     final authResponse = _authRepository.getAuthResponse();
     if (authResponse != null && authResponse.token != null) {
       _authResponse.value = authResponse;
+      final savedBusinesses = _authRepository.getSavedBusinesses();
+      if (savedBusinesses != null) {
+        _businesses.assignAll(savedBusinesses);
+      } else if (authResponse.businesses != null) {
+        _businesses.assignAll(authResponse.businesses!);
+      }
+
+      final savedBiz = _authRepository.getSavedBusiness();
+      if (savedBiz != null) {
+        _currentBusiness.value = savedBiz;
+      } else if (authResponse.currentBusiness is Map) {
+        _currentBusiness.value = Map<String, dynamic>.from(
+          authResponse.currentBusiness as Map,
+        );
+      }
+
+      final savedHosp = _authRepository.getSavedHospital();
+      if (savedHosp != null) {
+        _currentHospital.value = savedHosp;
+      } else if (authResponse.currentHospital is Map) {
+        _currentHospital.value = Map<String, dynamic>.from(
+          authResponse.currentHospital as Map,
+        );
+      }
+
+      final savedMembers = _authRepository.getSavedMembers();
+      if (savedMembers != null) {
+        _patientMembers.assignAll(savedMembers);
+      } else if (authResponse.membersList != null) {
+        _patientMembers.assignAll(authResponse.membersList!);
+      }
+
+      _selectedMember.value = _authRepository.getSavedSelectedMember();
+      if (_selectedMember.value == null && _patientMembers.isNotEmpty) {
+        final first = _patientMembers.first;
+        if (first is Map) {
+          _selectedMember.value = Map<String, dynamic>.from(first);
+        }
+      }
     }
   }
 
-  // Super Admin Login - /api/superadmin/login
+  /// Unified login using /api/enhanced/login
+  Future<bool> enhancedLogin({
+    required String identifier,
+    required String password,
+    String? expectedMode, // 'staff' or 'patient'
+    int? memberId,
+    Map<String, dynamic>? selectedMember,
+  }) async {
+    try {
+      _isLoading.value = true;
+      _errorMessage.value = '';
+
+      var response = await _authRepository.enhancedLogin(
+        identifier,
+        password,
+        memberId: memberId,
+        persist: false,
+      );
+
+      // Compatibility fallback: if a primary patient member has no dedicated
+      // member-level password in `members`, retry against `users.password`.
+      if (!response.isSuccess && memberId != null) {
+        final hasDedicatedPassword =
+            selectedMember != null &&
+            (selectedMember['password']?.toString().isNotEmpty ?? false);
+        if (!hasDedicatedPassword) {
+          response = await _authRepository.enhancedLogin(
+            identifier,
+            password,
+            persist: false,
+          );
+        }
+      }
+
+      if (!response.isSuccess ||
+          response.data == null ||
+          response.token == null) {
+        _errorMessage.value = response.message.isNotEmpty
+            ? response.message
+            : 'Invalid credentials';
+        return false;
+      }
+
+      final loggedRoleId = response.data!.roleId;
+      if (expectedMode == 'staff' &&
+          loggedRoleId == AppConstants.roleIdPatient) {
+        _errorMessage.value =
+            'This is a Patient account. Please switch to Patient Login.';
+        return false;
+      }
+      if (expectedMode == 'patient' &&
+          loggedRoleId != AppConstants.roleIdPatient) {
+        _errorMessage.value =
+            'This is a Staff/Admin account. Please switch to Staff Login.';
+        return false;
+      }
+
+      await _applyLoginResponse(response, selectedMember: selectedMember);
+      navigateBasedOnRole(loggedRoleId, userType: response.userType);
+      return true;
+    } catch (e) {
+      _errorMessage.value = 'Login failed: $e';
+      return false;
+    } finally {
+      _isLoading.value = false;
+    }
+  }
+
+  Future<Map<String, dynamic>> checkPatientMobile(String phone) async {
+    try {
+      _isLoading.value = true;
+      _errorMessage.value = '';
+      final res = await _authRepository.checkPatientMobile(phone);
+      if (res['status'] != true) {
+        _errorMessage.value = (res['message'] ?? 'Mobile number not found')
+            .toString();
+      }
+      return res;
+    } catch (e) {
+      _errorMessage.value = 'Failed to verify mobile number: $e';
+      return {'status': false, 'message': _errorMessage.value};
+    } finally {
+      _isLoading.value = false;
+    }
+  }
+
+  Future<void> _applyLoginResponse(
+    AdminLoginResponse response, {
+    Map<String, dynamic>? selectedMember,
+  }) async {
+    _authResponse.value = response;
+
+    if (response.businesses != null) {
+      _businesses.assignAll(response.businesses!);
+    } else {
+      _businesses.clear();
+    }
+
+    if (response.currentBusiness is Map) {
+      _currentBusiness.value = Map<String, dynamic>.from(
+        response.currentBusiness as Map,
+      );
+    } else if (_businesses.isNotEmpty && _businesses.first is Map) {
+      _currentBusiness.value = Map<String, dynamic>.from(
+        _businesses.first as Map,
+      );
+    } else {
+      _currentBusiness.value = null;
+    }
+
+    if (response.currentHospital is Map) {
+      _currentHospital.value = Map<String, dynamic>.from(
+        response.currentHospital as Map,
+      );
+    } else if (_currentBusiness.value?['hospitals'] is List &&
+        (_currentBusiness.value!['hospitals'] as List).isNotEmpty) {
+      final list = _currentBusiness.value!['hospitals'] as List;
+      final first = list.firstWhere(
+        (h) => h is Map && h['has_access'] != false,
+        orElse: () => list.first,
+      );
+      if (first is Map) {
+        _currentHospital.value = Map<String, dynamic>.from(first);
+      }
+    } else {
+      _currentHospital.value = null;
+    }
+
+    if (response.membersList != null) {
+      _patientMembers.assignAll(response.membersList!);
+    } else {
+      _patientMembers.clear();
+    }
+
+    Map<String, dynamic>? resolvedMember = selectedMember;
+    if (resolvedMember == null &&
+        response.autoSelectMemberId != null &&
+        _patientMembers.isNotEmpty) {
+      final match = _patientMembers.firstWhereOrNull(
+        (m) => m is Map && m['id'] == response.autoSelectMemberId,
+      );
+      if (match is Map) {
+        resolvedMember = Map<String, dynamic>.from(match);
+      }
+    }
+    if (resolvedMember == null && _patientMembers.isNotEmpty) {
+      final first = _patientMembers.first;
+      if (first is Map) {
+        resolvedMember = Map<String, dynamic>.from(first);
+      }
+    }
+    _selectedMember.value = resolvedMember;
+
+    await _authRepository.saveAuthResponse(response);
+    await _authRepository.saveTenantContext(
+      businesses: _businesses.toList(),
+      currentBusiness: _currentBusiness.value,
+      currentHospital: _currentHospital.value,
+      membersList: _patientMembers.toList(),
+      selectedMember: _selectedMember.value,
+    );
+  }
+
+  Future<void> selectPatientMember(Map<String, dynamic> member) async {
+    _selectedMember.value = Map<String, dynamic>.from(member);
+    await _authRepository.saveTenantContext(
+      selectedMember: _selectedMember.value,
+    );
+  }
+
+  Future<bool> switchHospital(Map<String, dynamic> hospital) async {
+    final hospId = int.tryParse(hospital['id']?.toString() ?? '');
+    if (hospId == null) return false;
+    try {
+      await _authRepository.switchHospital(hospId);
+    } catch (_) {
+      // Update local context even if backend switch endpoint only uses headers
+    }
+    _currentHospital.value = Map<String, dynamic>.from(hospital);
+    await _authRepository.saveTenantContext(
+      currentHospital: _currentHospital.value,
+    );
+    return true;
+  }
+
+  // Legacy login methods preserved for compatibility
   Future<void> superAdminLogin(String email, String password) async {
-    try {
-      _isLoading.value = true;
-      _errorMessage.value = '';
-
-      final response = await _authRepository.superAdminLogin(email, password);
-
-      if (response.success ?? false) {
-        _authResponse.value = response;
-        Get.offAllNamed(AppConstants.superAdminDashboard);
-      } else {
-        _errorMessage.value = response.message;
-      }
-    } catch (e) {
-      _errorMessage.value = 'Super admin login failed: $e';
-    } finally {
-      _isLoading.value = false;
-    }
+    await enhancedLogin(
+      identifier: email,
+      password: password,
+      expectedMode: 'staff',
+    );
   }
 
-  // Business Admin Login - /api/admin/login
   Future<void> businessAdminLogin(String email, String password) async {
-    try {
-      _isLoading.value = true;
-      _errorMessage.value = '';
-
-      final response =
-          await _authRepository.businessAdminLogin(email, password);
-
-      if (response.success ?? false) {
-        _authResponse.value = response;
-        Get.offAllNamed(AppConstants.adminHomeScreen);
-      } else {
-        _errorMessage.value = response.message;
-      }
-    } catch (e) {
-      _errorMessage.value = 'Business admin login failed: $e';
-    } finally {
-      _isLoading.value = false;
-    }
+    await enhancedLogin(
+      identifier: email,
+      password: password,
+      expectedMode: 'staff',
+    );
   }
 
-  // Unified Staff Login - /api/login (Doctor/Staff/Patient)
   Future<void> staffLogin(String email, String password) async {
-    try {
-      _isLoading.value = true;
-      _errorMessage.value = '';
-
-      final response = await _authRepository.staffLogin(email, password);
-
-      if ((response.status ?? false) || (response.success ?? false)) {
-        _authResponse.value = response;
-        navigateBasedOnUserType(response.userType);
-      } else {
-        _errorMessage.value = response.message ?? 'Login failed';
-      }
-    } catch (e) {
-      _errorMessage.value = 'Staff login failed: $e';
-    } finally {
-      _isLoading.value = false;
-    }
+    await enhancedLogin(identifier: email, password: password);
   }
 
   // Load Admin Dashboard
   Future<void> loadAdminDashboard() async {
     try {
       _isLoading.value = true;
-      final businessId = _getBusinessId();
+      _errorMessage.value = '';
+      final businessId = (activeBusinessId ?? 1).toString();
       final response = await _authRepository.getAdminDashboard(businessId);
       _adminDashboard.value = response;
     } catch (e) {
@@ -114,13 +373,6 @@ class AuthController extends GetxController {
     } finally {
       _isLoading.value = false;
     }
-  }
-
-  String _getBusinessId() {
-    if (currentBusiness != null && currentBusiness['id'] != null) {
-      return currentBusiness['id'].toString();
-    }
-    return '1'; // Default fallback
   }
 
   // Load Hospital Dashboard
@@ -136,8 +388,54 @@ class AuthController extends GetxController {
     }
   }
 
+  String getDashboardRouteForCurrentUser() {
+    if (roleId > 0) {
+      switch (roleId) {
+        case AppConstants.roleIdSuperAdmin:
+          return AppConstants.superAdminDashboard;
+        case AppConstants.roleIdAdmin:
+          return AppConstants.adminHomeScreen;
+        case AppConstants.roleIdDoctor:
+          return AppConstants.doctorDashboard;
+        case AppConstants.roleIdStaff:
+          return AppConstants.staffDashboard;
+        case AppConstants.roleIdPatient:
+          return AppConstants.patientDashboard;
+      }
+    }
+    return AppConstants.loginRoute;
+  }
+
+  void navigateBasedOnRole(int roleId, {String? userType}) {
+    switch (roleId) {
+      case AppConstants.roleIdSuperAdmin:
+        Get.offAllNamed(AppConstants.superAdminDashboard);
+        break;
+      case AppConstants.roleIdAdmin:
+        Get.offAllNamed(AppConstants.adminHomeScreen);
+        break;
+      case AppConstants.roleIdDoctor:
+        Get.offAllNamed(AppConstants.doctorDashboard);
+        break;
+      case AppConstants.roleIdStaff:
+        Get.offAllNamed(AppConstants.staffDashboard);
+        break;
+      case AppConstants.roleIdPatient:
+        Get.offAllNamed(AppConstants.patientDashboard);
+        break;
+      default:
+        navigateBasedOnUserType(userType);
+    }
+  }
+
   void navigateBasedOnUserType(String? userType) {
     switch (userType) {
+      case 'superadmin':
+        Get.offAllNamed(AppConstants.superAdminDashboard);
+        break;
+      case 'admin':
+        Get.offAllNamed(AppConstants.adminHomeScreen);
+        break;
       case 'doctor':
         Get.offAllNamed(AppConstants.doctorDashboard);
         break;
@@ -155,15 +453,15 @@ class AuthController extends GetxController {
   String getRoleFromRoleId(int roleId) {
     switch (roleId) {
       case 1:
-        return 'superadmin';
+        return AppConstants.roleSuperAdmin;
       case 2:
-        return 'admin';
+        return AppConstants.roleAdmin;
       case 3:
-        return 'doctor';
+        return AppConstants.roleDoctor;
       case 4:
-        return 'staff';
+        return AppConstants.roleStaff;
       case 5:
-        return 'patient';
+        return AppConstants.rolePatient;
       default:
         return 'user';
     }
@@ -172,18 +470,20 @@ class AuthController extends GetxController {
   Future<void> logout() async {
     try {
       _isLoading.value = true;
-      // Call logout API
       await _authRepository.logout();
       await HiveService.clearAllData();
-    } catch (e) {
-      // Continue with local logout even if API fails
+    } catch (_) {
+      // Continue local logout
     } finally {
-      // Clear local data
       _authResponse.value = null;
       _adminDashboard.value = null;
       _hospitalDashboard.value = null;
+      _currentBusiness.value = null;
+      _currentHospital.value = null;
+      _businesses.clear();
+      _patientMembers.clear();
+      _selectedMember.value = null;
       _isLoading.value = false;
-      // Navigate to login
       Get.offAllNamed(AppConstants.loginRoute);
     }
   }

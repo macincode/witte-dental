@@ -56,41 +56,18 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
     _orbitAnimation = Tween<double>(
       begin: 0,
       end: 2 * math.pi,
-    ).animate(
-      CurvedAnimation(
-        parent: _orbitController,
-        curve: Curves.linear,
-      ),
+    ).animate(CurvedAnimation(parent: _orbitController, curve: Curves.linear));
+
+    _scaleAnimation = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(parent: _scaleController, curve: Curves.elasticOut),
     );
 
-    _scaleAnimation = Tween<double>(
-      begin: 0,
-      end: 1,
-    ).animate(
-      CurvedAnimation(
-        parent: _scaleController,
-        curve: Curves.elasticOut,
-      ),
+    _glowAnimation = Tween<double>(begin: 0.3, end: 1).animate(
+      CurvedAnimation(parent: _glowController, curve: Curves.easeInOut),
     );
 
-    _glowAnimation = Tween<double>(
-      begin: 0.3,
-      end: 1,
-    ).animate(
-      CurvedAnimation(
-        parent: _glowController,
-        curve: Curves.easeInOut,
-      ),
-    );
-
-    _ctaAnimation = Tween<double>(
-      begin: 0,
-      end: 1,
-    ).animate(
-      CurvedAnimation(
-        parent: _ctaController,
-        curve: Curves.elasticOut,
-      ),
+    _ctaAnimation = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(parent: _ctaController, curve: Curves.elasticOut),
     );
   }
 
@@ -117,16 +94,7 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
       authController.checkAuthStatus();
 
       if (authController.token != null && authController.currentUser != null) {
-        // User is logged in, navigate based on role
-        final userType = authController.userType ??
-            authController
-                .getRoleFromRoleId(authController.currentUser?.roleId ?? 0);
-
-        if (userType == 'admin') {
-          Get.offAllNamed(AppConstants.adminHomeScreen);
-        } else {
-          authController.navigateBasedOnUserType(userType);
-        }
+        Get.offAllNamed(authController.getDashboardRouteForCurrentUser());
       } else {
         // User not logged in, check onboarding
         final onboardingCompleted =
@@ -169,10 +137,7 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
             decoration: const BoxDecoration(
               gradient: RadialGradient(
                 radius: 1.2,
-                colors: [
-                  Color(0xFF1A1A2E),
-                  Color(0xFF0A0A0A),
-                ],
+                colors: [Color(0xFF1A1A2E), Color(0xFF0A0A0A)],
               ),
             ),
           ),
@@ -195,9 +160,7 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
                         orbitProgress: _orbitAnimation.value,
                         glowIntensity: _glowAnimation.value,
                       ),
-                      child: Center(
-                        child: _buildCenterIcon(),
-                      ),
+                      child: Center(child: _buildCenterIcon()),
                     ),
                   ),
                 );
@@ -219,9 +182,7 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
                       const SizedBox(height: 15),
                       Text(
                         AppConstants.appName,
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineMedium
+                        style: Theme.of(context).textTheme.headlineMedium
                             ?.copyWith(
                               fontWeight: FontWeight.w600,
                               fontSize: 28,
@@ -233,11 +194,11 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
                       Text(
                         'Dentalcare Management',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w500,
-                              // fontSize: 28,
-                              color: Colors.white.withValues(alpha: 0.6),
-                              // letterSpacing: 1.5,
-                            ),
+                          fontWeight: FontWeight.w500,
+                          // fontSize: 28,
+                          color: Colors.white.withValues(alpha: 0.6),
+                          // letterSpacing: 1.5,
+                        ),
                       ),
                     ],
                   ),
@@ -306,10 +267,7 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
               ),
             ],
           ),
-          child: Image.asset(
-            'assets/images/logo.png',
-            fit: BoxFit.cover,
-          ),
+          child: Image.asset('assets/images/logo.png', fit: BoxFit.cover),
         );
       },
     );
@@ -317,10 +275,7 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
 }
 
 class OrbitPainter extends CustomPainter {
-  OrbitPainter({
-    required this.orbitProgress,
-    required this.glowIntensity,
-  });
+  OrbitPainter({required this.orbitProgress, required this.glowIntensity});
   final double orbitProgress;
   final double glowIntensity;
 

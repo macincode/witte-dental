@@ -17,8 +17,9 @@ class PatientScreen extends StatefulWidget {
 }
 
 class _PatientScreenState extends State<PatientScreen> {
-  final AdminPatientController _patientController =
-      Get.put(AdminPatientController());
+  final AdminPatientController _patientController = Get.put(
+    AdminPatientController(),
+  );
 
   @override
   void initState() {
@@ -33,9 +34,7 @@ class _PatientScreenState extends State<PatientScreen> {
     return NetworkAwareWidget(
       child: Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        appBar: AppBar(
-          title: const Text('Patients'),
-        ),
+        appBar: AppBar(title: const Text('Patients')),
         body: Container(
           width: double.infinity,
           padding: const EdgeInsets.all(20),
@@ -116,17 +115,15 @@ class _PatientScreenState extends State<PatientScreen> {
                         icon: Icons.person_add,
                         count:
                             '${_patientController.adminPatientList.where((patient) {
-                          if (patient['created_at'] == null) return false;
-                          try {
-                            final createdAt =
-                                DateTime.parse(patient['created_at']);
-                            final thirtyDaysAgo = DateTime.now()
-                                .subtract(const Duration(days: 30));
-                            return createdAt.isAfter(thirtyDaysAgo);
-                          } catch (e) {
-                            return false;
-                          }
-                        }).length}',
+                              if (patient['created_at'] == null) return false;
+                              try {
+                                final createdAt = DateTime.parse(patient['created_at']);
+                                final thirtyDaysAgo = DateTime.now().subtract(const Duration(days: 30));
+                                return createdAt.isAfter(thirtyDaysAgo);
+                              } catch (e) {
+                                return false;
+                              }
+                            }).length}',
                       ),
                     ),
                   ],

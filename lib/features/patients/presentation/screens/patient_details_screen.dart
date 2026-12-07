@@ -70,15 +70,19 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen>
 
             // Emergency Information Card
             _EmergencyInfoCard(
-                patient: patient, cardColor: cardColor, textColor: textColor),
+              patient: patient,
+              cardColor: cardColor,
+              textColor: textColor,
+            ),
 
             // Chip-style Tabs
             _ChipTabs(
-                tabController: _tabController,
-                tabs: _tabs,
-                primaryBlue: primaryBlue,
-                cardColor: cardColor,
-                textColor: textColor),
+              tabController: _tabController,
+              tabs: _tabs,
+              primaryBlue: primaryBlue,
+              cardColor: cardColor,
+              textColor: textColor,
+            ),
 
             // Tab Content
             SizedBox(
@@ -197,13 +201,15 @@ class _PatientSmartCard extends StatelessWidget {
                             imageUrl: patient.image,
                             fit: BoxFit.cover,
                             placeholder: (context, url) => const Icon(
-                                Icons.person,
-                                size: 40,
-                                color: Colors.grey),
+                              Icons.person,
+                              size: 40,
+                              color: Colors.grey,
+                            ),
                             errorWidget: (context, url, error) => const Icon(
-                                Icons.person,
-                                size: 40,
-                                color: Colors.grey),
+                              Icons.person,
+                              size: 40,
+                              color: Colors.grey,
+                            ),
                           ),
                         )
                       : const Icon(Icons.person, size: 40, color: Colors.grey),
@@ -231,13 +237,22 @@ class _PatientSmartCard extends StatelessWidget {
                       Row(
                         children: [
                           _buildInfoChip(
-                              '${patient.age}Y', Icons.cake, Colors.blue),
+                            '${patient.age}Y',
+                            Icons.cake,
+                            Colors.blue,
+                          ),
                           const SizedBox(width: 8),
                           _buildInfoChip(
-                              patient.gender, Icons.wc, Colors.purple),
+                            patient.gender,
+                            Icons.wc,
+                            Colors.purple,
+                          ),
                           const SizedBox(width: 8),
-                          _buildInfoChip('O+', Icons.bloodtype,
-                              Colors.red), // TODO: Use patient.bloodGroup
+                          _buildInfoChip(
+                            'O+',
+                            Icons.bloodtype,
+                            Colors.red,
+                          ), // TODO: Use patient.bloodGroup
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -245,12 +260,16 @@ class _PatientSmartCard extends StatelessWidget {
                       // Patient ID
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 6),
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFF145BD9).withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                              color: const Color(0xFF145BD9).withValues(alpha: 0.3)),
+                            color: const Color(0xFF145BD9)
+                                .withValues(alpha: 0.3),
+                          ),
                         ),
                         child: Text(
                           'Patient ID: #${patient.id}',
@@ -266,10 +285,7 @@ class _PatientSmartCard extends StatelessWidget {
                       // Date of Birth
                       Text(
                         'DOB: ${patient.dob}',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Colors.grey[600],
-                        ),
+                        style: TextStyle(fontSize: 13, color: Colors.grey[600]),
                       ),
                     ],
                   ),
@@ -297,12 +313,16 @@ class _PatientSmartCard extends StatelessWidget {
             child: CachedNetworkImage(
               imageUrl: logoUrl,
               fit: BoxFit.cover,
-              placeholder: (context, url) => const Icon(Icons.local_hospital,
-                  size: 24, color: Colors.white),
+              placeholder: (context, url) => const Icon(
+                Icons.local_hospital,
+                size: 24,
+                color: Colors.white,
+              ),
               errorWidget: (context, url, error) => const Icon(
-                  Icons.local_hospital,
-                  size: 24,
-                  color: Colors.white),
+                Icons.local_hospital,
+                size: 24,
+                color: Colors.white,
+              ),
             ),
           );
         }
@@ -365,27 +385,51 @@ class _CallActionRow extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-              child: _buildActionButton(Icons.call, 'Call', Colors.green,
-                  () => _makeCall(patient.phone))),
+            child: _buildActionButton(
+              Icons.call,
+              'Call',
+              Colors.green,
+              () => _makeCall(patient.phone),
+            ),
+          ),
           const SizedBox(width: 12),
           Expanded(
-              child: _buildActionButton(Icons.email, 'Email', Colors.orange,
-                  () => _sendEmail(patient.email))),
+            child: _buildActionButton(
+              Icons.email,
+              'Email',
+              Colors.orange,
+              () => _sendEmail(patient.email),
+            ),
+          ),
           const SizedBox(width: 12),
           Expanded(
-              child: _buildActionButton(Icons.location_on, 'Address',
-                  Colors.blue, () => _showAddress(patient.address))),
+            child: _buildActionButton(
+              Icons.location_on,
+              'Address',
+              Colors.blue,
+              () => _showAddress(patient.address),
+            ),
+          ),
           const SizedBox(width: 12),
           Expanded(
-              child: _buildActionButton(Icons.edit, 'Edit',
-                  const Color(0xFF145BD9), _showComingSoon)),
+            child: _buildActionButton(
+              Icons.edit,
+              'Edit',
+              const Color(0xFF145BD9),
+              _showComingSoon,
+            ),
+          ),
         ],
       ),
     );
   }
 
   Widget _buildActionButton(
-      IconData icon, String label, Color color, VoidCallback onTap) {
+    IconData icon,
+    String label,
+    Color color,
+    VoidCallback onTap,
+  ) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -395,18 +439,24 @@ class _CallActionRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
-                color: Colors.grey.withValues(alpha: 0.1),
-                blurRadius: 5,
-                offset: const Offset(0, 2)),
+              color: Colors.grey.withValues(alpha: 0.1),
+              blurRadius: 5,
+              offset: const Offset(0, 2),
+            ),
           ],
         ),
         child: Column(
           children: [
             Icon(icon, color: color, size: 20),
             const SizedBox(height: 4),
-            Text(label,
-                style: TextStyle(
-                    fontSize: 12, fontWeight: FontWeight.w600, color: color)),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: color,
+              ),
+            ),
           ],
         ),
       ),
@@ -418,8 +468,11 @@ class _CallActionRow extends StatelessWidget {
   }
 
   void _sendEmail(String email) {
-    Get.snackbar('Email', 'Opening email to $email',
-        snackPosition: SnackPosition.BOTTOM);
+    Get.snackbar(
+      'Email',
+      'Opening email to $email',
+      snackPosition: SnackPosition.BOTTOM,
+    );
   }
 
   void _showAddress(String address) {
@@ -427,16 +480,20 @@ class _CallActionRow extends StatelessWidget {
   }
 
   void _showComingSoon() {
-    Get.snackbar('Coming Soon', 'Edit feature will be available soon',
-        snackPosition: SnackPosition.BOTTOM);
+    Get.snackbar(
+      'Coming Soon',
+      'Edit feature will be available soon',
+      snackPosition: SnackPosition.BOTTOM,
+    );
   }
 }
 
 class _EmergencyInfoCard extends StatelessWidget {
-  const _EmergencyInfoCard(
-      {required this.patient,
-      required this.cardColor,
-      required this.textColor});
+  const _EmergencyInfoCard({
+    required this.patient,
+    required this.cardColor,
+    required this.textColor,
+  });
   final Patient patient;
   final Color cardColor;
   final Color textColor;
@@ -451,9 +508,10 @@ class _EmergencyInfoCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-              color: Colors.grey.withValues(alpha: 0.1),
-              blurRadius: 8,
-              offset: const Offset(0, 2)),
+            color: Colors.grey.withValues(alpha: 0.1),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
         ],
       ),
       child: Column(
@@ -466,36 +524,54 @@ class _EmergencyInfoCard extends StatelessWidget {
               Text(
                 'Emergency Information',
                 style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: textColor),
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: textColor,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          _buildInfoRow(Icons.person, 'Contact Name',
-              patient.primaryContactName, textColor),
+          _buildInfoRow(
+            Icons.person,
+            'Contact Name',
+            patient.primaryContactName,
+            textColor,
+          ),
           const SizedBox(height: 8),
-          _buildInfoRow(Icons.family_restroom, 'Relationship',
-              patient.relationship, textColor),
+          _buildInfoRow(
+            Icons.family_restroom,
+            'Relationship',
+            patient.relationship,
+            textColor,
+          ),
         ],
       ),
     );
   }
 
   Widget _buildInfoRow(
-      IconData icon, String label, String value, Color textColor) {
+    IconData icon,
+    String label,
+    String value,
+    Color textColor,
+  ) {
     return Row(
       children: [
         Icon(icon, size: 16, color: Colors.grey[500]),
         const SizedBox(width: 8),
-        Text('$label: ',
-            style: TextStyle(fontSize: 14, color: Colors.grey[600])),
+        Text(
+          '$label: ',
+          style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+        ),
         Expanded(
           child: Text(
             value,
             style: TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w500, color: textColor),
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: textColor,
+            ),
           ),
         ),
       ],
@@ -537,8 +613,9 @@ class _ChipTabs extends StatelessWidget {
                 color: isSelected ? primaryBlue : cardColor,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color:
-                      isSelected ? primaryBlue : Colors.grey.withValues(alpha: 0.3),
+                  color: isSelected
+                      ? primaryBlue
+                      : Colors.grey.withValues(alpha: 0.3),
                 ),
               ),
               child: Center(
@@ -546,8 +623,9 @@ class _ChipTabs extends StatelessWidget {
                   tabs[index],
                   style: TextStyle(
                     color: isSelected ? Colors.white : textColor,
-                    fontWeight:
-                        isSelected ? FontWeight.bold : FontWeight.normal,
+                    fontWeight: isSelected
+                        ? FontWeight.bold
+                        : FontWeight.normal,
                     fontSize: 14,
                   ),
                 ),
@@ -574,11 +652,11 @@ class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   Widget build(
-      BuildContext context, double shrinkOffset, bool overlapsContent) {
-    return ColoredBox(
-      color: _backgroundColor,
-      child: _tabBar,
-    );
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return ColoredBox(color: _backgroundColor, child: _tabBar);
   }
 
   @override
@@ -669,9 +747,10 @@ class _ComingSoonPlaceholder extends StatelessWidget {
             child: const Icon(Icons.construction, size: 40, color: Colors.blue),
           ),
           const SizedBox(height: 16),
-          Text(title,
-              style:
-                  const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(
+            title,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 8),
           Text(
             'This feature is coming soon.',

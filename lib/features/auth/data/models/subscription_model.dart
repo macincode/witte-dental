@@ -32,8 +32,9 @@ class Subscription extends HiveObject {
       canceledAt: json['canceled_at'],
       createdAt: json['created_at'],
       updatedAt: json['updated_at'],
-      plan:
-          json['plan'] != null ? SubscriptionPlan.fromJson(json['plan']) : null,
+      plan: json['plan'] != null
+          ? SubscriptionPlan.fromJson(json['plan'])
+          : null,
       planName: json['plan_name'],
     );
   }

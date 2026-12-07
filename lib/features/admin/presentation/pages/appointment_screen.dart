@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
-// import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
+import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_appointment_controller.dart';
+import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_doctor_controller.dart';
+import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_patient_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.dart';
+import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 
 import '../../../shared/widgets/network_aware_widget.dart';
 
@@ -14,21 +17,39 @@ class AppointmentScreen extends StatefulWidget {
 }
 
 class _AppointmentScreenState extends State<AppointmentScreen> {
+  final AdminAppointmentController _controller = Get.put(
+    AdminAppointmentController(),
+  );
+  final AuthController _authController = Get.find<AuthController>();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() {
+    final docId = _authController.isDoctor
+        ? _authController.currentUser?.id
+        : null;
+    return _controller.getAppointmentListData(doctorId: docId);
+  }
+
   @override
   Widget build(BuildContext context) {
-    // final themeController = Get.find<ThemeController>();
-
     return NetworkAwareWidget(
       child: Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
-          title: const Text('Appointment'),
+          title: const Text('Appointments'),
+          actions: [
+            IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
+          ],
         ),
-        body: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        body: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            padding: const EdgeInsets.all(20),
             children: [
               DashboardCard.buildHeaderCard(
                 context,
@@ -63,38 +84,77 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              Expanded(
-                child: GridView.count(
+              Obx(() {
+                final list = _controller.adminAppointmentList;
+                final today = DateTime.now().toIso8601String().split('T').first;
+                final completedCount = list
+                    .where(
+                      (a) =>
+                          (a['appointment_status'] ?? '')
+                              .toString()
+                              .toLowerCase() ==
+                          'completed',
+                    )
+                    .length;
+                final rescheduledCount = list
+                    .where(
+                      (a) =>
+                          (a['appointment_status'] ?? '')
+                              .toString()
+                              .toLowerCase() ==
+                          'rescheduled',
+                    )
+                    .length;
+                final todayCount = list
+                    .where(
+                      (a) => (a['appointment_date'] ?? '')
+                          .toString()
+                          .startsWith(today),
+                    )
+                    .length;
+
+                return GridView.count(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
                   crossAxisCount: 2,
                   crossAxisSpacing: 16,
                   mainAxisSpacing: 16,
                   children: [
                     DashboardCard(
                       title: 'Total Appointments',
-                      icon: Icons.group,
-                      count: '434',
+                      icon: Icons.calendar_month,
+                      count: '${list.length}',
                       onTap: () {
                         Get.toNamed(AppConstants.appointmentListManagement);
                       },
                     ),
-                    const DashboardCard(
+                    DashboardCard(
                       title: 'Completed',
-                      icon: Icons.pending_actions,
-                      count: '24',
-                    ),
-                    const DashboardCard(
-                      title: 'Rescheduled',
-                      icon: Icons.pending_actions,
-                      count: '24',
-                    ),
-                    const DashboardCard(
-                      title: 'Today`s Appointments',
                       icon: Icons.check_circle,
-                      count: '132',
+                      count: '$completedCount',
+                      onTap: () {
+                        Get.toNamed(AppConstants.appointmentListManagement);
+                      },
+                    ),
+                    DashboardCard(
+                      title: 'Rescheduled',
+                      icon: Icons.schedule,
+                      count: '$rescheduledCount',
+                      onTap: () {
+                        Get.toNamed(AppConstants.appointmentListManagement);
+                      },
+                    ),
+                    DashboardCard(
+                      title: "Today's Appointments",
+                      icon: Icons.today,
+                      count: '$todayCount',
+                      onTap: () {
+                        Get.toNamed(AppConstants.appointmentListManagement);
+                      },
                     ),
                   ],
-                ),
-              ),
+                );
+              }),
             ],
           ),
         ),
@@ -105,634 +165,170 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
 
 class AppointmentDialogHelper {
   static void showBookingOptions(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text(
-            'Book New Appointment',
-            style: TextStyle(fontWeight: FontWeight.bold),
-          ),
-          content:
-              const Text('Schedule appointments for existing or new patients:'),
-          actions: [
-            TextButton.icon(
-              onPressed: () {
-                Navigator.of(context).pop();
-                _showNewPatientDialog(context);
-              },
-              icon: const Icon(Icons.person_add),
-              label: const Text(
-                'New Patient',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-            TextButton.icon(
-              onPressed: () {
-                Navigator.of(context).pop();
-                _showExistingPatientDialog(context);
-              },
-              icon: const Icon(Icons.person),
-              label: const Text(
-                'Existing Patient',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
+    final apptController = Get.put(AdminAppointmentController());
+    final doctorController = Get.put(AdminDoctorController());
+    final patientController = Get.put(AdminPatientController());
+    if (doctorController.adminDoctorList.isEmpty) {
+      doctorController.getDoctorListData();
+    }
+    if (patientController.adminPatientList.isEmpty) {
+      patientController.getPatientListData();
+    }
 
-  static void _showExistingPatientDialog(context) {
-    showModalBottomSheet(
+    int? selectedPatientId;
+    int? selectedDoctorId;
+    final dateController = TextEditingController(
+      text: DateTime.now().toIso8601String().split('T').first,
+    );
+    final timeController = TextEditingController(text: '10:00 AM');
+    final treatmentNameController = TextEditingController(
+      text: 'General Checkup',
+    );
+
+    showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: Container(
-          height: MediaQuery.of(context).size.height * 0.60,
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(24),
-              topRight: Radius.circular(24),
-            ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(ctx).viewInsets.bottom,
           ),
-          child: Padding(
+          child: Container(
             padding: const EdgeInsets.all(20),
-            child: Column(
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[300],
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primary
-                            .withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: IconButton(
-                        onPressed: () => Navigator.pop(context),
-                        icon: Icon(
-                          Icons.arrow_back,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Text(
-                      'Book New Appointment',
-                      style:
-                          Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        _buildFormField(
-                          context,
-                          'Search Patient',
-                          child: TextField(
-                            decoration: _getInputDecoration(
-                              context,
-                              'Search by name,phone or ID..',
-                              Icons.email,
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Select Doctor',
-                          child: DropdownButtonFormField<String>(
-                            decoration: _getInputDecoration(
-                              context,
-                              'Choose a doctor..',
-                              Icons.person_3_sharp,
-                            ),
-                            items: [
-                              'Karthi',
-                              'Rahul',
-                            ]
-                                .map(
-                                  (e) => DropdownMenuItem(
-                                    value: e,
-                                    child: Text(e),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: (value) {},
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildFormField(
-                                context,
-                                'Appointment Date',
-                                child: TextField(
-                                  decoration: _getInputDecoration(
-                                    context,
-                                    'MM/DD/YYYY',
-                                    Icons.calendar_today,
-                                  ),
-                                  readOnly: true,
-                                  onTap: () async {
-                                    await showDatePicker(
-                                      context: context,
-                                      initialDate: DateTime.now(),
-                                      firstDate: DateTime(1900),
-                                      lastDate: DateTime.now()
-                                          .add(const Duration(days: 365)),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _buildFormField(
-                                context,
-                                'Appointment Time',
-                                child: TextField(
-                                  decoration: _getInputDecoration(
-                                    context,
-                                    'Time',
-                                    Icons.lock_clock,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 24),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSecondary
-                                      .withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(50),
-                                ),
-                                child: ElevatedButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  style: OutlinedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 16,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    'Cancel',
-                                    style: TextStyle(color: Colors.grey),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      Theme.of(context).colorScheme.secondary,
-                                      Theme.of(context).colorScheme.primary,
-                                    ],
-                                    begin: Alignment.bottomLeft,
-                                    end: Alignment.topRight,
-                                  ),
-                                  borderRadius: BorderRadius.circular(50),
-                                ),
-                                child: ElevatedButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 16,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  child: const Text('Book Appointment'),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+            decoration: BoxDecoration(
+              color: Theme.of(ctx).colorScheme.surface,
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(24),
+              ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  static void _showNewPatientDialog(context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: Container(
-          height: MediaQuery.of(context).size.height * 0.85,
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(24),
-              topRight: Radius.circular(24),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[300],
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primary
-                            .withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: IconButton(
-                        onPressed: () => Navigator.pop(context),
-                        icon: Icon(
-                          Icons.arrow_back,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Text(
-                      'Book New Appointment',
-                      style:
-                          Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        _buildFormField(
-                          context,
-                          'Registration Number',
-                          child: TextField(
-                            decoration: _getInputDecoration(
-                              context,
-                              'Auto Generated if empty',
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'First Name',
-                          isRequired: true,
-                          child: TextField(
-                            decoration: _getInputDecoration(
-                              context,
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Last Name',
-                          isRequired: true,
-                          child: TextField(
-                            decoration: _getInputDecoration(
-                              context,
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Mobile Number',
-                          isRequired: true,
-                          child: TextField(
-                            decoration: _getInputDecoration(
-                              context,
-                              'Enter mobile number',
-                              Icons.phone,
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Email',
-                          child: TextField(
-                            decoration: _getInputDecoration(
-                              context,
-                              'Enter email',
-                              Icons.email,
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Date of Birth',
-                          isRequired: true,
-                          child: TextField(
-                            decoration: _getInputDecoration(
-                              context,
-                              'MM/DD/YYYY',
-                              Icons.calendar_today,
-                            ),
-                            readOnly: true,
-                            onTap: () async {
-                              await showDatePicker(
-                                context: context,
-                                initialDate: DateTime.now(),
-                                firstDate: DateTime(1900),
-                                lastDate: DateTime.now()
-                                    .add(const Duration(days: 365)),
-                              );
-                            },
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildFormField(
-                                context,
-                                isRequired: true,
-                                'Age',
-                                child: TextField(
-                                  decoration: _getInputDecoration(
-                                    context,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _buildFormField(
-                                context,
-                                'Gender',
-                                isRequired: true,
-                                child: DropdownButtonFormField<String>(
-                                  decoration: _getInputDecoration(
-                                    context,
-                                  ),
-                                  items: ['Male', 'Female', 'Others']
-                                      .map(
-                                        (e) => DropdownMenuItem(
-                                          value: e,
-                                          child: Text(e),
-                                        ),
-                                      )
-                                      .toList(),
-                                  onChanged: (value) {},
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        _buildFormField(
-                          context,
-                          'Profession',
-                          child: TextField(
-                            decoration: _getInputDecoration(
-                              context,
-                              'Enter profession',
-                              Icons.work,
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Primary Contact Name',
-                          child: TextField(
-                            decoration: _getInputDecoration(
-                              context,
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Relationship',
-                          child: TextField(
-                            decoration: _getInputDecoration(
-                              context,
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Contact Mobile',
-                          child: TextField(
-                            decoration: _getInputDecoration(
-                              context,
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Address',
-                          child: TextField(
-                            maxLines: 2,
-                            decoration: _getInputDecoration(
-                              context,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSecondary
-                                      .withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(50),
-                                ),
-                                child: ElevatedButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  style: OutlinedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 16,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    'Cancel',
-                                    style: TextStyle(color: Colors.grey),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      Theme.of(context).colorScheme.secondary,
-                                      Theme.of(context).colorScheme.primary,
-                                    ],
-                                    begin: Alignment.bottomLeft,
-                                    end: Alignment.topRight,
-                                  ),
-                                  borderRadius: BorderRadius.circular(50),
-                                ),
-                                child: ElevatedButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 16,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  child: const Text('Register Patient'),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  static Widget _buildFormField(
-    BuildContext context,
-    String title, {
-    required Widget child,
-    bool isRequired = false,
-  }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 2),
-            child: RichText(
-              text: TextSpan(
-                text: title,
-                style: Theme.of(context)
-                    .textTheme
-                    .labelLarge
-                    ?.copyWith(fontWeight: FontWeight.w600),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (isRequired)
-                    TextSpan(
-                      text: ' *',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Theme.of(context).colorScheme.error,
+                  Row(
+                    children: [
+                      Text(
+                        'Book Appointment',
+                        style: Theme.of(ctx).textTheme.titleLarge
+                            ?.copyWith(fontWeight: FontWeight.bold),
                       ),
+                      const Spacer(),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Obx(() {
+                    final patients = patientController.adminPatientList;
+                    return DropdownButtonFormField<int>(
+                      initialValue: selectedPatientId,
+                      decoration: const InputDecoration(labelText: 'Patient *'),
+                      items: patients.map((p) {
+                        final id = int.tryParse(p['id'].toString()) ?? 0;
+                        final name =
+                            (p['name'] ??
+                                    '${p['first_name'] ?? ''} ${p['surname'] ?? ''}')
+                                .toString()
+                                .trim();
+                        return DropdownMenuItem<int>(
+                          value: id,
+                          child: Text('$name (${p['phone'] ?? ''})'),
+                        );
+                      }).toList(),
+                      onChanged: (v) =>
+                          setModalState(() => selectedPatientId = v),
+                    );
+                  }),
+                  const SizedBox(height: 10),
+                  Obx(() {
+                    final doctors = doctorController.adminDoctorList;
+                    return DropdownButtonFormField<int>(
+                      initialValue: selectedDoctorId,
+                      decoration: const InputDecoration(labelText: 'Doctor *'),
+                      items: doctors.map((d) {
+                        final id = int.tryParse(d['id'].toString()) ?? 0;
+                        final name =
+                            (d['name'] ??
+                                    '${d['first_name'] ?? ''} ${d['surname'] ?? ''}')
+                                .toString()
+                                .trim();
+                        return DropdownMenuItem<int>(
+                          value: id,
+                          child: Text('Dr. $name'),
+                        );
+                      }).toList(),
+                      onChanged: (v) =>
+                          setModalState(() => selectedDoctorId = v),
+                    );
+                  }),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: treatmentNameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Treatment / Reason',
                     ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: dateController,
+                          decoration: const InputDecoration(
+                            labelText: 'Date (YYYY-MM-DD)',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextField(
+                          controller: timeController,
+                          decoration: const InputDecoration(
+                            labelText: 'Time (e.g. 10:00 AM)',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        if (selectedPatientId == null ||
+                            selectedDoctorId == null) {
+                          Get.snackbar(
+                            'Validation',
+                            'Please select both patient and doctor',
+                            snackPosition: SnackPosition.BOTTOM,
+                          );
+                          return;
+                        }
+                        final ok = await apptController.addAppointmentData({
+                          'patient_id': selectedPatientId,
+                          'doctor_id': selectedDoctorId,
+                          'treatment_name': treatmentNameController.text.trim(),
+                          'appointment_date': dateController.text.trim(),
+                          'appointment_time': timeController.text.trim(),
+                          'appointment_status': 'Open',
+                        });
+                        if (ok && ctx.mounted) {
+                          Navigator.pop(ctx);
+                        }
+                      },
+                      child: const Text('Confirm Booking'),
+                    ),
+                  ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          child,
-        ],
+        ),
       ),
-    );
-  }
-
-  static InputDecoration _getInputDecoration(
-    BuildContext context, [
-    String? label,
-    IconData? icon,
-  ]) {
-    return InputDecoration(
-      hintText: label,
-      hintStyle: label != null
-          ? TextStyle(
-              color: Theme.of(context).colorScheme.onSecondary.withValues(alpha: 0.5),
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            )
-          : null,
-      prefixIcon: icon != null
-          ? Icon(
-              icon,
-              color: Theme.of(context).colorScheme.onSecondary.withValues(alpha: 0.7),
-            )
-          : null,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.grey[300]!),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.grey[300]!),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
-      ),
-      filled: true,
-      fillColor: Theme.of(context).colorScheme.surface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
     );
   }
 }

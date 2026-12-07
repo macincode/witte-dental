@@ -10,8 +10,9 @@ class PatientlistManagement extends StatefulWidget {
 }
 
 class _PatientlistManagementState extends State<PatientlistManagement> {
-  final AdminPatientController _patientController =
-      Get.put(AdminPatientController());
+  final AdminPatientController _patientController = Get.put(
+    AdminPatientController(),
+  );
   final TextEditingController _searchController = TextEditingController();
   final RxList<dynamic> _filteredPatients = <dynamic>[].obs;
   String? _selectedFilter;
@@ -37,13 +38,22 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
     } else {
       _filteredPatients.value = patients.where((patient) {
         final pat = patient as Map;
-        final name = '${pat['first_name']} ${pat['surname']}'.toLowerCase();
+        final name =
+            (pat['name'] ??
+                    '${pat['first_name'] ?? ''} ${pat['surname'] ?? ''}')
+                .toString()
+                .trim()
+                .toLowerCase();
         final phone = (pat['phone'] ?? '').toString().toLowerCase();
         final regNo = (pat['patient_reg_no'] ?? '').toString().toLowerCase();
+        final globalId = (pat['global_patient_id'] ?? '')
+            .toString()
+            .toLowerCase();
         final searchLower = query.toLowerCase();
         return name.contains(searchLower) ||
             phone.contains(searchLower) ||
-            regNo.contains(searchLower);
+            regNo.contains(searchLower) ||
+            globalId.contains(searchLower);
       }).toList();
     }
   }
@@ -62,30 +72,29 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
       elevation: 8,
       color: Theme.of(context).colorScheme.surface,
       items: values
-          .map((value) => PopupMenuItem(
-                value: value,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.check_circle_outline,
-                      size: 18,
-                      color: Theme.of(context)
-                          .colorScheme
-                          .primary
-                          .withValues(alpha: 0.7),
+          .map(
+            (value) => PopupMenuItem(
+              value: value,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.check_circle_outline,
+                    size: 18,
+                    color: Theme.of(context).colorScheme.primary
+                        .withValues(alpha: 0.7),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      value.toString(),
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        value.toString(),
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    ),
-                  ],
-                ),
-              ))
+                  ),
+                ],
+              ),
+            ),
+          )
           .toList(),
     ).then((selectedValue) {
       if (selectedValue != null) {
@@ -108,10 +117,7 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: const Text('Patient List'),
-        elevation: 0,
-      ),
+      appBar: AppBar(title: const Text('Patient List'), elevation: 0),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -136,8 +142,10 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                       onChanged: _filterPatients,
                       decoration: InputDecoration(
                         hintText: 'Search by patient name,mobile...',
-                        hintStyle:
-                            TextStyle(color: Colors.grey[400], fontSize: 14),
+                        hintStyle: TextStyle(
+                          color: Colors.grey[400],
+                          fontSize: 14,
+                        ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide.none,
@@ -156,14 +164,13 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                 const SizedBox(width: 12),
                 PopupMenuButton(
                   shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                   elevation: 8,
                   offset: const Offset(0, 50),
                   icon: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .primary
+                      color: Theme.of(context).colorScheme.primary
                           .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -179,12 +186,16 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                     PopupMenuItem(
                       value: 'gender',
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 8),
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
                       child: Row(
                         children: [
-                          Icon(Icons.person,
-                              size: 20,
-                              color: Theme.of(context).colorScheme.primary),
+                          Icon(
+                            Icons.person,
+                            size: 20,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
                           const SizedBox(width: 12),
                           const Text('Gender'),
                         ],
@@ -193,12 +204,16 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                     PopupMenuItem(
                       value: 'patient_type',
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 8),
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
                       child: Row(
                         children: [
-                          Icon(Icons.category,
-                              size: 20,
-                              color: Theme.of(context).colorScheme.primary),
+                          Icon(
+                            Icons.category,
+                            size: 20,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
                           const SizedBox(width: 12),
                           const Text('Patient Type'),
                         ],
@@ -208,13 +223,17 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                       PopupMenuItem(
                         value: 'clear',
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 8),
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
                         child: Row(
                           children: [
                             Icon(Icons.clear, size: 20, color: Colors.red[400]),
                             const SizedBox(width: 12),
-                            Text('Clear Filter',
-                                style: TextStyle(color: Colors.red[400])),
+                            Text(
+                              'Clear Filter',
+                              style: TextStyle(color: Colors.red[400]),
+                            ),
                           ],
                         ),
                       ),
@@ -252,36 +271,51 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.people_outline,
-                              size: 48, color: Colors.grey[400]),
+                          Icon(
+                            Icons.people_outline,
+                            size: 48,
+                            color: Colors.grey[400],
+                          ),
                           const SizedBox(height: 16),
-                          Text('No Patients found',
-                              style: TextStyle(color: Colors.grey[500])),
+                          Text(
+                            'No Patients found',
+                            style: TextStyle(color: Colors.grey[500]),
+                          ),
                         ],
                       ),
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 15, vertical: 8),
+                        horizontal: 15,
+                        vertical: 8,
+                      ),
                       itemCount: _filteredPatients.length,
                       itemBuilder: (context, index) {
                         final patient = _filteredPatients[index];
                         final patientId = patient['id'] ?? '';
                         final patientName =
-                            '${patient['first_name']} ${patient['surname']}';
-                        final phone = patient['phone'] ?? '';
-                        final regNo = patient['patient_reg_no'] ?? 'N/A';
+                            (patient['name'] ??
+                                    '${patient['first_name'] ?? ''} ${patient['surname'] ?? ''}')
+                                .toString()
+                                .trim();
+                        final phone = (patient['phone'] ?? '').toString();
+                        final globalId =
+                            patient['global_patient_id']?.toString() ?? '';
+                        final regNo = globalId.isNotEmpty
+                            ? '$globalId (${patient['patient_reg_no'] ?? 'N/A'})'
+                            : (patient['patient_reg_no'] ?? 'N/A').toString();
                         final age = patient['age'] ?? 'N/A';
                         final gender = patient['gender'] ?? '';
-                        final status =
-                            patient['status'] == 1 ? 'Active' : 'Inactive';
+                        final status = patient['status'] == 1
+                            ? 'Active'
+                            : 'Inactive';
                         final createdAt = patient['created_at'] ?? '';
 
                         final colors = [
                           Colors.blue,
                           Colors.green,
                           Colors.orange,
-                          Colors.purple
+                          Colors.purple,
                         ];
                         final categoryColor = colors[index % colors.length];
 
@@ -309,7 +343,9 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                       padding: const EdgeInsets.all(18),
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
-                                        color: categoryColor.withValues(alpha: 0.1),
+                                        color: categoryColor.withValues(
+                                          alpha: 0.1,
+                                        ),
                                         // borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Text(
@@ -323,9 +359,7 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(
-                                      width: 10,
-                                    ),
+                                    const SizedBox(width: 10),
                                     Expanded(
                                       child: Column(
                                         crossAxisAlignment:
@@ -380,8 +414,9 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                                 .colorScheme
                                                 .primary
                                                 .withValues(alpha: 0.09),
-                                            borderRadius:
-                                                BorderRadius.circular(10),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
                                           ),
                                           child: Text(
                                             'Age: $age • $gender',
@@ -408,8 +443,9 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                                 .colorScheme
                                                 .primary
                                                 .withValues(alpha: 0.09),
-                                            borderRadius:
-                                                BorderRadius.circular(10),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
                                           ),
                                           child: Text(
                                             status,
@@ -435,13 +471,9 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                   decoration: BoxDecoration(
                                     gradient: LinearGradient(
                                       colors: [
-                                        Theme.of(context)
-                                            .colorScheme
-                                            .primary
+                                        Theme.of(context).colorScheme.primary
                                             .withValues(alpha: 0.08),
-                                        Theme.of(context)
-                                            .colorScheme
-                                            .primary
+                                        Theme.of(context).colorScheme.primary
                                             .withValues(alpha: 0.03),
                                       ],
                                     ),
@@ -523,8 +555,9 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                           color: Theme.of(context)
                                               .colorScheme
                                               .primary,
-                                          borderRadius:
-                                              BorderRadius.circular(10),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
                                           boxShadow: [
                                             BoxShadow(
                                               color: Theme.of(context)
@@ -576,12 +609,14 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                             width: 0.5,
                                             color: Colors.grey,
                                           ),
-                                          borderRadius:
-                                              BorderRadius.circular(10),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
                                           boxShadow: [
                                             BoxShadow(
-                                              color:
-                                                  Colors.grey.withValues(alpha: 0.3),
+                                              color: Colors.grey.withValues(
+                                                alpha: 0.3,
+                                              ),
                                               blurRadius: 6,
                                               offset: const Offset(0, 2),
                                             ),
@@ -630,12 +665,14 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                             begin: Alignment.bottomLeft,
                                             end: Alignment.topRight,
                                           ),
-                                          borderRadius:
-                                              BorderRadius.circular(10),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
                                           boxShadow: [
                                             BoxShadow(
-                                              color:
-                                                  Colors.blue.withValues(alpha: 0.3),
+                                              color: Colors.blue.withValues(
+                                                alpha: 0.3,
+                                              ),
                                               blurRadius: 6,
                                               offset: const Offset(0, 2),
                                             ),
@@ -644,8 +681,9 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                         child: ElevatedButton.icon(
                                           onPressed: () {
                                             AddPatientHelper.addPatientSheet(
-                                                context,
-                                                patientData: patient);
+                                              context,
+                                              patientData: patient,
+                                            );
                                           },
                                           icon: const Icon(
                                             Icons.edit,
@@ -674,6 +712,85 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                       ),
                                     ),
                                     Expanded(
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(
+                                          right: 6,
+                                        ),
+                                        child: OutlinedButton.icon(
+                                          onPressed: () async {
+                                            final targetId =
+                                                (globalId.isNotEmpty
+                                                        ? globalId
+                                                        : patientId.toString())
+                                                    .trim();
+                                            if (targetId.isEmpty) return;
+                                            Get.dialog(
+                                              const Center(
+                                                child:
+                                                    CircularProgressIndicator(),
+                                              ),
+                                              barrierDismissible: false,
+                                            );
+                                            try {
+                                              final summary =
+                                                  await _patientController
+                                                      .generateAiSummary(
+                                                        targetId,
+                                                      );
+                                              if (Get.isDialogOpen ?? false) {
+                                                Get.back();
+                                              }
+                                              if (context.mounted) {
+                                                showDialog<void>(
+                                                  context: context,
+                                                  builder: (ctx) => AlertDialog(
+                                                    title: Text(
+                                                      'AI Summary: $patientName',
+                                                    ),
+                                                    content:
+                                                        SingleChildScrollView(
+                                                          child: Text(
+                                                            summary.isNotEmpty
+                                                                ? summary
+                                                                : 'No summary returned.',
+                                                          ),
+                                                        ),
+                                                    actions: [
+                                                      TextButton(
+                                                        onPressed: () =>
+                                                            Navigator.pop(ctx),
+                                                        child: const Text(
+                                                          'Close',
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                );
+                                              }
+                                            } catch (e) {
+                                              if (Get.isDialogOpen ?? false) {
+                                                Get.back();
+                                              }
+                                              Get.snackbar(
+                                                'AI Summary',
+                                                e.toString().replaceFirst(
+                                                  'Exception: ',
+                                                  '',
+                                                ),
+                                                snackPosition:
+                                                    SnackPosition.BOTTOM,
+                                              );
+                                            }
+                                          },
+                                          icon: const Icon(
+                                            Icons.auto_awesome,
+                                            size: 16,
+                                          ),
+                                          label: const Text('AI'),
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
                                       child: DecoratedBox(
                                         decoration: BoxDecoration(
                                           gradient: LinearGradient(
@@ -690,12 +807,14 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                             begin: Alignment.topLeft,
                                             end: Alignment.bottomRight,
                                           ),
-                                          borderRadius:
-                                              BorderRadius.circular(10),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
                                           boxShadow: [
                                             BoxShadow(
-                                              color:
-                                                  Colors.red.withValues(alpha: 0.3),
+                                              color: Colors.red.withValues(
+                                                alpha: 0.3,
+                                              ),
                                               blurRadius: 6,
                                               offset: const Offset(0, 2),
                                             ),
@@ -705,7 +824,8 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                           onPressed: () {
                                             _patientController
                                                 .deletePatientData(
-                                                    patient['id'].toString());
+                                                  patient['id'].toString(),
+                                                );
                                           },
                                           icon: const Icon(
                                             Icons.delete,
@@ -750,29 +870,40 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
 }
 
 class AddPatientHelper {
-  static void addPatientSheet(BuildContext context,
-      {Map<String, dynamic>? patientData}) {
-    final firstNameController =
-        TextEditingController(text: patientData?['first_name']);
-    final surnameController =
-        TextEditingController(text: patientData?['surname']);
+  static void addPatientSheet(
+    BuildContext context, {
+    Map<String, dynamic>? patientData,
+  }) {
+    final firstNameController = TextEditingController(
+      text: patientData?['first_name'],
+    );
+    final surnameController = TextEditingController(
+      text: patientData?['surname'],
+    );
     final phoneController = TextEditingController(text: patientData?['phone']);
     final emailController = TextEditingController(text: patientData?['email']);
     final dobController = TextEditingController(text: patientData?['dob']);
-    final ageController =
-        TextEditingController(text: patientData?['age']?.toString());
-    final regNoController =
-        TextEditingController(text: patientData?['patient_reg_no']);
-    final professionController =
-        TextEditingController(text: patientData?['profession']);
-    final addressController =
-        TextEditingController(text: patientData?['address']);
-    final contactNameController =
-        TextEditingController(text: patientData?['primary_contact_name']);
-    final relationshipController =
-        TextEditingController(text: patientData?['relationship']);
-    final contactMobileController =
-        TextEditingController(text: patientData?['contact_mobile']);
+    final ageController = TextEditingController(
+      text: patientData?['age']?.toString(),
+    );
+    final regNoController = TextEditingController(
+      text: patientData?['patient_reg_no'],
+    );
+    final professionController = TextEditingController(
+      text: patientData?['profession'],
+    );
+    final addressController = TextEditingController(
+      text: patientData?['address'],
+    );
+    final contactNameController = TextEditingController(
+      text: patientData?['primary_contact_name'],
+    );
+    final relationshipController = TextEditingController(
+      text: patientData?['relationship'],
+    );
+    final contactMobileController = TextEditingController(
+      text: patientData?['contact_mobile'],
+    );
     String? selectedGender = patientData?['gender'];
     showModalBottomSheet(
       context: context,
@@ -808,9 +939,7 @@ class AddPatientHelper {
                   children: [
                     DecoratedBox(
                       decoration: BoxDecoration(
-                        color: Theme.of(context)
-                            .colorScheme
-                            .primary
+                        color: Theme.of(context).colorScheme.primary
                             .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
@@ -825,10 +954,8 @@ class AddPatientHelper {
                     const SizedBox(width: 16),
                     Text(
                       patientData != null ? 'Edit Patient' : 'Add Patient',
-                      style:
-                          Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -842,14 +969,10 @@ class AddPatientHelper {
                           'First Name',
                           isRequired: true,
                           child: TextField(
-                            style: Theme.of(context)
-                                .textTheme
-                                .displayMedium
+                            style: Theme.of(context).textTheme.displayMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.w600,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onPrimary
+                                  color: Theme.of(context).colorScheme.onPrimary
                                       .withValues(alpha: 0.8),
                                 ),
                             controller: firstNameController,
@@ -861,14 +984,10 @@ class AddPatientHelper {
                           'Last Name',
                           isRequired: true,
                           child: TextField(
-                            style: Theme.of(context)
-                                .textTheme
-                                .displayMedium
+                            style: Theme.of(context).textTheme.displayMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.w600,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onPrimary
+                                  color: Theme.of(context).colorScheme.onPrimary
                                       .withValues(alpha: 0.8),
                                 ),
                             controller: surnameController,
@@ -880,14 +999,10 @@ class AddPatientHelper {
                           'Mobile Number',
                           isRequired: true,
                           child: TextField(
-                            style: Theme.of(context)
-                                .textTheme
-                                .displayMedium
+                            style: Theme.of(context).textTheme.displayMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.w600,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onPrimary
+                                  color: Theme.of(context).colorScheme.onPrimary
                                       .withValues(alpha: 0.8),
                                 ),
                             controller: phoneController,
@@ -903,14 +1018,10 @@ class AddPatientHelper {
                           'Date of Birth',
                           isRequired: true,
                           child: TextField(
-                            style: Theme.of(context)
-                                .textTheme
-                                .displayMedium
+                            style: Theme.of(context).textTheme.displayMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.w600,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onPrimary
+                                  color: Theme.of(context).colorScheme.onPrimary
                                       .withValues(alpha: 0.8),
                                 ),
                             controller: dobController,
@@ -925,8 +1036,9 @@ class AddPatientHelper {
                                 context: context,
                                 initialDate: DateTime.now(),
                                 firstDate: DateTime(1900),
-                                lastDate: DateTime.now()
-                                    .add(const Duration(days: 365)),
+                                lastDate: DateTime.now().add(
+                                  const Duration(days: 365),
+                                ),
                               );
                               if (pickedDate != null) {
                                 dobController.text =
@@ -954,9 +1066,7 @@ class AddPatientHelper {
                                             .withValues(alpha: 0.8),
                                       ),
                                   controller: ageController,
-                                  decoration: _getInputDecoration(
-                                    context,
-                                  ),
+                                  decoration: _getInputDecoration(context),
                                 ),
                               ),
                             ),
@@ -978,9 +1088,7 @@ class AddPatientHelper {
                                             .withValues(alpha: 0.8),
                                       ),
                                   initialValue: selectedGender,
-                                  decoration: _getInputDecoration(
-                                    context,
-                                  ),
+                                  decoration: _getInputDecoration(context),
                                   items: ['Male', 'Female', 'Others']
                                       .map(
                                         (e) => DropdownMenuItem(
@@ -1002,14 +1110,10 @@ class AddPatientHelper {
                           'Registration Number',
                           isRequired: true,
                           child: TextField(
-                            style: Theme.of(context)
-                                .textTheme
-                                .displayMedium
+                            style: Theme.of(context).textTheme.displayMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.w600,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onPrimary
+                                  color: Theme.of(context).colorScheme.onPrimary
                                       .withValues(alpha: 0.8),
                                 ),
                             controller: regNoController,
@@ -1023,14 +1127,10 @@ class AddPatientHelper {
                           context,
                           'Email',
                           child: TextField(
-                            style: Theme.of(context)
-                                .textTheme
-                                .displayMedium
+                            style: Theme.of(context).textTheme.displayMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.w600,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onPrimary
+                                  color: Theme.of(context).colorScheme.onPrimary
                                       .withValues(alpha: 0.8),
                                 ),
                             controller: emailController,
@@ -1045,14 +1145,10 @@ class AddPatientHelper {
                           context,
                           'Profession',
                           child: TextField(
-                            style: Theme.of(context)
-                                .textTheme
-                                .displayMedium
+                            style: Theme.of(context).textTheme.displayMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.w600,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onPrimary
+                                  color: Theme.of(context).colorScheme.onPrimary
                                       .withValues(alpha: 0.8),
                                 ),
                             controller: professionController,
@@ -1067,81 +1163,57 @@ class AddPatientHelper {
                           context,
                           'Emergency Contact Name',
                           child: TextField(
-                            style: Theme.of(context)
-                                .textTheme
-                                .displayMedium
+                            style: Theme.of(context).textTheme.displayMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.w600,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onPrimary
+                                  color: Theme.of(context).colorScheme.onPrimary
                                       .withValues(alpha: 0.8),
                                 ),
                             controller: contactNameController,
-                            decoration: _getInputDecoration(
-                              context,
-                            ),
+                            decoration: _getInputDecoration(context),
                           ),
                         ),
                         _buildFormField(
                           context,
                           'Relationship',
                           child: TextField(
-                            style: Theme.of(context)
-                                .textTheme
-                                .displayMedium
+                            style: Theme.of(context).textTheme.displayMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.w600,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onPrimary
+                                  color: Theme.of(context).colorScheme.onPrimary
                                       .withValues(alpha: 0.8),
                                 ),
                             controller: relationshipController,
-                            decoration: _getInputDecoration(
-                              context,
-                            ),
+                            decoration: _getInputDecoration(context),
                           ),
                         ),
                         _buildFormField(
                           context,
                           'Emergency Contact Mobile',
                           child: TextField(
-                            style: Theme.of(context)
-                                .textTheme
-                                .displayMedium
+                            style: Theme.of(context).textTheme.displayMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.w600,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onPrimary
+                                  color: Theme.of(context).colorScheme.onPrimary
                                       .withValues(alpha: 0.8),
                                 ),
                             controller: contactMobileController,
-                            decoration: _getInputDecoration(
-                              context,
-                            ),
+                            decoration: _getInputDecoration(context),
                           ),
                         ),
                         _buildFormField(
                           context,
                           'Address',
                           child: TextField(
-                            style: Theme.of(context)
-                                .textTheme
-                                .displayMedium
+                            style: Theme.of(context).textTheme.displayMedium
                                 ?.copyWith(
                                   fontWeight: FontWeight.w600,
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onPrimary
+                                  color: Theme.of(context).colorScheme.onPrimary
                                       .withValues(alpha: 0.8),
                                 ),
                             controller: addressController,
                             maxLines: 2,
-                            decoration: _getInputDecoration(
-                              context,
-                            ),
+                            decoration: _getInputDecoration(context),
                           ),
                         ),
                         const SizedBox(height: 24),
@@ -1190,37 +1262,47 @@ class AddPatientHelper {
                                   borderRadius: BorderRadius.circular(50),
                                 ),
                                 child: ElevatedButton(
-                                  onPressed: () {
-                                    final updatedData = {
-                                      'first_name': firstNameController.text,
-                                      'surname': surnameController.text,
-                                      'phone': phoneController.text,
-                                      'email': emailController.text,
-                                      'dob': dobController.text,
-                                      'age': ageController.text,
+                                  onPressed: () async {
+                                    final updatedData = <String, dynamic>{
+                                      if (patientData != null)
+                                        'id': patientData['id'],
+                                      'first_name': firstNameController.text
+                                          .trim(),
+                                      'surname': surnameController.text.trim(),
+                                      'phone': phoneController.text.trim(),
+                                      'email': emailController.text.trim(),
+                                      'dob': dobController.text.trim(),
+                                      'age':
+                                          int.tryParse(
+                                            ageController.text.trim(),
+                                          ) ??
+                                          ageController.text.trim(),
                                       'gender': selectedGender,
-                                      'patient_reg_no': regNoController.text,
-                                      'profession': professionController.text,
-                                      'address': addressController.text,
+                                      'patient_reg_no': regNoController.text
+                                          .trim(),
+                                      'profession': professionController.text
+                                          .trim(),
+                                      'address': addressController.text.trim(),
                                       'primary_contact_name':
-                                          contactNameController.text,
-                                      'relationship':
-                                          relationshipController.text,
-                                      'contact_mobile':
-                                          contactMobileController.text,
+                                          contactNameController.text.trim(),
+                                      'relationship': relationshipController
+                                          .text
+                                          .trim(),
+                                      'contact_mobile': contactMobileController
+                                          .text
+                                          .trim(),
                                     };
-                                    print(updatedData);
                                     final patientController =
                                         Get.find<AdminPatientController>();
 
-                                    if (patientData != null) {
-                                      patientController
-                                          .updatePatientData(updatedData);
-                                    } else {
-                                      patientController
-                                          .addPatientData(updatedData);
+                                    final ok = patientData != null
+                                        ? await patientController
+                                              .updatePatientData(updatedData)
+                                        : await patientController
+                                              .addPatientData(updatedData);
+                                    if (ok && context.mounted) {
+                                      Navigator.pop(context);
                                     }
-                                    Navigator.pop(context);
                                   },
                                   style: ElevatedButton.styleFrom(
                                     backgroundColor: Colors.transparent,
@@ -1232,9 +1314,9 @@ class AddPatientHelper {
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                   ),
-                                  child: Text(patientData != null
-                                      ? 'Update'
-                                      : 'Submit'),
+                                  child: Text(
+                                    patientData != null ? 'Update' : 'Submit',
+                                  ),
                                 ),
                               ),
                             ),
@@ -1268,9 +1350,7 @@ class AddPatientHelper {
             child: RichText(
               text: TextSpan(
                 text: title,
-                style: Theme.of(context)
-                    .textTheme
-                    .labelLarge
+                style: Theme.of(context).textTheme.labelLarge
                     ?.copyWith(fontWeight: FontWeight.w600),
                 children: [
                   if (isRequired)
@@ -1301,7 +1381,8 @@ class AddPatientHelper {
       hintText: label,
       hintStyle: label != null
           ? TextStyle(
-              color: Theme.of(context).colorScheme.onSecondary.withValues(alpha: 0.5),
+              color: Theme.of(context).colorScheme.onSecondary
+                  .withValues(alpha: 0.5),
               fontSize: 14,
               fontWeight: FontWeight.w600,
             )
@@ -1309,7 +1390,8 @@ class AddPatientHelper {
       prefixIcon: icon != null
           ? Icon(
               icon,
-              color: Theme.of(context).colorScheme.onSecondary.withValues(alpha: 0.7),
+              color: Theme.of(context).colorScheme.onSecondary
+                  .withValues(alpha: 0.7),
             )
           : null,
       border: OutlineInputBorder(

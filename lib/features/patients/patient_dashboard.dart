@@ -1,153 +1,333 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../core/controllers/language_controller.dart';
+import '../../core/constants/api_endpoints.dart';
+import '../../core/constants/app_constants.dart';
+import '../../core/services/dio_service.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
-import '../shared/widgets/network_aware_widget.dart';
 import '../shared/widgets/role_based_drawer.dart';
-import '../shared/widgets/theme_aware_app_bar.dart';
 
-class PatientDashboard extends StatelessWidget {
+class PatientDashboard extends StatefulWidget {
   const PatientDashboard({super.key});
 
   @override
+  State<PatientDashboard> createState() => _PatientDashboardState();
+}
+
+class _PatientDashboardState extends State<PatientDashboard> {
+  final ApiServices _api = Get.find<ApiServices>();
+  final AuthController _auth = Get.find<AuthController>();
+
+  bool _isLoading = true;
+  Map<String, dynamic> _stats = {};
+  List<Map<String, dynamic>> _upcomingAppointments = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDashboard();
+  }
+
+  String _activeMemberName() {
+    final m = _auth.selectedMember;
+    if (m != null) {
+      final full = '${m['first_name'] ?? ''} ${m['surname'] ?? ''}'.trim();
+      if (full.isNotEmpty) return full;
+      if ((m['name'] ?? '').toString().trim().isNotEmpty) {
+        return m['name'].toString().trim();
+      }
+    }
+    return _auth.currentUser?.name ?? 'Patient';
+  }
+
+  dynamic _activePatientIdentifier() {
+    final m = _auth.selectedMember;
+    final globalId =
+        m?['global_patient_id']?.toString() ??
+        _auth.currentUser?.globalPatientId ??
+        _auth.currentUser?.patientRegNo;
+    if (globalId != null && globalId.startsWith('UHID')) {
+      return globalId;
+    }
+    return m?['id'] ?? _auth.currentUser?.id;
+  }
+
+  Future<void> _loadDashboard() async {
+    setState(() => _isLoading = true);
+    try {
+      final patientKey = _activePatientIdentifier();
+      final responses = await Future.wait([
+        _api.get(ApiEndpoints.roleBasedDashboard),
+        if (patientKey != null)
+          _api.post(
+            ApiEndpoints.patientAppointment,
+            data: {'patient_id': patientKey},
+          ),
+      ]);
+
+      final dash = responses[0].data;
+      if (dash is Map) {
+        final rawStats =
+            dash['dashboard_stats'] ??
+            (dash['data'] is Map
+                ? (dash['data'] as Map)['dashboard_stats']
+                : null);
+        if (rawStats is Map) {
+          _stats = Map<String, dynamic>.from(rawStats);
+        }
+      }
+
+      if (responses.length > 1) {
+        final apptBody = responses[1].data;
+        if (apptBody is Map && apptBody['data'] is List) {
+          _upcomingAppointments = (apptBody['data'] as List)
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        } else {
+          _upcomingAppointments = [];
+        }
+      }
+    } catch (_) {
+      // Keep UI usable with offline/cached data
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return NetworkAwareWidget(
-      child: Scaffold(
-        drawer: const RoleBasedDrawer(),
-        appBar: ThemeAwareAppBar(
-          title: 'patient_dashboard'.tr,
-          actions: [
-            IconButton(
-              onPressed: () =>
-                  Get.find<LanguageController>().showLanguageDialog(),
-              icon: const Icon(Icons.language),
-              tooltip: 'change_language'.tr,
-            ),
-            IconButton(
-              onPressed: () => Get.find<AuthController>().logout(),
-              icon: const Icon(Icons.logout),
-              tooltip: 'logout'.tr,
-            ),
-          ],
-        ),
-        body: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          child: Column(
+    final scheme = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      drawer: const RoleBasedDrawer(),
+      appBar: AppBar(
+        title: Text('patient_dashboard'.tr),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _loadDashboard,
+          ),
+        ],
+      ),
+      body: Obx(() {
+        final members = _auth.patientMembers;
+        final selectedMember = _auth.selectedMember;
+        final uhid =
+            selectedMember?['global_patient_id']?.toString() ??
+            _auth.currentUser?.globalPatientId ??
+            _auth.currentUser?.patientRegNo;
+
+        return RefreshIndicator(
+          onRefresh: _loadDashboard,
+          child: ListView(
+            padding: const EdgeInsets.all(16),
             children: [
               Card(
+                color: scheme.primaryContainer,
                 child: Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.person,
-                            color: Theme.of(context).colorScheme.primary,
-                            size: 32,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'welcome_patient'.tr,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.headlineSmall,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
                       Text(
-                        'manage_health_desc'.tr,
-                        style: Theme.of(context).textTheme.bodyMedium,
+                        '${'welcome'.tr}, ${_activeMemberName()}',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: scheme.onPrimaryContainer,
+                        ),
                       ),
+                      if (uhid != null && uhid.isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Chip(
+                          label: Text('UHID: $uhid'),
+                          visualDensity: VisualDensity.compact,
+                        ),
+                      ],
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: GridView.count(
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
+              if (members.length > 1) ...[
+                const SizedBox(height: 12),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    child: DropdownButtonFormField<dynamic>(
+                      initialValue: selectedMember?['id'],
+                      decoration: const InputDecoration(
+                        labelText: 'Active Family Profile',
+                        border: InputBorder.none,
+                      ),
+                      items: members
+                          .whereType<Map>()
+                          .map(
+                            (m) => DropdownMenuItem(
+                              value: m['id'],
+                              child: Text(
+                                '${m['first_name'] ?? ''} ${m['surname'] ?? ''}'
+                                    .trim(),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) async {
+                        final chosen = members
+                            .whereType<Map>()
+                            .cast<Map?>()
+                            .firstWhere(
+                              (m) => m?['id'] == val,
+                              orElse: () => null,
+                            );
+                        if (chosen != null) {
+                          await _auth.selectPatientMember(
+                            Map<String, dynamic>.from(chosen),
+                          );
+                          await _loadDashboard();
+                        }
+                      },
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+              if (_isLoading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else if (_upcomingAppointments.isNotEmpty || _stats.isNotEmpty)
+                Row(
                   children: [
-                    _buildDashboardCard(
-                      context,
-                      'appointments'.tr,
-                      Icons.event,
-                      '3',
-                      Colors.blue,
+                    Expanded(
+                      child: Card(
+                        child: ListTile(
+                          leading: Icon(Icons.event, color: scheme.primary),
+                          title: Text(
+                            '${_upcomingAppointments.length}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                            ),
+                          ),
+                          subtitle: const Text('Active Visits'),
+                          onTap: () => Get.toNamed(
+                            AppConstants.patientAppointmentsRoute,
+                          ),
+                        ),
+                      ),
                     ),
-                    _buildDashboardCard(
-                      context,
-                      'prescriptions'.tr,
-                      Icons.medication,
-                      '2',
-                      Colors.green,
-                    ),
-                    _buildDashboardCard(
-                      context,
-                      'medical_history'.tr,
-                      Icons.history,
-                      '15',
-                      Colors.orange,
-                    ),
-                    _buildDashboardCard(
-                      context,
-                      'health_reports'.tr,
-                      Icons.assessment,
-                      '7',
-                      Colors.purple,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Card(
+                        child: ListTile(
+                          leading: Icon(
+                            Icons.family_restroom,
+                            color: scheme.primary,
+                          ),
+                          title: Text(
+                            '${members.isEmpty ? 1 : members.length}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                            ),
+                          ),
+                          subtitle: const Text('Family Profiles'),
+                          onTap: () =>
+                              Get.toNamed(AppConstants.patientFamilyRoute),
+                        ),
+                      ),
                     ),
                   ],
                 ),
+              const SizedBox(height: 14),
+              Text(
+                'Patient Services',
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 8),
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+                childAspectRatio: 1.55,
+                children: [
+                  _PatientActionTile(
+                    icon: Icons.event_rounded,
+                    title: 'Appointments',
+                    onTap: () =>
+                        Get.toNamed(AppConstants.patientAppointmentsRoute),
+                  ),
+                  _PatientActionTile(
+                    icon: Icons.medication_rounded,
+                    title: 'Prescriptions',
+                    onTap: () =>
+                        Get.toNamed(AppConstants.patientPrescriptionsRoute),
+                  ),
+                  _PatientActionTile(
+                    icon: Icons.history_rounded,
+                    title: 'Medical History',
+                    onTap: () => Get.toNamed(AppConstants.patientHistoryRoute),
+                  ),
+                  _PatientActionTile(
+                    icon: Icons.biotech_rounded,
+                    title: 'Lab Cases',
+                    onTap: () => Get.toNamed(AppConstants.labCasesRoute),
+                  ),
+                  _PatientActionTile(
+                    icon: Icons.payment_rounded,
+                    title: 'Payments',
+                    onTap: () => Get.toNamed(AppConstants.patientPaymentsRoute),
+                  ),
+                  _PatientActionTile(
+                    icon: Icons.support_agent_rounded,
+                    title: 'Send Enquiry',
+                    onTap: () => Get.toNamed(AppConstants.patientEnquiryRoute),
+                  ),
+                ],
               ),
             ],
           ),
-        ),
-      ),
+        );
+      }),
     );
   }
+}
 
-  Widget _buildDashboardCard(
-    BuildContext context,
-    String title,
-    IconData icon,
-    String count,
-    Color color,
-  ) {
+class _PatientActionTile extends StatelessWidget {
+  const _PatientActionTile({
+    required this.icon,
+    required this.title,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
     return Card(
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () {},
-        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(12),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                icon,
-                size: 32,
-                color: color,
-              ),
+              Icon(icon, color: Theme.of(context).colorScheme.primary),
               const SizedBox(height: 8),
               Text(
-                count,
-                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      color: color,
-                      fontWeight: FontWeight.bold,
-                    ),
-              ),
-              const SizedBox(height: 4),
-              Text(
                 title,
-                style: Theme.of(context).textTheme.bodyMedium,
                 textAlign: TextAlign.center,
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ],
           ),

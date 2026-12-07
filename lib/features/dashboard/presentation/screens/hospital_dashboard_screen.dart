@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
 import '../../data/models/hospital_dashboard_response.dart';
 import '../controllers/hospital_dashboard_controller.dart';
 
@@ -36,8 +37,9 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final backgroundColor =
-        isDark ? const Color(0xFF121212) : const Color(0xFFF8F9FD);
+    final backgroundColor = isDark
+        ? const Color(0xFF121212)
+        : const Color(0xFFF8F9FD);
     final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
     final textColor = isDark ? Colors.white : Colors.black87;
 
@@ -294,8 +296,9 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
     final trendIcon = isUp
         ? Icons.trending_up
         : (trend == 'down' ? Icons.trending_down : Icons.remove);
-    final trendColor =
-        isUp ? Colors.green : (trend == 'down' ? Colors.red : Colors.grey);
+    final trendColor = isUp
+        ? Colors.green
+        : (trend == 'down' ? Colors.red : Colors.grey);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -410,8 +413,10 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                 ],
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: _primaryBlue.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(20),
@@ -630,10 +635,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                     const SizedBox(width: 8),
                     Text(
                       age.range,
-                      style: TextStyle(
-                        color: Colors.grey[600],
-                        fontSize: 12,
-                      ),
+                      style: TextStyle(color: Colors.grey[600], fontSize: 12),
                     ),
                     const Spacer(),
                     Text(
@@ -882,8 +884,9 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
     final trendIcon = isUp
         ? Icons.trending_up
         : (trend == 'down' ? Icons.trending_down : null);
-    final trendColor =
-        isUp ? Colors.green : (trend == 'down' ? Colors.red : null);
+    final trendColor = isUp
+        ? Colors.green
+        : (trend == 'down' ? Colors.red : null);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -1117,8 +1120,9 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                           Text(
                             doctor.rating.toStringAsFixed(1),
                             style: TextStyle(
-                              color:
-                                  isDark ? Colors.grey[400] : Colors.grey[600],
+                              color: isDark
+                                  ? Colors.grey[400]
+                                  : Colors.grey[600],
                               fontSize: 12,
                             ),
                           ),
@@ -1126,8 +1130,9 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                           Text(
                             '${doctor.patientsTreated} patients',
                             style: TextStyle(
-                              color:
-                                  isDark ? Colors.grey[400] : Colors.grey[600],
+                              color: isDark
+                                  ? Colors.grey[400]
+                                  : Colors.grey[600],
                               fontSize: 12,
                             ),
                           ),
@@ -1205,10 +1210,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                   ),
                   Text(
                     'New Patients',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: Colors.grey[600],
-                    ),
+                    style: TextStyle(fontSize: 10, color: Colors.grey[600]),
                   ),
                 ],
               ),
@@ -1223,10 +1225,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                   ),
                   Text(
                     'Returning',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: Colors.grey[600],
-                    ),
+                    style: TextStyle(fontSize: 10, color: Colors.grey[600]),
                   ),
                 ],
               ),
@@ -1290,10 +1289,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                   ),
                   Text(
                     'Collected',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: Colors.grey[600],
-                    ),
+                    style: TextStyle(fontSize: 10, color: Colors.grey[600]),
                   ),
                 ],
               ),
@@ -1308,10 +1304,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                   ),
                   Text(
                     'Pending',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: Colors.grey[600],
-                    ),
+                    style: TextStyle(fontSize: 10, color: Colors.grey[600]),
                   ),
                 ],
               ),
@@ -1340,8 +1333,9 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
       );
     }
 
-    final maxAppointments =
-        peakHours.map((h) => h.appointments).reduce((a, b) => a > b ? a : b);
+    final maxAppointments = peakHours
+        .map((h) => h.appointments)
+        .reduce((a, b) => a > b ? a : b);
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -1457,7 +1451,9 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 4),
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(20),
@@ -1473,15 +1469,20 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                     ),
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 4),
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: Colors.greenAccent.shade400,
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: const Row(
                         children: [
-                          Icon(Icons.check_circle,
-                              size: 12, color: Colors.black87),
+                          Icon(
+                            Icons.check_circle,
+                            size: 12,
+                            color: Colors.black87,
+                          ),
                           SizedBox(width: 4),
                           Text(
                             'ACTIVE',
@@ -1508,13 +1509,18 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                 const SizedBox(height: 4),
                 Row(
                   children: [
-                    const Icon(Icons.location_on_outlined,
-                        color: Colors.white70, size: 16),
+                    const Icon(
+                      Icons.location_on_outlined,
+                      color: Colors.white70,
+                      size: 16,
+                    ),
                     const SizedBox(width: 6),
                     Text(
                       'Hospital ID: #$hospitalId',
-                      style:
-                          const TextStyle(color: Colors.white70, fontSize: 14),
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                      ),
                     ),
                   ],
                 ),

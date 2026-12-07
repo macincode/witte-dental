@@ -23,8 +23,8 @@ class NetworkController extends GetxController {
 
   void _listenToConnectivityChanges() {
     _connectivitySubscription = Connectivity().onConnectivityChanged.listen(
-          _updateConnectionStatus,
-        );
+      _updateConnectionStatus,
+    );
   }
 
   void _updateConnectionStatus(List<ConnectivityResult> results) {

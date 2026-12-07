@@ -59,16 +59,19 @@ class StaffListController extends GetxController {
 
   void applyFilters() {
     final filtered = staff.where((staffMember) {
-      final matchesSearch = searchQuery.value.isEmpty ||
-          staffMember.fullName
-              .toLowerCase()
-              .contains(searchQuery.value.toLowerCase()) ||
+      final matchesSearch =
+          searchQuery.value.isEmpty ||
+          staffMember.fullName.toLowerCase().contains(
+            searchQuery.value.toLowerCase(),
+          ) ||
           staffMember.phone.contains(searchQuery.value);
 
-      final matchesGender = selectedGender.value == 'All' ||
+      final matchesGender =
+          selectedGender.value == 'All' ||
           staffMember.gender == selectedGender.value;
 
-      final matchesCategory = selectedCategory.value == 'All' ||
+      final matchesCategory =
+          selectedCategory.value == 'All' ||
           staffMember.staffCategory == selectedCategory.value;
 
       return matchesSearch && matchesGender && matchesCategory;

@@ -4,6 +4,21 @@ class AppConstants {
   static const String appVersion = '1.0.0';
 
   // User Roles (matching API role_id values)
+  static const int roleIdSuperAdmin = 1;
+  static const int roleIdAdmin = 2;
+  static const int roleIdDoctor = 3;
+  static const int roleIdStaff = 4;
+  static const int roleIdPatient = 5;
+
+  // Staff Categories (matching API staff_category_id values)
+  static const int staffCategoryAdmin = 1;
+  static const int staffCategoryClinicalAssistant = 2;
+  static const int staffCategoryLaboratory = 3;
+  static const int staffCategoryRadiology = 4;
+  static const int staffCategoryPharmacist = 5;
+  static const int staffCategoryAuditor = 6;
+  static const int staffCategoryMaid = 7;
+
   static const String roleSuperAdmin = 'superadmin'; // role_id: 1
   static const String roleAdmin = 'admin'; // role_id: 2
   static const String roleDoctor = 'doctor'; // role_id: 3
@@ -15,20 +30,38 @@ class AppConstants {
   static const String onboardingRoute = '/onboarding';
   static const String loginRoute = '/login';
   static const String appIconSettings = '/app-icon-settings';
+  static const String profileSecurityRoute = '/profile-security';
+  static const String businessProfileRoute = '/business-profile';
 
   // Super Admin Routes
   static const String superAdminDashboard = '/superadmin';
+  static const String superAdminNotifications = '/superadmin/notifications';
 
   // Doctor Routes
   static const String doctorDashboard = '/doctor';
+  static const String doctorPatientsRoute = '/doctor/patients';
+  static const String doctorAppointmentsRoute = '/doctor/appointments';
+  static const String doctorPrescriptionsRoute = '/doctor/prescriptions';
+  static const String doctorEarningsRoute = '/doctor/earnings';
 
   // Staff Routes
   static const String staffDashboard = '/staff';
 
   // Patient Routes
   static const String patientDashboard = '/patient';
+  static const String patientAppointmentsRoute = '/patient/appointments';
+  static const String patientHistoryRoute = '/patient/history';
+  static const String patientPrescriptionsRoute = '/patient/prescriptions';
+  static const String patientPaymentsRoute = '/patient/payments';
+  static const String patientFamilyRoute = '/patient/family';
+  static const String patientEnquiryRoute = '/patient/enquiry';
 
-  // Admin Routes
+  // Clinical Operations Routes
+  static const String labCasesRoute = '/clinical-ops/lab-cases';
+  static const String sterilizationLogsRoute = '/clinical-ops/sterilization';
+  static const String auditLogsRoute = '/clinical-ops/audit-logs';
+
+  // Admin / Operations Routes
   static const String adminHomeScreen = '/admin';
   static const String adminDashboard = '/admin_dashboard';
   static const String inquiryScreen = '/admin_inquiries';
@@ -48,10 +81,36 @@ class AppConstants {
   static const String pharmacyListManagement = '/admin_pharmacy-management';
   static const String billings = '/billings';
 
-  // Validation
-  static const int minPasswordLength = 8;
+  // Validation (matching App\Rules\StrongPassword on backend)
+  static const int minPasswordLength = 6;
+  static const int maxPasswordLength = 16;
   static const int maxNameLength = 50;
   static const String phoneRegex = r'^\+?[1-9]\d{1,14}$';
+
+  static String? validateStrongPassword(String? password) {
+    final value = password ?? '';
+    if (value.length < minPasswordLength || value.length > maxPasswordLength) {
+      return 'Password must be between 6 and 16 characters.';
+    }
+    final missing = <String>[];
+    if (!RegExp('[A-Z]').hasMatch(value)) {
+      missing.add('1 uppercase letter');
+    }
+    if (!RegExp('[0-9]').hasMatch(value)) {
+      missing.add('1 number');
+    }
+    if (!RegExp(r'[^A-Za-z0-9\s]').hasMatch(value)) {
+      missing.add('1 special character');
+    }
+    if (missing.isEmpty) return null;
+    if (missing.length == 1) {
+      return 'Password must contain at least ${missing[0]}.';
+    }
+    if (missing.length == 2) {
+      return 'Password must contain at least ${missing[0]} and ${missing[1]}.';
+    }
+    return 'Password must contain at least ${missing[0]}, ${missing[1]}, and ${missing[2]}.';
+  }
 
   // Healthcare Standards
   static const int maxFileUploadMB = 10;

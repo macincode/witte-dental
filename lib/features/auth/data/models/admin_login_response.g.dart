@@ -19,18 +19,21 @@ class AdminLoginResponseAdapter extends TypeAdapter<AdminLoginResponse> {
     return AdminLoginResponse(
       success: fields[0] as bool?,
       status: fields[1] as bool?,
-      message: fields[2] as String,
+      message: (fields[2] as String?) ?? '',
       userType: fields[3] as String?,
       data: fields[4] as User?,
       token: fields[5] as String?,
       settingsAccess: fields[6] as SettingsAccess?,
+      isOwner: fields[7] as bool?,
+      needsBusinessSetup: fields[8] as bool?,
+      autoSelectMemberId: fields[9] as int?,
     );
   }
 
   @override
   void write(BinaryWriter writer, AdminLoginResponse obj) {
     writer
-      ..writeByte(7)
+      ..writeByte(10)
       ..writeByte(0)
       ..write(obj.success)
       ..writeByte(1)
@@ -44,7 +47,13 @@ class AdminLoginResponseAdapter extends TypeAdapter<AdminLoginResponse> {
       ..writeByte(5)
       ..write(obj.token)
       ..writeByte(6)
-      ..write(obj.settingsAccess);
+      ..write(obj.settingsAccess)
+      ..writeByte(7)
+      ..write(obj.isOwner)
+      ..writeByte(8)
+      ..write(obj.needsBusinessSetup)
+      ..writeByte(9)
+      ..write(obj.autoSelectMemberId);
   }
 
   @override

@@ -24,19 +24,17 @@ class AppConfig {
 
   // API Configuration
   static String get baseUrl => FirebaseService.getRemoteConfigValue(
-        'api_base_url',
-        isDebug
-            ? 'http://localhost:8000/api'
-            : 'https://witte.macincode.com/api',
-      );
+    'api_base_url',
+    isDebug ? 'http://localhost:8000/api' : 'https://witte.macincode.com/api',
+  );
 
   // Feature Flags
   static bool get isChatEnabled =>
       FirebaseService.getRemoteConfigValue('feature_chat_enabled', true);
   static bool get isTelemedicineEnabled => FirebaseService.getRemoteConfigValue(
-        'feature_telemedicine_enabled',
-        false,
-      );
+    'feature_telemedicine_enabled',
+    false,
+  );
   static bool get isMaintenanceMode =>
       FirebaseService.getRemoteConfigValue('app_maintenance_mode', false);
 
@@ -75,7 +73,11 @@ class AppConfig {
       dPrint('✅ App Config initialized');
       dPrint('📱 App: $appName v$fullVersion');
       dPrint(
-        '🔧 Environment: ${isDebug ? 'Debug' : isRelease ? 'Release' : 'Profile'}',
+        '🔧 Environment: ${isDebug
+            ? 'Debug'
+            : isRelease
+            ? 'Release'
+            : 'Profile'}',
       );
       dPrint('🌐 API Base URL: $baseUrl');
     } catch (e) {
@@ -133,9 +135,11 @@ class AppConfig {
       final currentVersion = version.split('.').map(int.parse).toList();
       final minimumVersion = minVersion.split('.').map(int.parse).toList();
 
-      for (var i = 0;
-          i < currentVersion.length && i < minimumVersion.length;
-          i++) {
+      for (
+        var i = 0;
+        i < currentVersion.length && i < minimumVersion.length;
+        i++
+      ) {
         if (currentVersion[i] > minimumVersion[i]) return true;
         if (currentVersion[i] < minimumVersion[i]) return false;
       }
@@ -148,14 +152,14 @@ class AppConfig {
 
   /// Get app headers for API requests
   static Map<String, String> get apiHeaders => {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'User-Agent': '$appName/$fullVersion ($platformName)',
-        'X-App-Version': version,
-        'X-Build-Number': buildNumber,
-        'X-Platform': platformName,
-        'X-Device-Model': deviceModel,
-      };
+    'Content-Type': 'application/json',
+    'Accept': 'application/json',
+    'User-Agent': '$appName/$fullVersion ($platformName)',
+    'X-App-Version': version,
+    'X-Build-Number': buildNumber,
+    'X-Platform': platformName,
+    'X-Device-Model': deviceModel,
+  };
 
   /// Environment-specific configurations
   static Map<String, dynamic> get environmentConfig =>

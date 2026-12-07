@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
-import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
+import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_staff_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/staffList_management.dart';
 
@@ -15,21 +15,34 @@ class StaffScreen extends StatefulWidget {
 }
 
 class _StaffScreenState extends State<StaffScreen> {
+  final AdminStaffController _staffController = Get.put(AdminStaffController());
+
+  @override
+  void initState() {
+    super.initState();
+    _staffController
+      ..getStaffListData()
+      ..loadStaffCategories();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final themeController = Get.find<ThemeController>();
-
     return NetworkAwareWidget(
       child: Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
           title: const Text('Staff'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              onPressed: _staffController.getStaffListData,
+            ),
+          ],
         ),
-        body: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        body: RefreshIndicator(
+          onRefresh: _staffController.getStaffListData,
+          child: ListView(
+            padding: const EdgeInsets.all(20),
             children: [
               DashboardCard.buildHeaderCard(
                 context,
@@ -65,8 +78,15 @@ class _StaffScreenState extends State<StaffScreen> {
                 ),
               ),
               const SizedBox(height: 24),
-              Expanded(
-                child: GridView.count(
+              Obx(() {
+                final list = _staffController.adminStaffList;
+                final activeCount = list.where((s) => s['status'] == 1).length;
+                final inactiveCount = list.length - activeCount;
+                final catCount = _staffController.staffCategories.length;
+
+                return GridView.count(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
                   crossAxisCount: 2,
                   crossAxisSpacing: 16,
                   mainAxisSpacing: 16,
@@ -74,29 +94,32 @@ class _StaffScreenState extends State<StaffScreen> {
                     DashboardCard(
                       title: 'Total Staff',
                       icon: Icons.group,
-                      count: '434',
+                      count: '${list.length}',
                       onTap: () {
                         Get.toNamed(AppConstants.staffListManagement);
                       },
                     ),
-                    const DashboardCard(
+                    DashboardCard(
                       title: 'Active Staff',
                       icon: Icons.person_pin,
-                      count: '24',
+                      count: '$activeCount',
+                      onTap: () {
+                        Get.toNamed(AppConstants.staffListManagement);
+                      },
                     ),
-                    const DashboardCard(
+                    DashboardCard(
                       title: 'Inactive Staff',
-                      icon: Icons.person,
-                      count: '132',
+                      icon: Icons.person_off,
+                      count: '$inactiveCount',
                     ),
-                    const DashboardCard(
-                      title: 'New (30 days)',
-                      icon: Icons.person_add,
-                      count: '132',
+                    DashboardCard(
+                      title: 'Categories',
+                      icon: Icons.category,
+                      count: '$catCount',
                     ),
                   ],
-                ),
-              ),
+                );
+              }),
             ],
           ),
         ),

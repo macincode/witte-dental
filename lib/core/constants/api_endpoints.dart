@@ -1,48 +1,108 @@
 class ApiEndpoints {
-  // Base URL
-  static const String baseUrl = 'https://witte.macincode.com/api';
+  // Base URL (overrideable via --dart-define=API_BASE_URL=...)
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://witteapp.macincode.com/api',
+  );
 
   // Auth
+  static const String enhancedLogin = '/enhanced/login';
+  static const String checkPatientMobile = '/check_patient_mobile';
   static const String superAdminLogin = '/superadmin/login';
   static const String adminLogin = '/admin/login';
   static const String staffLogin = '/login';
+  static const String saasLogin = '/saas/login';
   static const String logout = '/logout';
 
   // Dashboard & Analytics
   static const String superAdminDashboard = '/superadmin/dashboard';
   static const String adminDashboard = '/admin/dashboard';
   static const String dashboardHome = '/dashboard/home';
+  static const String roleBasedDashboard = '/dashboard/role-based';
   static const String getCounts = '/counts';
 
-  // Doctor Management
+  // Super Admin SaaS & Notifications
+  static const String saasOverview = '/saas/overview';
+  static const String saasBusinesses = '/saas/businesses';
+  static const String saasAnalytics = '/saas/analytics';
+  static const String toggleBusinessStatus =
+      '/saas/business/{id}/toggle-status';
+  static const String updateBusinessSubscription =
+      '/saas/business/{id}/subscription';
+  static const String adminNotifications = '/admin/notifications';
+  static const String adminNotificationsUnread = '/admin/notifications/unread';
+  static const String markAdminNotificationRead =
+      '/admin/notifications/{id}/read';
+  static const String markAllAdminNotificationsRead =
+      '/admin/notifications/read-all';
+
+  // Doctor Management & Schedule
   static const String getDoctorList = '/doctor_list';
   static const String storeDoctor = '/store_doctor';
   static const String updateDoctor = '/update_doctor';
   static const String deleteDoctor = '/delete_doctor';
   static const String getDoctorDepartments = '/doctor_departments';
   static const String addDoctorDepartment = '/doctor_department_add';
+  static const String doctorAppointments = '/doctor_appointments';
+  static const String overallDoctorAppointments =
+      '/overall_doctor_appointments';
+  static const String doctorEarning = '/doctor_earning';
+  static const String doctorSchedule = '/doctor/{id}/schedule';
 
-  // Patient Management
+  // Patient Management & Global Patients
   static const String getPatientList = '/patient_list';
+  static const String newPatientList = '/new_patient_list';
+  static const String oldPatientList = '/old_patient_list';
   static const String storePatient = '/store_patient';
   static const String updatePatient = '/update_patient';
   static const String deletePatient = '/delete_patient';
+  static const String registerPatientToBranch = '/register_patient_to_branch';
+  static const String globalPatientSearch = '/global-patients/search';
+  static const String globalPatientRegister = '/global-patients/register';
+  static const String globalPatientList = '/global-patients/list';
+  static const String searchByGlobalPatientId = '/search_by_global_patient_id';
+  static const String patientByGlobalId = '/patient/global/{id}';
+  static const String generateAiSummary = '/generate_ai_summary';
+  static const String patientInfo = '/patient_info';
 
   // Staff Management
   static const String getStaffList = '/staff_list';
   static const String storeStaff = '/store_staff';
+  static const String updateStaff = '/update_staff';
+  static const String deleteStaff = '/delete_staff';
   static const String getStaffCategories = '/staff_category_list';
   static const String storeStaffCategory = '/store_staff_category';
+  static const String updateStaffCategory = '/update_staff_category';
+  static const String deleteStaffCategory = '/delete_staff_category';
 
-  // Appointment Management
+  // Profiles & Password Management
+  static const String adminProfile = '/admin_profile';
+  static const String doctorProfile = '/doctor_profile';
+  static const String staffProfile = '/staff_profile';
+  static const String patientProfile = '/patient_profile';
+  static const String doctorChangePassword = '/doctor_change_password';
+  static const String staffChangePassword = '/staff_change_password';
+  static const String patientChangePassword = '/patient_change_password';
+
+  // Appointment Management & Delay Tracking
   static const String getAppointmentList = '/appointment_list';
+  static const String appointmentListV2 = '/appointment_list_v2';
   static const String storeAppointment = '/store_appointment';
   static const String updateAppointments = '/update_appointments';
+  static const String deleteAppointment = '/delete_appointments';
   static const String appointmentStatusUpdate = '/appointment_status_update';
   static const String rescheduleAppointment = '/reschedule_appointment';
   static const String getUpcomingAppointments = '/upcoming_appointments';
+  static const String upcomingAppointmentsV2 = '/upcoming_appointments_v2';
   static const String getAppointmentsByDate = '/appointment_custom_date';
   static const String addAppointmentSummary = '/appointment_summary';
+  static const String patientAppointment = '/patient_appointment';
+  static const String patientAppointmentList = '/patient_appointment_list';
+  static const String appointmentDelayStats = '/appointment-delays/stats';
+  static const String appointmentMarkStarted =
+      '/appointment-delays/mark-started';
+  static const String appointmentCheckDelays =
+      '/appointment-delays/check-delays';
 
   // Pharmacy Management
   static const String getPharmacyList = '/pharmacy_list';
@@ -55,23 +115,37 @@ class ApiEndpoints {
   // Inventory Management
   static const String getInventoryList = '/inventory_list';
   static const String storeInventoryItem = '/store_inventory';
+  static const String updateInventoryItem = '/update_inventory';
+  static const String deleteInventoryItem = '/delete_inventory';
   static const String getInventoryCategories = '/inventory_category_list';
+  static const String storeInventoryCategory = '/store_inventory_category';
 
-  // Accounts & Financial Management
+  // Accounts, Prescriptions & Financial Management
   static const String getAccountsList = '/accountslist';
   static const String storePharmacyAccountEntry = '/store_pharmacy_account';
   static const String storeInventoryAccountEntry = '/store_inventory_account';
   static const String storeLabAccountEntry = '/store_lab_account';
   static const String getStaffSalary = '/get_staff_salary';
   static const String storeStaffSalary = '/store_staff_salary';
+  static const String listSalaries = '/list_salaries';
+  static const String doctorConsultantDetails = '/doctor_consultant_details';
+  static const String paymentList = '/payment_list';
+  static const String patientPaymentHistory = '/patient-payments/history/{id}';
+  static const String patientPrescriptionList = '/patient_prescription_list';
+  static const String patientPrescriptionListMapping =
+      '/patient_prescription_list_mapping';
 
-  // SaaS & Business Management
+  // SaaS & Business / Hospital Management
   static const String getSaasPlans = '/saas-plans';
   static const String createSaasPlan = '/saas-plans';
   static const String getBusinessProfile = '/business/profile';
   static const String updateBusinessProfile = '/business/profile';
+  static const String uploadBusinessLogo = '/business/logo';
+  static const String userBusinesses = '/user/businesses';
+  static const String switchBusiness = '/business/{id}/switch';
   static const String getAvailableHospitals = '/hospitals/available';
   static const String switchHospitalContext = '/hospital/switch';
+  static const String getHospitalProfile = '/hospital/profile';
 
   // Hospital Settings
   static const String getHospitalSettings = '/hospital/settings';
@@ -83,12 +157,21 @@ class ApiEndpoints {
   static const String changeNotificationStatus = '/change_notification_status';
   static const String storeEnquiry = '/store_enquiry';
   static const String getEnquiryList = '/get_enquiry_list';
+  static const String updateEnquiryStatus = '/update_enquiry_status';
+  static const String deleteEnquiry = '/delete_enquiry';
 
   // DICOM & Medical Imaging
   static const String uploadDicomFile = '/dicom/upload';
   static const String getPatientDicomFiles = '/dicom/patient/{id}/files';
   static const String getDicomFileDetails = '/dicom/file/{id}';
   static const String saveDicomAnnotations = '/dicom/annotations';
+
+  // Clinical Operations (Lab Cases, Sterilization Logs, Audit Logs)
+  static const String clinicalOpsBase = '/clinical-ops';
+  static const String clinicalOpsLabCases = '/clinical-ops/lab_cases';
+  static const String clinicalOpsSterilizationLogs =
+      '/clinical-ops/sterilization_logs';
+  static const String clinicalOpsAuditLogs = '/clinical-ops/audit_logs';
 
   // Treatment & Medical Records
   static const String getTreatmentList = '/treatment_list';

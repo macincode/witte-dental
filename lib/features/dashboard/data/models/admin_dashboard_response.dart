@@ -4,10 +4,7 @@ import 'package:witte_dental_pms/features/auth/data/models/hospital_model.dart';
 
 @JsonSerializable()
 class AdminDashboardResponse {
-  AdminDashboardResponse({
-    required this.success,
-    required this.data,
-  });
+  AdminDashboardResponse({required this.success, required this.data});
 
   factory AdminDashboardResponse.fromJson(Map<String, dynamic> json) {
     return AdminDashboardResponse(
@@ -19,10 +16,7 @@ class AdminDashboardResponse {
   final AdminDashboardData data;
 
   Map<String, dynamic> toJson() {
-    return {
-      'success': success,
-      'data': data.toJson(),
-    };
+    return {'success': success, 'data': data.toJson()};
   }
 }
 
@@ -38,8 +32,9 @@ class AdminDashboardData {
     return AdminDashboardData(
       business: Business.fromJson(json['business']),
       stats: DashboardStats.fromJson(json['stats']),
-      hospitals:
-          (json['hospitals'] as List).map((e) => Hospital.fromJson(e)).toList(),
+      hospitals: (json['hospitals'] as List)
+          .map((e) => Hospital.fromJson(e))
+          .toList(),
     );
   }
   final Business business;

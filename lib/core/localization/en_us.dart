@@ -16,6 +16,7 @@ const Map<String, String> enUS = {
   'refresh': 'Refresh',
   'select_role': 'Select Role',
   'dashboard': 'Dashboard',
+  'welcome': 'Welcome',
   'user_management': 'User Management',
   'system_settings': 'System Settings',
 
@@ -60,8 +61,7 @@ const Map<String, String> enUS = {
   'app_icon_settings': 'App Icon Settings',
   'choose_app_icon': 'Choose App Icon',
   'icon_selection_desc': 'Select from predefined healthcare-themed icons',
-  'icon_change_note':
-      'Icon preference saved. Dynamic icon changing requires additional native setup.',
+  'icon_change_note': 'Icon preference saved. Dynamic icon changing requires additional native setup.',
 
   // Network
   'no_internet_connection': 'No Internet Connection',

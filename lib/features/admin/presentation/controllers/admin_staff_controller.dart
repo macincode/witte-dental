@@ -4,78 +4,97 @@ import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
 
 class AdminStaffController extends GetxController {
   final AdminStaffRepository _adminStaffRepository = AdminStaffRepository();
-  RxList adminStaffList = [].obs;
+  final RxList<dynamic> adminStaffList = <dynamic>[].obs;
+  final RxList<dynamic> staffCategories = <dynamic>[].obs;
+  final RxBool isLoading = false.obs;
 
-  Future<void> addStaffData(Map<String, dynamic> staffData) async {
+  Future<void> loadStaffCategories() async {
+    try {
+      final categories = await _adminStaffRepository.getStaffCategories();
+      staffCategories.assignAll(categories);
+    } catch (e) {
+      dPrint('Error loading staff categories: $e');
+    }
+  }
+
+  Future<bool> addStaffData(Map<String, dynamic> staffData) async {
     try {
       final response = await _adminStaffRepository.addStaff(staffData);
       if (response['status'] == true) {
+        await getStaffListData();
         Get.snackbar(
           'Success',
-          'Staff added successfully',
+          (response['message'] ?? 'Staff added successfully').toString(),
           snackPosition: SnackPosition.BOTTOM,
         );
+        return true;
       }
     } catch (e) {
-      dPrint('Error fetching tasks: $e');
+      Get.snackbar(
+        'Error',
+        e.toString().replaceFirst('Exception: ', ''),
+        snackPosition: SnackPosition.BOTTOM,
+      );
     }
+    return false;
   }
 
   Future<List<dynamic>> getStaffListData() async {
     try {
-      dPrint(
-          '((((((((((((((((((  Get Staff List - Controller )))))))))))))))))))');
+      isLoading.value = true;
       final response = await _adminStaffRepository.getStaffList();
-      dPrint(
-          '(((((((((((((((((( Staff List Response - Controller )))))))))))))))))))');
-      if (response.isNotEmpty) {
-        adminStaffList.assignAll(response);
-        dPrint('Response: $adminStaffList');
-        dPrint(
-            '(((((((((((((((((( Staff List Response - Controller )))))))))))))))))))');
-      }
+      adminStaffList.assignAll(response);
       return response;
     } catch (e) {
       dPrint('Error fetching Staff List: $e');
       return [];
+    } finally {
+      isLoading.value = false;
     }
   }
 
-  // Future<void> updateStaffData(Map<String, dynamic> staffData) async {
-  //   try {
-  //     final response = await _adminStaffRepository.updateStaff(staffData);
-  //     if (response['status']==true) {
-  //       Get.snackbar(
-  //         'Success',
-  //         'Staff details updated successfully',
-  //         snackPosition: SnackPosition.BOTTOM,
-  //       );
-  //     }
-  //   } catch (e) {
-  //     dPrint('Error fetching tasks: $e');
-  //   }
-  // }
+  Future<bool> updateStaffData(Map<String, dynamic> staffData) async {
+    try {
+      final response = await _adminStaffRepository.updateStaff(staffData);
+      if (response['status'] == true) {
+        await getStaffListData();
+        Get.snackbar(
+          'Success',
+          (response['message'] ?? 'Staff details updated successfully')
+              .toString(),
+          snackPosition: SnackPosition.BOTTOM,
+        );
+        return true;
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        e.toString().replaceFirst('Exception: ', ''),
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
+    return false;
+  }
 
-  // Future<void> deleteStaffData(String staffId) async {
-  //   try {
-  //     final response = await _adminStaffRepository.deleteStaff(
-  //       staffId: staffId,
-  //     );
-  //     if (response['status'] == true) {
-  //       adminStaffList.removeWhere((staff) => staff['id'].toString() == staffId);
-  //       Get.snackbar(
-  //         'Success',
-  //         'Staff deleted successfully',
-  //         snackPosition: SnackPosition.BOTTOM,
-  //       );
-  //     }
-  //   } catch (e) {
-  //     dPrint('Error deleting staff: $e');
-  //     Get.snackbar(
-  //       'Error',
-  //       'Failed to delete staff',
-  //       snackPosition: SnackPosition.BOTTOM,
-  //     );
-  //   }
-  // }
+  Future<bool> deleteStaffData(int staffId) async {
+    try {
+      final response = await _adminStaffRepository.deleteStaff(staffId);
+      if (response['status'] == true) {
+        adminStaffList.removeWhere((staff) => staff['id'] == staffId);
+        Get.snackbar(
+          'Success',
+          (response['message'] ?? 'Staff deleted successfully').toString(),
+          snackPosition: SnackPosition.BOTTOM,
+        );
+        return true;
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        e.toString().replaceFirst('Exception: ', ''),
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
+    return false;
+  }
 }

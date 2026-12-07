@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
 import '../../../core/controllers/network_controller.dart';
 
 class NoInternetScreen extends StatelessWidget {
@@ -24,9 +25,8 @@ class NoInternetScreen extends StatelessWidget {
               const SizedBox(height: 24),
               Text(
                 'no_internet_connection'.tr,
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
+                style: Theme.of(context).textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.bold),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),

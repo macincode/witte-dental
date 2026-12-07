@@ -1,0 +1,164 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../../core/constants/api_endpoints.dart';
+import '../../core/services/dio_service.dart';
+import '../auth/presentation/controllers/auth_controller.dart';
+import '../shared/widgets/role_based_drawer.dart';
+
+class DoctorEarningsScreen extends StatefulWidget {
+  const DoctorEarningsScreen({super.key});
+
+  @override
+  State<DoctorEarningsScreen> createState() => _DoctorEarningsScreenState();
+}
+
+class _DoctorEarningsScreenState extends State<DoctorEarningsScreen> {
+  final ApiServices _api = Get.find<ApiServices>();
+  final AuthController _auth = Get.find<AuthController>();
+
+  bool _isLoading = true;
+  num _totalEarning = 0;
+  List<Map<String, dynamic>> _entries = [];
+  String? _message;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadEarnings();
+  }
+
+  Future<void> _loadEarnings() async {
+    setState(() {
+      _isLoading = true;
+      _message = null;
+    });
+    try {
+      final user = _auth.currentUser;
+      final response = await _api.post(
+        ApiEndpoints.doctorEarning,
+        data: {'id': user?.id},
+      );
+      final body = response.data;
+      if (body is Map && body['status'] == true && body['data'] is Map) {
+        final data = body['data'] as Map;
+        final totalRaw = data['total_earning'] ?? 0;
+        final listRaw = data['doctor_earning'] ?? [];
+        setState(() {
+          _totalEarning = num.tryParse(totalRaw.toString()) ?? 0;
+          _entries = listRaw is List
+              ? listRaw
+                    .whereType<Map>()
+                    .map((e) => Map<String, dynamic>.from(e))
+                    .toList()
+              : [];
+        });
+      } else {
+        setState(() {
+          _entries = [];
+          _totalEarning = 0;
+          _message = body is Map && body['message'] != null
+              ? body['message'].toString()
+              : 'No earning records found.';
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _message = 'Failed to fetch earnings: $e');
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      drawer: const RoleBasedDrawer(),
+      appBar: AppBar(
+        title: const Text('My Earnings'),
+        actions: [
+          IconButton(icon: const Icon(Icons.refresh), onPressed: _loadEarnings),
+        ],
+      ),
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _loadEarnings,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Card(
+                    color: scheme.primaryContainer,
+                    child: Padding(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Total Doctor Earnings',
+                            style: TextStyle(color: scheme.onPrimaryContainer),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            '₹$_totalEarning',
+                            style: Theme.of(context).textTheme.headlineMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: scheme.onPrimaryContainer,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  if (_entries.isEmpty)
+                    Center(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 40),
+                        child: Text(_message ?? 'No earning entries yet.'),
+                      ),
+                    )
+                  else
+                    ..._entries.map((item) {
+                      final treatment =
+                          (item['treatment_method'] ??
+                                  item['treatment_procedure'] ??
+                                  item['treatment_name'] ??
+                                  'Treatment')
+                              .toString();
+                      final patient = (item['patient_name'] ?? 'Patient')
+                          .toString();
+                      final date = (item['appointment_date'] ?? '').toString();
+                      final doctorPrice = (item['doctor_price'] ?? 0)
+                          .toString();
+
+                      return Card(
+                        child: ListTile(
+                          leading: const CircleAvatar(
+                            child: Icon(Icons.medical_services_outlined),
+                          ),
+                          title: Text(
+                            treatment,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text('$patient • $date'),
+                          trailing: Text(
+                            '₹$doctorPrice',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                ],
+              ),
+            ),
+    );
+  }
+}

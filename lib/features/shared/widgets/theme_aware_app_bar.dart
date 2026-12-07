@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
 import '../../../core/controllers/theme_controller.dart';
 
 class ThemeAwareAppBar extends StatelessWidget implements PreferredSizeWidget {

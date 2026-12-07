@@ -58,9 +58,7 @@ class AppointmentApiService {
     );
   }
 
-  Future<void> addAppointmentSummary(
-    Map<String, dynamic> summaryData,
-  ) async {
+  Future<void> addAppointmentSummary(Map<String, dynamic> summaryData) async {
     await _apiService.post(
       ApiEndpoints.addAppointmentSummary,
       data: summaryData,

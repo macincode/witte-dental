@@ -1,88 +1,153 @@
-import 'package:dio/dio.dart';
+import 'package:get/get.dart' hide Response;
 import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
-import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
 
 class AdminAppointmentRepository {
-  AdminAppointmentRepository() : _apiService = ApiServices();
+  AdminAppointmentRepository()
+    : _apiService = Get.isRegistered<ApiServices>()
+          ? Get.find<ApiServices>()
+          : ApiServices();
   final ApiServices _apiService;
 
   Future<Map<String, dynamic>> addAppointment(
-      Map<String, dynamic> appointmentData) async {
-    try {
-      dPrint('((((((((((((((((((  Add Appointment - Repo )))))))))))))))))))');
-      final response = await _apiService.post(
-          ApiEndpoints.baseUrl + ApiEndpoints.storeAppointment,
-          data: appointmentData);
-      dPrint(
-          '(((((((((((((((((( Appointment Added Response - Repo )))))))))))))))))))');
-      dPrint('Response: ${response.data}');
-      dPrint(
-          '(((((((((((((((((( Appointment Added Response - Repo )))))))))))))))))))');
-
-      if (response.data is Map && response.data['status'] == true) {
-        return response.data;
-      } else {
-        throw Exception('Unexpected response format');
-      }
-    } catch (e) {
-      if (e is DioException) {
-        dPrint('DioException details: ${e.response?.data}');
-      }
-      throw Exception('Failed to Add Appointment: $e');
+    Map<String, dynamic> appointmentData,
+  ) async {
+    final response = await _apiService.post(
+      ApiEndpoints.storeAppointment,
+      data: appointmentData,
+    );
+    if (response.data is Map<String, dynamic>) {
+      final map = response.data as Map<String, dynamic>;
+      if (map['status'] == true) return map;
+      throw Exception(
+        ApiServices.extractErrorMessage(
+          map,
+          fallback: 'Failed to add appointment',
+        ),
+      );
     }
+    throw Exception('Unexpected response format');
   }
 
   Future<List<dynamic>> getAppointmentList() async {
-    try {
-      dPrint(
-          '((((((((((((((((((  Get Appointment List - Repo )))))))))))))))))))');
-      final response = await _apiService
-          .get(ApiEndpoints.baseUrl + ApiEndpoints.getAppointmentList);
-      dPrint(
-          '(((((((((((((((((( Appointment List Response - Repo )))))))))))))))))))');
-      dPrint('Response: ${response.data}');
-      dPrint(
-          '(((((((((((((((((( Appointment List Response - Repo )))))))))))))))))))');
-
-      // Check if response.data is a Map with 'data' key
-      if (response.data is Map && response.data['data'] is List) {
-        return response.data['data'];
-      } else {
-        throw Exception('Unexpected response format');
-      }
-    } catch (e) {
-      if (e is DioException) {
-        dPrint('DioException details: ${e.response?.data}');
-      }
-      throw Exception('Failed to get Appointment List: $e');
+    final response = await _apiService.get(ApiEndpoints.getAppointmentList);
+    if (response.data is Map && response.data['data'] is List) {
+      return response.data['data'] as List<dynamic>;
     }
+    if (response.data is Map && response.data['status'] == false) {
+      return [];
+    }
+    throw Exception(
+      ApiServices.extractErrorMessage(
+        response.data,
+        fallback: 'Failed to get appointment list',
+      ),
+    );
+  }
+
+  Future<List<dynamic>> getDoctorAppointments(int doctorId) async {
+    final response = await _apiService.post(
+      ApiEndpoints.doctorAppointments,
+      data: {'id': doctorId},
+    );
+    if (response.data is Map && response.data['data'] is List) {
+      return response.data['data'] as List<dynamic>;
+    }
+    return [];
   }
 
   Future<Map<String, dynamic>> updateAppointment(
-      Map<String, dynamic> appointmentData) async {
-    try {
-      dPrint(
-          '((((((((((((((((((  update Appointment - Repo )))))))))))))))))))');
-      final response = await _apiService.put(
-          ApiEndpoints.baseUrl + ApiEndpoints.updateAppointments,
-          data: appointmentData);
-      dPrint(
-          '(((((((((((((((((( Appointment updated Response - Repo )))))))))))))))))))');
-      dPrint('Response: ${response.data}');
-      dPrint(
-          '(((((((((((((((((( Appointment updated Response - Repo )))))))))))))))))))');
-
-      if (response.data is Map && response.data['status'] == true) {
-        return response.data;
-      } else {
-        throw Exception('Unexpected response format');
-      }
-    } catch (e) {
-      if (e is DioException) {
-        dPrint('DioException details: ${e.response?.data}');
-      }
-      throw Exception('Failed to update Appointment: $e');
+    Map<String, dynamic> appointmentData,
+  ) async {
+    final response = await _apiService.put(
+      ApiEndpoints.updateAppointments,
+      data: appointmentData,
+    );
+    if (response.data is Map<String, dynamic>) {
+      final map = response.data as Map<String, dynamic>;
+      if (map['status'] == true) return map;
+      throw Exception(
+        ApiServices.extractErrorMessage(
+          map,
+          fallback: 'Failed to update appointment',
+        ),
+      );
     }
+    throw Exception('Unexpected response format');
+  }
+
+  Future<Map<String, dynamic>> updateStatus({
+    required int id,
+    required String status,
+    String? completeDate,
+  }) async {
+    final response = await _apiService.put(
+      ApiEndpoints.appointmentStatusUpdate,
+      data: {
+        'id': id,
+        'appointment_status': status,
+        if (completeDate != null) 'complete_date': completeDate,
+      },
+    );
+    if (response.data is Map<String, dynamic>) {
+      final map = response.data as Map<String, dynamic>;
+      if (map['status'] == true) return map;
+      throw Exception(
+        ApiServices.extractErrorMessage(
+          map,
+          fallback: 'Failed to update status',
+        ),
+      );
+    }
+    throw Exception('Unexpected response format');
+  }
+
+  Future<Map<String, dynamic>> rescheduleAppointment(
+    Map<String, dynamic> payload,
+  ) async {
+    final response = await _apiService.post(
+      ApiEndpoints.rescheduleAppointment,
+      data: payload,
+    );
+    if (response.data is Map<String, dynamic>) {
+      final map = response.data as Map<String, dynamic>;
+      if (map['status'] == true) return map;
+      throw Exception(
+        ApiServices.extractErrorMessage(
+          map,
+          fallback: 'Failed to reschedule appointment',
+        ),
+      );
+    }
+    throw Exception('Unexpected response format');
+  }
+
+  Future<Map<String, dynamic>> addSummary(Map<String, dynamic> payload) async {
+    final response = await _apiService.post(
+      ApiEndpoints.addAppointmentSummary,
+      data: payload,
+    );
+    if (response.data is Map<String, dynamic>) {
+      final map = response.data as Map<String, dynamic>;
+      if (map['status'] == true) return map;
+      throw Exception(
+        ApiServices.extractErrorMessage(
+          map,
+          fallback: 'Failed to save appointment summary',
+        ),
+      );
+    }
+    throw Exception('Unexpected response format');
+  }
+
+  Future<Map<String, dynamic>> deleteAppointment(int id) async {
+    final response = await _apiService.delete(
+      ApiEndpoints.deleteAppointment,
+      data: {'id': id},
+    );
+    if (response.data is Map<String, dynamic>) {
+      return response.data as Map<String, dynamic>;
+    }
+    throw Exception('Unexpected response format');
   }
 }

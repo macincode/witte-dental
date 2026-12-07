@@ -1,5 +1,6 @@
 import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
+
 import '../models/patient_model.dart';
 
 class PatientApiService {
@@ -12,23 +13,14 @@ class PatientApiService {
   }
 
   Future<void> addPatient(Map<String, dynamic> patientData) async {
-    await _apiService.post(
-      ApiEndpoints.storePatient,
-      data: patientData,
-    );
+    await _apiService.post(ApiEndpoints.storePatient, data: patientData);
   }
 
   Future<void> updatePatient(Map<String, dynamic> patientData) async {
-    await _apiService.put(
-      ApiEndpoints.updatePatient,
-      data: patientData,
-    );
+    await _apiService.put(ApiEndpoints.updatePatient, data: patientData);
   }
 
   Future<void> deletePatient(int id) async {
-    await _apiService.delete(
-      ApiEndpoints.deletePatient,
-      data: {'id': id},
-    );
+    await _apiService.delete(ApiEndpoints.deletePatient, data: {'id': id});
   }
 }

@@ -17,8 +17,9 @@ class DoctorScreen extends StatefulWidget {
 }
 
 class _DoctorScreenState extends State<DoctorScreen> {
-  final AdminDoctorController _doctorController =
-      Get.put(AdminDoctorController());
+  final AdminDoctorController _doctorController = Get.put(
+    AdminDoctorController(),
+  );
 
   @override
   void initState() {
@@ -33,9 +34,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
     return NetworkAwareWidget(
       child: Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        appBar: AppBar(
-          title: const Text('Doctors'),
-        ),
+        appBar: AppBar(title: const Text('Doctors')),
         body: Container(
           width: double.infinity,
           padding: const EdgeInsets.all(20),

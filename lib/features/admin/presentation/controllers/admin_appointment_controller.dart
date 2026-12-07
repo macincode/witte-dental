@@ -5,81 +5,124 @@ import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
 class AdminAppointmentController extends GetxController {
   final AdminAppointmentRepository _adminAppointmentRepository =
       AdminAppointmentRepository();
-  RxList adminAppointmentList = [].obs;
+  final RxList<dynamic> adminAppointmentList = <dynamic>[].obs;
+  final RxBool isLoading = false.obs;
 
-  Future<void> addAppointmentData(Map<String, dynamic> appointmentData) async {
+  Future<bool> addAppointmentData(Map<String, dynamic> appointmentData) async {
     try {
-      final response =
-          await _adminAppointmentRepository.addAppointment(appointmentData);
+      final response = await _adminAppointmentRepository.addAppointment(
+        appointmentData,
+      );
       if (response['status'] == true) {
+        await getAppointmentListData();
         Get.snackbar(
           'Success',
-          'Appointment added successfully',
+          (response['message'] ?? 'Appointment added successfully').toString(),
           snackPosition: SnackPosition.BOTTOM,
         );
+        return true;
       }
     } catch (e) {
-      dPrint('Error fetching tasks: $e');
+      Get.snackbar(
+        'Error',
+        e.toString().replaceFirst('Exception: ', ''),
+        snackPosition: SnackPosition.BOTTOM,
+      );
     }
+    return false;
   }
 
-  Future<List<dynamic>> getAppointmentListData() async {
+  Future<List<dynamic>> getAppointmentListData({int? doctorId}) async {
     try {
-      dPrint(
-          '((((((((((((((((((  Get Appointment List - Controller )))))))))))))))))))');
-      final response = await _adminAppointmentRepository.getAppointmentList();
-      dPrint(
-          '(((((((((((((((((( Appointment List Response - Controller )))))))))))))))))))');
-      if (response.isNotEmpty) {
-        adminAppointmentList.assignAll(response);
-        dPrint('Response: $adminAppointmentList');
-        dPrint(
-            '(((((((((((((((((( Appointment List Response - Controller )))))))))))))))))))');
-      }
+      isLoading.value = true;
+      final response = doctorId != null
+          ? await _adminAppointmentRepository.getDoctorAppointments(doctorId)
+          : await _adminAppointmentRepository.getAppointmentList();
+      adminAppointmentList.assignAll(response);
       return response;
     } catch (e) {
       dPrint('Error fetching Appointment List: $e');
       return [];
+    } finally {
+      isLoading.value = false;
     }
   }
 
-  Future<void> updateAppointmentData(
-      Map<String, dynamic> appointmentData) async {
+  Future<bool> updateAppointmentData(
+    Map<String, dynamic> appointmentData,
+  ) async {
     try {
-      final response =
-          await _adminAppointmentRepository.updateAppointment(appointmentData);
+      final response = await _adminAppointmentRepository.updateAppointment(
+        appointmentData,
+      );
       if (response['status'] == true) {
+        await getAppointmentListData();
         Get.snackbar(
           'Success',
-          'Appointment details updated successfully',
+          (response['message'] ?? 'Appointment details updated successfully')
+              .toString(),
           snackPosition: SnackPosition.BOTTOM,
         );
+        return true;
       }
     } catch (e) {
-      dPrint('Error fetching tasks: $e');
+      Get.snackbar(
+        'Error',
+        e.toString().replaceFirst('Exception: ', ''),
+        snackPosition: SnackPosition.BOTTOM,
+      );
     }
+    return false;
   }
 
-  // Future<void> deleteAppointmentData(String appointmentId) async {
-  //   try {
-  //     final response = await _adminAppointmentRepository.deleteAppointment(
-  //       appointmentId: appointmentId,
-  //     );
-  //     if (response['status'] == true) {
-  //       adminAppointmentList.removeWhere((appointment) => appointment['id'].toString() == appointmentId);
-  //       Get.snackbar(
-  //         'Success',
-  //         'Appointment deleted successfully',
-  //         snackPosition: SnackPosition.BOTTOM,
-  //       );
-  //     }
-  //   } catch (e) {
-  //     dPrint('Error deleting appointment: $e');
-  //     Get.snackbar(
-  //       'Error',
-  //       'Failed to delete appointment',
-  //       snackPosition: SnackPosition.BOTTOM,
-  //     );
-  //   }
-  // }
+  Future<bool> updateStatus(int id, String status) async {
+    try {
+      final today = DateTime.now().toIso8601String().split('T').first;
+      final response = await _adminAppointmentRepository.updateStatus(
+        id: id,
+        status: status,
+        completeDate: status.toLowerCase() == 'completed' ? today : null,
+      );
+      if (response['status'] == true) {
+        await getAppointmentListData();
+        Get.snackbar(
+          'Success',
+          'Status updated to $status',
+          snackPosition: SnackPosition.BOTTOM,
+        );
+        return true;
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        e.toString().replaceFirst('Exception: ', ''),
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
+    return false;
+  }
+
+  Future<bool> deleteAppointmentData(int appointmentId) async {
+    try {
+      final response = await _adminAppointmentRepository.deleteAppointment(
+        appointmentId,
+      );
+      if (response['status'] == true) {
+        adminAppointmentList.removeWhere((a) => a['id'] == appointmentId);
+        Get.snackbar(
+          'Success',
+          'Appointment deleted successfully',
+          snackPosition: SnackPosition.BOTTOM,
+        );
+        return true;
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        'Failed to delete appointment',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
+    return false;
+  }
 }

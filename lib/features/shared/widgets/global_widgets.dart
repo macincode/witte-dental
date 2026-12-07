@@ -76,8 +76,9 @@ class SearchFilterHeader extends StatelessWidget {
           const SizedBox(width: 8),
           _buildIconButton(
             context,
-            icon:
-                isGridView ? Icons.view_list_rounded : Icons.grid_view_rounded,
+            icon: isGridView
+                ? Icons.view_list_rounded
+                : Icons.grid_view_rounded,
             onTap: onToggleView,
             isDark: isDark,
             bgColor: cardColor,
@@ -112,8 +113,10 @@ class SearchFilterHeader extends StatelessWidget {
               ),
           ],
         ),
-        child:
-            Icon(icon, color: isDark ? Colors.white : const Color(0xFF145BD9)),
+        child: Icon(
+          icon,
+          color: isDark ? Colors.white : const Color(0xFF145BD9),
+        ),
       ),
     );
   }

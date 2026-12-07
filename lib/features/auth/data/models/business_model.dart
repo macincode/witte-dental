@@ -48,8 +48,8 @@ class Business extends HiveObject {
           : null,
       hospitals: json['hospitals'] != null
           ? (json['hospitals'] as List)
-              .map((e) => Hospital.fromJson(e))
-              .toList()
+                .map((e) => Hospital.fromJson(e))
+                .toList()
           : null,
     );
   }

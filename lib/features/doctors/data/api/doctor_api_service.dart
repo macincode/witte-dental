@@ -10,26 +10,17 @@ class DoctorApiService {
   }
 
   Future<void> addDoctor(Map<String, dynamic> doctorData) async {
-    await _apiService.post(
-      ApiEndpoints.storeDoctor,
-      data: doctorData,
-    );
+    await _apiService.post(ApiEndpoints.storeDoctor, data: doctorData);
   }
 
   Future<void> updateDoctor(Map<String, dynamic> doctorData) async {
-    await _apiService.put(
-      ApiEndpoints.updateDoctor,
-      data: doctorData,
-    );
+    await _apiService.put(ApiEndpoints.updateDoctor, data: doctorData);
   }
 
   Future<void> deleteDoctor(int id, bool isChecked) async {
     await _apiService.delete(
       ApiEndpoints.deleteDoctor,
-      data: {
-        'id': id,
-        'isChecked': isChecked,
-      },
+      data: {'id': id, 'isChecked': isChecked},
     );
   }
 
@@ -40,10 +31,7 @@ class DoctorApiService {
   Future<void> addDoctorDepartment(String title, String description) async {
     await _apiService.post(
       ApiEndpoints.addDoctorDepartment,
-      data: {
-        'title': title,
-        'description': description,
-      },
+      data: {'title': title, 'description': description},
     );
   }
 }

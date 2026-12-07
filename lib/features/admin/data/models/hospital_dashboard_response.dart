@@ -92,16 +92,10 @@ class StatsTrends {
 }
 
 class TrendData {
-  TrendData({
-    required this.value,
-    required this.direction,
-  });
+  TrendData({required this.value, required this.direction});
 
   factory TrendData.fromJson(Map<String, dynamic> json) {
-    return TrendData(
-      value: json['value'],
-      direction: json['direction'],
-    );
+    return TrendData(value: json['value'], direction: json['direction']);
   }
   final int value;
   final String direction;

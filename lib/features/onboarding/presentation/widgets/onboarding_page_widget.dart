@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../../data/models/onboarding_model.dart';
 
 class OnboardingPageWidget extends StatelessWidget {
@@ -49,9 +50,7 @@ class OnboardingPageWidget extends StatelessWidget {
                         width: 2,
                       ),
                     ),
-                    child: Center(
-                      child: _buildIcon(),
-                    ),
+                    child: Center(child: _buildIcon()),
                   ),
                 ),
               ),
@@ -62,15 +61,20 @@ class OnboardingPageWidget extends StatelessWidget {
               FadeTransition(
                 opacity: fadeAnimation,
                 child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0, 0.5),
-                    end: Offset.zero,
-                  ).animate(
-                    CurvedAnimation(
-                      parent: slideController,
-                      curve: const Interval(0.2, 1, curve: Curves.easeOutCubic),
-                    ),
-                  ),
+                  position:
+                      Tween<Offset>(
+                        begin: const Offset(0, 0.5),
+                        end: Offset.zero,
+                      ).animate(
+                        CurvedAnimation(
+                          parent: slideController,
+                          curve: const Interval(
+                            0.2,
+                            1,
+                            curve: Curves.easeOutCubic,
+                          ),
+                        ),
+                      ),
                   child: Text(
                     page.title,
                     style: const TextStyle(
@@ -90,15 +94,20 @@ class OnboardingPageWidget extends StatelessWidget {
               FadeTransition(
                 opacity: fadeAnimation,
                 child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0, 0.7),
-                    end: Offset.zero,
-                  ).animate(
-                    CurvedAnimation(
-                      parent: slideController,
-                      curve: const Interval(0.4, 1, curve: Curves.easeOutCubic),
-                    ),
-                  ),
+                  position:
+                      Tween<Offset>(
+                        begin: const Offset(0, 0.7),
+                        end: Offset.zero,
+                      ).animate(
+                        CurvedAnimation(
+                          parent: slideController,
+                          curve: const Interval(
+                            0.4,
+                            1,
+                            curve: Curves.easeOutCubic,
+                          ),
+                        ),
+                      ),
                   child: Text(
                     page.description,
                     style: TextStyle(
@@ -146,11 +155,7 @@ class OnboardingPageWidget extends StatelessWidget {
         shape: BoxShape.circle,
         color: Colors.white.withValues(alpha: 0.15),
       ),
-      child: Icon(
-        iconData,
-        size: 60,
-        color: Colors.white,
-      ),
+      child: Icon(iconData, size: 60, color: Colors.white),
     );
   }
 }

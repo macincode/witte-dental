@@ -5,56 +5,66 @@ import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
 class AdminPatientController extends GetxController {
   final AdminPatientRepository _adminPatientRepository =
       AdminPatientRepository();
-  RxList adminPatientList = [].obs;
+  final RxList<dynamic> adminPatientList = <dynamic>[].obs;
+  final RxBool isLoading = false.obs;
 
-  Future<void> addPatientData(Map<String, dynamic> patientData) async {
+  Future<bool> addPatientData(Map<String, dynamic> patientData) async {
     try {
       final response = await _adminPatientRepository.addPatient(patientData);
       if (response['status'] == true) {
+        await getPatientListData();
         Get.snackbar(
           'Success',
-          'Patient added successfully',
+          (response['message'] ?? 'Patient added successfully').toString(),
           snackPosition: SnackPosition.BOTTOM,
         );
+        return true;
       }
     } catch (e) {
-      dPrint('Error fetching tasks: $e');
+      Get.snackbar(
+        'Error',
+        e.toString().replaceFirst('Exception: ', ''),
+        snackPosition: SnackPosition.BOTTOM,
+      );
     }
+    return false;
   }
 
   Future<List<dynamic>> getPatientListData() async {
     try {
-      dPrint(
-          '((((((((((((((((((  Get Patient List - Controller )))))))))))))))))))');
+      isLoading.value = true;
       final response = await _adminPatientRepository.getPatientList();
-      dPrint(
-          '(((((((((((((((((( Patient List Response - Controller )))))))))))))))))))');
-      if (response.isNotEmpty) {
-        adminPatientList.assignAll(response);
-        dPrint('Response: $adminPatientList');
-        dPrint(
-            '(((((((((((((((((( Patient List Response - Controller )))))))))))))))))))');
-      }
+      adminPatientList.assignAll(response);
       return response;
     } catch (e) {
       dPrint('Error fetching Patient List: $e');
       return [];
+    } finally {
+      isLoading.value = false;
     }
   }
 
-  Future<void> updatePatientData(Map<String, dynamic> patientData) async {
+  Future<bool> updatePatientData(Map<String, dynamic> patientData) async {
     try {
       final response = await _adminPatientRepository.updatePatient(patientData);
       if (response['status'] == true) {
+        await getPatientListData();
         Get.snackbar(
           'Success',
-          'Patient details updated successfully',
+          (response['message'] ?? 'Patient details updated successfully')
+              .toString(),
           snackPosition: SnackPosition.BOTTOM,
         );
+        return true;
       }
     } catch (e) {
-      dPrint('Error fetching tasks: $e');
+      Get.snackbar(
+        'Error',
+        e.toString().replaceFirst('Exception: ', ''),
+        snackPosition: SnackPosition.BOTTOM,
+      );
     }
+    return false;
   }
 
   Future<void> deletePatientData(String patientId) async {
@@ -63,21 +73,30 @@ class AdminPatientController extends GetxController {
         patientId: patientId,
       );
       if (response['status'] == true) {
-        adminPatientList
-            .removeWhere((patient) => patient['id'].toString() == patientId);
+        adminPatientList.removeWhere(
+          (patient) => patient['id'].toString() == patientId,
+        );
         Get.snackbar(
           'Success',
-          'Patient deleted successfully',
+          (response['message'] ?? 'Patient deleted successfully').toString(),
           snackPosition: SnackPosition.BOTTOM,
         );
       }
     } catch (e) {
-      dPrint('Error deleting patient: $e');
       Get.snackbar(
         'Error',
-        'Failed to delete patient',
+        e.toString().replaceFirst('Exception: ', ''),
         snackPosition: SnackPosition.BOTTOM,
       );
     }
+  }
+
+  Future<List<dynamic>> searchGlobalPatients(String query) {
+    return _adminPatientRepository.searchGlobalPatients(query);
+  }
+
+  Future<String> generateAiSummary(String patientId) async {
+    final res = await _adminPatientRepository.generateAiSummary(patientId);
+    return (res['summary'] ?? res['data'] ?? '').toString();
   }
 }

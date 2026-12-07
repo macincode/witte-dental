@@ -19,16 +19,15 @@ class DicomApiService {
       'study_description': studyDescription,
     });
 
-    await _apiService.post(
-      ApiEndpoints.uploadDicomFile,
-      data: formData,
-    );
+    await _apiService.post(ApiEndpoints.uploadDicomFile, data: formData);
   }
 
   Future<void> getPatientDicomFiles(int patientId) async {
     await _apiService.get(
-      ApiEndpoints.getPatientDicomFiles
-          .replaceFirst('{id}', patientId.toString()),
+      ApiEndpoints.getPatientDicomFiles.replaceFirst(
+        '{id}',
+        patientId.toString(),
+      ),
     );
   }
 

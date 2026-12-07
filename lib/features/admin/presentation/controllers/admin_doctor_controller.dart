@@ -4,55 +4,97 @@ import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
 
 class AdminDoctorController extends GetxController {
   final AdminDoctorRepository _adminDoctorRepository = AdminDoctorRepository();
-  RxList adminDoctorList = [].obs;
+  final RxList<dynamic> adminDoctorList = <dynamic>[].obs;
+  final RxList<dynamic> departments = <dynamic>[].obs;
+  final RxBool isLoading = false.obs;
 
-  Future<void> addDoctorData(Map<String, dynamic> doctorData) async {
+  Future<void> loadDepartments() async {
+    try {
+      final list = await _adminDoctorRepository.getDoctorDepartments();
+      departments.assignAll(list);
+    } catch (e) {
+      dPrint('Error loading departments: $e');
+    }
+  }
+
+  Future<bool> addDoctorData(Map<String, dynamic> doctorData) async {
     try {
       final response = await _adminDoctorRepository.addDoctor(doctorData);
       if (response['status'] == true) {
+        await getDoctorListData();
         Get.snackbar(
           'Success',
-          'Doctor added successfully',
+          (response['message'] ?? 'Doctor added successfully').toString(),
           snackPosition: SnackPosition.BOTTOM,
         );
+        return true;
       }
     } catch (e) {
-      dPrint('Error fetching tasks: $e');
+      Get.snackbar(
+        'Error',
+        e.toString().replaceFirst('Exception: ', ''),
+        snackPosition: SnackPosition.BOTTOM,
+      );
     }
+    return false;
   }
 
   Future<List<dynamic>> getDoctorListData() async {
     try {
-      dPrint(
-          '((((((((((((((((((  Get Doctor List - Controller )))))))))))))))))))');
+      isLoading.value = true;
       final response = await _adminDoctorRepository.getDoctorList();
-      dPrint(
-          '(((((((((((((((((( Doctor List Response - Controller )))))))))))))))))))');
-      if (response.isNotEmpty) {
-        adminDoctorList.assignAll(response);
-        dPrint('Response: $adminDoctorList');
-        dPrint(
-            '(((((((((((((((((( Doctor List Response - Controller )))))))))))))))))))');
-      }
+      adminDoctorList.assignAll(response);
       return response;
     } catch (e) {
       dPrint('Error fetching Doctor List: $e');
       return [];
+    } finally {
+      isLoading.value = false;
     }
   }
 
-  Future<void> updateDoctorData(Map<String, dynamic> doctorData) async {
+  Future<bool> updateDoctorData(Map<String, dynamic> doctorData) async {
     try {
       final response = await _adminDoctorRepository.updateDoctor(doctorData);
       if (response['status'] == true) {
+        await getDoctorListData();
         Get.snackbar(
           'Success',
-          'Doctor details updated successfully',
+          (response['message'] ?? 'Doctor details updated successfully')
+              .toString(),
           snackPosition: SnackPosition.BOTTOM,
         );
+        return true;
       }
     } catch (e) {
-      dPrint('Error fetching tasks: $e');
+      Get.snackbar(
+        'Error',
+        e.toString().replaceFirst('Exception: ', ''),
+        snackPosition: SnackPosition.BOTTOM,
+      );
     }
+    return false;
+  }
+
+  Future<bool> deleteDoctorData(int doctorId) async {
+    try {
+      final response = await _adminDoctorRepository.deleteDoctor(doctorId);
+      if (response['status'] == true) {
+        adminDoctorList.removeWhere((d) => d['id'] == doctorId);
+        Get.snackbar(
+          'Success',
+          (response['message'] ?? 'Doctor deleted successfully').toString(),
+          snackPosition: SnackPosition.BOTTOM,
+        );
+        return true;
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        e.toString().replaceFirst('Exception: ', ''),
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
+    return false;
   }
 }

@@ -9,6 +9,31 @@ class AuthRepository {
   final AuthApiService _apiService;
   final HiveService _hiveService;
 
+  Future<AdminLoginResponse> enhancedLogin(
+    String identifier,
+    String password, {
+    int? memberId,
+    bool persist = true,
+  }) async {
+    final response = await _apiService.enhancedLogin(
+      identifier,
+      password,
+      memberId: memberId,
+    );
+    if (persist && response.isSuccess && response.token != null) {
+      await _hiveService.saveAuthResponse(response);
+    }
+    return response;
+  }
+
+  Future<Map<String, dynamic>> checkPatientMobile(String phone) {
+    return _apiService.checkPatientMobile(phone);
+  }
+
+  Future<void> saveAuthResponse(AdminLoginResponse response) {
+    return _hiveService.saveAuthResponse(response);
+  }
+
   // Super Admin Login
   Future<AdminLoginResponse> superAdminLogin(
     String email,
@@ -46,10 +71,41 @@ class AuthRepository {
     return _apiService.getHospitalDashboard(hospitalId);
   }
 
+  Future<Map<String, dynamic>> getRoleBasedDashboard() {
+    return _apiService.getRoleBasedDashboard();
+  }
+
+  Future<Map<String, dynamic>> switchHospital(int hospitalId) {
+    return _apiService.switchHospital(hospitalId);
+  }
+
+  Future<void> saveTenantContext({
+    List<dynamic>? businesses,
+    dynamic currentBusiness,
+    dynamic currentHospital,
+    List<dynamic>? membersList,
+    Map<String, dynamic>? selectedMember,
+  }) {
+    return _hiveService.saveTenantContext(
+      businesses: businesses,
+      currentBusiness: currentBusiness,
+      currentHospital: currentHospital,
+      membersList: membersList,
+      selectedMember: selectedMember,
+    );
+  }
+
+  Map<String, dynamic>? getSavedBusiness() => _hiveService.getCurrentBusiness();
+  Map<String, dynamic>? getSavedHospital() => _hiveService.getCurrentHospital();
+  List<dynamic>? getSavedBusinesses() => _hiveService.getBusinesses();
+  List<dynamic>? getSavedMembers() => _hiveService.getMembersList();
+  Map<String, dynamic>? getSavedSelectedMember() =>
+      _hiveService.getSelectedMember();
+
   Future<void> logout() async {
     try {
       await _apiService.logout();
-    } catch (e) {
+    } catch (_) {
       // Continue with local logout even if API call fails
     }
     await _hiveService.clearAuthBox();

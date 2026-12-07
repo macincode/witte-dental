@@ -49,8 +49,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final backgroundColor =
-        isDark ? const Color(0xFF121212) : const Color(0xFFF8F9FD);
+    final backgroundColor = isDark
+        ? const Color(0xFF121212)
+        : const Color(0xFFF8F9FD);
 
     return PopScope(
       canPop: false,
@@ -367,8 +368,10 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     const SizedBox(width: 6),
                     Text(
                       'Owner: ${business.ownerName ?? 'N/A'}',
-                      style:
-                          const TextStyle(color: Colors.white70, fontSize: 14),
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 14,
+                      ),
                     ),
                   ],
                 ),
@@ -622,8 +625,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color:
-                  isMain ? _primaryBlue.withValues(alpha: 0.3) : Colors.transparent,
+              color: isMain
+                  ? _primaryBlue.withValues(alpha: 0.3)
+                  : Colors.transparent,
               width: 1.5,
             ),
             boxShadow: [
@@ -735,8 +739,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                           Text(
                             'Code: ${hospital.code}',
                             style: TextStyle(
-                              color:
-                                  isDark ? Colors.grey[500] : Colors.grey[500],
+                              color: isDark
+                                  ? Colors.grey[500]
+                                  : Colors.grey[500],
                               fontSize: 11,
                             ),
                           ),
@@ -768,7 +773,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.error.withValues(alpha: 0.1),
+                color: Theme.of(context).colorScheme.error
+                    .withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -780,9 +786,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             const SizedBox(height: 16),
             Text(
               'Unable to load dashboard',
-              style: Theme.of(context)
-                  .textTheme
-                  .titleMedium
+              style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
@@ -887,14 +891,17 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           title: const Text('Logout'),
           content: const Text(
             'Are you sure you want to exit your business session?',
           ),
-          actionsPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          actionsPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 16,
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(),

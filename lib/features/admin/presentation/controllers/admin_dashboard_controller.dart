@@ -1,4 +1,5 @@
 import 'package:get/get.dart';
+
 import '../../data/models/admin_dashboard_response.dart';
 import '../../data/models/hospital_dashboard_response.dart';
 import '../../data/services/admin_api_service.dart';
@@ -10,8 +11,9 @@ class AdminDashboardController extends GetxController {
   final RxBool _isLoading = false.obs;
   final RxString _errorMessage = ''.obs;
   final Rx<AdminDashboardData?> _dashboardData = Rx<AdminDashboardData?>(null);
-  final Rx<HospitalDashboardData?> _hospitalData =
-      Rx<HospitalDashboardData?>(null);
+  final Rx<HospitalDashboardData?> _hospitalData = Rx<HospitalDashboardData?>(
+    null,
+  );
   final RxInt _selectedHospitalId = 1.obs;
 
   bool get isLoading => _isLoading.value;

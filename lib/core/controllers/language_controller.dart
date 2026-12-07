@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
 import '../storage/hive_service.dart';
 
 class LanguageController extends GetxController {
@@ -34,8 +35,9 @@ class LanguageController extends GetxController {
             ListTile(
               leading: const Text('🇺🇸'),
               title: const Text('English'),
-              trailing:
-                  currentLanguage == 'en' ? const Icon(Icons.check) : null,
+              trailing: currentLanguage == 'en'
+                  ? const Icon(Icons.check)
+                  : null,
               onTap: () {
                 changeLanguage('en');
                 Get.back();
@@ -44,8 +46,9 @@ class LanguageController extends GetxController {
             ListTile(
               leading: const Text('🇮🇳'),
               title: const Text('தமிழ்'),
-              trailing:
-                  currentLanguage == 'ta' ? const Icon(Icons.check) : null,
+              trailing: currentLanguage == 'ta'
+                  ? const Icon(Icons.check)
+                  : null,
               onTap: () {
                 changeLanguage('ta');
                 Get.back();

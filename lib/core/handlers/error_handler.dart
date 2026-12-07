@@ -22,10 +22,10 @@ class ErrorPage extends StatelessWidget {
         title: Text(
           'Error',
           style: Theme.of(context).textTheme.displayMedium!.copyWith(
-                color: Colors.black,
-                fontWeight: FontWeight.w700,
-                fontSize: 30,
-              ),
+            color: Colors.black,
+            fontWeight: FontWeight.w700,
+            fontSize: 30,
+          ),
         ),
         // centerTitle: true, // optional, to center the title
       ),
@@ -51,9 +51,8 @@ class ErrorPage extends StatelessWidget {
                 onPressed: Get.back, // go back to previous page
                 child: Text(
                   'Retry',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: Colors.black,
-                      ),
+                  style: Theme.of(context).textTheme.labelMedium
+                      ?.copyWith(color: Colors.black),
                 ),
               ),
             ],

@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+
 import '../../data/models/staff_model.dart';
 
 class StaffDetailsScreen extends StatelessWidget {
@@ -120,18 +121,11 @@ class StaffDetailsScreen extends StatelessWidget {
                       fit: BoxFit.cover,
                       placeholder: (context, url) =>
                           const CircularProgressIndicator(),
-                      errorWidget: (context, url, error) => Icon(
-                        Icons.person,
-                        size: 60,
-                        color: Colors.grey[600],
-                      ),
+                      errorWidget: (context, url, error) =>
+                          Icon(Icons.person, size: 60, color: Colors.grey[600]),
                     ),
                   )
-                : Icon(
-                    Icons.person,
-                    size: 60,
-                    color: Colors.grey[600],
-                  ),
+                : Icon(Icons.person, size: 60, color: Colors.grey[600]),
           ),
           const SizedBox(height: 16),
           Text(
@@ -151,10 +145,7 @@ class StaffDetailsScreen extends StatelessWidget {
             ),
             child: Text(
               staff.staffCategory,
-              style: TextStyle(
-                color: primaryBlue,
-                fontWeight: FontWeight.w600,
-              ),
+              style: TextStyle(color: primaryBlue, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -204,11 +195,7 @@ class StaffDetailsScreen extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          Icon(
-            icon,
-            size: 20,
-            color: const Color(0xFF145BD9),
-          ),
+          Icon(icon, size: 20, color: const Color(0xFF145BD9)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

@@ -9,6 +9,46 @@ class AuthApiService {
   AuthApiService(this._apiService);
   final ApiServices _apiService;
 
+  // Unified Enhanced Login - /api/enhanced/login
+  Future<AdminLoginResponse> enhancedLogin(
+    String identifier,
+    String password, {
+    int? memberId,
+  }) async {
+    final trimmed = identifier.trim();
+    final isEmail = trimmed.contains('@');
+    final payload = <String, dynamic>{
+      if (isEmail) 'email': trimmed else 'phone': trimmed,
+      'password': password,
+      if (memberId != null) 'member_id': memberId,
+    };
+
+    final response = await _apiService.post(
+      ApiEndpoints.enhancedLogin,
+      data: payload,
+    );
+
+    if (response.data is Map<String, dynamic>) {
+      return AdminLoginResponse.fromJson(response.data as Map<String, dynamic>);
+    }
+    return AdminLoginResponse(
+      status: false,
+      message: ApiServices.extractErrorMessage(response.data),
+    );
+  }
+
+  // Patient Mobile Check - /api/check_patient_mobile
+  Future<Map<String, dynamic>> checkPatientMobile(String phone) async {
+    final response = await _apiService.post(
+      ApiEndpoints.checkPatientMobile,
+      data: {'phone': phone.trim()},
+    );
+    if (response.data is Map<String, dynamic>) {
+      return response.data as Map<String, dynamic>;
+    }
+    return {'status': false, 'message': 'Unable to verify mobile number'};
+  }
+
   // Super Admin Login - /api/superadmin/login
   Future<AdminLoginResponse> superAdminLogin(
     String email,
@@ -16,12 +56,9 @@ class AuthApiService {
   ) async {
     final response = await _apiService.post(
       ApiEndpoints.superAdminLogin,
-      data: {
-        'email': email,
-        'password': password,
-      },
+      data: {'email': email, 'password': password},
     );
-    return AdminLoginResponse.fromJson(response.data);
+    return AdminLoginResponse.fromJson(response.data as Map<String, dynamic>);
   }
 
   // Business Admin Login - /api/admin/login
@@ -31,37 +68,29 @@ class AuthApiService {
   ) async {
     final response = await _apiService.post(
       ApiEndpoints.adminLogin,
-      data: {
-        'email': email,
-        'password': password,
-      },
+      data: {'email': email, 'password': password},
     );
-    return AdminLoginResponse.fromJson(response.data);
+    return AdminLoginResponse.fromJson(response.data as Map<String, dynamic>);
   }
 
   // Unified Staff Login - /api/login (Doctor/Staff/Patient)
   Future<AdminLoginResponse> staffLogin(String email, String password) async {
     final response = await _apiService.post(
       ApiEndpoints.staffLogin,
-      data: {
-        'email': email,
-        'password': password,
-      },
+      data: {'email': email, 'password': password},
     );
-    return AdminLoginResponse.fromJson(response.data);
+    return AdminLoginResponse.fromJson(response.data as Map<String, dynamic>);
   }
 
   // Admin Dashboard - /api/admin/dashboard
   Future<AdminDashboardResponse> getAdminDashboard(String businessId) async {
     final response = await _apiService.get(
       ApiEndpoints.adminDashboard,
-      options: Options(
-        headers: {
-          'X-Business-ID': businessId,
-        },
-      ),
+      options: Options(headers: {'X-Business-ID': businessId}),
     );
-    return AdminDashboardResponse.fromJson(response.data);
+    return AdminDashboardResponse.fromJson(
+      response.data as Map<String, dynamic>,
+    );
   }
 
   // Hospital Dashboard - /api/dashboard/home
@@ -69,7 +98,30 @@ class AuthApiService {
     final response = await _apiService.get(
       '${ApiEndpoints.dashboardHome}?hospital_id=$hospitalId',
     );
-    return HospitalDashboardResponse.fromJson(response.data);
+    return HospitalDashboardResponse.fromJson(
+      response.data as Map<String, dynamic>,
+    );
+  }
+
+  // Role-based dashboard - /api/dashboard/role-based
+  Future<Map<String, dynamic>> getRoleBasedDashboard() async {
+    final response = await _apiService.get(ApiEndpoints.roleBasedDashboard);
+    if (response.data is Map<String, dynamic>) {
+      return response.data as Map<String, dynamic>;
+    }
+    return {'success': false};
+  }
+
+  // Switch active hospital - /api/hospital/switch
+  Future<Map<String, dynamic>> switchHospital(int hospitalId) async {
+    final response = await _apiService.post(
+      ApiEndpoints.switchHospitalContext,
+      data: {'hospital_id': hospitalId},
+    );
+    if (response.data is Map<String, dynamic>) {
+      return response.data as Map<String, dynamic>;
+    }
+    return {'status': false};
   }
 
   Future<void> logout() async {

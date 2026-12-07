@@ -6,30 +6,28 @@ import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
 import 'package:get/get.dart' hide FormData, Response;
 import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
+import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/handlers/error_handler.dart';
 import 'package:witte_dental_pms/core/storage/hive_service.dart';
 import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
 
 class ApiServices {
   ApiServices()
-      : _dio = Dio(
-          BaseOptions(
-            baseUrl: ApiEndpoints.baseUrl,
-            connectTimeout: const Duration(seconds: 60),
-            receiveTimeout: const Duration(seconds: 60),
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-              'User-Agent':
-                  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/58.0.3029.110 Safari/537.3',
-            },
-          ),
-        ) {
-    // Configure for localhost and HTTP with proper threading
+    : _dio = Dio(
+        BaseOptions(
+          baseUrl: ApiEndpoints.baseUrl,
+          connectTimeout: const Duration(seconds: 60),
+          receiveTimeout: const Duration(seconds: 60),
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+        ),
+      ) {
     (_dio.httpClientAdapter as IOHttpClientAdapter).createHttpClient = () {
       return HttpClient()
         ..badCertificateCallback = ((cert, host, port) => true)
-        ..findProxy = ((uri) => 'DIRECT');
+        ..findProxy = (uri) => 'DIRECT';
     };
 
     _dio.interceptors.add(
@@ -42,60 +40,93 @@ class ApiServices {
             options.baseUrl = '';
           }
 
-          if (!options.path.contains('/admin/login') &&
-              !options.path.contains('/logout')) {
-            if (authResponse?.token != null) {
-              options.headers['Authorization'] =
-                  'Bearer ${authResponse!.token}';
-              dPrint('Added Authorization header with Bearer token');
+          final isAuthEntryRoute =
+              options.path.contains('/enhanced/login') ||
+              options.path.contains('/check_patient_mobile') ||
+              options.path.contains('/superadmin/login') ||
+              options.path.contains('/admin/login') ||
+              options.path.contains('/saas/login') ||
+              options.path.endsWith('/login');
 
-              // Add X-Business-ID header for admin dashboard requests
-              if (options.path.contains('/admin/dashboard')) {
-                // First try to get from currentBusiness, then use default fallback
-                String? businessId;
-                if (authResponse.currentBusiness is Map<String, dynamic>) {
-                  final currentBusiness =
-                      authResponse.currentBusiness as Map<String, dynamic>;
-                  businessId = currentBusiness['id']?.toString();
-                } else {
-                  businessId = '1'; // Default fallback
-                }
+          if (!isAuthEntryRoute && authResponse?.token != null) {
+            options.headers['Authorization'] = 'Bearer ${authResponse!.token}';
 
-                options.headers['X-Business-ID'] = businessId;
-                dPrint('Added X-Business-ID header: $businessId');
-              }
-            } else {
-              dPrint(
-                'WARNING: Token is empty or null, skipping Authorization header',
-              );
+            final businessId = hiveService.getActiveBusinessId();
+            if (businessId != null &&
+                !options.headers.containsKey('X-Business-ID')) {
+              options.headers['X-Business-ID'] = businessId.toString();
             }
 
+            final hospitalId = hiveService.getActiveHospitalId();
+            if (hospitalId != null &&
+                !options.headers.containsKey('X-Hospital-ID')) {
+              options.headers['X-Hospital-ID'] = hospitalId.toString();
+            }
+
+            dPrint(
+              'Request: ${options.method} ${options.path} '
+              '[Biz:${options.headers['X-Business-ID']}, Hosp:${options.headers['X-Hospital-ID']}]',
+            );
+          } else {
             dPrint('Request: ${options.method} ${options.path}');
-            dPrint('Headers: ${options.headers}');
           }
           return handler.next(options);
         },
         onResponse: (response, handler) {
-          dPrint('Output Response: ${response.statusCode} ${response.data}');
+          dPrint(
+            'Response: ${response.statusCode} ${response.requestOptions.path}',
+          );
+          final data = response.data;
+          if (response.statusCode == 401 &&
+              data is Map &&
+              data['account_deactivated'] == true) {
+            unawaited(_handleDeactivatedSession(data['error']?.toString()));
+          }
           return handler.next(response);
         },
       ),
     );
   }
+
   final Dio _dio;
 
-  // Helper to build endpoint with baseUrl if provided
-  String _buildUrl(String endpoint, String? baseUrl) {
-    if (baseUrl == null) return endpoint;
-    // Ensure slashes are handled properly
-    if (endpoint.startsWith('http')) return endpoint;
-    if (baseUrl.endsWith('/') && endpoint.startsWith('/')) {
-      return baseUrl + endpoint.substring(1);
-    } else if (!baseUrl.endsWith('/') && !endpoint.startsWith('/')) {
-      return '$baseUrl/$endpoint';
-    } else {
-      return '$baseUrl$endpoint';
+  Future<void> _handleDeactivatedSession(String? message) async {
+    await HiveService.clearAllData();
+    if (Get.currentRoute != AppConstants.loginRoute) {
+      Get.offAllNamed(AppConstants.loginRoute);
+      Get.snackbar(
+        'Session Ended',
+        message ?? 'Your account has been deactivated.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
     }
+  }
+
+  static String extractErrorMessage(
+    dynamic data, {
+    String fallback = 'Request failed. Please try again.',
+  }) {
+    if (data is Map) {
+      if (data['errors'] is Map) {
+        final errors = data['errors'] as Map;
+        for (final value in errors.values) {
+          if (value is List && value.isNotEmpty) {
+            return value.first.toString();
+          }
+          if (value != null) {
+            return value.toString();
+          }
+        }
+      } else if (data['errors'] is List &&
+          (data['errors'] as List).isNotEmpty) {
+        return (data['errors'] as List).first.toString();
+      }
+      final msg = data['message'] ?? data['error'];
+      if (msg != null && msg.toString().trim().isNotEmpty) {
+        return msg.toString();
+      }
+    }
+    return fallback;
   }
 
   Future<Response> get(
@@ -105,10 +136,11 @@ class ApiServices {
     Map<String, String>? headers,
   }) async {
     try {
-      final response = await _dio.get(
+      return await _dio.get(
         path,
         queryParameters: queryParameters,
-        options: options ??
+        options:
+            options ??
             Options(
               validateStatus: (status) => status != null && status <= 422,
               sendTimeout: const Duration(seconds: 60),
@@ -116,12 +148,8 @@ class ApiServices {
               headers: headers,
             ),
       );
-      return response;
     } on DioException catch (e) {
-      dPrint('---GET Request Error---');
       unawaited(_handleDioError(e));
-      dPrint(e);
-      dPrint('---GET Request Error---');
       rethrow;
     } catch (e) {
       throw Exception('Failed to load data: $e');
@@ -135,18 +163,18 @@ class ApiServices {
     Options? options,
   }) async {
     try {
-      final response = await _dio.post(
+      return await _dio.post(
         path,
         data: data,
         queryParameters: queryParameters,
-        options: options ??
+        options:
+            options ??
             Options(
               validateStatus: (status) => status != null && status <= 422,
               sendTimeout: const Duration(seconds: 60),
               receiveTimeout: const Duration(seconds: 60),
             ),
       );
-      return response;
     } on DioException catch (e) {
       unawaited(_handleDioError(e));
       rethrow;
@@ -162,18 +190,50 @@ class ApiServices {
     Options? options,
   }) async {
     try {
-      final response = await _dio.put(
+      return await _dio.put(
         path,
         data: data,
         queryParameters: queryParameters,
-        options: options ??
+        options:
+            options ??
             Options(
-              validateStatus: (status) => status! < 500 || status >= 500,
+              validateStatus: (status) => status != null && status <= 422,
+              sendTimeout: const Duration(seconds: 60),
+              receiveTimeout: const Duration(seconds: 60),
             ),
       );
-      return response;
+    } on DioException catch (e) {
+      unawaited(_handleDioError(e));
+      rethrow;
     } catch (e) {
       throw Exception('Failed to update data: $e');
+    }
+  }
+
+  Future<Response> patch(
+    String path, {
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+    Options? options,
+  }) async {
+    try {
+      return await _dio.patch(
+        path,
+        data: data,
+        queryParameters: queryParameters,
+        options:
+            options ??
+            Options(
+              validateStatus: (status) => status != null && status <= 422,
+              sendTimeout: const Duration(seconds: 60),
+              receiveTimeout: const Duration(seconds: 60),
+            ),
+      );
+    } on DioException catch (e) {
+      unawaited(_handleDioError(e));
+      rethrow;
+    } catch (e) {
+      throw Exception('Failed to patch data: $e');
     }
   }
 
@@ -184,13 +244,21 @@ class ApiServices {
     Options? options,
   }) async {
     try {
-      final response = await _dio.delete(
+      return await _dio.delete(
         path,
         data: data,
         queryParameters: queryParameters,
-        options: options,
+        options:
+            options ??
+            Options(
+              validateStatus: (status) => status != null && status <= 422,
+              sendTimeout: const Duration(seconds: 60),
+              receiveTimeout: const Duration(seconds: 60),
+            ),
       );
-      return response;
+    } on DioException catch (e) {
+      unawaited(_handleDioError(e));
+      rethrow;
     } catch (e) {
       throw Exception('Failed to delete data: $e');
     }
@@ -204,19 +272,15 @@ class ApiServices {
     } else if (e.type == DioExceptionType.connectionError ||
         e.type == DioExceptionType.unknown) {
       if (e.error is SocketException) {
-        // Check connectivity before deciding
         final connectivity = await Connectivity().checkConnectivity();
-
         if (connectivity.isEmpty ||
             connectivity.every((result) => result == ConnectivityResult.none)) {
           errorMessage = 'No Internet Connection. Please check your network.';
         } else {
           final online = await hasInternet();
-          if (!online) {
-            errorMessage = 'No Internet Access. Please check your connection.';
-          } else {
-            errorMessage = 'Server unreachable. Please try again later.';
-          }
+          errorMessage = online
+              ? 'Server unreachable. Please try again later.'
+              : 'No Internet Access. Please check your connection.';
         }
       } else {
         errorMessage = 'Network error occurred';
@@ -227,16 +291,10 @@ class ApiServices {
     } else {
       errorMessage = 'Unknown network error: ${e.message}';
     }
-    // Navigate only if not already on error page
+
     if (Get.currentRoute != '/error') {
-      dPrint('&**********');
       dPrint(errorMessage);
-      dPrint('&**********');
-      unawaited(
-        Get.to(
-          () => ErrorPage(message: errorMessage),
-        ),
-      );
+      unawaited(Get.to(() => ErrorPage(message: errorMessage)));
     }
   }
 
@@ -246,21 +304,6 @@ class ApiServices {
       return result.isNotEmpty && result[0].rawAddress.isNotEmpty;
     } on SocketException catch (_) {
       return false;
-    }
-  }
-
-  // Additional methods for compatibility
-  Future<Response> postFormDataRequest(
-    String endpoint,
-    FormData formData, [
-    String? baseUrl,
-  ]) async {
-    try {
-      final url = _buildUrl(endpoint, baseUrl);
-      final response = await _dio.post(url, data: formData);
-      return response;
-    } catch (e) {
-      throw Exception('Failed to post form data: $e');
     }
   }
 }

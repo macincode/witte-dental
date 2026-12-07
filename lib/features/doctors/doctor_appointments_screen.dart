@@ -1,0 +1,231 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:intl/intl.dart';
+
+import '../../core/constants/api_endpoints.dart';
+import '../../core/services/dio_service.dart';
+import '../auth/presentation/controllers/auth_controller.dart';
+import '../shared/widgets/role_based_drawer.dart';
+
+class DoctorAppointmentsScreen extends StatefulWidget {
+  const DoctorAppointmentsScreen({super.key});
+
+  @override
+  State<DoctorAppointmentsScreen> createState() =>
+      _DoctorAppointmentsScreenState();
+}
+
+class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
+  final ApiServices _api = Get.find<ApiServices>();
+  final AuthController _auth = Get.find<AuthController>();
+
+  DateTime _selectedDate = DateTime.now();
+  bool _isLoading = true;
+  String? _error;
+  List<Map<String, dynamic>> _appointments = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAppointments();
+  }
+
+  Future<void> _loadAppointments() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
+    try {
+      final user = _auth.currentUser;
+      final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
+      final response = await _api.post(
+        ApiEndpoints.doctorAppointments,
+        data: {'doctor_id': user?.id, 'appointment_date': dateStr},
+      );
+
+      final body = response.data;
+      List<dynamic> rawList = [];
+      if (body is Map && body['data'] is List) {
+        rawList = body['data'] as List;
+      }
+
+      if (mounted) {
+        setState(() {
+          _appointments = rawList
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _error = 'Failed to fetch doctor appointments: $e');
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _updateStatus(
+    Map<String, dynamic> appt,
+    String newStatus,
+  ) async {
+    final id = appt['id'];
+    if (id == null) return;
+    try {
+      final response = await _api.post(
+        ApiEndpoints.appointmentStatusUpdate,
+        data: {'id': id, 'appointment_status': newStatus},
+      );
+      final ok = response.statusCode != null && response.statusCode! < 300;
+      Get.snackbar(
+        ok ? 'Updated' : 'Error',
+        ok
+            ? 'Appointment marked as $newStatus'
+            : ApiServices.extractErrorMessage(response.data),
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      if (ok) await _loadAppointments();
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        'Status update failed: $e',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2023),
+      lastDate: DateTime(2030),
+    );
+    if (picked != null) {
+      setState(() => _selectedDate = picked);
+      await _loadAppointments();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final formattedDate = DateFormat('EEE, MMM d, yyyy').format(_selectedDate);
+
+    return Scaffold(
+      drawer: const RoleBasedDrawer(),
+      appBar: AppBar(
+        title: const Text('Doctor Appointments'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.calendar_month),
+            tooltip: 'Select Date',
+            onPressed: _pickDate,
+          ),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: _loadAppointments,
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.today),
+            title: Text(formattedDate),
+            trailing: TextButton(
+              onPressed: _pickDate,
+              child: const Text('Change Date'),
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(_error!, textAlign: TextAlign.center),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          onPressed: _loadAppointments,
+                          child: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: _loadAppointments,
+                    child: _appointments.isEmpty
+                        ? ListView(
+                            children: const [
+                              SizedBox(height: 120),
+                              Center(
+                                child: Text(
+                                  'No appointments scheduled for this date.',
+                                ),
+                              ),
+                            ],
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.all(12),
+                            itemCount: _appointments.length,
+                            separatorBuilder: (_, __) =>
+                                const SizedBox(height: 8),
+                            itemBuilder: (context, index) {
+                              final appt = _appointments[index];
+                              final patient =
+                                  '${appt['patient_first_name'] ?? ''} ${appt['patient_surname'] ?? ''}'
+                                      .trim();
+                              final procedure =
+                                  (appt['treatment_plan'] ??
+                                          appt['treatment_procedure'] ??
+                                          appt['treatment_method'] ??
+                                          'Consultation')
+                                      .toString();
+
+                              return Card(
+                                child: ListTile(
+                                  leading: const CircleAvatar(
+                                    child: Icon(Icons.schedule),
+                                  ),
+                                  title: Text(
+                                    patient.isNotEmpty
+                                        ? patient
+                                        : 'Patient #${appt['patient_id'] ?? ''}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    '$procedure\nTime: ${appt['appointment_time'] ?? '-'}',
+                                  ),
+                                  isThreeLine: true,
+                                  trailing: PopupMenuButton<String>(
+                                    onSelected: (status) =>
+                                        _updateStatus(appt, status),
+                                    itemBuilder: (_) => const [
+                                      PopupMenuItem(
+                                        value: 'In Progress',
+                                        child: Text('Mark In Progress'),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'completed',
+                                        child: Text('Mark Completed'),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}

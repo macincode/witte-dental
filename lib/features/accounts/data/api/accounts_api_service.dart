@@ -8,10 +8,7 @@ class AccountsApiService {
   Future<void> getAccountsList(String fromDate, String toDate) async {
     await _apiService.post(
       ApiEndpoints.getAccountsList,
-      data: {
-        'from_date': fromDate,
-        'to_date': toDate,
-      },
+      data: {'from_date': fromDate, 'to_date': toDate},
     );
   }
 
@@ -30,10 +27,7 @@ class AccountsApiService {
   }
 
   Future<void> addLabAccountEntry(Map<String, dynamic> entryData) async {
-    await _apiService.post(
-      ApiEndpoints.storeLabAccountEntry,
-      data: entryData,
-    );
+    await _apiService.post(ApiEndpoints.storeLabAccountEntry, data: entryData);
   }
 
   Future<void> getStaffSalary(
@@ -43,18 +37,11 @@ class AccountsApiService {
   ) async {
     await _apiService.post(
       ApiEndpoints.getStaffSalary,
-      data: {
-        'month': month,
-        'staff_id': staffId,
-        'staff_type': staffType,
-      },
+      data: {'month': month, 'staff_id': staffId, 'staff_type': staffType},
     );
   }
 
   Future<void> addStaffSalary(Map<String, dynamic> salaryData) async {
-    await _apiService.post(
-      ApiEndpoints.storeStaffSalary,
-      data: salaryData,
-    );
+    await _apiService.post(ApiEndpoints.storeStaffSalary, data: salaryData);
   }
 }

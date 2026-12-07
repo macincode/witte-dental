@@ -8,10 +8,7 @@ class NotificationsApiService {
   Future<void> getNotifications(String role, int id) async {
     await _apiService.post(
       ApiEndpoints.getNotifications,
-      data: {
-        'role': role,
-        'id': id,
-      },
+      data: {'role': role, 'id': id},
     );
   }
 
@@ -22,28 +19,18 @@ class NotificationsApiService {
   ) async {
     await _apiService.post(
       ApiEndpoints.changeNotificationStatus,
-      data: {
-        'role': role,
-        'id': id,
-        'notification_id': notificationId,
-      },
+      data: {'role': role, 'id': id, 'notification_id': notificationId},
     );
   }
 
   Future<void> storeEnquiry(Map<String, dynamic> enquiryData) async {
-    await _apiService.post(
-      ApiEndpoints.storeEnquiry,
-      data: enquiryData,
-    );
+    await _apiService.post(ApiEndpoints.storeEnquiry, data: enquiryData);
   }
 
   Future<void> getEnquiryList(String role, int id) async {
     await _apiService.post(
       ApiEndpoints.getEnquiryList,
-      data: {
-        'role': role,
-        'id': id,
-      },
+      data: {'role': role, 'id': id},
     );
   }
 }

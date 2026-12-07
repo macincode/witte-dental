@@ -1,4 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_appointment_controller.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/appointment_screen.dart';
+import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 
 class AppointmentlistManagement extends StatefulWidget {
   const AppointmentlistManagement({super.key});
@@ -9,541 +13,221 @@ class AppointmentlistManagement extends StatefulWidget {
 }
 
 class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
-  void _showAppointmentDetails(
-    BuildContext context,
-    String patientName,
-    String doctorName,
-    String appointmentId,
-  ) {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          insetPadding: const EdgeInsets.symmetric(horizontal: 20),
-          // contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 0),
-          // titlePadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 0),
-          // actionsPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 0),
-          clipBehavior: Clip.hardEdge,
+  final AdminAppointmentController _controller = Get.put(
+    AdminAppointmentController(),
+  );
+  final AuthController _authController = Get.find<AuthController>();
+  final TextEditingController _searchController = TextEditingController();
+  final RxString _searchQuery = ''.obs;
+  final RxString _statusFilter = 'All'.obs;
 
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: Row(
-            children: [
-              const Text(
-                'Appointment Details',
-                style: TextStyle(fontWeight: FontWeight.w600),
-              ),
-              const Spacer(),
-              IconButton(
-                onPressed: () => Navigator.of(context).pop(),
-                icon: Icon(
-                  Icons.close,
-                  color: Theme.of(context).colorScheme.onSecondary,
-                ),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
-              ),
-            ],
-          ),
-          content: SizedBox(
-            width: MediaQuery.of(context).size.width,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildDetailRow('Appointment ID:', appointmentId),
-                _buildDetailRow('Treatment ID:', appointmentId),
-                _buildDetailRow('Patient Name:', patientName),
-                _buildDetailRow('Doctor:', 'Dr. $doctorName'),
-                _buildDetailRow('Appointment Date:', 'Today'),
-                _buildDetailRow('Appointment Time:', '2:00 PM'),
-                _buildDetailRow('Status:', 'Active'),
-                const SizedBox(height: 10),
-                Text(
-                  'Treatment Details:-',
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                ),
-                const SizedBox(height: 5),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildDetailRow('Type', 'tooth'),
-                      _buildDetailRow('Problem:', 'Abbration/ Attrition'),
-                      _buildDetailRow('Category:', 'Tooth Specific'),
-                      _buildDetailRow('Tooth:', '28'),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                'Close',
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      color: Theme.of(context).colorScheme.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
+  @override
+  void initState() {
+    super.initState();
+    _load();
   }
 
-  Widget _buildDetailRow(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        spacing: 15,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-          Expanded(
-            child: Text(
-              value,
-              style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                    fontWeight: FontWeight.w500,
-                  ),
-            ),
-          ),
-        ],
-      ),
-    );
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() {
+    final docId = _authController.isDoctor
+        ? _authController.currentUser?.id
+        : null;
+    return _controller.getAppointmentListData(doctorId: docId);
   }
 
   @override
   Widget build(BuildContext context) {
+    const statuses = [
+      'All',
+      'Open',
+      'Pending',
+      'In Progress',
+      'Completed',
+      'Rescheduled',
+    ];
+
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Appointments List'),
-        elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add),
+            onPressed: () =>
+                AppointmentDialogHelper.showBookingOptions(context),
+          ),
+        ],
       ),
       body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          blurRadius: 10,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: TextField(
-                      decoration: InputDecoration(
-                        hintText: 'Search by patient name,mobile...',
-                        hintStyle:
-                            TextStyle(color: Colors.grey[400], fontSize: 14),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
-                        filled: true,
-                        fillColor: Theme.of(context).colorScheme.surface,
-                        prefixIcon: Icon(Icons.search, color: Colors.grey[400]),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                      ),
-                    ),
-                  ),
+            padding: const EdgeInsets.fromLTRB(15, 10, 15, 6),
+            child: TextField(
+              controller: _searchController,
+              onChanged: (v) => _searchQuery.value = v,
+              decoration: InputDecoration(
+                hintText: 'Search patient, doctor, or appointment ID...',
+                prefixIcon: const Icon(Icons.search),
+                filled: true,
+                fillColor: Theme.of(context).colorScheme.surface,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
                 ),
-                const SizedBox(width: 12),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    color:
-                        Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: IconButton(
-                    onPressed: () {},
-                    icon: Icon(
-                      Icons.tune,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
-                ),
-                // const SizedBox(width: 8),
-                // DecoratedBox(
-                //   decoration: BoxDecoration(
-                //     color: Theme.of(context).colorScheme.primary,
-                //     borderRadius: BorderRadius.circular(12),
-                //   ),
-                //   child: IconButton(
-                //     onPressed: _showAddCategoryDialog,
-                //     icon: const Icon(Icons.add, color: Colors.white),
-                //   ),
-                // ),
-              ],
+              ),
             ),
           ),
+          SizedBox(
+            height: 44,
+            child: Obx(
+              () => ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 15),
+                itemCount: statuses.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (_, idx) {
+                  final s = statuses[idx];
+                  final selected = _statusFilter.value == s;
+                  return ChoiceChip(
+                    label: Text(s),
+                    selected: selected,
+                    onSelected: (_) => _statusFilter.value = s,
+                  );
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
           Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
-              itemCount: 20,
-              itemBuilder: (context, index) {
-                final categories = [
-                  'Karthick K',
-                  'Ram',
-                ];
-                final icons = [
-                  Icons.medical_services,
-                  Icons.content_cut,
-                ];
-                final colors = [
-                  Colors.blue,
-                  Colors.green,
-                ];
+            child: Obx(() {
+              if (_controller.isLoading.value &&
+                  _controller.adminAppointmentList.isEmpty) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final query = _searchQuery.value.toLowerCase();
+              final statusFilter = _statusFilter.value.toLowerCase();
 
-                final categoryName = categories[index % categories.length];
-                final category = [
-                  'Smith',
-                  'Karthick',
-                ];
-                final categoryRole = category[index % categories.length];
-                //Appointment id
-                final categoryService = [
-                  '#AP - 512428921',
-                  '#AP - 512428921',
-                ];
-                final categoryServices =
-                    categoryService[index % categories.length];
+              final items = _controller.adminAppointmentList.where((raw) {
+                final a = raw as Map;
+                final patientName =
+                    '${a['patient_first_name'] ?? ''} ${a['patient_sur_name'] ?? a['patient_surname'] ?? ''}'
+                        .trim()
+                        .toLowerCase();
+                final doctorName =
+                    (a['doctor_name'] ?? a['doctor_first_name'] ?? '')
+                        .toString()
+                        .toLowerCase();
+                final apptId = (a['appointment_id'] ?? a['id'] ?? '')
+                    .toString()
+                    .toLowerCase();
+                final status = (a['appointment_status'] ?? '')
+                    .toString()
+                    .toLowerCase();
 
-                final categoryIcon = icons[index % icons.length];
-                final categoryColor = colors[index % colors.length];
+                final matchesQ =
+                    query.isEmpty ||
+                    patientName.contains(query) ||
+                    doctorName.contains(query) ||
+                    apptId.contains(query);
+                final matchesStatus =
+                    statusFilter == 'all' || status == statusFilter;
+                return matchesQ && matchesStatus;
+              }).toList();
 
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.05),
-                        blurRadius: 10,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(18),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: categoryColor.withValues(alpha: 0.1),
-                                // borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Text(
-                                categoryName[0],
-                                style: TextStyle(
-                                  color: categoryColor,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 18,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(
-                              width: 10,
-                            ),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    categoryName,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    '• Dr. $categoryRole',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .displaySmall
-                                        ?.copyWith(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .onSecondary,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary
-                                        .withValues(alpha: 0.09),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Text(
-                                    categoryServices,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 10,
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                        ),
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.green.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Text(
-                                    'Active',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 10,
-                                          color: Colors.green,
-                                        ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [
-                                Theme.of(context)
-                                    .colorScheme
-                                    .primary
-                                    .withValues(alpha: 0.09),
-                                Theme.of(context)
-                                    .colorScheme
-                                    .secondary
-                                    .withValues(alpha: 0.03),
-                              ],
-                            ),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .primary
-                                  .withValues(alpha: 0.2),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(8),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.primary,
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary
-                                          .withValues(alpha: 0.3),
-                                      blurRadius: 6,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: const Icon(
-                                  Icons.schedule_outlined,
-                                  size: 16,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Appointment Date:',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.copyWith(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .onSecondary,
-                                            fontSize: 11,
-                                          ),
-                                    ),
-                                    Text(
-                                      'Today, 10:${30 + index} AM',
-                                      style: Theme.of(context)
-                                          .textTheme
-                                          .bodyMedium
-                                          ?.copyWith(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .primary,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context).colorScheme.primary,
-                                  borderRadius: BorderRadius.circular(10),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary
-                                          .withValues(alpha: 0.3),
-                                      blurRadius: 4,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: Text(
-                                  '2.00 ${'PM'}',
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.copyWith(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 11,
-                                      ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Padding(
-                          padding: const EdgeInsets.all(5),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: [
-                                        Theme.of(context).colorScheme.secondary,
-                                        Theme.of(context).colorScheme.primary,
-                                      ],
-                                      begin: Alignment.bottomLeft,
-                                      end: Alignment.topRight,
-                                    ),
-                                    borderRadius: BorderRadius.circular(10),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.blue.withValues(alpha: 0.3),
-                                        blurRadius: 6,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: ElevatedButton.icon(
-                                    onPressed: () => _showAppointmentDetails(
-                                      context,
-                                      categoryName,
-                                      categoryRole,
-                                      categoryServices,
-                                    ),
-                                    icon: const Icon(
-                                      Icons.visibility_outlined,
-                                      size: 16,
-                                      color: Colors.white,
-                                    ),
-                                    label: const Text(
-                                      'View Details',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.transparent,
-                                      shadowColor: Colors.transparent,
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 12,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          10,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+              if (items.isEmpty) {
+                return Center(
+                  child: Text(
+                    'No appointments found',
+                    style: TextStyle(color: Colors.grey[500]),
                   ),
                 );
-              },
-            ),
+              }
+
+              return RefreshIndicator(
+                onRefresh: _load,
+                child: ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 15),
+                  itemCount: items.length,
+                  itemBuilder: (context, index) {
+                    final a = Map<String, dynamic>.from(items[index] as Map);
+                    final patientName =
+                        '${a['patient_first_name'] ?? ''} ${a['patient_sur_name'] ?? a['patient_surname'] ?? ''}'
+                            .trim();
+                    final doctorName =
+                        (a['doctor_name'] ?? a['doctor_first_name'] ?? 'Doctor')
+                            .toString()
+                            .trim();
+                    final apptCode = (a['appointment_id'] ?? a['id'] ?? '')
+                        .toString();
+                    final status = (a['appointment_status'] ?? 'Open')
+                        .toString();
+                    final date = (a['appointment_date'] ?? '').toString();
+                    final time = (a['appointment_time'] ?? '').toString();
+                    final treatment =
+                        (a['treatment_name'] ??
+                                a['patient_treatment'] ??
+                                'Consultation')
+                            .toString();
+
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.all(14),
+                        title: Text(
+                          '$patientName • $apptCode',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(height: 4),
+                            Text('Dr. $doctorName • $treatment'),
+                            Text('$date  $time'),
+                          ],
+                        ),
+                        trailing: PopupMenuButton<String>(
+                          onSelected: (newStatus) {
+                            final id = int.tryParse(a['id'].toString()) ?? 0;
+                            if (id > 0) {
+                              _controller.updateStatus(id, newStatus);
+                            }
+                          },
+                          itemBuilder: (_) => const [
+                            PopupMenuItem(value: 'Open', child: Text('Open')),
+                            PopupMenuItem(
+                              value: 'In Progress',
+                              child: Text('In Progress'),
+                            ),
+                            PopupMenuItem(
+                              value: 'Completed',
+                              child: Text('Completed'),
+                            ),
+                            PopupMenuItem(
+                              value: 'Cancelled',
+                              child: Text('Cancelled'),
+                            ),
+                          ],
+                          child: Chip(
+                            label: Text(
+                              status,
+                              style: const TextStyle(fontSize: 11),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              );
+            }),
           ),
         ],
       ),

@@ -1,8 +1,5 @@
 class AdminDashboardResponse {
-  AdminDashboardResponse({
-    required this.success,
-    required this.data,
-  });
+  AdminDashboardResponse({required this.success, required this.data});
 
   factory AdminDashboardResponse.fromJson(Map<String, dynamic> json) {
     return AdminDashboardResponse(

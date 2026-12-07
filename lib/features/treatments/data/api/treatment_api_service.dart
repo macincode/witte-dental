@@ -16,10 +16,7 @@ class TreatmentApiService {
   Future<void> addCategory(String name, String description) async {
     await _apiService.post(
       ApiEndpoints.storeCategory,
-      data: {
-        'name': name,
-        'description': description,
-      },
+      data: {'name': name, 'description': description},
     );
   }
 
@@ -28,10 +25,7 @@ class TreatmentApiService {
   }
 
   Future<void> addTreatmentMethod(Map<String, dynamic> methodData) async {
-    await _apiService.post(
-      ApiEndpoints.storeTreatmentMethod,
-      data: methodData,
-    );
+    await _apiService.post(ApiEndpoints.storeTreatmentMethod, data: methodData);
   }
 
   Future<void> getMedicalRecords() async {
@@ -39,9 +33,6 @@ class TreatmentApiService {
   }
 
   Future<void> addMedicalRecord(Map<String, dynamic> recordData) async {
-    await _apiService.post(
-      ApiEndpoints.storeMedicalRecord,
-      data: recordData,
-    );
+    await _apiService.post(ApiEndpoints.storeMedicalRecord, data: recordData);
   }
 }

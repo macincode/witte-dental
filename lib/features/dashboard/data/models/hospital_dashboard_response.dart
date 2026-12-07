@@ -42,25 +42,30 @@ class HospitalDashboardData {
       stats: HospitalStats.fromJson(json['stats'] ?? {}),
       todayAppointments: json['today_appointments'] ?? [],
       upcomingAppointments: json['upcoming_appointments'] ?? [],
-      recentActivities: (json['recent_activities'] as List?)
+      recentActivities:
+          (json['recent_activities'] as List?)
               ?.map((e) => RecentActivity.fromJson(e))
               .toList() ??
           [],
       calendarData: CalendarData.fromJson(json['calendar_data'] ?? {}),
       revenueChart: RevenueChart.fromJson(json['revenue_chart'] ?? {}),
       quickStats: QuickStats.fromJson(json['quick_stats'] ?? {}),
-      topTreatments: (json['top_treatments'] as List?)
+      topTreatments:
+          (json['top_treatments'] as List?)
               ?.map((e) => TopTreatment.fromJson(e))
               .toList() ??
           [],
-      doctorPerformance: (json['doctor_performance'] as List?)
+      doctorPerformance:
+          (json['doctor_performance'] as List?)
               ?.map((e) => DoctorPerformance.fromJson(e))
               .toList() ??
           [],
-      patientRetention:
-          PatientRetention.fromJson(json['patient_retention'] ?? {}),
+      patientRetention: PatientRetention.fromJson(
+        json['patient_retention'] ?? {},
+      ),
       paymentStats: PaymentStats.fromJson(json['payment_stats'] ?? {}),
-      peakHours: (json['peak_hours'] as List?)
+      peakHours:
+          (json['peak_hours'] as List?)
               ?.map((e) => PeakHour.fromJson(e))
               .toList() ??
           [],
@@ -139,10 +144,7 @@ class Trends {
 }
 
 class TrendData {
-  TrendData({
-    required this.value,
-    required this.direction,
-  });
+  TrendData({required this.value, required this.direction});
 
   factory TrendData.fromJson(Map<String, dynamic> json) {
     return TrendData(
@@ -177,10 +179,7 @@ class RecentActivity {
 }
 
 class CalendarData {
-  CalendarData({
-    required this.currentMonth,
-    required this.appointmentsByDate,
-  });
+  CalendarData({required this.currentMonth, required this.appointmentsByDate});
 
   factory CalendarData.fromJson(Map<String, dynamic> json) {
     return CalendarData(
@@ -201,7 +200,8 @@ class RevenueChart {
 
   factory RevenueChart.fromJson(Map<String, dynamic> json) {
     return RevenueChart(
-      monthlyData: (json['monthly_data'] as List?)
+      monthlyData:
+          (json['monthly_data'] as List?)
               ?.map((e) => MonthlyData.fromJson(e))
               .toList() ??
           [],
@@ -241,9 +241,11 @@ class QuickStats {
 
   factory QuickStats.fromJson(Map<String, dynamic> json) {
     return QuickStats(
-      patientDemographics:
-          PatientDemographics.fromJson(json['patient_demographics'] ?? {}),
-      popularTreatments: (json['popular_treatments'] as List?)
+      patientDemographics: PatientDemographics.fromJson(
+        json['patient_demographics'] ?? {},
+      ),
+      popularTreatments:
+          (json['popular_treatments'] as List?)
               ?.map((e) => PopularTreatment.fromJson(e))
               .toList() ??
           [],
@@ -261,12 +263,14 @@ class PatientDemographics {
 
   factory PatientDemographics.fromJson(Map<String, dynamic> json) {
     return PatientDemographics(
-      ageGroups: (json['age_groups'] as List?)
+      ageGroups:
+          (json['age_groups'] as List?)
               ?.map((e) => AgeGroup.fromJson(e))
               .toList() ??
           [],
-      genderDistribution:
-          GenderDistribution.fromJson(json['gender_distribution'] ?? {}),
+      genderDistribution: GenderDistribution.fromJson(
+        json['gender_distribution'] ?? {},
+      ),
     );
   }
   final List<AgeGroup> ageGroups;
@@ -274,10 +278,7 @@ class PatientDemographics {
 }
 
 class GenderDistribution {
-  GenderDistribution({
-    required this.male,
-    required this.female,
-  });
+  GenderDistribution({required this.male, required this.female});
 
   factory GenderDistribution.fromJson(Map<String, dynamic> json) {
     return GenderDistribution(
@@ -290,10 +291,7 @@ class GenderDistribution {
 }
 
 class GenderData {
-  GenderData({
-    required this.count,
-    required this.percentage,
-  });
+  GenderData({required this.count, required this.percentage});
 
   factory GenderData.fromJson(Map<String, dynamic> json) {
     return GenderData(
@@ -423,10 +421,7 @@ class DoctorPerformance {
 }
 
 class PeakHour {
-  PeakHour({
-    required this.time,
-    required this.appointments,
-  });
+  PeakHour({required this.time, required this.appointments});
 
   factory PeakHour.fromJson(Map<String, dynamic> json) {
     return PeakHour(

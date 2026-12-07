@@ -14,26 +14,48 @@ class AdminLoginResponse extends HiveObject {
     this.data,
     this.token,
     this.settingsAccess,
+    this.isOwner,
+    this.needsBusinessSetup,
+    this.autoSelectMemberId,
     // Non-Hive fields
     this.businesses,
     this.currentBusiness,
     this.currentHospital,
+    this.membersList,
   });
 
   factory AdminLoginResponse.fromJson(Map<String, dynamic> json) {
+    final rawData = json['data'];
+    User? parsedUser;
+    if (rawData is Map<String, dynamic>) {
+      if (rawData['user'] is Map<String, dynamic>) {
+        parsedUser = User.fromJson(rawData['user'] as Map<String, dynamic>);
+      } else {
+        parsedUser = User.fromJson(rawData);
+      }
+    }
+
     return AdminLoginResponse(
-      success: json['success'],
-      status: json['status'],
-      message: json['message'],
-      userType: json['user_type'],
-      data: json['data'] != null ? User.fromJson(json['data']) : null,
-      token: json['token'],
-      settingsAccess: json['settings_access'] != null
-          ? SettingsAccess.fromJson(json['settings_access'])
+      success: json['success'] as bool?,
+      status: json['status'] as bool?,
+      message: (json['message'] ?? '').toString(),
+      userType: json['user_type']?.toString(),
+      data: parsedUser,
+      token: json['token']?.toString(),
+      settingsAccess: json['settings_access'] is Map<String, dynamic>
+          ? SettingsAccess.fromJson(
+              json['settings_access'] as Map<String, dynamic>,
+            )
           : null,
-      businesses: json['businesses'],
+      isOwner: json['is_owner'] as bool?,
+      needsBusinessSetup: json['needs_business_setup'] as bool?,
+      autoSelectMemberId: json['auto_select_member_id'] is int
+          ? json['auto_select_member_id'] as int
+          : int.tryParse(json['auto_select_member_id']?.toString() ?? ''),
+      businesses: json['businesses'] as List<dynamic>?,
       currentBusiness: json['current_business'],
       currentHospital: json['current_hospital'],
+      membersList: json['members_list'] as List<dynamic>?,
     );
   }
 
@@ -58,8 +80,20 @@ class AdminLoginResponse extends HiveObject {
   @HiveField(6)
   final SettingsAccess? settingsAccess;
 
-  // Non-Hive fields for API compatibility (stored as dynamic to avoid adapter issues)
+  @HiveField(7)
+  final bool? isOwner;
+
+  @HiveField(8)
+  final bool? needsBusinessSetup;
+
+  @HiveField(9)
+  final int? autoSelectMemberId;
+
+  // Non-Hive fields for API compatibility
   final List<dynamic>? businesses;
   final dynamic currentBusiness;
   final dynamic currentHospital;
+  final List<dynamic>? membersList;
+
+  bool get isSuccess => (success ?? false) || (status ?? false);
 }

@@ -26,16 +26,14 @@ class DashboardCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-      decoration: themeController.currentThemeMode == AppThemeMode.dark ||
+      decoration:
+          themeController.currentThemeMode == AppThemeMode.dark ||
               (themeController.currentThemeMode == AppThemeMode.system &&
                   Theme.of(context).brightness == Brightness.dark)
           ? BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: const Color(0xff30363d),
-                width: 2,
-              ),
+              border: Border.all(color: const Color(0xff30363d), width: 2),
               boxShadow: [
                 BoxShadow(
                   color: const Color(0xff30363d).withValues(alpha: 0.2),
@@ -49,8 +47,8 @@ class DashboardCard extends StatelessWidget {
               color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color:
-                    Theme.of(context).colorScheme.onSecondary.withValues(alpha: 0.12),
+                color: Theme.of(context).colorScheme.onSecondary
+                    .withValues(alpha: 0.12),
                 width: 2,
               ),
               boxShadow: [
@@ -68,16 +66,15 @@ class DashboardCard extends StatelessWidget {
           Text(
             title,
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
+              fontWeight: FontWeight.bold,
+              color: Theme.of(context).colorScheme.primary,
+            ),
           ),
           const SizedBox(height: 8),
           Text(
             subtitle,
-            style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSecondary,
-                ),
+            style: Theme.of(context).textTheme.displaySmall
+                ?.copyWith(color: Theme.of(context).colorScheme.onSecondary),
           ),
           const SizedBox(height: 8),
           if (actionButton != null) actionButton,
@@ -93,16 +90,14 @@ class DashboardCard extends StatelessWidget {
     return InkWell(
       onTap: onTap ?? () {},
       child: DecoratedBox(
-        decoration: themeController.currentThemeMode == AppThemeMode.dark ||
+        decoration:
+            themeController.currentThemeMode == AppThemeMode.dark ||
                 (themeController.currentThemeMode == AppThemeMode.system &&
                     Theme.of(context).brightness == Brightness.dark)
             ? BoxDecoration(
                 color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: const Color(0xff30363d),
-                  width: 2,
-                ),
+                border: Border.all(color: const Color(0xff30363d), width: 2),
                 boxShadow: [
                   BoxShadow(
                     color: const Color(0xff30363d).withValues(alpha: 0.2),
@@ -116,9 +111,7 @@ class DashboardCard extends StatelessWidget {
                 color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .onSecondary
+                  color: Theme.of(context).colorScheme.onSecondary
                       .withValues(alpha: 0.12),
                   width: 2,
                 ),
@@ -141,8 +134,10 @@ class DashboardCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
-                      Theme.of(context).colorScheme.secondary.withValues(alpha: 0.3),
+                      Theme.of(context).colorScheme.primary
+                          .withValues(alpha: 0.06),
+                      Theme.of(context).colorScheme.secondary
+                          .withValues(alpha: 0.3),
                     ],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
@@ -160,9 +155,9 @@ class DashboardCard extends StatelessWidget {
                 Text(
                   count,
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onPrimary,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    color: Theme.of(context).colorScheme.onPrimary,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ] else ...[
                 const SizedBox(height: 10),
@@ -171,9 +166,9 @@ class DashboardCard extends StatelessWidget {
               Text(
                 title,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSecondary,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  color: Theme.of(context).colorScheme.onSecondary,
+                  fontWeight: FontWeight.bold,
+                ),
                 textAlign: TextAlign.center,
               ),
             ],

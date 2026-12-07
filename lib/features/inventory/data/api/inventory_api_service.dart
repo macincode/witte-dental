@@ -5,18 +5,64 @@ class InventoryApiService {
   InventoryApiService(this._apiService);
   final ApiServices _apiService;
 
-  Future<void> getInventoryList() async {
-    await _apiService.get(ApiEndpoints.getInventoryList);
+  Future<List<dynamic>> getInventoryList() async {
+    final res = await _apiService.get(ApiEndpoints.getInventoryList);
+    if (res.data is Map && res.data['data'] is List) {
+      return res.data['data'] as List<dynamic>;
+    }
+    return [];
   }
 
-  Future<void> addInventoryItem(Map<String, dynamic> itemData) async {
-    await _apiService.post(
+  Future<Map<String, dynamic>> addInventoryItem(
+    Map<String, dynamic> itemData,
+  ) async {
+    final res = await _apiService.post(
       ApiEndpoints.storeInventoryItem,
       data: itemData,
     );
+    if (res.data is Map<String, dynamic>) {
+      final map = res.data as Map<String, dynamic>;
+      if (map['status'] == true) return map;
+      throw Exception(
+        ApiServices.extractErrorMessage(map, fallback: 'Failed to add item'),
+      );
+    }
+    throw Exception('Unexpected response format');
   }
 
-  Future<void> getInventoryCategories() async {
-    await _apiService.get(ApiEndpoints.getInventoryCategories);
+  Future<Map<String, dynamic>> updateInventoryItem(
+    Map<String, dynamic> itemData,
+  ) async {
+    final res = await _apiService.put(
+      ApiEndpoints.updateInventoryItem,
+      data: itemData,
+    );
+    if (res.data is Map<String, dynamic>) {
+      final map = res.data as Map<String, dynamic>;
+      if (map['status'] == true) return map;
+      throw Exception(
+        ApiServices.extractErrorMessage(map, fallback: 'Failed to update item'),
+      );
+    }
+    throw Exception('Unexpected response format');
+  }
+
+  Future<Map<String, dynamic>> deleteInventoryItem(int id) async {
+    final res = await _apiService.delete(
+      ApiEndpoints.deleteInventoryItem,
+      data: {'id': id},
+    );
+    if (res.data is Map<String, dynamic>) {
+      return res.data as Map<String, dynamic>;
+    }
+    throw Exception('Unexpected response format');
+  }
+
+  Future<List<dynamic>> getInventoryCategories() async {
+    final res = await _apiService.get(ApiEndpoints.getInventoryCategories);
+    if (res.data is Map && res.data['data'] is List) {
+      return res.data['data'] as List<dynamic>;
+    }
+    return [];
   }
 }

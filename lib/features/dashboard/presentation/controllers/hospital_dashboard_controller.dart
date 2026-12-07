@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
+
 import '../../data/models/hospital_dashboard_response.dart';
 
 class HospitalDashboardController extends GetxController {
@@ -9,8 +10,9 @@ class HospitalDashboardController extends GetxController {
 
   final RxBool _isLoading = false.obs;
   final RxString _errorMessage = ''.obs;
-  final Rx<HospitalDashboardData?> _dashboardData =
-      Rx<HospitalDashboardData?>(null);
+  final Rx<HospitalDashboardData?> _dashboardData = Rx<HospitalDashboardData?>(
+    null,
+  );
 
   bool get isLoading => _isLoading.value;
   String get errorMessage => _errorMessage.value;

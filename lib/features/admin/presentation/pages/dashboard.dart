@@ -15,9 +15,7 @@ class AdminDashboard extends StatelessWidget {
       child: Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         // drawer: const RoleBasedDrawer(),
-        appBar: AppBar(
-          title: Text('Dashboard'.tr),
-        ),
+        appBar: AppBar(title: Text('Dashboard'.tr)),
         body: SizedBox(
           width: double.infinity,
           // padding: const EdgeInsets.all(20),
@@ -71,16 +69,14 @@ class AdminDashboard extends StatelessWidget {
   ) {
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: themeController.currentThemeMode == AppThemeMode.dark ||
+      decoration:
+          themeController.currentThemeMode == AppThemeMode.dark ||
               (themeController.currentThemeMode == AppThemeMode.system &&
                   Theme.of(context).brightness == Brightness.dark)
           ? BoxDecoration(
               color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: const Color(0xff30363d),
-                width: 2,
-              ),
+              border: Border.all(color: const Color(0xff30363d), width: 2),
               boxShadow: [
                 BoxShadow(
                   color: const Color(0xff30363d).withValues(alpha: 0.2),
@@ -94,8 +90,8 @@ class AdminDashboard extends StatelessWidget {
               color: Theme.of(context).colorScheme.surface,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color:
-                    Theme.of(context).colorScheme.onSecondary.withValues(alpha: 0.12),
+                color: Theme.of(context).colorScheme.onSecondary
+                    .withValues(alpha: 0.12),
                 width: 2,
               ),
               boxShadow: [
@@ -115,7 +111,8 @@ class AdminDashboard extends StatelessWidget {
               gradient: LinearGradient(
                 colors: [
                   Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
-                  Theme.of(context).colorScheme.secondary.withValues(alpha: 0.3),
+                  Theme.of(context).colorScheme.secondary
+                      .withValues(alpha: 0.3),
                 ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -134,20 +131,18 @@ class AdminDashboard extends StatelessWidget {
               Text(
                 title,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSecondary,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  color: Theme.of(context).colorScheme.onSecondary,
+                  fontWeight: FontWeight.bold,
+                ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(
-                height: 2,
-              ),
+              const SizedBox(height: 2),
               Text(
                 value,
                 style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onPrimary,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  color: Theme.of(context).colorScheme.onPrimary,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ],
           ),

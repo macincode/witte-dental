@@ -7,10 +7,14 @@ class StaffListResponse {
 
   factory StaffListResponse.fromJson(Map<String, dynamic> json) {
     return StaffListResponse(
-      status: json['status'] ?? false,
-      message: json['message'] ?? '',
+      status: json['status'] == true,
+      message: (json['message'] ?? '').toString(),
       data:
-          (json['data'] as List?)?.map((e) => Staff.fromJson(e)).toList() ?? [],
+          (json['data'] as List?)
+              ?.whereType<Map>()
+              .map((e) => Staff.fromJson(Map<String, dynamic>.from(e)))
+              .toList() ??
+          [],
     );
   }
 
@@ -45,35 +49,41 @@ class Staff {
 
   factory Staff.fromJson(Map<String, dynamic> json) {
     return Staff(
-      id: json['id'] ?? 0,
-      staffCategory: json['staff_category'] ?? '',
-      staffCategoryId: json['staff_category_id'] ?? 0,
-      qualification: json['qualification'] ?? '',
+      id: _toInt(json['id']) ?? 0,
+      staffCategory: (json['staff_category'] ?? '').toString(),
+      staffCategoryId: _toInt(json['staff_category_id']) ?? 0,
+      qualification: (json['qualification'] ?? '').toString(),
       employeeNumber: json['employee_number'],
       aadharNumber: json['aadhar_number'],
-      roleId: json['role_id'] ?? 0,
-      roleName: json['role_name'] ?? '',
-      firstName: json['first_name'] ?? '',
-      surname: json['surname'] ?? '',
-      email: json['email'] ?? '',
-      phone: json['phone'] ?? '',
-      dob: json['dob'] ?? '',
-      age: json['age'] ?? 0,
-      gender: json['gender'] ?? '',
-      image: json['image'] ?? '',
-      address: json['address'] ?? '',
-      status: json['status'] ?? 0,
-      createdAt: json['created_at'] ?? '',
-      updatedAt: json['updated_at'] ?? '',
+      roleId: _toInt(json['role_id']) ?? 0,
+      roleName: (json['role_name'] ?? '').toString(),
+      firstName: (json['first_name'] ?? json['name'] ?? '').toString(),
+      surname: (json['surname'] ?? '').toString(),
+      email: (json['email'] ?? '').toString(),
+      phone: (json['phone'] ?? '').toString(),
+      dob: (json['dob'] ?? '').toString(),
+      age: _toInt(json['age']) ?? 0,
+      gender: (json['gender'] ?? '').toString(),
+      image: (json['image'] ?? '').toString(),
+      address: (json['address'] ?? '').toString(),
+      status: _toInt(json['status']) ?? 0,
+      createdAt: (json['created_at'] ?? '').toString(),
+      updatedAt: (json['updated_at'] ?? '').toString(),
     );
+  }
+
+  static int? _toInt(dynamic val) {
+    if (val == null) return null;
+    if (val is int) return val;
+    return int.tryParse(val.toString());
   }
 
   final int id;
   final String staffCategory;
   final int staffCategoryId;
   final String qualification;
-  final dynamic employeeNumber; // nullable
-  final dynamic aadharNumber; // nullable
+  final dynamic employeeNumber;
+  final dynamic aadharNumber;
   final int roleId;
   final String roleName;
   final String firstName;
@@ -89,5 +99,5 @@ class Staff {
   final String createdAt;
   final String updatedAt;
 
-  String get fullName => '$firstName $surname';
+  String get fullName => '$firstName $surname'.trim();
 }
