@@ -1,8 +1,10 @@
+import 'package:dio/dio.dart' show DioException, DioExceptionType, Options;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/constants/api_endpoints.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/services/dio_service.dart';
 import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
@@ -31,7 +33,14 @@ int? _resolveNumericMemberId(AuthController auth) {
 }
 
 class PatientAppointmentsScreen extends StatefulWidget {
-  const PatientAppointmentsScreen({super.key});
+  const PatientAppointmentsScreen({
+    super.key,
+    this.embedded = false,
+    this.onOpenDrawer,
+  });
+
+  final bool embedded;
+  final VoidCallback? onOpenDrawer;
 
   @override
   State<PatientAppointmentsScreen> createState() =>
@@ -143,25 +152,42 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: const Color(0xFF145BD9),
-        foregroundColor: Colors.white,
-        onPressed: () async {
-          final booked = await Get.toNamed('/patient/appointments/book');
-          if (booked == true) {
-            await _load();
-          }
-        },
-        icon: const Icon(Icons.calendar_month_rounded),
-        label: const Text(
-          'Book Appointment',
-          style: TextStyle(fontWeight: FontWeight.w600),
-        ),
-      ),
+      drawer: widget.embedded ? null : const RoleBasedDrawer(),
+      floatingActionButton: widget.embedded
+          ? null
+          : FloatingActionButton.extended(
+              backgroundColor: const Color(0xFF145BD9),
+              foregroundColor: Colors.white,
+              onPressed: () async {
+                final booked = await Get.toNamed('/patient/appointments/book');
+                if (booked == true) {
+                  await _load();
+                }
+              },
+              icon: const Icon(Icons.calendar_month_rounded),
+              label: const Text(
+                'Book Appointment',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
       appBar: AppBar(
+        leading: widget.embedded && widget.onOpenDrawer != null
+            ? IconButton(
+                tooltip: 'Menu',
+                icon: const Icon(Icons.menu),
+                onPressed: widget.onOpenDrawer,
+              )
+            : null,
         title: const Text('My Appointments'),
         actions: [
+          Tooltip(
+            message: 'Visit Timeline',
+            child: IconButton(
+              icon: const Icon(Icons.timeline_rounded),
+              onPressed: () =>
+                  Get.toNamed(AppConstants.patientVisitTimelineRoute),
+            ),
+          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
       ),
@@ -532,7 +558,14 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
 }
 
 class PatientPrescriptionsScreen extends StatefulWidget {
-  const PatientPrescriptionsScreen({super.key});
+  const PatientPrescriptionsScreen({
+    super.key,
+    this.embedded = false,
+    this.onOpenDrawer,
+  });
+
+  final bool embedded;
+  final VoidCallback? onOpenDrawer;
 
   @override
   State<PatientPrescriptionsScreen> createState() =>
@@ -598,8 +631,15 @@ class _PatientPrescriptionsScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
+      drawer: widget.embedded ? null : const RoleBasedDrawer(),
       appBar: AppBar(
+        leading: widget.embedded && widget.onOpenDrawer != null
+            ? IconButton(
+                tooltip: 'Menu',
+                icon: const Icon(Icons.menu),
+                onPressed: widget.onOpenDrawer,
+              )
+            : null,
         title: const Text('My Prescriptions'),
         actions: [
           const HospitalThemeAction(),
@@ -721,31 +761,90 @@ class _PatientHistoryScreenState extends State<PatientHistoryScreen> {
       _error = null;
     });
     try {
-      final response = await _api.get(ApiEndpoints.getMedicalRecords);
-      final body = response.data;
       final memberId = _resolveNumericMemberId(_auth);
       final userId = _auth.currentUser?.id;
+      final uhid =
+          (_auth.selectedMember?['global_patient_id'] ??
+                  _auth.currentUser?.globalPatientId ??
+                  _auth.currentUser?.patientRegNo ??
+                  '')
+              .toString()
+              .trim();
 
-      List<Map<String, dynamic>> parsed = [];
-      if (body is Map && body['data'] is List) {
-        parsed = (body['data'] as List)
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .where((r) {
-              final pid = r['patient_id']?.toString();
-              return pid == null ||
-                  pid == memberId?.toString() ||
-                  pid == userId?.toString();
-            })
-            .toList();
+      final response = await _api.get(
+        ApiEndpoints.getMedicalRecords,
+        queryParameters: {
+          if (memberId != null && memberId > 0) 'patient_id': memberId,
+          if (uhid.isNotEmpty) 'global_patient_id': uhid,
+        },
+        options: Options(
+          validateStatus: (status) => status != null && status <= 422,
+          sendTimeout: const Duration(seconds: 30),
+          receiveTimeout: const Duration(seconds: 30),
+          headers: const {'Connection': 'close'},
+          extra: const {'suppressErrorPage': true},
+        ),
+      );
+      final body = response.data;
+
+      if (response.statusCode != null && response.statusCode! >= 400) {
+        throw Exception(
+          ApiServices.extractErrorMessage(
+            body,
+            fallback: 'Server returned status ${response.statusCode}.',
+          ),
+        );
       }
+
+      var rawList = <Map<String, dynamic>>[];
+      if (body is Map && body['data'] is List) {
+        rawList = (body['data'] as List)
+            .whereType<Map>()
+            .map(Map<String, dynamic>.from)
+            .toList();
+      } else if (body is Map && body['data'] is Map) {
+        rawList = [Map<String, dynamic>.from(body['data'] as Map)];
+      } else if (body is List) {
+        rawList = body.whereType<Map>().map(Map<String, dynamic>.from).toList();
+      }
+
+      final parsed = rawList.where((r) {
+        final pid = r['patient_id']?.toString();
+        final rUhid = r['global_patient_id']?.toString().trim();
+        return pid == null ||
+            pid == memberId?.toString() ||
+            pid == userId?.toString() ||
+            (uhid.isNotEmpty && rUhid == uhid);
+      }).toList();
+
       if (mounted) setState(() => _records = parsed);
     } catch (e) {
-      if (mounted)
-        setState(() => _error = 'Failed to load medical history: $e');
+      if (mounted) {
+        setState(() => _error = _formatHistoryError(e));
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  String _formatHistoryError(Object error) {
+    if (error is DioException) {
+      final raw = '${error.message ?? ''} ${error.error ?? ''}'.toLowerCase();
+      if (raw.contains('connection closed before full header was received') ||
+          raw.contains('connection closed while receiving data') ||
+          error.type == DioExceptionType.connectionError) {
+        return 'Unable to reach the server right now (connection interrupted). Please tap Try Again.';
+      }
+      if (error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.receiveTimeout) {
+        return 'The request timed out while loading medical history. Please tap Try Again.';
+      }
+      return ApiServices.extractErrorMessage(
+        error.response?.data,
+        fallback: error.message ?? 'Could not load medical history.',
+      );
+    }
+    return error.toString().replaceFirst('Exception: ', '');
   }
 
   @override
@@ -760,6 +859,14 @@ class _PatientHistoryScreenState extends State<PatientHistoryScreen> {
           title: const Text('Medical History & Reports'),
           actions: [
             const HospitalThemeAction(),
+            Tooltip(
+              message: 'Visit Timeline',
+              child: IconButton(
+                icon: const Icon(Icons.timeline_rounded),
+                onPressed: () =>
+                    Get.toNamed(AppConstants.patientVisitTimelineRoute),
+              ),
+            ),
             IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
           ],
           bottom: const TabBar(
@@ -774,7 +881,33 @@ class _PatientHistoryScreenState extends State<PatientHistoryScreen> {
             _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _error != null
-                ? Center(child: Text(_error!))
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.cloud_off_rounded,
+                            size: 48,
+                            color: Colors.grey.shade400,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            _error!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 14),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton.icon(
+                            onPressed: _load,
+                            icon: const Icon(Icons.refresh),
+                            label: const Text('Try Again'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
                 : RefreshIndicator(
                     onRefresh: _load,
                     child: _records.isEmpty
@@ -870,7 +1003,14 @@ class _PatientHistoryScreenState extends State<PatientHistoryScreen> {
 }
 
 class PatientPaymentsScreen extends StatefulWidget {
-  const PatientPaymentsScreen({super.key});
+  const PatientPaymentsScreen({
+    super.key,
+    this.embedded = false,
+    this.onOpenDrawer,
+  });
+
+  final bool embedded;
+  final VoidCallback? onOpenDrawer;
 
   @override
   State<PatientPaymentsScreen> createState() => _PatientPaymentsScreenState();
@@ -971,7 +1111,7 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
         1;
 
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
+      drawer: widget.embedded ? null : const RoleBasedDrawer(),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {
           if (patientId <= 0) return;
@@ -989,6 +1129,13 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
         label: const Text('Pay Online'),
       ),
       appBar: AppBar(
+        leading: widget.embedded && widget.onOpenDrawer != null
+            ? IconButton(
+                tooltip: 'Menu',
+                icon: const Icon(Icons.menu),
+                onPressed: widget.onOpenDrawer,
+              )
+            : null,
         title: const Text('My Payments'),
         actions: [
           const HospitalThemeAction(),

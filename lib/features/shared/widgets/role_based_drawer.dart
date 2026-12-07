@@ -34,21 +34,17 @@ class RoleBasedDrawer extends StatelessWidget {
 
   String _sectionTitleForPatientRoute(String route) {
     if (route == AppConstants.patientDashboard ||
-        route == AppConstants.patientBookAppointmentRoute ||
-        route == AppConstants.patientAppointmentsRoute) {
+        route == AppConstants.patientBookAppointmentRoute) {
       return 'CARE & VISITS';
     }
-    if (route == AppConstants.patientDetailsRoute ||
-        route == AppConstants.patientPrescriptionsRoute ||
-        route == AppConstants.patientHistoryRoute ||
+    if (route == AppConstants.patientHistoryRoute ||
         route == AppConstants.labCasesRoute ||
         route == AppConstants.patientDicomRoute) {
-      return 'HEALTH RECORDS';
+      return 'RECORDS & DIAGNOSTICS';
     }
-    if (route == AppConstants.patientPaymentsRoute ||
-        route == AppConstants.patientFamilyRoute ||
+    if (route == AppConstants.patientFamilyRoute ||
         route == AppConstants.patientEnquiryRoute) {
-      return 'BILLING & SUPPORT';
+      return 'FAMILY & SUPPORT';
     }
     return 'ACCOUNT & SECURITY';
   }

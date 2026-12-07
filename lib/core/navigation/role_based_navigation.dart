@@ -336,29 +336,14 @@ class RoleBasedNavigation {
   static List<NavigationItem> _getPatientNavigation() {
     return [
       NavigationItem(
-        title: 'Home Dashboard',
-        icon: Icons.dashboard_rounded,
+        title: 'Home & Timeline',
+        icon: Icons.home_rounded,
         route: AppConstants.patientDashboard,
       ),
       NavigationItem(
         title: 'Book Appointment',
         icon: Icons.calendar_month_rounded,
         route: AppConstants.patientBookAppointmentRoute,
-      ),
-      NavigationItem(
-        title: 'appointments'.tr,
-        icon: Icons.event_available_rounded,
-        route: AppConstants.patientAppointmentsRoute,
-      ),
-      NavigationItem(
-        title: 'My Clinical Record',
-        icon: Icons.assignment_ind_rounded,
-        route: AppConstants.patientDetailsRoute,
-      ),
-      NavigationItem(
-        title: 'prescriptions'.tr,
-        icon: Icons.medication_rounded,
-        route: AppConstants.patientPrescriptionsRoute,
       ),
       NavigationItem(
         title: 'medical_history'.tr,
@@ -374,11 +359,6 @@ class RoleBasedNavigation {
         title: 'DICOM Scans',
         icon: Icons.image_search_rounded,
         route: AppConstants.patientDicomRoute,
-      ),
-      NavigationItem(
-        title: 'Payments & Bills',
-        icon: Icons.payment_rounded,
-        route: AppConstants.patientPaymentsRoute,
       ),
       NavigationItem(
         title: 'Family Profiles',

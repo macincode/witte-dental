@@ -8,6 +8,9 @@ import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
+import 'patient_my_details_screen.dart';
+import 'patient_portal_screens.dart';
+import 'patient_visit_timeline_screen.dart';
 
 class PatientDashboard extends StatefulWidget {
   const PatientDashboard({super.key});
@@ -22,7 +25,11 @@ class _PatientDashboardState extends State<PatientDashboard> {
 
   final ApiServices _api = Get.find<ApiServices>();
   final AuthController _auth = Get.find<AuthController>();
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
+  int _selectedTab = 0;
+  final Set<int> _visitedTabs = <int>{0};
+  int _timelineReloadToken = 0;
   bool _isLoading = true;
   Map<String, dynamic> _stats = {};
   List<Map<String, dynamic>> _upcomingAppointments = [];
@@ -30,7 +37,23 @@ class _PatientDashboardState extends State<PatientDashboard> {
   @override
   void initState() {
     super.initState();
+    if (Get.arguments is Map && Get.arguments['tabIndex'] is int) {
+      final idx = (Get.arguments['tabIndex'] as int).clamp(0, 4);
+      _selectedTab = idx;
+      _visitedTabs.add(idx);
+    }
     _loadDashboard();
+  }
+
+  void _selectTab(int index) {
+    setState(() {
+      _selectedTab = index;
+      _visitedTabs.add(index);
+    });
+  }
+
+  void _openDrawer() {
+    _scaffoldKey.currentState?.openDrawer();
   }
 
   String _activeMemberName() {
@@ -96,7 +119,12 @@ class _PatientDashboardState extends State<PatientDashboard> {
     } catch (_) {
       // Keep UI usable with offline/cached data
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _timelineReloadToken++;
+        });
+      }
     }
   }
 
@@ -109,20 +137,137 @@ class _PatientDashboardState extends State<PatientDashboard> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
     final borderColor = isDark ? Colors.grey.shade800 : Colors.grey.shade200;
 
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: isDark
           ? const Color(0xFF121212)
           : const Color(0xFFF8F9FD),
       drawer: const RoleBasedDrawer(),
+      floatingActionButton: _selectedTab == 4
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _openBookAppointment,
+              backgroundColor: _primaryBlue,
+              foregroundColor: Colors.white,
+              elevation: 4,
+              icon: const Icon(Icons.calendar_month_rounded),
+              label: const Text(
+                'Book Appointment',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedTab,
+        onDestinationSelected: _selectTab,
+        indicatorColor: _primaryBlue.withValues(alpha: 0.14),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded, color: _primaryBlue),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.event_available_outlined),
+            selectedIcon: Icon(
+              Icons.event_available_rounded,
+              color: _primaryBlue,
+            ),
+            label: 'Visits',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.assignment_ind_outlined),
+            selectedIcon: Icon(
+              Icons.assignment_ind_rounded,
+              color: _primaryBlue,
+            ),
+            label: 'Clinical',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.medication_outlined),
+            selectedIcon: Icon(Icons.medication_rounded, color: _primaryBlue),
+            label: 'Meds',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.payment_outlined),
+            selectedIcon: Icon(Icons.payment_rounded, color: _primaryBlue),
+            label: 'Payments',
+          ),
+        ],
+      ),
+      body: Obx(() {
+        final profileKey =
+            '${_auth.selectedMember?['id'] ?? _auth.currentUser?.id ?? '0'}';
+        return IndexedStack(
+          index: _selectedTab,
+          children: [
+            _buildHomeTab(
+              context,
+              cardColor: cardColor,
+              borderColor: borderColor,
+              isDark: isDark,
+            ),
+            if (_visitedTabs.contains(1))
+              PatientAppointmentsScreen(
+                key: ValueKey('patient-visits-$profileKey'),
+                embedded: true,
+                onOpenDrawer: _openDrawer,
+              )
+            else
+              const SizedBox.shrink(),
+            if (_visitedTabs.contains(2))
+              PatientMyDetailsScreen(
+                key: ValueKey('patient-clinical-$profileKey'),
+                embedded: true,
+                onOpenDrawer: _openDrawer,
+              )
+            else
+              const SizedBox.shrink(),
+            if (_visitedTabs.contains(3))
+              PatientPrescriptionsScreen(
+                key: ValueKey('patient-meds-$profileKey'),
+                embedded: true,
+                onOpenDrawer: _openDrawer,
+              )
+            else
+              const SizedBox.shrink(),
+            if (_visitedTabs.contains(4))
+              PatientPaymentsScreen(
+                key: ValueKey('patient-payments-$profileKey'),
+                embedded: true,
+                onOpenDrawer: _openDrawer,
+              )
+            else
+              const SizedBox.shrink(),
+          ],
+        );
+      }),
+    );
+  }
+
+  Widget _buildHomeTab(
+    BuildContext context, {
+    required Color cardColor,
+    required Color borderColor,
+    required bool isDark,
+  }) {
+    return Scaffold(
+      backgroundColor: isDark
+          ? const Color(0xFF121212)
+          : const Color(0xFFF8F9FD),
       appBar: AppBar(
         elevation: 0,
         backgroundColor: cardColor,
         foregroundColor: isDark ? Colors.white : Colors.black87,
+        leading: IconButton(
+          tooltip: 'Menu',
+          icon: const Icon(Icons.menu),
+          onPressed: _openDrawer,
+        ),
         title: Text(
           'patient_dashboard'.tr,
           style: const TextStyle(fontWeight: FontWeight.bold),
@@ -135,17 +280,6 @@ class _PatientDashboardState extends State<PatientDashboard> {
             onPressed: _loadDashboard,
           ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openBookAppointment,
-        backgroundColor: _primaryBlue,
-        foregroundColor: Colors.white,
-        elevation: 4,
-        icon: const Icon(Icons.calendar_month_rounded),
-        label: const Text(
-          'Book Appointment',
-          style: TextStyle(fontWeight: FontWeight.w600),
-        ),
       ),
       body: Obx(() {
         final members = _auth.patientMembers;
@@ -282,8 +416,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
                       children: [
                         Expanded(
                           child: ElevatedButton.icon(
-                            onPressed: () =>
-                                Get.toNamed(AppConstants.patientDetailsRoute),
+                            onPressed: () => _selectTab(2),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.white,
                               foregroundColor: _primaryBlue,
@@ -306,9 +439,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: OutlinedButton.icon(
-                            onPressed: () => Get.toNamed(
-                              AppConstants.patientAppointmentsRoute,
-                            ),
+                            onPressed: () => _selectTab(1),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: Colors.white,
                               side: BorderSide(
@@ -413,9 +544,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
                           color: _primaryBlue,
                           value: '${_upcomingAppointments.length}',
                           label: 'Active Visits',
-                          onTap: () => Get.toNamed(
-                            AppConstants.patientAppointmentsRoute,
-                          ),
+                          onTap: () => _selectTab(1),
                         ),
                       ),
                       const SizedBox(width: 10),
@@ -437,104 +566,10 @@ class _PatientDashboardState extends State<PatientDashboard> {
               ],
 
               const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Patient Services',
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  TextButton(
-                    onPressed: _openBookAppointment,
-                    child: const Text('New Booking'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 1.48,
-                children: [
-                  _PatientActionTile(
-                    icon: Icons.event_available_rounded,
-                    accentColor: _primaryBlue,
-                    title: 'My Appointments',
-                    subtitle: 'Schedule & status',
-                    cardColor: cardColor,
-                    borderColor: borderColor,
-                    onTap: () =>
-                        Get.toNamed(AppConstants.patientAppointmentsRoute),
-                  ),
-                  _PatientActionTile(
-                    icon: Icons.assignment_ind_rounded,
-                    accentColor: const Color(0xFF0EA5E9),
-                    title: 'My Details (UHID)',
-                    subtitle: 'Full clinical summary',
-                    cardColor: cardColor,
-                    borderColor: borderColor,
-                    onTap: () => Get.toNamed(AppConstants.patientDetailsRoute),
-                  ),
-                  _PatientActionTile(
-                    icon: Icons.medication_rounded,
-                    accentColor: const Color(0xFF10B981),
-                    title: 'Prescriptions',
-                    subtitle: 'Active medications',
-                    cardColor: cardColor,
-                    borderColor: borderColor,
-                    onTap: () =>
-                        Get.toNamed(AppConstants.patientPrescriptionsRoute),
-                  ),
-                  _PatientActionTile(
-                    icon: Icons.image_search_rounded,
-                    accentColor: const Color(0xFF7B61FF),
-                    title: 'DICOM & Labs',
-                    subtitle: 'Dental X-rays & scans',
-                    cardColor: cardColor,
-                    borderColor: borderColor,
-                    onTap: () => Get.toNamed(AppConstants.patientDicomRoute),
-                  ),
-                  _PatientActionTile(
-                    icon: Icons.history_rounded,
-                    accentColor: const Color(0xFFF59E0B),
-                    title: 'Medical History',
-                    subtitle: 'Past notes & allergies',
-                    cardColor: cardColor,
-                    borderColor: borderColor,
-                    onTap: () => Get.toNamed(AppConstants.patientHistoryRoute),
-                  ),
-                  _PatientActionTile(
-                    icon: Icons.biotech_rounded,
-                    accentColor: const Color(0xFF06B6D4),
-                    title: 'Lab Cases',
-                    subtitle: 'Crowns & prosthetic status',
-                    cardColor: cardColor,
-                    borderColor: borderColor,
-                    onTap: () => Get.toNamed(AppConstants.labCasesRoute),
-                  ),
-                  _PatientActionTile(
-                    icon: Icons.payment_rounded,
-                    accentColor: const Color(0xFF16A34A),
-                    title: 'Payments & Bills',
-                    subtitle: 'Invoices & receipts',
-                    cardColor: cardColor,
-                    borderColor: borderColor,
-                    onTap: () => Get.toNamed(AppConstants.patientPaymentsRoute),
-                  ),
-                  _PatientActionTile(
-                    icon: Icons.support_agent_rounded,
-                    accentColor: scheme.secondary,
-                    title: 'Clinic Enquiry',
-                    subtitle: 'Ask our dental team',
-                    cardColor: cardColor,
-                    borderColor: borderColor,
-                    onTap: () => Get.toNamed(AppConstants.patientEnquiryRoute),
-                  ),
-                ],
+              PatientVisitTimelineContent(
+                embedded: true,
+                reloadToken: _timelineReloadToken,
+                onAppointmentBooked: _loadDashboard,
               ),
             ],
           ),
@@ -605,7 +640,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
       borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => Get.toNamed(AppConstants.patientAppointmentsRoute),
+        onTap: () => _selectTab(1),
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
@@ -744,77 +779,6 @@ class _PatientDashboardState extends State<PatientDashboard> {
                     ),
                   ],
                 ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PatientActionTile extends StatelessWidget {
-  const _PatientActionTile({
-    required this.icon,
-    required this.accentColor,
-    required this.title,
-    required this.subtitle,
-    required this.cardColor,
-    required this.borderColor,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color accentColor;
-  final String title;
-  final String subtitle;
-  final Color cardColor;
-  final Color borderColor;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: cardColor,
-      borderRadius: BorderRadius.circular(18),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: borderColor),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: accentColor, size: 20),
-              ),
-              const Spacer(),
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13.5,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(fontSize: 11),
               ),
             ],
           ),

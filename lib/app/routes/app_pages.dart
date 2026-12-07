@@ -34,6 +34,7 @@ import '../../features/patients/patient_book_appointment_screen.dart';
 import '../../features/patients/patient_dashboard.dart';
 import '../../features/patients/patient_my_details_screen.dart';
 import '../../features/patients/patient_portal_screens.dart';
+import '../../features/patients/patient_visit_timeline_screen.dart';
 import '../../features/payroll/payslip_screen.dart';
 import '../../features/settings/app_icon_settings_page.dart';
 import '../../features/settings/business_profile_screen.dart';
@@ -171,6 +172,13 @@ class AppPages {
     GetPage(
       name: AppConstants.patientBookAppointmentRoute,
       page: () => const PatientBookAppointmentScreen(),
+      middlewares: [
+        RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdPatient]),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.patientVisitTimelineRoute,
+      page: () => const PatientVisitTimelineScreen(),
       middlewares: [
         RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdPatient]),
       ],

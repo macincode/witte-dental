@@ -27,6 +27,9 @@ class ApiServices {
       ) {
     (_dio.httpClientAdapter as IOHttpClientAdapter).createHttpClient = () {
       return HttpClient()
+        ..idleTimeout = const Duration(seconds: 3)
+        ..connectionTimeout = const Duration(seconds: 15)
+        ..maxConnectionsPerHost = 6
         ..badCertificateCallback = ((cert, host, port) {
           if (!kDebugMode) return false;
           return host == 'localhost' ||
@@ -90,8 +93,51 @@ class ApiServices {
           }
           return handler.next(response);
         },
+        onError: (error, handler) async {
+          if (_shouldRetryTransientConnectionError(error)) {
+            final opts = error.requestOptions;
+            final retryCount = (opts.extra['retryCount'] as int?) ?? 0;
+            if (retryCount < 2) {
+              opts.extra['retryCount'] = retryCount + 1;
+              opts.headers['Connection'] = 'close';
+              dPrint(
+                'Retrying ${opts.method} ${opts.path} (${retryCount + 1}/2) after transient connection drop',
+              );
+              await Future<void>.delayed(
+                Duration(milliseconds: 150 * (retryCount + 1)),
+              );
+              try {
+                final response = await _dio.fetch(opts);
+                return handler.resolve(response);
+              } on DioException catch (retryError) {
+                return handler.next(retryError);
+              } catch (_) {
+                return handler.next(error);
+              }
+            }
+          }
+          return handler.next(error);
+        },
       ),
     );
+  }
+
+  static bool _shouldRetryTransientConnectionError(DioException error) {
+    final method = error.requestOptions.method.toUpperCase();
+    final isIdempotent =
+        method == 'GET' ||
+        error.requestOptions.extra['retryOnConnectionReset'] == true;
+    if (!isIdempotent) return false;
+
+    if (error.error is HttpException || error.error is SocketException) {
+      return true;
+    }
+
+    final text = '${error.message ?? ''} ${error.error ?? ''}'.toLowerCase();
+    return text.contains('connection closed before full header was received') ||
+        text.contains('connection closed while receiving data') ||
+        text.contains('connection reset by peer') ||
+        text.contains('broken pipe');
   }
 
   final Dio _dio;
@@ -142,17 +188,28 @@ class ApiServices {
     Map<String, String>? headers,
   }) async {
     try {
-      return await _dio.get(
-        path,
-        queryParameters: queryParameters,
-        options:
-            options ??
-            Options(
+      final resolvedOptions = options != null
+          ? options.copyWith(
+              validateStatus:
+                  options.validateStatus ??
+                  (status) => status != null && status <= 422,
+              sendTimeout: options.sendTimeout ?? const Duration(seconds: 60),
+              receiveTimeout:
+                  options.receiveTimeout ?? const Duration(seconds: 60),
+              headers: headers != null
+                  ? {...?options.headers, ...headers}
+                  : options.headers,
+            )
+          : Options(
               validateStatus: (status) => status != null && status <= 422,
               sendTimeout: const Duration(seconds: 60),
               receiveTimeout: const Duration(seconds: 60),
               headers: headers,
-            ),
+            );
+      return await _dio.get(
+        path,
+        queryParameters: queryParameters,
+        options: resolvedOptions,
       );
     } on DioException catch (e) {
       unawaited(_handleDioError(e));
@@ -271,6 +328,10 @@ class ApiServices {
   }
 
   Future<void> _handleDioError(DioException e) async {
+    if (e.requestOptions.extra['suppressErrorPage'] == true) {
+      return;
+    }
+
     String errorMessage;
 
     if (e.type == DioExceptionType.connectionTimeout) {
@@ -288,6 +349,12 @@ class ApiServices {
               ? 'Server unreachable. Please try again later.'
               : 'No Internet Access. Please check your connection.';
         }
+      } else if (e.error is HttpException ||
+          '${e.message ?? ''} ${e.error ?? ''}'.toLowerCase().contains(
+            'connection closed before full header was received',
+          )) {
+        errorMessage =
+            'The server closed the connection unexpectedly. Please try again.';
       } else {
         errorMessage = 'Network error occurred';
       }

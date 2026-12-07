@@ -15,9 +15,16 @@ import 'patient_profile_edit_sheet.dart';
 /// Full Patient Clinical Record view (equivalent to frontend `/patients/UHID-...`)
 /// supporting both UHID cross-branch lookup and numeric member ID records.
 class PatientMyDetailsScreen extends StatefulWidget {
-  const PatientMyDetailsScreen({super.key, this.initialTabIndex = 0});
+  const PatientMyDetailsScreen({
+    super.key,
+    this.initialTabIndex = 0,
+    this.embedded = false,
+    this.onOpenDrawer,
+  });
 
   final int initialTabIndex;
+  final bool embedded;
+  final VoidCallback? onOpenDrawer;
 
   @override
   State<PatientMyDetailsScreen> createState() => _PatientMyDetailsScreenState();
@@ -315,11 +322,18 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
+      drawer: widget.embedded ? null : const RoleBasedDrawer(),
       body: NestedScrollView(
         headerSliverBuilder: (_, __) => [
           SliverAppBar(
             pinned: true,
+            leading: widget.embedded && widget.onOpenDrawer != null
+                ? IconButton(
+                    tooltip: 'Menu',
+                    icon: const Icon(Icons.menu),
+                    onPressed: widget.onOpenDrawer,
+                  )
+                : null,
             title: const Text('My Clinical Record'),
             actions: [
               const HospitalThemeAction(),
