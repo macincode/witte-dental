@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:get/get_core/src/get_main.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_doctor_controller.dart';
 
 class DoctorlistManagement extends StatefulWidget {

@@ -5,7 +5,6 @@ import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_doctor_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/doctorList_management.dart';
-import 'package:witte_dental_pms/features/admin/presentation/repositories/admin_doctor_repo.dart';
 import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
 
 import '../../../shared/widgets/network_aware_widget.dart';
