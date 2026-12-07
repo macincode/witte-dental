@@ -215,3 +215,313 @@ List<SummaryBlock> parseSummaryBlocks(String rawHtml) {
   }
   return blocks;
 }
+
+/// Formats `YYYY-MM-DD` (or ISO timestamps) to web-style `DD-MM-YYYY`.
+String formatDisplayDate(dynamic rawDate) {
+  final iso = formatAppointmentDate(rawDate);
+  if (iso.isEmpty) return '';
+  final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(iso);
+  if (match != null) {
+    return '${match.group(3)}-${match.group(2)}-${match.group(1)}';
+  }
+  return iso;
+}
+
+class WebAppointmentStatus {
+  const WebAppointmentStatus({required this.label, this.subtext});
+
+  final String label;
+  final String? subtext;
+}
+
+bool _isTruthyFlag(dynamic value) {
+  if (value == true || value == 1) return true;
+  final s = (value ?? '').toString().trim().toLowerCase();
+  return s == '1' || s == 'true' || s == 'yes';
+}
+
+String? _findSubsequentAppointmentDate(
+  Map<String, dynamic> current,
+  List<Map<String, dynamic>>? allAppointments,
+) {
+  final directNext = formatDisplayDate(
+    current['next_appointment_date'] ?? current['rescheduled_date'],
+  );
+  if (directNext.isNotEmpty) return directNext;
+  if (allAppointments == null || allAppointments.isEmpty) return null;
+
+  final serviceId = (current['service_id'] ?? '').toString().trim();
+  if (serviceId.isEmpty || serviceId == 'null') return null;
+
+  final currentId = int.tryParse('${current['id'] ?? ''}');
+  final currentIso = formatAppointmentDate(current['appointment_date']);
+
+  final candidates = <Map<String, dynamic>>[];
+  for (final other in allAppointments) {
+    if (identical(other, current)) continue;
+    final otherId = int.tryParse('${other['id'] ?? ''}');
+    if (currentId != null && otherId != null && otherId == currentId) continue;
+
+    final otherService = (other['service_id'] ?? '').toString().trim();
+    if (otherService != serviceId) continue;
+
+    final otherIso = formatAppointmentDate(other['appointment_date']);
+    if (otherIso.isEmpty) continue;
+
+    if (currentIso.isNotEmpty && otherIso.compareTo(currentIso) < 0) continue;
+    if (otherIso == currentIso &&
+        currentId != null &&
+        otherId != null &&
+        otherId <= currentId) {
+      continue;
+    }
+    candidates.add(other);
+  }
+
+  if (candidates.isEmpty) return null;
+  candidates.sort((a, b) {
+    final da = formatAppointmentDate(a['appointment_date']);
+    final db = formatAppointmentDate(b['appointment_date']);
+    final cmp = da.compareTo(db);
+    if (cmp != 0) return cmp;
+    final ia = int.tryParse('${a['id'] ?? ''}') ?? 0;
+    final ib = int.tryParse('${b['id'] ?? ''}') ?? 0;
+    return ia.compareTo(ib);
+  });
+
+  final nextDate = formatDisplayDate(candidates.first['appointment_date']);
+  return nextDate.isNotEmpty ? nextDate : null;
+}
+
+/// Maps backend `appointment_status` values using the exact logic of
+/// `DiagnosisSummary.jsx` (`renderTreatmentStatus`).
+WebAppointmentStatus formatWebAppointmentStatus(
+  Map<String, dynamic> apt, {
+  List<Map<String, dynamic>>? allAppointments,
+}) {
+  final raw = (apt['appointment_status'] ?? apt['status'] ?? '')
+      .toString()
+      .trim();
+  final lower = raw.toLowerCase();
+  final hasNext = _isTruthyFlag(apt['has_next_appointment']);
+  final isBooked = _isTruthyFlag(apt['is_booked']);
+
+  if (lower == 'next') {
+    final nextDate = _findSubsequentAppointmentDate(apt, allAppointments);
+    return WebAppointmentStatus(
+      label: 'Appointment Completed',
+      subtext: nextDate != null ? 'Next: $nextDate' : null,
+    );
+  }
+
+  if (lower == 'rescheduled') {
+    final nextDate = _findSubsequentAppointmentDate(apt, allAppointments);
+    return WebAppointmentStatus(
+      label: 'Rescheduled',
+      subtext: nextDate != null ? 'to $nextDate' : null,
+    );
+  }
+
+  if (lower == 'completed') {
+    if (hasNext) {
+      final nextDate = _findSubsequentAppointmentDate(apt, allAppointments);
+      return WebAppointmentStatus(
+        label: 'Appointment Completed',
+        subtext: nextDate != null ? 'Next: $nextDate' : null,
+      );
+    }
+    return const WebAppointmentStatus(label: 'Completed');
+  }
+
+  if (lower == 'cancel' || lower == 'cancelled') {
+    return const WebAppointmentStatus(label: 'Cancelled');
+  }
+
+  if (isBooked && (lower.isEmpty || lower == 'booked')) {
+    return const WebAppointmentStatus(label: 'Booked');
+  }
+
+  if (raw.isEmpty) {
+    return const WebAppointmentStatus(label: 'Open');
+  }
+
+  return WebAppointmentStatus(label: raw);
+}
+
+class WebAppointmentInfo {
+  const WebAppointmentInfo({
+    required this.aptId,
+    required this.dateDisplay,
+    required this.timeDisplay,
+    required this.typeOrTooth,
+    required this.diagnosisName,
+    required this.treatmentMethod,
+    required this.doctorName,
+    required this.totalDisplay,
+    required this.summaries,
+    required this.branchName,
+  });
+
+  final String aptId;
+  final String dateDisplay;
+  final String timeDisplay;
+  final String typeOrTooth;
+  final String diagnosisName;
+  final String treatmentMethod;
+  final String doctorName;
+  final String totalDisplay;
+  final List<Map<String, dynamic>> summaries;
+  final String branchName;
+}
+
+double? _toDoubleValue(dynamic v) {
+  if (v == null) return null;
+  if (v is num) return v.toDouble();
+  final cleaned = v.toString().replaceAll(RegExp('[^0-9.-]'), '');
+  if (cleaned.isEmpty) return null;
+  return double.tryParse(cleaned);
+}
+
+/// Extracts clinical columns matching the web Patient Appointments table:
+/// Date, APT ID, Type / Tooth No., Diagnosis Name, Doctor Name,
+/// Treatment Method, Total, and Summary entries.
+WebAppointmentInfo extractWebAppointmentInfo(Map<String, dynamic> apt) {
+  Map<String, dynamic> parsedTreatment = {};
+  final rawPt = apt['patient_treatment'];
+  if (rawPt is Map) {
+    parsedTreatment = Map<String, dynamic>.from(rawPt);
+  } else if (rawPt is String && rawPt.trim().startsWith('{')) {
+    try {
+      final decoded = jsonDecode(rawPt);
+      if (decoded is Map) {
+        parsedTreatment = Map<String, dynamic>.from(decoded);
+      }
+    } catch (_) {}
+  }
+
+  final rawAptId = (apt['appointment_id'] ?? apt['apt_id'] ?? '')
+      .toString()
+      .trim();
+  final aptId = rawAptId.isNotEmpty
+      ? rawAptId
+      : (apt['id'] != null ? '#${apt['id']}' : '-');
+
+  final dateDisplay = formatDisplayDate(apt['appointment_date'] ?? apt['date']);
+  final timeDisplay = (apt['appointment_time'] ?? '').toString().trim();
+
+  final rawType = (parsedTreatment['type'] ?? apt['type'] ?? '')
+      .toString()
+      .trim();
+  final rawTooth = (parsedTreatment['tooth'] ?? apt['tooth'] ?? '')
+      .toString()
+      .trim();
+  final String typeOrTooth;
+  if (rawTooth.isNotEmpty &&
+      rawTooth.toLowerCase() != 'null' &&
+      rawType.toLowerCase() != 'general') {
+    typeOrTooth = 'Tooth $rawTooth';
+  } else if (rawType.isNotEmpty && rawType.toLowerCase() != 'null') {
+    typeOrTooth = rawType;
+  } else {
+    typeOrTooth = 'general';
+  }
+
+  final problemObj = parsedTreatment['problem'] ?? apt['problem'];
+  final problemName = problemObj is Map
+      ? (problemObj['name'] ?? '').toString().trim()
+      : '';
+  final treatmentName = (apt['treatment_name'] ?? '').toString().trim();
+  final diagnosisName = problemName.isNotEmpty
+      ? problemName
+      : (treatmentName.isNotEmpty
+            ? treatmentName
+            : formatTreatmentSummary(apt));
+
+  final itemsRaw = parsedTreatment['itemsPr'] ?? apt['itemsPr'];
+  final methods = <String>[];
+  double itemsTotal = 0;
+  var hasItemPrice = false;
+  if (itemsRaw is List) {
+    for (final entry in itemsRaw.whereType<Map>()) {
+      final m =
+          (entry['mname'] ??
+                  entry['method_name'] ??
+                  entry['treatment_method'] ??
+                  entry['name'] ??
+                  '')
+              .toString()
+              .trim();
+      if (m.isNotEmpty && !methods.contains(m)) {
+        methods.add(m);
+      }
+      final itemCost = _toDoubleValue(
+        entry['totalCost'] ??
+            entry['total_cost'] ??
+            entry['cost'] ??
+            entry['amount'] ??
+            entry['price'],
+      );
+      if (itemCost != null) {
+        hasItemPrice = true;
+        itemsTotal += itemCost;
+      }
+    }
+  }
+
+  final fallbackMethod =
+      (apt['treatment_method'] ??
+              apt['method_name'] ??
+              (problemName.isNotEmpty && treatmentName.isNotEmpty
+                  ? treatmentName
+                  : ''))
+          .toString()
+          .trim();
+  final treatmentMethod = methods.isNotEmpty
+      ? methods.join(', ')
+      : (fallbackMethod.isNotEmpty ? fallbackMethod : '-');
+
+  final explicitTotal = _toDoubleValue(
+    parsedTreatment['totalCost'] ??
+        parsedTreatment['total_cost'] ??
+        parsedTreatment['total'] ??
+        apt['totalCost'] ??
+        apt['total_cost'] ??
+        apt['total'],
+  );
+  final resolvedTotal = explicitTotal ?? (hasItemPrice ? itemsTotal : null);
+  final totalDisplay = resolvedTotal != null
+      ? '₹${resolvedTotal.toStringAsFixed(2)}'
+      : '-';
+
+  final summaries = <Map<String, dynamic>>[];
+  final rawSummaries = apt['summaries'];
+  if (rawSummaries is List) {
+    for (final s in rawSummaries) {
+      if (s is Map) {
+        summaries.add(Map<String, dynamic>.from(s));
+      } else if (s != null && s.toString().trim().isNotEmpty) {
+        summaries.add({'summary': s.toString().trim()});
+      }
+    }
+  } else if (rawSummaries is String && rawSummaries.trim().isNotEmpty) {
+    summaries.add({'summary': rawSummaries.trim()});
+  }
+
+  final doctorName = formatDoctorName(
+    apt['doctor_name'] ?? apt['doctor_first_name'],
+  );
+  final branchName = (apt['hospital_name'] ?? '').toString().trim();
+
+  return WebAppointmentInfo(
+    aptId: aptId,
+    dateDisplay: dateDisplay.isNotEmpty ? dateDisplay : '-',
+    timeDisplay: timeDisplay,
+    typeOrTooth: typeOrTooth,
+    diagnosisName: diagnosisName,
+    treatmentMethod: treatmentMethod,
+    doctorName: doctorName,
+    totalDisplay: totalDisplay,
+    summaries: summaries,
+    branchName: branchName,
+  );
+}

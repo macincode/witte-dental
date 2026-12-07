@@ -60,32 +60,76 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
       final patientParam = _resolveActivePatientParam(_auth);
       final numericId = _resolveNumericMemberId(_auth);
 
-      var response = await _api.post(
-        ApiEndpoints.patientAppointment,
-        data: {'patient_id': patientParam},
-      );
-      var body = response.data;
-      List<dynamic> list = (body is Map && body['data'] is List)
-          ? body['data'] as List
-          : [];
+      List<dynamic> list = [];
 
-      if (list.isEmpty && numericId != null) {
-        response = await _api.post(
+      // 1. Canonical web endpoint (`DiagnosisSummary.jsx`) returning all
+      // clinical fields, `summaries`, `has_next_appointment`, and statuses
+      // (`Rescheduled`, `Open`, `Next`, `Completed`, `Cancel`).
+      if (numericId != null) {
+        final response = await _api.post(
           ApiEndpoints.patientAppointmentList,
           data: {'patient_id': numericId},
         );
-        body = response.data;
+        final body = response.data;
         if (body is Map && body['data'] is List) {
           list = body['data'] as List;
         }
       }
 
-      if (mounted) {
-        setState(() {
-          _appointments = list
+      // 2. UHID cross-branch fallback if patient has no branch member row or empty
+      if (list.isEmpty && patientParam != null) {
+        final paramStr = patientParam.toString();
+        if (paramStr.startsWith('UHID')) {
+          try {
+            final crossRes = await _api.post(
+              ApiEndpoints.crossBranchPatientData,
+              data: {'patient_id': paramStr, 'data_type': 'appointments'},
+            );
+            final cBody = crossRes.data;
+            if (cBody is Map && cBody['data'] is Map) {
+              final nested = (cBody['data'] as Map)['appointments'];
+              if (nested is List) list = nested;
+            } else if (cBody is Map && cBody['data'] is List) {
+              list = cBody['data'] as List;
+            }
+          } catch (_) {}
+        }
+      }
+
+      // 3. Final fallback to legacy /patient_appointment
+      if (list.isEmpty && patientParam != null) {
+        final response = await _api.post(
+          ApiEndpoints.patientAppointment,
+          data: {'patient_id': patientParam},
+        );
+        final body = response.data;
+        if (body is Map && body['data'] is List) {
+          list = body['data'] as List;
+        }
+      }
+
+      final normalized =
+          list
               .whereType<Map>()
               .map((e) => Map<String, dynamic>.from(e))
-              .toList();
+              .toList()
+            ..sort((a, b) {
+              final da = formatAppointmentDate(
+                a['appointment_date'] ?? a['date'],
+              );
+              final db = formatAppointmentDate(
+                b['appointment_date'] ?? b['date'],
+              );
+              final dateCmp = db.compareTo(da);
+              if (dateCmp != 0) return dateCmp;
+              final ia = int.tryParse('${a['id'] ?? ''}') ?? 0;
+              final ib = int.tryParse('${b['id'] ?? ''}') ?? 0;
+              return ib.compareTo(ia);
+            });
+
+      if (mounted) {
+        setState(() {
+          _appointments = normalized;
         });
       }
     } catch (e) {
@@ -100,14 +144,19 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: const Color(0xFF145BD9),
+        foregroundColor: Colors.white,
         onPressed: () async {
           final booked = await Get.toNamed('/patient/appointments/book');
           if (booked == true) {
             await _load();
           }
         },
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Book Visit'),
+        icon: const Icon(Icons.calendar_month_rounded),
+        label: const Text(
+          'Book Appointment',
+          style: TextStyle(fontWeight: FontWeight.w600),
+        ),
       ),
       appBar: AppBar(
         title: const Text('My Appointments'),
@@ -123,75 +172,360 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
               onRefresh: _load,
               child: _appointments.isEmpty
                   ? ListView(
-                      children: const [
-                        SizedBox(height: 120),
-                        Center(child: Text('No appointments found.')),
+                      padding: const EdgeInsets.all(32),
+                      children: [
+                        const SizedBox(height: 80),
+                        Icon(
+                          Icons.event_available_rounded,
+                          size: 56,
+                          color: const Color(0xFF145BD9).withValues(alpha: 0.7),
+                        ),
+                        const SizedBox(height: 16),
+                        const Text(
+                          'No appointments found.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Book your next dental consultation in seconds.',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 20),
+                        Center(
+                          child: FilledButton.icon(
+                            onPressed: () async {
+                              final booked = await Get.toNamed(
+                                '/patient/appointments/book',
+                              );
+                              if (booked == true) {
+                                await _load();
+                              }
+                            },
+                            icon: const Icon(Icons.calendar_month_rounded),
+                            label: const Text('Book Appointment'),
+                          ),
+                        ),
                       ],
                     )
                   : ListView.separated(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.fromLTRB(12, 12, 12, 92),
                       itemCount: _appointments.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
                       itemBuilder: (_, i) {
                         final item = _appointments[i];
-                        final treatment = formatTreatmentSummary(item);
-                        final doctor = formatDoctorName(
-                          item['doctor_name'] ?? item['doctor_first_name'],
+                        final info = extractWebAppointmentInfo(item);
+                        final statusInfo = formatWebAppointmentStatus(
+                          item,
+                          allAppointments: _appointments,
                         );
-                        final status =
-                            (item['appointment_status'] ?? 'Scheduled')
-                                .toString();
-                        final branch = (item['hospital_name'] ?? '').toString();
-                        final date = formatAppointmentDate(
-                          item['appointment_date'],
-                        );
+                        final scheme = Theme.of(context).colorScheme;
+                        final dateTimeLabel = info.timeDisplay.isNotEmpty
+                            ? '${info.dateDisplay} • ${info.timeDisplay}'
+                            : info.dateDisplay;
 
                         return Card(
-                          child: ListTile(
-                            onTap: () => HospitalDetailSheet.show(
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => _openAppointmentDetails(
                               context,
-                              title: treatment,
-                              subtitle: doctor,
-                              badge: status,
-                              icon: Icons.calendar_today_rounded,
-                              fields: [
-                                HospitalDetailField(
-                                  label: 'Date & Time',
-                                  value:
-                                      '$date ${item['appointment_time'] ?? ''}',
-                                  icon: Icons.schedule_rounded,
-                                ),
-                                if (branch.isNotEmpty)
-                                  HospitalDetailField(
-                                    label: 'Branch',
-                                    value: branch,
-                                    icon: Icons.local_hospital_outlined,
+                              info,
+                              statusInfo,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: scheme.primary.withValues(
+                                            alpha: 0.1,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          info.aptId,
+                                          style: TextStyle(
+                                            color: scheme.primary,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 3,
+                                          ),
+                                          child: Text(
+                                            dateTimeLabel,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .bodySmall,
+                                          ),
+                                        ),
+                                      ),
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        children: [
+                                          HospitalStatusBadge(
+                                            label: statusInfo.label,
+                                          ),
+                                          if (statusInfo.subtext != null) ...[
+                                            const SizedBox(height: 3),
+                                            Text(
+                                              statusInfo.subtext!,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .labelSmall
+                                                  ?.copyWith(
+                                                    color:
+                                                        scheme.onSurfaceVariant,
+                                                  ),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ],
                                   ),
-                              ],
-                            ),
-                            leading: const CircleAvatar(
-                              child: Icon(Icons.calendar_today),
-                            ),
-                            title: Text(
-                              treatment,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
+                                  const SizedBox(height: 10),
+                                  Text(
+                                    info.diagnosisName,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Wrap(
+                                    spacing: 14,
+                                    runSpacing: 4,
+                                    children: [
+                                      _metaChip(
+                                        context,
+                                        Icons.person_outline_rounded,
+                                        info.doctorName,
+                                      ),
+                                      _metaChip(
+                                        context,
+                                        Icons.medical_services_outlined,
+                                        info.typeOrTooth,
+                                      ),
+                                      if (info.totalDisplay != '-')
+                                        _metaChip(
+                                          context,
+                                          Icons.payments_outlined,
+                                          info.totalDisplay,
+                                        ),
+                                    ],
+                                  ),
+                                  if (info.treatmentMethod != '-') ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Method: ${info.treatmentMethod}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall,
+                                    ),
+                                  ],
+                                  if (info.branchName.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Branch: ${info.branchName}',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall,
+                                    ),
+                                  ],
+                                  if (info.summaries.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    Align(
+                                      alignment: Alignment.centerRight,
+                                      child: TextButton.icon(
+                                        onPressed: () =>
+                                            _showSummarySheet(context, info),
+                                        icon: const Icon(
+                                          Icons.description_outlined,
+                                          size: 16,
+                                        ),
+                                        label: Text(
+                                          'View Summary (${info.summaries.length})',
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
-                            ),
-                            subtitle: Text(
-                              '$doctor • $date ${item['appointment_time'] ?? ''}'
-                              '${branch.isNotEmpty ? '\nBranch: $branch' : ''}',
-                            ),
-                            isThreeLine: branch.isNotEmpty,
-                            trailing: Chip(
-                              label: Text(status),
-                              visualDensity: VisualDensity.compact,
                             ),
                           ),
                         );
                       },
                     ),
             ),
+    );
+  }
+
+  Widget _metaChip(BuildContext context, IconData icon, String text) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 15, color: scheme.onSurfaceVariant),
+        const SizedBox(width: 4),
+        Text(
+          text,
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(fontWeight: FontWeight.w500),
+        ),
+      ],
+    );
+  }
+
+  String _extractSummaryBody(Map<String, dynamic> s) {
+    for (final key in const [
+      'summary',
+      'description',
+      'notes',
+      'clinical_notes',
+      'treatment_summary',
+      'content',
+      'comment',
+    ]) {
+      final val = (s[key] ?? '').toString().trim();
+      if (val.isNotEmpty && val != 'null') return val;
+    }
+    return '';
+  }
+
+  void _openAppointmentDetails(
+    BuildContext context,
+    WebAppointmentInfo info,
+    WebAppointmentStatus statusInfo,
+  ) {
+    final combinedSummary = info.summaries
+        .map((s) => stripHtmlSummary(_extractSummaryBody(s)))
+        .where((text) => text.isNotEmpty)
+        .join('\n\n');
+
+    HospitalDetailSheet.show(
+      context,
+      title: info.diagnosisName,
+      subtitle: '${info.aptId} • ${info.doctorName}',
+      badge: statusInfo.label,
+      icon: Icons.calendar_today_rounded,
+      fields: [
+        HospitalDetailField(
+          label: 'Date & Time',
+          value: info.timeDisplay.isNotEmpty
+              ? '${info.dateDisplay} ${info.timeDisplay}'
+              : info.dateDisplay,
+          icon: Icons.schedule_rounded,
+        ),
+        HospitalDetailField(
+          label: 'Type / Tooth No.',
+          value: info.typeOrTooth,
+          icon: Icons.medical_services_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Treatment Method',
+          value: info.treatmentMethod,
+          icon: Icons.healing_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Total',
+          value: info.totalDisplay,
+          icon: Icons.payments_outlined,
+        ),
+        if (statusInfo.subtext != null)
+          HospitalDetailField(
+            label: 'Schedule Note',
+            value: statusInfo.subtext!,
+            icon: Icons.event_repeat_rounded,
+          ),
+        if (info.branchName.isNotEmpty)
+          HospitalDetailField(
+            label: 'Branch',
+            value: info.branchName,
+            icon: Icons.local_hospital_outlined,
+          ),
+      ],
+      notesTitle: combinedSummary.isNotEmpty ? 'Clinical Summary' : null,
+      notes: combinedSummary.isNotEmpty ? combinedSummary : null,
+    );
+  }
+
+  void _showSummarySheet(BuildContext context, WebAppointmentInfo info) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.58,
+          minChildSize: 0.35,
+          maxChildSize: 0.9,
+          builder: (_, scrollController) => ListView(
+            controller: scrollController,
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+            children: [
+              Text(
+                'Clinical Summary • ${info.aptId}',
+                style: Theme.of(ctx).textTheme.titleLarge,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${info.diagnosisName} • ${info.dateDisplay}',
+                style: Theme.of(ctx).textTheme.bodySmall,
+              ),
+              const Divider(height: 24),
+              ...info.summaries.map((s) {
+                final body = _extractSummaryBody(s);
+                final date = formatDisplayDate(
+                  s['created_at'] ?? s['date'] ?? s['appointment_date'],
+                );
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (date.isNotEmpty) ...[
+                          Text(date, style: Theme.of(ctx).textTheme.labelSmall),
+                          const SizedBox(height: 6),
+                        ],
+                        HospitalFormattedSummary(
+                          rawSummary: body.isNotEmpty
+                              ? body
+                              : 'No details provided.',
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

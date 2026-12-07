@@ -336,24 +336,24 @@ class RoleBasedNavigation {
   static List<NavigationItem> _getPatientNavigation() {
     return [
       NavigationItem(
-        title: 'dashboard'.tr,
+        title: 'Home Dashboard',
         icon: Icons.dashboard_rounded,
         route: AppConstants.patientDashboard,
+      ),
+      NavigationItem(
+        title: 'Book Appointment',
+        icon: Icons.calendar_month_rounded,
+        route: AppConstants.patientBookAppointmentRoute,
+      ),
+      NavigationItem(
+        title: 'appointments'.tr,
+        icon: Icons.event_available_rounded,
+        route: AppConstants.patientAppointmentsRoute,
       ),
       NavigationItem(
         title: 'My Clinical Record',
         icon: Icons.assignment_ind_rounded,
         route: AppConstants.patientDetailsRoute,
-      ),
-      NavigationItem(
-        title: 'Book Appointment',
-        icon: Icons.add_circle_outline_rounded,
-        route: AppConstants.patientBookAppointmentRoute,
-      ),
-      NavigationItem(
-        title: 'appointments'.tr,
-        icon: Icons.event_rounded,
-        route: AppConstants.patientAppointmentsRoute,
       ),
       NavigationItem(
         title: 'prescriptions'.tr,
@@ -376,23 +376,23 @@ class RoleBasedNavigation {
         route: AppConstants.patientDicomRoute,
       ),
       NavigationItem(
-        title: 'Payments',
+        title: 'Payments & Bills',
         icon: Icons.payment_rounded,
         route: AppConstants.patientPaymentsRoute,
       ),
       NavigationItem(
-        title: 'Family Members',
+        title: 'Family Profiles',
         icon: Icons.family_restroom_rounded,
         route: AppConstants.patientFamilyRoute,
       ),
       NavigationItem(
-        title: 'Send Enquiry',
+        title: 'Clinic Enquiry',
         icon: Icons.support_agent_rounded,
         route: AppConstants.patientEnquiryRoute,
       ),
       NavigationItem(
-        title: 'Profile & Password',
-        icon: Icons.manage_accounts_rounded,
+        title: 'Profile & Security',
+        icon: Icons.verified_user_rounded,
         route: AppConstants.profileSecurityRoute,
       ),
     ];

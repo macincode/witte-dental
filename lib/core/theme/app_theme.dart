@@ -33,6 +33,7 @@ class AppTheme {
   static Color statusColor(String status) {
     switch (status.trim().toLowerCase()) {
       case 'completed':
+      case 'appointment completed':
       case 'active':
       case 'passed':
       case 'paid':
@@ -41,10 +42,12 @@ class AppTheme {
       case 'in stock':
         return successColor;
       case 'in progress':
+      case 'inprogress':
       case 'in lab':
       case 'next':
       case 'open':
       case 'scheduled':
+      case 'booked':
         return primaryColor;
       case 'pending':
       case 'waiting':
@@ -52,6 +55,7 @@ class AppTheme {
       case 'low stock':
         return warningColor;
       case 'cancelled':
+      case 'cancel':
       case 'suspended':
       case 'inactive':
       case 'failed':

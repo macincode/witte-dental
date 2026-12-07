@@ -583,22 +583,89 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
         title: 'No visits found',
       );
     }
+    final sorted = List<Map<String, dynamic>>.from(_appointments)
+      ..sort((a, b) {
+        final da = formatAppointmentDate(a['appointment_date'] ?? a['date']);
+        final db = formatAppointmentDate(b['appointment_date'] ?? b['date']);
+        final dateCmp = db.compareTo(da);
+        if (dateCmp != 0) return dateCmp;
+        final ia = int.tryParse('${a['id'] ?? ''}') ?? 0;
+        final ib = int.tryParse('${b['id'] ?? ''}') ?? 0;
+        return ib.compareTo(ia);
+      });
+
     return ListView.separated(
       padding: const EdgeInsets.all(16),
-      itemCount: _appointments.length,
+      itemCount: sorted.length,
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (_, idx) {
-        final a = _appointments[idx];
+        final a = sorted[idx];
+        final info = extractWebAppointmentInfo(a);
+        final statusInfo = formatWebAppointmentStatus(
+          a,
+          allAppointments: sorted,
+        );
         return Card(
           child: ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.event_rounded)),
-            title: Text(formatTreatmentSummary(a)),
-            subtitle: Text(
-              '${formatAppointmentDate(a['appointment_date'])} ${a['appointment_time'] ?? ''} • ${formatDoctorName(a['doctor_name'])}',
+            onTap: () => HospitalDetailSheet.show(
+              context,
+              title: info.diagnosisName,
+              subtitle: '${info.aptId} • ${info.doctorName}',
+              badge: statusInfo.label,
+              icon: Icons.event_rounded,
+              fields: [
+                HospitalDetailField(
+                  label: 'Date & Time',
+                  value: info.timeDisplay.isNotEmpty
+                      ? '${info.dateDisplay} ${info.timeDisplay}'
+                      : info.dateDisplay,
+                  icon: Icons.schedule_rounded,
+                ),
+                HospitalDetailField(
+                  label: 'Type / Tooth No.',
+                  value: info.typeOrTooth,
+                  icon: Icons.medical_services_outlined,
+                ),
+                if (info.treatmentMethod != '-')
+                  HospitalDetailField(
+                    label: 'Treatment Method',
+                    value: info.treatmentMethod,
+                    icon: Icons.healing_outlined,
+                  ),
+                if (info.totalDisplay != '-')
+                  HospitalDetailField(
+                    label: 'Total',
+                    value: info.totalDisplay,
+                    icon: Icons.payments_outlined,
+                  ),
+                if (statusInfo.subtext != null)
+                  HospitalDetailField(
+                    label: 'Schedule Note',
+                    value: statusInfo.subtext!,
+                    icon: Icons.event_repeat_rounded,
+                  ),
+              ],
             ),
-            trailing: HospitalStatusBadge(
-              label: (a['appointment_status'] ?? a['status'] ?? 'pending')
-                  .toString(),
+            leading: const CircleAvatar(child: Icon(Icons.event_rounded)),
+            title: Text('${info.aptId} • ${info.diagnosisName}'),
+            subtitle: Text(
+              '${info.dateDisplay}${info.timeDisplay.isNotEmpty ? ' ${info.timeDisplay}' : ''} • ${info.doctorName}'
+              '${info.treatmentMethod != '-' ? '\n${info.treatmentMethod}' : ''}',
+            ),
+            isThreeLine: info.treatmentMethod != '-',
+            trailing: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                HospitalStatusBadge(label: statusInfo.label),
+                if (statusInfo.subtext != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    statusInfo.subtext!,
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+                ],
+              ],
             ),
           ),
         );
