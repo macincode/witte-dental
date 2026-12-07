@@ -15,6 +15,22 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(FileInputStream(keystorePropertiesFile))
 }
 
+val rawStoreFile = keystoreProperties.getProperty("storeFile")?.trim().orEmpty()
+val resolvedStoreFile = rawStoreFile.takeIf { it.isNotEmpty() }?.let { path ->
+    val appRelative = file(path)
+    if (appRelative.exists()) appRelative else rootProject.file(path)
+}
+val rawStorePassword = keystoreProperties.getProperty("storePassword")?.trim().orEmpty()
+val rawKeyPassword = keystoreProperties.getProperty("keyPassword")?.trim().orEmpty()
+val rawKeyAlias = keystoreProperties.getProperty("keyAlias")?.trim().orEmpty()
+val hasReleaseSigning = keystorePropertiesFile.exists() &&
+    resolvedStoreFile?.exists() == true &&
+    rawKeyAlias.isNotEmpty() &&
+    rawStorePassword.isNotEmpty() &&
+    rawStorePassword != "REPLACE_WITH_YOUR_PASSWORD" &&
+    rawKeyPassword.isNotEmpty() &&
+    rawKeyPassword != "REPLACE_WITH_YOUR_PASSWORD"
+
 android {
     namespace = "com.macincode.wittedental"
     compileSdk = 37
@@ -37,13 +53,19 @@ android {
         vectorDrawables.useSupportLibrary = true
     }
 
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
+    }
+
     signingConfigs {
-        if (keystorePropertiesFile.exists()) {
+        if (hasReleaseSigning) {
             create("release") {
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
-                storeFile = keystoreProperties.getProperty("storeFile")?.let { rootProject.file(it) }
-                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = rawKeyAlias
+                keyPassword = rawKeyPassword
+                storeFile = resolvedStoreFile
+                storePassword = rawStorePassword
             }
         }
     }
@@ -59,9 +81,10 @@ android {
             isShrinkResources = true
             isDebuggable = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = if (keystorePropertiesFile.exists()) {
+            signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
             } else {
+                logger.warn("Release keystore not configured or missing; falling back to debug signing.")
                 signingConfigs.getByName("debug")
             }
         }

@@ -45,3 +45,8 @@ app.*.map.json
 /android/app/release
 android/.kotlin/sessions/
 android/app/build/
+
+# Android release signing secrets
+**/key.properties
+**/*.jks
+**/*.keystore

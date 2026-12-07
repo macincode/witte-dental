@@ -41,9 +41,28 @@
 -keepattributes Signature
 -keepattributes Exceptions
 
-# Medical app specific - keep model classes
+# Medical app specific - keep model & MainActivity MethodChannel classes
+-keep class com.macincode.wittedental.MainActivity { *; }
 -keep class com.macincode.wittedental.models.** { *; }
 -keep class com.macincode.wittedental.data.** { *; }
+
+# Razorpay checkout SDK & WebView JS bridge
+-keep class com.razorpay.** { *; }
+-dontwarn com.razorpay.**
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# Scheduled local notifications (GSON TypeToken deserialization)
+-keep class com.dexterous.flutterlocalnotifications.** { *; }
+-keepclassmembers class com.dexterous.flutterlocalnotifications.models.** { *; }
+
+# Biometrics & Secure Storage (Tink / AndroidX Biometric)
+-keep class androidx.biometric.** { *; }
+-dontwarn androidx.biometric.**
+-keep class com.it_nomads.fluttersecurestorage.** { *; }
+-keep class com.google.crypto.tink.** { *; }
+-dontwarn com.google.crypto.tink.**
 
 # Hive database rules
 -keep class hive.** { *; }
