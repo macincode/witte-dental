@@ -3,11 +3,15 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/constants/api_endpoints.dart';
-import '../../core/constants/app_constants.dart';
 import '../../core/services/dio_service.dart';
+import '../admin/presentation/pages/patient_screen.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
+import '../clinical_ops/presentation/pages/clinical_ops_screen.dart';
+import '../shared/widgets/clinical_activity_timeline.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
+import 'doctor_appointments_screen.dart';
+import 'doctor_earnings_screen.dart';
 
 class DoctorDashboard extends StatefulWidget {
   const DoctorDashboard({super.key});
@@ -17,9 +21,15 @@ class DoctorDashboard extends StatefulWidget {
 }
 
 class _DoctorDashboardState extends State<DoctorDashboard> {
+  static const Color _primaryBlue = Color(0xFF145BD9);
+
   final ApiServices _api = Get.find<ApiServices>();
   final AuthController _auth = Get.find<AuthController>();
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
+  int _selectedTab = 0;
+  final Set<int> _visitedTabs = <int>{0};
+  int _timelineReloadToken = 0;
   bool _isLoading = true;
   Map<String, dynamic> _stats = {};
   List<Map<String, dynamic>> _todayAppointments = [];
@@ -28,6 +38,17 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   void initState() {
     super.initState();
     _loadDashboard();
+  }
+
+  void _selectTab(int index) {
+    setState(() {
+      _selectedTab = index;
+      _visitedTabs.add(index);
+    });
+  }
+
+  void _openDrawer() {
+    _scaffoldKey.currentState?.openDrawer();
   }
 
   Future<void> _loadDashboard() async {
@@ -71,18 +92,98 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     } catch (_) {
       // Fall back to cached user info gracefully
     } finally {
-      if (mounted) setState(() => _isLoading = false);
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _timelineReloadToken++;
+        });
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    return Scaffold(
+      key: _scaffoldKey,
+      drawer: const RoleBasedDrawer(),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _selectedTab,
+        onDestinationSelected: _selectTab,
+        indicatorColor: _primaryBlue.withValues(alpha: 0.14),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded, color: _primaryBlue),
+            label: 'Home',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.calendar_today_outlined),
+            selectedIcon: Icon(
+              Icons.calendar_today_rounded,
+              color: _primaryBlue,
+            ),
+            label: 'Schedule',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.groups_outlined),
+            selectedIcon: Icon(Icons.groups_rounded, color: _primaryBlue),
+            label: 'Patients',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.biotech_outlined),
+            selectedIcon: Icon(Icons.biotech_rounded, color: _primaryBlue),
+            label: 'Lab Cases',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.monetization_on_outlined),
+            selectedIcon: Icon(
+              Icons.monetization_on_rounded,
+              color: _primaryBlue,
+            ),
+            label: 'Earnings',
+          ),
+        ],
+      ),
+      body: IndexedStack(
+        index: _selectedTab,
+        children: [
+          _buildHomeTab(context),
+          if (_visitedTabs.contains(1))
+            DoctorAppointmentsScreen(embedded: true, onOpenDrawer: _openDrawer)
+          else
+            const SizedBox.shrink(),
+          if (_visitedTabs.contains(2))
+            PatientScreen(embedded: true, onOpenDrawer: _openDrawer)
+          else
+            const SizedBox.shrink(),
+          if (_visitedTabs.contains(3))
+            ClinicalOpsScreen(
+              module: 'lab_cases',
+              embedded: true,
+              onOpenDrawer: _openDrawer,
+            )
+          else
+            const SizedBox.shrink(),
+          if (_visitedTabs.contains(4))
+            DoctorEarningsScreen(embedded: true, onOpenDrawer: _openDrawer)
+          else
+            const SizedBox.shrink(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHomeTab(BuildContext context) {
     final user = _auth.currentUser;
-    final colorScheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Menu',
+          icon: const Icon(Icons.menu),
+          onPressed: _openDrawer,
+        ),
         title: Text('doctor_dashboard'.tr),
         actions: [
           const HospitalThemeAction(),
@@ -95,34 +196,41 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       body: RefreshIndicator(
         onRefresh: _loadDashboard,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
-            Card(
-              color: colorScheme.primaryContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${'welcome'.tr}, Dr. ${user?.name ?? 'Doctor'}',
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onPrimaryContainer,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _auth.currentHospital?['name']?.toString() ??
-                          user?.email ??
-                          '',
-                      style: TextStyle(color: colorScheme.onPrimaryContainer),
-                    ),
-                  ],
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(20),
+                gradient: const LinearGradient(
+                  colors: [_primaryBlue, Color(0xFF0EA5E9)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                 ),
               ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${'welcome'.tr}, Dr. ${user?.name ?? 'Doctor'}',
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _auth.currentHospital?['name']?.toString() ??
+                        user?.email ??
+                        '',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.9),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             if (_isLoading)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 20),
@@ -133,14 +241,13 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 children: [
                   Expanded(
                     child: _DoctorMetricCard(
-                      label: "Today's Appointments",
+                      label: "Today's Visits",
                       value:
                           (_stats['today_appointments'] ??
                                   _todayAppointments.length)
                               .toString(),
                       icon: Icons.event_available,
-                      onTap: () =>
-                          Get.toNamed(AppConstants.doctorAppointmentsRoute),
+                      onTap: () => _selectTab(1),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -149,92 +256,21 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                       label: 'Total Patients',
                       value: (_stats['total_patients'] ?? '-').toString(),
                       icon: Icons.people_outline,
-                      onTap: () => Get.toNamed(AppConstants.patientScreen),
+                      onTap: () => _selectTab(2),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-              Text(
-                'Quick Actions',
-                style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
+              const SizedBox(height: 18),
+              ClinicalActivityTimeline(
+                mode: ClinicalTimelineMode.doctor,
+                doctorId: user?.id,
+                title: 'Consultation Timeline',
+                subtitle:
+                    'Chronological patient visits with inline status actions',
+                reloadToken: _timelineReloadToken,
+                onAppointmentUpdated: _loadDashboard,
               ),
-              const SizedBox(height: 8),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                childAspectRatio: 1.55,
-                children: [
-                  _QuickActionTile(
-                    icon: Icons.calendar_today,
-                    title: 'My Appointments',
-                    onTap: () =>
-                        Get.toNamed(AppConstants.doctorAppointmentsRoute),
-                  ),
-                  _QuickActionTile(
-                    icon: Icons.group,
-                    title: 'Patients & AI Summary',
-                    onTap: () => Get.toNamed(AppConstants.patientScreen),
-                  ),
-                  _QuickActionTile(
-                    icon: Icons.biotech,
-                    title: 'Lab Cases',
-                    onTap: () => Get.toNamed(AppConstants.labCasesRoute),
-                  ),
-                  _QuickActionTile(
-                    icon: Icons.monetization_on,
-                    title: 'My Earnings',
-                    onTap: () => Get.toNamed(AppConstants.doctorEarningsRoute),
-                  ),
-                  _QuickActionTile(
-                    icon: Icons.receipt_long_rounded,
-                    title: 'My Payslip',
-                    onTap: () => Get.toNamed(AppConstants.payslipRoute),
-                  ),
-                  _QuickActionTile(
-                    icon: Icons.cleaning_services,
-                    title: 'Sterilization Logs',
-                    onTap: () =>
-                        Get.toNamed(AppConstants.sterilizationLogsRoute),
-                  ),
-                  _QuickActionTile(
-                    icon: Icons.all_inbox,
-                    title: 'Inquiries',
-                    onTap: () => Get.toNamed(AppConstants.inquiryScreen),
-                  ),
-                ],
-              ),
-              if (_todayAppointments.isNotEmpty) ...[
-                const SizedBox(height: 18),
-                Text(
-                  "Today's Schedule",
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                ..._todayAppointments.take(5).map((appt) {
-                  final patientName =
-                      '${appt['patient_first_name'] ?? ''} ${appt['patient_surname'] ?? ''}'
-                          .trim();
-                  return Card(
-                    child: ListTile(
-                      leading: const CircleAvatar(
-                        child: Icon(Icons.person_outline),
-                      ),
-                      title: Text(
-                        patientName.isNotEmpty ? patientName : 'Patient',
-                      ),
-                      subtitle: Text(
-                        '${appt['treatment_plan'] ?? appt['treatment_method'] ?? 'Consultation'} • ${appt['appointment_time'] ?? ''}',
-                      ),
-                    ),
-                  );
-                }),
-              ],
             ],
           ],
         ),
@@ -282,43 +318,6 @@ class _DoctorMetricCard extends StatelessWidget {
                     Text(label, style: Theme.of(context).textTheme.bodySmall),
                   ],
                 ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _QuickActionTile extends StatelessWidget {
-  const _QuickActionTile({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, color: Theme.of(context).colorScheme.primary),
-              const SizedBox(height: 8),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
             ],
           ),

@@ -69,7 +69,7 @@ class PatientPaymentsContent extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: () => _openPaySheet(context),
                 icon: const Icon(Icons.credit_card_rounded),
-                label: const Text('Pay Online via Razorpay'),
+                label: const Text('Pay Online'),
               ),
             ),
           ],
@@ -259,7 +259,7 @@ class PatientPaymentsContent extends StatelessWidget {
           const SizedBox(height: 12),
           const HospitalSectionHeader(
             title: 'Online Payment Receipts',
-            subtitle: 'Transactions processed via Razorpay',
+            subtitle: 'Transactions',
           ),
           const SizedBox(height: 8),
           ...onlineReceipts.map((p) {

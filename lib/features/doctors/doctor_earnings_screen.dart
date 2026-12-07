@@ -9,7 +9,14 @@ import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 
 class DoctorEarningsScreen extends StatefulWidget {
-  const DoctorEarningsScreen({super.key});
+  const DoctorEarningsScreen({
+    super.key,
+    this.embedded = false,
+    this.onOpenDrawer,
+  });
+
+  final bool embedded;
+  final VoidCallback? onOpenDrawer;
 
   @override
   State<DoctorEarningsScreen> createState() => _DoctorEarningsScreenState();
@@ -78,8 +85,15 @@ class _DoctorEarningsScreenState extends State<DoctorEarningsScreen> {
     final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
+      drawer: widget.embedded ? null : const RoleBasedDrawer(),
       appBar: AppBar(
+        leading: widget.embedded && widget.onOpenDrawer != null
+            ? IconButton(
+                tooltip: 'Menu',
+                icon: const Icon(Icons.menu),
+                onPressed: widget.onOpenDrawer,
+              )
+            : null,
         title: const Text('My Earnings'),
         actions: [
           IconButton(

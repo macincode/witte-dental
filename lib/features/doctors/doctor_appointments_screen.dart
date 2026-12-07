@@ -10,7 +10,14 @@ import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 
 class DoctorAppointmentsScreen extends StatefulWidget {
-  const DoctorAppointmentsScreen({super.key});
+  const DoctorAppointmentsScreen({
+    super.key,
+    this.embedded = false,
+    this.onOpenDrawer,
+  });
+
+  final bool embedded;
+  final VoidCallback? onOpenDrawer;
 
   @override
   State<DoctorAppointmentsScreen> createState() =>
@@ -116,8 +123,15 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
     final formattedDate = DateFormat('EEE, MMM d, yyyy').format(_selectedDate);
 
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
+      drawer: widget.embedded ? null : const RoleBasedDrawer(),
       appBar: AppBar(
+        leading: widget.embedded && widget.onOpenDrawer != null
+            ? IconButton(
+                tooltip: 'Menu',
+                icon: const Icon(Icons.menu),
+                onPressed: widget.onOpenDrawer,
+              )
+            : null,
         title: const Text('Doctor Appointments'),
         actions: [
           const HospitalThemeAction(),

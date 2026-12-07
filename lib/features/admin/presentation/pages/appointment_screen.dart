@@ -15,7 +15,14 @@ import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart'
 import '../../../shared/widgets/network_aware_widget.dart';
 
 class AppointmentScreen extends StatefulWidget {
-  const AppointmentScreen({super.key});
+  const AppointmentScreen({
+    super.key,
+    this.embedded = false,
+    this.onOpenDrawer,
+  });
+
+  final bool embedded;
+  final VoidCallback? onOpenDrawer;
 
   @override
   State<AppointmentScreen> createState() => _AppointmentScreenState();
@@ -44,9 +51,18 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
   Widget build(BuildContext context) {
     return NetworkAwareWidget(
       child: Scaffold(
-        drawer: const RoleBasedDrawer(),
-        bottomNavigationBar: AdminBottomNavBar.forCurrentUser(),
+        drawer: widget.embedded ? null : const RoleBasedDrawer(),
+        bottomNavigationBar: widget.embedded
+            ? null
+            : AdminBottomNavBar.forCurrentUser(),
         appBar: AppBar(
+          leading: widget.embedded && widget.onOpenDrawer != null
+              ? IconButton(
+                  tooltip: 'Menu',
+                  icon: const Icon(Icons.menu),
+                  onPressed: widget.onOpenDrawer,
+                )
+              : null,
           title: const Text('Appointments'),
           actions: [
             const HospitalThemeAction(),

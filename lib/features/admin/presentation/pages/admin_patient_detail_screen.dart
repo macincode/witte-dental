@@ -741,7 +741,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                 onSuccess: _loadAllDetails,
               ),
         icon: const Icon(Icons.credit_card_rounded),
-        label: const Text('Collect Payment via Razorpay'),
+        label: const Text('Collect Payments'),
       ),
     );
 

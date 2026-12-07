@@ -188,7 +188,7 @@ class _BillingScreenState extends State<BillingScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openCollectRazorpayPicker,
         icon: const Icon(Icons.credit_card_rounded),
-        label: const Text('Razorpay'),
+        label: const Text('Payments'),
       ),
       appBar: AppBar(
         title: const Text('Accounts & Billings'),
@@ -451,7 +451,7 @@ class _BillingScreenState extends State<BillingScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Select Patient for Razorpay Payment',
+                          'Select Patient for Payments',
                           style: Theme.of(ctx).textTheme.titleMedium
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),

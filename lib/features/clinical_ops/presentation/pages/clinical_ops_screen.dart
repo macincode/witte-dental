@@ -9,10 +9,17 @@ import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
 
 class ClinicalOpsScreen extends StatefulWidget {
-  const ClinicalOpsScreen({super.key, required this.module});
+  const ClinicalOpsScreen({
+    super.key,
+    required this.module,
+    this.embedded = false,
+    this.onOpenDrawer,
+  });
 
   /// Must be one of: 'lab_cases', 'sterilization_logs', 'audit_logs'
   final String module;
+  final bool embedded;
+  final VoidCallback? onOpenDrawer;
 
   @override
   State<ClinicalOpsScreen> createState() => _ClinicalOpsScreenState();
@@ -416,8 +423,15 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
     final items = _filteredRecords;
 
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
+      drawer: widget.embedded ? null : const RoleBasedDrawer(),
       appBar: AppBar(
+        leading: widget.embedded && widget.onOpenDrawer != null
+            ? IconButton(
+                tooltip: 'Menu',
+                icon: const Icon(Icons.menu),
+                onPressed: widget.onOpenDrawer,
+              )
+            : null,
         title: Text(_title),
         actions: [
           const HospitalThemeAction(),

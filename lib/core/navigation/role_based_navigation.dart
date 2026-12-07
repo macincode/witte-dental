@@ -151,24 +151,9 @@ class RoleBasedNavigation {
   static List<NavigationItem> _getDoctorNavigation() {
     return [
       NavigationItem(
-        title: 'dashboard'.tr,
-        icon: Icons.dashboard_rounded,
+        title: 'Home & Timeline',
+        icon: Icons.home_rounded,
         route: AppConstants.doctorDashboard,
-      ),
-      NavigationItem(
-        title: 'appointments'.tr,
-        icon: Icons.calendar_today_rounded,
-        route: AppConstants.doctorAppointmentsRoute,
-      ),
-      NavigationItem(
-        title: 'patients'.tr,
-        icon: Icons.people_rounded,
-        route: AppConstants.patientScreen,
-      ),
-      NavigationItem(
-        title: 'Lab Cases',
-        icon: Icons.biotech_rounded,
-        route: AppConstants.labCasesRoute,
       ),
       NavigationItem(
         title: 'Sterilization Logs',
@@ -179,11 +164,6 @@ class RoleBasedNavigation {
         title: 'Inquiries',
         icon: Icons.all_inbox_rounded,
         route: AppConstants.inquiryScreen,
-      ),
-      NavigationItem(
-        title: 'My Earnings',
-        icon: Icons.monetization_on_rounded,
-        route: AppConstants.doctorEarningsRoute,
       ),
       NavigationItem(
         title: 'My Payslip',

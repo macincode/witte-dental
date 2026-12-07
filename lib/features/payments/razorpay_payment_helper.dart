@@ -331,7 +331,7 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
       widget.onSuccess?.call();
       Get.snackbar(
         'Payment Successful',
-        'Razorpay payment (${response.paymentId ?? 'Verified'}) recorded.',
+        'Payment (${response.paymentId ?? 'Verified'}) recorded.',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: AppTheme.successColor,
         colorText: Colors.white,
@@ -339,7 +339,7 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
     } catch (e) {
       Get.snackbar(
         'Verification Error',
-        'Payment received by Razorpay (${response.paymentId}), but verification failed: $e',
+        'Payment received (${response.paymentId}), but verification failed: $e',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.orange,
         colorText: Colors.white,
@@ -402,7 +402,7 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Razorpay Online Payment',
+                        'Online Payment',
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -436,7 +436,7 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
                   ),
                 ),
                 child: Text(
-                  'Razorpay credentials are unavailable on the backend server right now.',
+                  'Something went wrong.',
                   style: theme.textTheme.bodySmall,
                 ),
               )
@@ -515,7 +515,7 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
                         )
                       : const Icon(Icons.lock_open_rounded),
                   label: Text(
-                    _processing ? 'Starting Razorpay...' : 'Pay via Razorpay',
+                    _processing ? 'Starting Payments...' : 'Pay via Razorpay',
                   ),
                 ),
               ),

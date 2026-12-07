@@ -18,9 +18,16 @@ import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 
 class PayslipScreen extends StatefulWidget {
-  const PayslipScreen({super.key, this.initialSalaryRecord});
+  const PayslipScreen({
+    super.key,
+    this.initialSalaryRecord,
+    this.embedded = false,
+    this.onOpenDrawer,
+  });
 
   final Map<String, dynamic>? initialSalaryRecord;
+  final bool embedded;
+  final VoidCallback? onOpenDrawer;
 
   @override
   State<PayslipScreen> createState() => _PayslipScreenState();
@@ -599,10 +606,17 @@ class _PayslipScreenState extends State<PayslipScreen> {
     final active = _activeSlip;
 
     return Scaffold(
-      drawer: widget.initialSalaryRecord == null
+      drawer: !widget.embedded && widget.initialSalaryRecord == null
           ? const RoleBasedDrawer()
           : null,
       appBar: AppBar(
+        leading: widget.embedded && widget.onOpenDrawer != null
+            ? IconButton(
+                tooltip: 'Menu',
+                icon: const Icon(Icons.menu),
+                onPressed: widget.onOpenDrawer,
+              )
+            : null,
         title: const Text('Salary Payslip'),
         actions: [
           const HospitalThemeAction(),

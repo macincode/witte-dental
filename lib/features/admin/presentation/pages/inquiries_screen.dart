@@ -12,7 +12,10 @@ import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart'
 import '../../../shared/widgets/network_aware_widget.dart';
 
 class InquiryScreen extends StatefulWidget {
-  const InquiryScreen({super.key});
+  const InquiryScreen({super.key, this.embedded = false, this.onOpenDrawer});
+
+  final bool embedded;
+  final VoidCallback? onOpenDrawer;
 
   @override
   State<InquiryScreen> createState() => _InquiryScreenState();
@@ -142,8 +145,15 @@ class _InquiryScreenState extends State<InquiryScreen> {
 
     return NetworkAwareWidget(
       child: Scaffold(
-        drawer: const RoleBasedDrawer(),
+        drawer: widget.embedded ? null : const RoleBasedDrawer(),
         appBar: AppBar(
+          leading: widget.embedded && widget.onOpenDrawer != null
+              ? IconButton(
+                  tooltip: 'Menu',
+                  icon: const Icon(Icons.menu),
+                  onPressed: widget.onOpenDrawer,
+                )
+              : null,
           title: const Text('Inquiries'),
           actions: [
             const HospitalThemeAction(),

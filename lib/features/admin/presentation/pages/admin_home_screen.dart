@@ -14,6 +14,7 @@ import 'package:witte_dental_pms/features/dashboard/data/models/hospital_dashboa
 import 'package:witte_dental_pms/features/dashboard/presentation/screens/hospital_dashboard_screen.dart';
 import 'package:witte_dental_pms/features/dashboard/presentation/widgets/appointment_calendar_card.dart';
 import 'package:witte_dental_pms/features/shared/widgets/admin_bottom_nav.dart';
+import 'package:witte_dental_pms/features/shared/widgets/clinical_activity_timeline.dart';
 import 'package:witte_dental_pms/features/shared/widgets/network_aware_widget.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
 
@@ -34,6 +35,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   Map<String, List<Map<String, dynamic>>> _appointmentsByDate = {};
   int? _loadedHospitalId;
   String? _loadedHospitalName;
+  int _timelineReloadToken = 0;
 
   // Brand Colors
   final Color _primaryBlue = const Color(0xFF145BD9);
@@ -97,6 +99,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             rawAppointments: rawList,
             calendarDataRaw: homeRes.data.calendarData.appointmentsByDate,
           );
+          _timelineReloadToken++;
         });
       }
     } catch (_) {
@@ -195,6 +198,14 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                 _loadActiveBranchOverview(month: m),
                           ),
                         ],
+                        const SizedBox(height: 22),
+                        ClinicalActivityTimeline(
+                          mode: ClinicalTimelineMode.admin,
+                          title: 'Live Clinic Activity Timeline',
+                          subtitle:
+                              'Recent visits and audit trail for ${_loadedHospitalName ?? 'active branch'}',
+                          reloadToken: _timelineReloadToken,
+                        ),
                         const SizedBox(height: 24),
                         _buildSectionTitle(context, 'Hospital Branches'),
                         _buildHospitalsList(
