@@ -17,13 +17,13 @@ class PatientScreen extends StatefulWidget {
 }
 
 class _PatientScreenState extends State<PatientScreen> {
-   final AdminPatientController _patientController =
+  final AdminPatientController _patientController =
       Get.put(AdminPatientController());
 
   @override
   void initState() {
     super.initState();
-     _patientController.getPatientListData();
+    _patientController.getPatientListData();
   }
 
   @override
@@ -98,25 +98,30 @@ class _PatientScreenState extends State<PatientScreen> {
                       () => DashboardCard(
                         title: 'Male Patients',
                         icon: Icons.person,
-                        count: '${_patientController.adminPatientList.where((patient) => patient['gender']?.toString().toLowerCase() == 'male').length}',
+                        count:
+                            '${_patientController.adminPatientList.where((patient) => patient['gender']?.toString().toLowerCase() == 'male').length}',
                       ),
                     ),
                     Obx(
                       () => DashboardCard(
                         title: 'Female Patients',
                         icon: Icons.person,
-                        count: '${_patientController.adminPatientList.where((patient) => patient['gender']?.toString().toLowerCase() == 'female').length}',
+                        count:
+                            '${_patientController.adminPatientList.where((patient) => patient['gender']?.toString().toLowerCase() == 'female').length}',
                       ),
                     ),
                     Obx(
                       () => DashboardCard(
                         title: 'New (30 days)',
                         icon: Icons.person_add,
-                        count: '${_patientController.adminPatientList.where((patient) {
+                        count:
+                            '${_patientController.adminPatientList.where((patient) {
                           if (patient['created_at'] == null) return false;
                           try {
-                            final createdAt = DateTime.parse(patient['created_at']);
-                            final thirtyDaysAgo = DateTime.now().subtract(const Duration(days: 30));
+                            final createdAt =
+                                DateTime.parse(patient['created_at']);
+                            final thirtyDaysAgo = DateTime.now()
+                                .subtract(const Duration(days: 30));
                             return createdAt.isAfter(thirtyDaysAgo);
                           } catch (e) {
                             return false;

@@ -2,16 +2,14 @@ import 'package:get/get.dart';
 import 'package:witte_dental_pms/features/admin/presentation/repositories/admin_staff_repo.dart';
 import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
 
-
 class AdminStaffController extends GetxController {
-
   final AdminStaffRepository _adminStaffRepository = AdminStaffRepository();
-   RxList adminStaffList = [].obs;
+  RxList adminStaffList = [].obs;
 
-   Future<void> addStaffData(Map<String, dynamic> staffData) async {
+  Future<void> addStaffData(Map<String, dynamic> staffData) async {
     try {
       final response = await _adminStaffRepository.addStaff(staffData);
-      if (response['status']==true) {
+      if (response['status'] == true) {
         Get.snackbar(
           'Success',
           'Staff added successfully',
@@ -20,18 +18,21 @@ class AdminStaffController extends GetxController {
       }
     } catch (e) {
       dPrint('Error fetching tasks: $e');
-    } 
+    }
   }
 
   Future<List<dynamic>> getStaffListData() async {
     try {
-        dPrint('((((((((((((((((((  Get Staff List - Controller )))))))))))))))))))');
+      dPrint(
+          '((((((((((((((((((  Get Staff List - Controller )))))))))))))))))))');
       final response = await _adminStaffRepository.getStaffList();
-        dPrint('(((((((((((((((((( Staff List Response - Controller )))))))))))))))))))');
+      dPrint(
+          '(((((((((((((((((( Staff List Response - Controller )))))))))))))))))))');
       if (response.isNotEmpty) {
         adminStaffList.assignAll(response);
-      dPrint('Response: $adminStaffList');
-      dPrint('(((((((((((((((((( Staff List Response - Controller )))))))))))))))))))');
+        dPrint('Response: $adminStaffList');
+        dPrint(
+            '(((((((((((((((((( Staff List Response - Controller )))))))))))))))))))');
       }
       return response;
     } catch (e) {
@@ -52,7 +53,7 @@ class AdminStaffController extends GetxController {
   //     }
   //   } catch (e) {
   //     dPrint('Error fetching tasks: $e');
-  //   } 
+  //   }
   // }
 
   // Future<void> deleteStaffData(String staffId) async {
@@ -77,6 +78,4 @@ class AdminStaffController extends GetxController {
   //     );
   //   }
   // }
-
-  
 }

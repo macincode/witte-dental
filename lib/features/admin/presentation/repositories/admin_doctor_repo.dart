@@ -7,15 +7,20 @@ class AdminDoctorRepository {
   AdminDoctorRepository() : _apiService = ApiServices();
   final ApiServices _apiService;
 
-   Future<Map<String, dynamic>> addDoctor(Map<String, dynamic> doctorData) async {
+  Future<Map<String, dynamic>> addDoctor(
+      Map<String, dynamic> doctorData) async {
     try {
       dPrint('((((((((((((((((((  Add Doctor - Repo )))))))))))))))))))');
-      final response = await _apiService.post(ApiEndpoints.baseUrl+ApiEndpoints.storeDoctor, data: doctorData);
-      dPrint('(((((((((((((((((( Doctor Added Response - Repo )))))))))))))))))))');
+      final response = await _apiService.post(
+          ApiEndpoints.baseUrl + ApiEndpoints.storeDoctor,
+          data: doctorData);
+      dPrint(
+          '(((((((((((((((((( Doctor Added Response - Repo )))))))))))))))))))');
       dPrint('Response: ${response.data}');
-      dPrint('(((((((((((((((((( Doctor Added Response - Repo )))))))))))))))))))');
+      dPrint(
+          '(((((((((((((((((( Doctor Added Response - Repo )))))))))))))))))))');
 
-      if (response.data is Map && response.data['status']==true) {
+      if (response.data is Map && response.data['status'] == true) {
         return response.data;
       } else {
         throw Exception('Unexpected response format');
@@ -28,13 +33,16 @@ class AdminDoctorRepository {
     }
   }
 
-   Future<List<dynamic>> getDoctorList() async {
+  Future<List<dynamic>> getDoctorList() async {
     try {
       dPrint('((((((((((((((((((  Get Doctor List - Repo )))))))))))))))))))');
-      final response = await _apiService.get(ApiEndpoints.baseUrl+ApiEndpoints.getDoctorList);
-      dPrint('(((((((((((((((((( Doctor List Response - Repo )))))))))))))))))))');
+      final response = await _apiService
+          .get(ApiEndpoints.baseUrl + ApiEndpoints.getDoctorList);
+      dPrint(
+          '(((((((((((((((((( Doctor List Response - Repo )))))))))))))))))))');
       dPrint('Response: ${response.data}');
-      dPrint('(((((((((((((((((( Doctor List Response - Repo )))))))))))))))))))');
+      dPrint(
+          '(((((((((((((((((( Doctor List Response - Repo )))))))))))))))))))');
 
       // Check if response.data is a Map with 'data' key
       if (response.data is Map && response.data['data'] is List) {
@@ -50,15 +58,20 @@ class AdminDoctorRepository {
     }
   }
 
-  Future<Map<String, dynamic>> updateDoctor(Map<String, dynamic> doctorData) async {
+  Future<Map<String, dynamic>> updateDoctor(
+      Map<String, dynamic> doctorData) async {
     try {
       dPrint('((((((((((((((((((  update Doctor - Repo )))))))))))))))))))');
-      final response = await _apiService.put(ApiEndpoints.baseUrl+ApiEndpoints.updateDoctor, data: doctorData);
-      dPrint('(((((((((((((((((( Doctor updated Response - Repo )))))))))))))))))))');
+      final response = await _apiService.put(
+          ApiEndpoints.baseUrl + ApiEndpoints.updateDoctor,
+          data: doctorData);
+      dPrint(
+          '(((((((((((((((((( Doctor updated Response - Repo )))))))))))))))))))');
       dPrint('Response: ${response.data}');
-      dPrint('(((((((((((((((((( Doctor updated Response - Repo )))))))))))))))))))');
+      dPrint(
+          '(((((((((((((((((( Doctor updated Response - Repo )))))))))))))))))))');
 
-      if (response.data is Map && response.data['status']==true) {
+      if (response.data is Map && response.data['status'] == true) {
         return response.data;
       } else {
         throw Exception('Unexpected response format');

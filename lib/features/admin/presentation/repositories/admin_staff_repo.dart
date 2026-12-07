@@ -7,15 +7,19 @@ class AdminStaffRepository {
   AdminStaffRepository() : _apiService = ApiServices();
   final ApiServices _apiService;
 
-   Future<Map<String, dynamic>> addStaff(Map<String, dynamic> staffData) async {
+  Future<Map<String, dynamic>> addStaff(Map<String, dynamic> staffData) async {
     try {
       dPrint('((((((((((((((((((  Add Staff - Repo )))))))))))))))))))');
-      final response = await _apiService.post(ApiEndpoints.baseUrl+ApiEndpoints.storeStaff, data: staffData);
-      dPrint('(((((((((((((((((( Staff Added Response - Repo )))))))))))))))))))');
+      final response = await _apiService.post(
+          ApiEndpoints.baseUrl + ApiEndpoints.storeStaff,
+          data: staffData);
+      dPrint(
+          '(((((((((((((((((( Staff Added Response - Repo )))))))))))))))))))');
       dPrint('Response: ${response.data}');
-      dPrint('(((((((((((((((((( Staff Added Response - Repo )))))))))))))))))))');
+      dPrint(
+          '(((((((((((((((((( Staff Added Response - Repo )))))))))))))))))))');
 
-      if (response.data is Map && response.data['status']==true) {
+      if (response.data is Map && response.data['status'] == true) {
         return response.data;
       } else {
         throw Exception('Unexpected response format');
@@ -28,13 +32,16 @@ class AdminStaffRepository {
     }
   }
 
-   Future<List<dynamic>> getStaffList() async {
+  Future<List<dynamic>> getStaffList() async {
     try {
       dPrint('((((((((((((((((((  Get Staff List - Repo )))))))))))))))))))');
-      final response = await _apiService.get(ApiEndpoints.baseUrl+ApiEndpoints.getStaffList);
-      dPrint('(((((((((((((((((( Staff List Response - Repo )))))))))))))))))))');
+      final response = await _apiService
+          .get(ApiEndpoints.baseUrl + ApiEndpoints.getStaffList);
+      dPrint(
+          '(((((((((((((((((( Staff List Response - Repo )))))))))))))))))))');
       dPrint('Response: ${response.data}');
-      dPrint('(((((((((((((((((( Staff List Response - Repo )))))))))))))))))))');
+      dPrint(
+          '(((((((((((((((((( Staff List Response - Repo )))))))))))))))))))');
 
       // Check if response.data is a Map with 'data' key
       if (response.data is Map && response.data['data'] is List) {

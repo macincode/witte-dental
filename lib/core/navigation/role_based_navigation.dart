@@ -84,18 +84,17 @@ class RoleBasedNavigation {
         icon: Icons.calendar_today,
         route: AppConstants.appointmentScreen,
       ),
-       NavigationItem(
+      NavigationItem(
         title: 'Patients',
         icon: Icons.group,
         route: AppConstants.patientScreen,
-       
       ),
-       NavigationItem(
+      NavigationItem(
         title: 'Doctors',
         icon: Icons.person,
         route: AppConstants.doctorScreen,
       ),
-       NavigationItem(
+      NavigationItem(
         title: 'Staff',
         icon: Icons.group,
         route: AppConstants.staffScreen,

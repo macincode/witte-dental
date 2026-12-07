@@ -2,16 +2,16 @@ import 'package:get/get.dart';
 import 'package:witte_dental_pms/features/admin/presentation/repositories/admin_appointment_repo.dart';
 import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
 
-
 class AdminAppointmentController extends GetxController {
+  final AdminAppointmentRepository _adminAppointmentRepository =
+      AdminAppointmentRepository();
+  RxList adminAppointmentList = [].obs;
 
-  final AdminAppointmentRepository _adminAppointmentRepository = AdminAppointmentRepository();
-   RxList adminAppointmentList = [].obs;
-
-   Future<void> addAppointmentData(Map<String, dynamic> appointmentData) async {
+  Future<void> addAppointmentData(Map<String, dynamic> appointmentData) async {
     try {
-      final response = await _adminAppointmentRepository.addAppointment(appointmentData);
-      if (response['status']==true) {
+      final response =
+          await _adminAppointmentRepository.addAppointment(appointmentData);
+      if (response['status'] == true) {
         Get.snackbar(
           'Success',
           'Appointment added successfully',
@@ -20,18 +20,21 @@ class AdminAppointmentController extends GetxController {
       }
     } catch (e) {
       dPrint('Error fetching tasks: $e');
-    } 
+    }
   }
 
   Future<List<dynamic>> getAppointmentListData() async {
     try {
-        dPrint('((((((((((((((((((  Get Appointment List - Controller )))))))))))))))))))');
+      dPrint(
+          '((((((((((((((((((  Get Appointment List - Controller )))))))))))))))))))');
       final response = await _adminAppointmentRepository.getAppointmentList();
-        dPrint('(((((((((((((((((( Appointment List Response - Controller )))))))))))))))))))');
+      dPrint(
+          '(((((((((((((((((( Appointment List Response - Controller )))))))))))))))))))');
       if (response.isNotEmpty) {
         adminAppointmentList.assignAll(response);
-      dPrint('Response: $adminAppointmentList');
-      dPrint('(((((((((((((((((( Appointment List Response - Controller )))))))))))))))))))');
+        dPrint('Response: $adminAppointmentList');
+        dPrint(
+            '(((((((((((((((((( Appointment List Response - Controller )))))))))))))))))))');
       }
       return response;
     } catch (e) {
@@ -40,10 +43,12 @@ class AdminAppointmentController extends GetxController {
     }
   }
 
-  Future<void> updateAppointmentData(Map<String, dynamic> appointmentData) async {
+  Future<void> updateAppointmentData(
+      Map<String, dynamic> appointmentData) async {
     try {
-      final response = await _adminAppointmentRepository.updateAppointment(appointmentData);
-      if (response['status']==true) {
+      final response =
+          await _adminAppointmentRepository.updateAppointment(appointmentData);
+      if (response['status'] == true) {
         Get.snackbar(
           'Success',
           'Appointment details updated successfully',
@@ -52,7 +57,7 @@ class AdminAppointmentController extends GetxController {
       }
     } catch (e) {
       dPrint('Error fetching tasks: $e');
-    } 
+    }
   }
 
   // Future<void> deleteAppointmentData(String appointmentId) async {
@@ -77,6 +82,4 @@ class AdminAppointmentController extends GetxController {
   //     );
   //   }
   // }
-
-  
 }

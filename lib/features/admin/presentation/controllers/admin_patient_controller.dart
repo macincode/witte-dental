@@ -2,16 +2,15 @@ import 'package:get/get.dart';
 import 'package:witte_dental_pms/features/admin/presentation/repositories/admin_patient_repo.dart';
 import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
 
-
 class AdminPatientController extends GetxController {
+  final AdminPatientRepository _adminPatientRepository =
+      AdminPatientRepository();
+  RxList adminPatientList = [].obs;
 
-  final AdminPatientRepository _adminPatientRepository = AdminPatientRepository();
-   RxList adminPatientList = [].obs;
-
-   Future<void> addPatientData(Map<String, dynamic> patientData) async {
+  Future<void> addPatientData(Map<String, dynamic> patientData) async {
     try {
       final response = await _adminPatientRepository.addPatient(patientData);
-      if (response['status']==true) {
+      if (response['status'] == true) {
         Get.snackbar(
           'Success',
           'Patient added successfully',
@@ -20,18 +19,21 @@ class AdminPatientController extends GetxController {
       }
     } catch (e) {
       dPrint('Error fetching tasks: $e');
-    } 
+    }
   }
 
   Future<List<dynamic>> getPatientListData() async {
     try {
-        dPrint('((((((((((((((((((  Get Patient List - Controller )))))))))))))))))))');
+      dPrint(
+          '((((((((((((((((((  Get Patient List - Controller )))))))))))))))))))');
       final response = await _adminPatientRepository.getPatientList();
-        dPrint('(((((((((((((((((( Patient List Response - Controller )))))))))))))))))))');
+      dPrint(
+          '(((((((((((((((((( Patient List Response - Controller )))))))))))))))))))');
       if (response.isNotEmpty) {
         adminPatientList.assignAll(response);
-      dPrint('Response: $adminPatientList');
-      dPrint('(((((((((((((((((( Patient List Response - Controller )))))))))))))))))))');
+        dPrint('Response: $adminPatientList');
+        dPrint(
+            '(((((((((((((((((( Patient List Response - Controller )))))))))))))))))))');
       }
       return response;
     } catch (e) {
@@ -43,7 +45,7 @@ class AdminPatientController extends GetxController {
   Future<void> updatePatientData(Map<String, dynamic> patientData) async {
     try {
       final response = await _adminPatientRepository.updatePatient(patientData);
-      if (response['status']==true) {
+      if (response['status'] == true) {
         Get.snackbar(
           'Success',
           'Patient details updated successfully',
@@ -52,7 +54,7 @@ class AdminPatientController extends GetxController {
       }
     } catch (e) {
       dPrint('Error fetching tasks: $e');
-    } 
+    }
   }
 
   Future<void> deletePatientData(String patientId) async {
@@ -61,7 +63,8 @@ class AdminPatientController extends GetxController {
         patientId: patientId,
       );
       if (response['status'] == true) {
-        adminPatientList.removeWhere((patient) => patient['id'].toString() == patientId);
+        adminPatientList
+            .removeWhere((patient) => patient['id'].toString() == patientId);
         Get.snackbar(
           'Success',
           'Patient deleted successfully',
@@ -77,6 +80,4 @@ class AdminPatientController extends GetxController {
       );
     }
   }
-
-  
 }

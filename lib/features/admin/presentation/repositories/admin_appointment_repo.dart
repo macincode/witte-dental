@@ -7,15 +7,20 @@ class AdminAppointmentRepository {
   AdminAppointmentRepository() : _apiService = ApiServices();
   final ApiServices _apiService;
 
-   Future<Map<String, dynamic>> addAppointment(Map<String, dynamic> appointmentData) async {
+  Future<Map<String, dynamic>> addAppointment(
+      Map<String, dynamic> appointmentData) async {
     try {
       dPrint('((((((((((((((((((  Add Appointment - Repo )))))))))))))))))))');
-      final response = await _apiService.post(ApiEndpoints.baseUrl+ApiEndpoints.storeAppointment, data: appointmentData);
-      dPrint('(((((((((((((((((( Appointment Added Response - Repo )))))))))))))))))))');
+      final response = await _apiService.post(
+          ApiEndpoints.baseUrl + ApiEndpoints.storeAppointment,
+          data: appointmentData);
+      dPrint(
+          '(((((((((((((((((( Appointment Added Response - Repo )))))))))))))))))))');
       dPrint('Response: ${response.data}');
-      dPrint('(((((((((((((((((( Appointment Added Response - Repo )))))))))))))))))))');
+      dPrint(
+          '(((((((((((((((((( Appointment Added Response - Repo )))))))))))))))))))');
 
-      if (response.data is Map && response.data['status']==true) {
+      if (response.data is Map && response.data['status'] == true) {
         return response.data;
       } else {
         throw Exception('Unexpected response format');
@@ -28,13 +33,17 @@ class AdminAppointmentRepository {
     }
   }
 
-   Future<List<dynamic>> getAppointmentList() async {
+  Future<List<dynamic>> getAppointmentList() async {
     try {
-      dPrint('((((((((((((((((((  Get Appointment List - Repo )))))))))))))))))))');
-      final response = await _apiService.get(ApiEndpoints.baseUrl+ApiEndpoints.getAppointmentList);
-      dPrint('(((((((((((((((((( Appointment List Response - Repo )))))))))))))))))))');
+      dPrint(
+          '((((((((((((((((((  Get Appointment List - Repo )))))))))))))))))))');
+      final response = await _apiService
+          .get(ApiEndpoints.baseUrl + ApiEndpoints.getAppointmentList);
+      dPrint(
+          '(((((((((((((((((( Appointment List Response - Repo )))))))))))))))))))');
       dPrint('Response: ${response.data}');
-      dPrint('(((((((((((((((((( Appointment List Response - Repo )))))))))))))))))))');
+      dPrint(
+          '(((((((((((((((((( Appointment List Response - Repo )))))))))))))))))))');
 
       // Check if response.data is a Map with 'data' key
       if (response.data is Map && response.data['data'] is List) {
@@ -50,15 +59,21 @@ class AdminAppointmentRepository {
     }
   }
 
-  Future<Map<String, dynamic>> updateAppointment(Map<String, dynamic> appointmentData) async {
+  Future<Map<String, dynamic>> updateAppointment(
+      Map<String, dynamic> appointmentData) async {
     try {
-      dPrint('((((((((((((((((((  update Appointment - Repo )))))))))))))))))))');
-      final response = await _apiService.put(ApiEndpoints.baseUrl+ApiEndpoints.updateAppointments, data: appointmentData);
-      dPrint('(((((((((((((((((( Appointment updated Response - Repo )))))))))))))))))))');
+      dPrint(
+          '((((((((((((((((((  update Appointment - Repo )))))))))))))))))))');
+      final response = await _apiService.put(
+          ApiEndpoints.baseUrl + ApiEndpoints.updateAppointments,
+          data: appointmentData);
+      dPrint(
+          '(((((((((((((((((( Appointment updated Response - Repo )))))))))))))))))))');
       dPrint('Response: ${response.data}');
-      dPrint('(((((((((((((((((( Appointment updated Response - Repo )))))))))))))))))))');
+      dPrint(
+          '(((((((((((((((((( Appointment updated Response - Repo )))))))))))))))))))');
 
-      if (response.data is Map && response.data['status']==true) {
+      if (response.data is Map && response.data['status'] == true) {
         return response.data;
       } else {
         throw Exception('Unexpected response format');

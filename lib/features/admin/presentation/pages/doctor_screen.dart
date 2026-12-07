@@ -99,14 +99,16 @@ class _DoctorScreenState extends State<DoctorScreen> {
                       () => DashboardCard(
                         title: 'Active Doctors',
                         icon: Icons.person_pin,
-                        count: '${_doctorController.adminDoctorList.where((doctor) => doctor['status'] == 1).length}',
+                        count:
+                            '${_doctorController.adminDoctorList.where((doctor) => doctor['status'] == 1).length}',
                       ),
                     ),
                     Obx(
                       () => DashboardCard(
                         title: 'Inactive Doctors',
                         icon: Icons.person,
-                        count: '${_doctorController.adminDoctorList.where((doctor) => doctor['status'] == 0 || doctor['status'] == null).length}',
+                        count:
+                            '${_doctorController.adminDoctorList.where((doctor) => doctor['status'] == 0 || doctor['status'] == null).length}',
                       ),
                     ),
                     const DashboardCard(

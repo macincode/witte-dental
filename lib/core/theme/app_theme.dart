@@ -17,16 +17,15 @@ class AppTheme {
   static ThemeData lightTheme = ThemeData(
     useMaterial3: true,
     colorScheme: const ColorScheme.light(
-      primary: primaryColor,
-      secondary: secondaryColor,
-      // secondaryContainer: secondaryContainerColor,
-      tertiary: tertiaryColor,
-      error: errorColor,
-      onPrimary: lightThemePrimaryText,
-      onSecondary: lightThemeSecondaryText,
-      background: lightThemeBackgroundColor,
-      surface: lightThemeSurfaceColor
-    ),
+        primary: primaryColor,
+        secondary: secondaryColor,
+        // secondaryContainer: secondaryContainerColor,
+        tertiary: tertiaryColor,
+        error: errorColor,
+        onPrimary: lightThemePrimaryText,
+        onSecondary: lightThemeSecondaryText,
+        background: lightThemeBackgroundColor,
+        surface: lightThemeSurfaceColor),
     appBarTheme: const AppBarTheme(
       backgroundColor: primaryColor,
       foregroundColor: Colors.white,
