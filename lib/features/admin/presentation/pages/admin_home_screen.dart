@@ -185,7 +185,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         ),
                         if (_branchHomeData != null ||
                             _loadingCalendarStats) ...[
-                          const SizedBox(height: 22),
+                          const SizedBox(height: 16),
                           _buildBranchSnapshotHeader(context),
                           const SizedBox(height: 10),
                           if (_branchHomeData != null)
@@ -690,9 +690,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           crossAxisCount: 2,
-          crossAxisSpacing: 6,
-          mainAxisSpacing: 6,
-          childAspectRatio: 1.3,
+          crossAxisSpacing: 4,
+          mainAxisSpacing: 4,
+          childAspectRatio: 1.4,
           children: [
             _buildStatItem(
               context,

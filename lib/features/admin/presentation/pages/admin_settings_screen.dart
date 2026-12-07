@@ -498,17 +498,6 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                       onTap: _language.showLanguageDialog,
                     ),
                   ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const _LeadingIcon(
-                      icon: Icons.apps_rounded,
-                      color: AppTheme.secondaryColor,
-                    ),
-                    title: Text('app_icon_settings'.tr),
-                    subtitle: const Text('Customize home screen launcher icon'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => Get.toNamed(AppConstants.appIconSettings),
-                  ),
                 ],
               ),
             ),
