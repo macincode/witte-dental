@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:crypto/crypto.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
 import 'package:witte_dental_pms/features/auth/data/models/admin_login_response.dart';
@@ -10,6 +10,9 @@ import 'package:witte_dental_pms/features/auth/data/models/user_model.dart';
 import '../constants/storage_keys.dart';
 
 class HiveConfig {
+  static const String _secureKeyStorageKey = 'hive_aes_key_v1';
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage();
+
   static late Box _userBox;
   static late Box _settingsBox;
   static late Box _cacheBox;
@@ -18,34 +21,60 @@ class HiveConfig {
   static Future<void> init() async {
     await Hive.initFlutter();
 
-    // Clear all existing data to resolve typeId conflicts
-    await Hive.deleteBoxFromDisk(StorageKeys.userBox);
-    await Hive.deleteBoxFromDisk(StorageKeys.settingsBox);
-    await Hive.deleteBoxFromDisk(StorageKeys.cacheBox);
-    await Hive.deleteBoxFromDisk(StorageKeys.secureBox);
+    final encryptionKey = await _getOrCreateEncryptionKey();
 
-    // Generate encryption key for sensitive data
-    final encryptionKey = _generateEncryptionKey();
+    // Register adapters safely
+    if (!Hive.isAdapterRegistered(0)) {
+      Hive.registerAdapter(AdminLoginResponseAdapter());
+    }
+    if (!Hive.isAdapterRegistered(1)) {
+      Hive.registerAdapter(UserAdapter());
+    }
+    if (!Hive.isAdapterRegistered(4)) {
+      Hive.registerAdapter(SettingsAccessAdapter());
+    }
 
-    // Register adapters
-    Hive
-      ..registerAdapter(AdminLoginResponseAdapter())
-      ..registerAdapter(UserAdapter())
-      ..registerAdapter(SettingsAccessAdapter());
-
-    // Open boxes
-    _userBox = await Hive.openBox(StorageKeys.userBox);
-    _settingsBox = await Hive.openBox(StorageKeys.settingsBox);
-    _cacheBox = await Hive.openBox(StorageKeys.cacheBox);
-    _secureBox = await Hive.openBox<String>(
+    // Open boxes without wiping persisted user preferences; recover only on corruption
+    _userBox = await _openBoxSafely<dynamic>(StorageKeys.userBox);
+    _settingsBox = await _openBoxSafely<dynamic>(StorageKeys.settingsBox);
+    _cacheBox = await _openBoxSafely<dynamic>(StorageKeys.cacheBox);
+    _secureBox = await _openBoxSafely<String>(
       StorageKeys.secureBox,
       encryptionCipher: HiveAesCipher(encryptionKey),
     );
   }
 
-  static List<int> _generateEncryptionKey() {
-    const keyString = 'healthcare_app_secure_key_2024';
-    return sha256.convert(utf8.encode(keyString)).bytes;
+  static Future<Box<T>> _openBoxSafely<T>(
+    String name, {
+    HiveAesCipher? encryptionCipher,
+  }) async {
+    try {
+      return await Hive.openBox<T>(name, encryptionCipher: encryptionCipher);
+    } catch (_) {
+      await Hive.deleteBoxFromDisk(name);
+      return Hive.openBox<T>(name, encryptionCipher: encryptionCipher);
+    }
+  }
+
+  static Future<List<int>> _getOrCreateEncryptionKey() async {
+    try {
+      final stored = await _secureStorage.read(key: _secureKeyStorageKey);
+      if (stored != null && stored.isNotEmpty) {
+        final decoded = base64Url.decode(stored);
+        if (decoded.length == 32) {
+          return decoded;
+        }
+      }
+      final key = Hive.generateSecureKey();
+      await _secureStorage.write(
+        key: _secureKeyStorageKey,
+        value: base64UrlEncode(key),
+      );
+      return key;
+    } catch (_) {
+      // Fallback only if platform secure storage is unavailable (e.g., headless tests)
+      return Hive.generateSecureKey();
+    }
   }
 
   // Getters for boxes

@@ -1,4 +1,9 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
+import 'package:witte_dental_pms/core/services/firebase_service.dart';
+import 'package:witte_dental_pms/core/services/local_notification_service.dart';
+import 'package:witte_dental_pms/core/services/security_service.dart';
 import 'package:witte_dental_pms/core/storage/hive_service.dart';
 import 'package:witte_dental_pms/features/auth/data/models/admin_login_response.dart';
 import 'package:witte_dental_pms/features/auth/data/models/user_model.dart';
@@ -151,6 +156,11 @@ class AuthController extends GetxController {
           _selectedMember.value = Map<String, dynamic>.from(first);
         }
       }
+      unawaited(
+        FirebaseService.syncDeviceRegistration(
+          requestPermissionIfNeeded: false,
+        ),
+      );
     }
   }
 
@@ -212,6 +222,10 @@ class AuthController extends GetxController {
       }
 
       await _applyLoginResponse(response, selectedMember: selectedMember);
+      if (Get.isRegistered<SecurityService>()) {
+        Get.find<SecurityService>().unlockAfterFreshLogin();
+      }
+      unawaited(FirebaseService.syncDeviceRegistration());
       navigateBasedOnRole(loggedRoleId, userType: response.userType);
       return true;
     } catch (e) {
@@ -470,7 +484,10 @@ class AuthController extends GetxController {
   Future<void> logout() async {
     try {
       _isLoading.value = true;
-      await _authRepository.logout();
+      final token = FirebaseService.latestDeviceToken;
+      await FirebaseService.unregisterDeviceToken();
+      await _authRepository.logout(deviceToken: token);
+      await LocalNotificationService.cancelAll();
       await HiveService.clearAllData();
     } catch (_) {
       // Continue local logout
@@ -484,7 +501,58 @@ class AuthController extends GetxController {
       _patientMembers.clear();
       _selectedMember.value = null;
       _isLoading.value = false;
-      Get.offAllNamed(AppConstants.loginRoute);
+      if (Get.isRegistered<SecurityService>()) {
+        Get.find<SecurityService>().unlockAfterFreshLogin();
+      }
+      unawaited(Get.offAllNamed(AppConstants.loginRoute));
+    }
+  }
+
+  Future<bool> deleteAccount(String password, {String? reason}) async {
+    try {
+      _isLoading.value = true;
+      final res = await _authRepository.deleteAccount(password, reason: reason);
+      final ok = res['status'] == true;
+      if (!ok) {
+        Get.snackbar(
+          'Account Deletion Failed',
+          (res['message'] ?? 'Unable to delete account.').toString(),
+          snackPosition: SnackPosition.BOTTOM,
+        );
+        return false;
+      }
+      await FirebaseService.unregisterDeviceToken();
+      await LocalNotificationService.cancelAll();
+      await HiveService.clearAllData();
+      _authResponse.value = null;
+      _adminDashboard.value = null;
+      _hospitalDashboard.value = null;
+      _currentBusiness.value = null;
+      _currentHospital.value = null;
+      _businesses.clear();
+      _patientMembers.clear();
+      _selectedMember.value = null;
+      if (Get.isRegistered<SecurityService>()) {
+        final security = Get.find<SecurityService>();
+        await security.setBiometricEnabled(false);
+        security.unlockAfterFreshLogin();
+      }
+      unawaited(Get.offAllNamed(AppConstants.loginRoute));
+      Get.snackbar(
+        'Account Deleted',
+        (res['message'] ?? 'Your account has been deleted.').toString(),
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return true;
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        'Account deletion failed: $e',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return false;
+    } finally {
+      _isLoading.value = false;
     }
   }
 

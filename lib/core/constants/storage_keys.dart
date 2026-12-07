@@ -17,7 +17,10 @@ class StorageKeys {
   static const String theme = 'theme';
   static const String language = 'language';
   static const String biometricEnabled = 'biometric_enabled';
+  static const String screenshotRestricted = 'screenshot_restricted';
+  static const String idleTimeoutMinutes = 'idle_timeout_minutes';
   static const String notificationsEnabled = 'notifications_enabled';
+  static const String fcmToken = 'fcm_token';
 
   // Cache Keys
   static const String doctorsList = 'doctors_list';

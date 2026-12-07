@@ -105,13 +105,20 @@ class AuthRepository {
   Map<String, dynamic>? getSavedSelectedMember() =>
       _hiveService.getSelectedMember();
 
-  Future<void> logout() async {
+  Future<void> logout({String? deviceToken}) async {
     try {
-      await _apiService.logout();
+      await _apiService.logout(deviceToken: deviceToken);
     } catch (_) {
       // Continue with local logout even if API call fails
     }
     await _hiveService.clearAuthBox();
+  }
+
+  Future<Map<String, dynamic>> deleteAccount(
+    String password, {
+    String? reason,
+  }) {
+    return _apiService.deleteAccount(password, reason: reason);
   }
 
   bool isLoggedIn() {

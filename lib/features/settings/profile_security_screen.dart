@@ -1,11 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/constants/storage_keys.dart';
+import '../../core/services/app_config.dart' as app_cfg;
 import '../../core/services/dio_service.dart';
+import '../../core/services/firebase_service.dart';
+import '../../core/services/local_notification_service.dart';
+import '../../core/services/security_service.dart';
+import '../../core/storage/hive_service.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
-import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 
 class ProfileSecurityScreen extends StatefulWidget {
@@ -18,12 +24,23 @@ class ProfileSecurityScreen extends StatefulWidget {
 class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
   final ApiServices _api = Get.find<ApiServices>();
   final AuthController _auth = Get.find<AuthController>();
+  final SecurityService _security = Get.find<SecurityService>();
   final _formKey = GlobalKey<FormState>();
 
   final _passwordCtrl = TextEditingController();
   final _confirmCtrl = TextEditingController();
   bool _obscure = true;
   bool _submitting = false;
+  bool _pushEnabled = true;
+  bool _syncingPush = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _pushEnabled =
+        HiveService.getSetting<bool>(StorageKeys.notificationsEnabled) ?? true;
+    _security.refreshBiometricCapabilities();
+  }
 
   @override
   void dispose() {
@@ -96,18 +113,128 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
     }
   }
 
+  Future<void> _togglePushNotifications(bool enable) async {
+    setState(() => _syncingPush = true);
+    try {
+      if (enable) {
+        final granted = await FirebaseService.syncDeviceRegistration();
+        await HiveService.saveSetting(
+          StorageKeys.notificationsEnabled,
+          granted,
+        );
+        if (mounted) setState(() => _pushEnabled = granted);
+      } else {
+        await FirebaseService.unregisterDeviceToken();
+        await LocalNotificationService.cancelAll();
+        await HiveService.saveSetting(StorageKeys.notificationsEnabled, false);
+        if (mounted) setState(() => _pushEnabled = false);
+      }
+    } finally {
+      if (mounted) setState(() => _syncingPush = false);
+    }
+  }
+
+  Future<void> _sendTestLocalNotification() async {
+    await LocalNotificationService.requestPermissions();
+    await LocalNotificationService.showNotification(
+      title: 'Witte Dental Alerts Active',
+      body: 'Local and push notifications are configured properly.',
+      data: {'type': 'general'},
+    );
+  }
+
+  Future<void> _launchExternalUrl(String rawUrl) async {
+    final uri = Uri.tryParse(rawUrl);
+    if (uri == null) return;
+    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!launched) {
+      Get.snackbar(
+        'Unable to open link',
+        rawUrl,
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    final passwordCtrl = TextEditingController();
+    final reasonCtrl = TextEditingController();
+    final formKey = GlobalKey<FormState>();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Account'),
+        content: Form(
+          key: formKey,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'This permanently deactivates your login access, clears active device tokens, and removes personal login identifiers. Enter your password to confirm.',
+              ),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: passwordCtrl,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Account Password *',
+                  border: OutlineInputBorder(),
+                ),
+                validator: (v) =>
+                    (v == null || v.isEmpty) ? 'Password is required' : null,
+              ),
+              const SizedBox(height: 10),
+              TextFormField(
+                controller: reasonCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Reason (optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(ctx).colorScheme.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              if (formKey.currentState?.validate() ?? false) {
+                Navigator.of(ctx).pop(true);
+              }
+            },
+            child: const Text('Delete Permanently'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      await _auth.deleteAccount(passwordCtrl.text, reason: reasonCtrl.text);
+    }
+    passwordCtrl.dispose();
+    reasonCtrl.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = _auth.currentUser;
     final roleId = user?.roleId ?? 0;
     final endpoint = _changePasswordEndpoint(roleId);
+    final scheme = Theme.of(context).colorScheme;
 
     return Scaffold(
       drawer: const RoleBasedDrawer(),
-      appBar: AppBar(
-        title: const Text('Profile & Security'),
-        actions: const [HospitalThemeAction()],
-      ),
+      appBar: AppBar(title: const Text('Profile & Security')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -126,6 +253,111 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
             ),
           ),
           const SizedBox(height: 16),
+
+          // App Security & Privacy Controls
+          Card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+                  child: Text(
+                    'App Security & Privacy',
+                    style: Theme.of(context).textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                Obx(
+                  () => SwitchListTile(
+                    secondary: Icon(
+                      Icons.fingerprint_rounded,
+                      color: scheme.primary,
+                    ),
+                    title: const Text('Biometric Unlock'),
+                    subtitle: Text(_security.biometricLabel),
+                    value: _security.biometricEnabled,
+                    onChanged: _security.setBiometricEnabled,
+                  ),
+                ),
+                const Divider(height: 1),
+                Obx(
+                  () => SwitchListTile(
+                    secondary: Icon(
+                      Icons.screenshot_monitor_outlined,
+                      color: scheme.primary,
+                    ),
+                    title: const Text(
+                      'Screenshot & Screen Recording Protection',
+                    ),
+                    subtitle: const Text(
+                      'Block screenshots and hide clinical data in app switcher',
+                    ),
+                    value: _security.screenshotRestricted,
+                    onChanged: _security.setScreenshotRestricted,
+                  ),
+                ),
+                const Divider(height: 1),
+                Obx(
+                  () => ListTile(
+                    leading: Icon(Icons.timer_outlined, color: scheme.primary),
+                    title: const Text('Auto-Lock Inactivity Timeout'),
+                    subtitle: Text(
+                      _security.idleTimeoutMinutes == 0
+                          ? 'Disabled'
+                          : 'Sign out after ${_security.idleTimeoutMinutes} minutes idle',
+                    ),
+                    trailing: DropdownButton<int>(
+                      value: _security.idleTimeoutMinutes,
+                      underline: const SizedBox.shrink(),
+                      items: const [
+                        DropdownMenuItem(value: 5, child: Text('5 min')),
+                        DropdownMenuItem(value: 15, child: Text('15 min')),
+                        DropdownMenuItem(value: 30, child: Text('30 min')),
+                        DropdownMenuItem(value: 60, child: Text('60 min')),
+                        DropdownMenuItem(value: 0, child: Text('Off')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          _security.setIdleTimeoutMinutes(val);
+                        }
+                      },
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  secondary: Icon(
+                    Icons.notifications_active_outlined,
+                    color: scheme.primary,
+                  ),
+                  title: const Text('Push & Local Notifications'),
+                  subtitle: Text(
+                    _syncingPush
+                        ? 'Updating device registration...'
+                        : 'Receive appointment, payment & alert notifications',
+                  ),
+                  value: _pushEnabled,
+                  onChanged: _syncingPush ? null : _togglePushNotifications,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: OutlinedButton.icon(
+                      onPressed: _sendTestLocalNotification,
+                      icon: const Icon(
+                        Icons.notifications_none_rounded,
+                        size: 18,
+                      ),
+                      label: const Text('Send Test Notification'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+
           if (endpoint == null)
             const Card(
               child: Padding(
@@ -209,6 +441,49 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                 ),
               ),
             ),
+          const SizedBox(height: 16),
+
+          // Legal & Account Deletion
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.privacy_tip_outlined),
+                  title: const Text('Privacy Policy'),
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                  onTap: () =>
+                      _launchExternalUrl(app_cfg.AppConfig.privacyPolicyUrl),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.description_outlined),
+                  title: const Text('Terms of Service'),
+                  trailing: const Icon(Icons.open_in_new_rounded, size: 18),
+                  onTap: () =>
+                      _launchExternalUrl(app_cfg.AppConfig.termsOfServiceUrl),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(
+                    Icons.delete_forever_rounded,
+                    color: scheme.error,
+                  ),
+                  title: Text(
+                    'Delete Account',
+                    style: TextStyle(
+                      color: scheme.error,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Permanently deactivate account & remove personal data',
+                  ),
+                  onTap: _confirmDeleteAccount,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
         ],
       ),
     );

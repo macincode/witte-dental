@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:dio/dio.dart';
 import 'package:dio/io.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart' hide FormData, Response;
 import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
@@ -26,8 +27,13 @@ class ApiServices {
       ) {
     (_dio.httpClientAdapter as IOHttpClientAdapter).createHttpClient = () {
       return HttpClient()
-        ..badCertificateCallback = ((cert, host, port) => true)
-        ..findProxy = (uri) => 'DIRECT';
+        ..badCertificateCallback = ((cert, host, port) {
+          if (!kDebugMode) return false;
+          return host == 'localhost' ||
+              host == '127.0.0.1' ||
+              host == '10.0.2.2';
+        })
+        ..findProxy = ((uri) => 'DIRECT');
     };
 
     _dio.interceptors.add(

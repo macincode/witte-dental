@@ -135,7 +135,33 @@ class AuthApiService {
     return {'status': false};
   }
 
-  Future<void> logout() async {
-    await _apiService.post(ApiEndpoints.logout);
+  Future<void> logout({String? deviceToken}) async {
+    await _apiService.post(
+      ApiEndpoints.logout,
+      data: {
+        if (deviceToken != null && deviceToken.isNotEmpty)
+          'device_token': deviceToken,
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>> deleteAccount(
+    String password, {
+    String? reason,
+  }) async {
+    final response = await _apiService.post(
+      ApiEndpoints.deleteAccount,
+      data: {
+        'password': password,
+        if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+      },
+    );
+    if (response.data is Map) {
+      return Map<String, dynamic>.from(response.data as Map);
+    }
+    return {
+      'status': false,
+      'message': ApiServices.extractErrorMessage(response.data),
+    };
   }
 }

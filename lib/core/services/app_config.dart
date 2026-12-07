@@ -41,7 +41,10 @@ class AppConfig {
   // App Constants
   static const String supportEmail = 'support@witte.macincode.com';
   static const String privacyPolicyUrl = 'https://witte.macincode.com/privacy';
-  static const String termsOfServiceUrl = 'https://witte.macincode.com/terms';
+  static const String termsOfServiceUrl =
+      'https://witte.macincode.com/terms-of-service';
+  static const String accountDeletionUrl =
+      'https://witte.macincode.com/delete-account';
   static const String helpUrl = 'https://help.witte.macincode.com';
 
   // Timeouts and Limits

@@ -6,6 +6,8 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/controllers/language_controller.dart';
 import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
+import '../../../../core/services/local_notification_service.dart';
+import '../../../../core/services/security_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/admin_bottom_nav.dart';
@@ -24,6 +26,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
   final AuthController _auth = Get.find<AuthController>();
   final ThemeController _theme = Get.find<ThemeController>();
   final LanguageController _language = Get.find<LanguageController>();
+  final SecurityService _security = Get.find<SecurityService>();
 
   bool _loadingSettings = true;
   bool _savingNotifications = false;
@@ -505,6 +508,62 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                     subtitle: const Text('Customize home screen launcher icon'),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => Get.toNamed(AppConstants.appIconSettings),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
+            _SettingsSectionTitle('Security & Privacy'),
+            const SizedBox(height: 8),
+            Card(
+              child: Column(
+                children: [
+                  Obx(
+                    () => SwitchListTile(
+                      secondary: _LeadingIcon(
+                        icon: Icons.fingerprint_rounded,
+                        color: scheme.primary,
+                      ),
+                      title: const Text('Biometric Unlock'),
+                      subtitle: Text(_security.biometricLabel),
+                      value: _security.biometricEnabled,
+                      onChanged: _security.setBiometricEnabled,
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Obx(
+                    () => SwitchListTile(
+                      secondary: const _LeadingIcon(
+                        icon: Icons.screenshot_monitor_outlined,
+                        color: AppTheme.tertiaryColor,
+                      ),
+                      title: const Text('Screenshot Restriction'),
+                      subtitle: const Text(
+                        'Prevent screenshots & hide preview in app switcher',
+                      ),
+                      value: _security.screenshotRestricted,
+                      onChanged: _security.setScreenshotRestricted,
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: const _LeadingIcon(
+                      icon: Icons.notifications_active_outlined,
+                      color: AppTheme.secondaryColor,
+                    ),
+                    title: const Text('Test Local Notification'),
+                    subtitle: const Text(
+                      'Verify alerts & sound on this device',
+                    ),
+                    trailing: const Icon(Icons.send_rounded, size: 18),
+                    onTap: () async {
+                      await LocalNotificationService.requestPermissions();
+                      await LocalNotificationService.showNotification(
+                        title: 'Witte Dental Alert',
+                        body: 'Notifications are enabled on this device.',
+                      );
+                    },
                   ),
                 ],
               ),

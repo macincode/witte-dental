@@ -7,6 +7,15 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:firebase_performance/firebase_performance.dart';
 import 'package:firebase_remote_config/firebase_remote_config.dart';
 import 'package:flutter/foundation.dart';
+import 'package:get/get.dart';
+import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
+import 'package:witte_dental_pms/core/constants/app_constants.dart';
+import 'package:witte_dental_pms/core/constants/storage_keys.dart';
+import 'package:witte_dental_pms/core/services/app_config.dart';
+import 'package:witte_dental_pms/core/services/dio_service.dart';
+import 'package:witte_dental_pms/core/services/local_notification_service.dart';
+import 'package:witte_dental_pms/core/storage/hive_service.dart';
+import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
 
 class FirebaseService {
@@ -15,45 +24,43 @@ class FirebaseService {
   static FirebasePerformance? _performance;
   static FirebaseMessaging? _messaging;
   static FirebaseRemoteConfig? _remoteConfig;
-
   static StreamSubscription<String>? _registrationSubscription;
+  static StreamSubscription<RemoteMessage>? _foregroundMessageSub;
+  static StreamSubscription<RemoteMessage>? _openedAppSub;
+  static String? _latestToken;
 
   static FirebaseAnalytics get analytics => _analytics!;
   static FirebaseCrashlytics get crashlytics => _crashlytics!;
   static FirebasePerformance get performance => _performance!;
   static FirebaseMessaging get messaging => _messaging!;
   static FirebaseRemoteConfig get remoteConfig => _remoteConfig!;
+  static String? get latestDeviceToken => _latestToken;
 
-  /// Initialize Firebase services
+  /// Initialize Firebase services without blocking cold launch on permission prompts.
   static Future<void> initialize() async {
     try {
-      // Initialize Firebase
       await Firebase.initializeApp();
 
-      // Initialize Analytics
       _analytics = FirebaseAnalytics.instance;
       await _analytics!.setAnalyticsCollectionEnabled(!kDebugMode);
 
-      // Initialize Crashlytics
       _crashlytics = FirebaseCrashlytics.instance;
       await _crashlytics!.setCrashlyticsCollectionEnabled(!kDebugMode);
 
-      // Set up Crashlytics error handling
       FlutterError.onError = _crashlytics!.recordFlutterFatalError;
       PlatformDispatcher.instance.onError = (error, stack) {
         _crashlytics!.recordError(error, stack, fatal: true);
         return true;
       };
 
-      // Initialize Performance Monitoring
       _performance = FirebasePerformance.instance;
       await _performance!.setPerformanceCollectionEnabled(!kDebugMode);
 
-      // Initialize Messaging
-      _messaging = FirebaseMessaging.instance;
-      await _setupMessaging();
+      await LocalNotificationService.initialize();
 
-      // Initialize Remote Config
+      _messaging = FirebaseMessaging.instance;
+      await _setupMessagingListeners();
+
       _remoteConfig = FirebaseRemoteConfig.instance;
       await _setupRemoteConfig();
 
@@ -66,49 +73,162 @@ class FirebaseService {
     }
   }
 
-  /// Setup Firebase Messaging
-  static Future<void> _setupMessaging() async {
+  static Future<void> _setupMessagingListeners() async {
     try {
-      // Request permission for iOS
-      final settings = await _messaging!.requestPermission();
-
-      if (settings.authorizationStatus == AuthorizationStatus.authorized) {
-        dPrint('✅ User granted permission for notifications');
-      } else {
-        dPrint(
-          '⚠️ User declined or has not accepted permission for notifications',
-        );
-      }
-
-      // Listen for FID registration and trigger FCM registration
       await _registrationSubscription?.cancel();
       _registrationSubscription = _messaging!.onRegistered.listen((fid) {
+        _latestToken = fid;
         dPrint('📱 FCM Registration FID: $fid');
+        unawaited(_uploadDeviceToken(fid, tokenType: 'fid'));
       });
-      await _messaging!.register();
 
-      // Handle background messages
       FirebaseMessaging.onBackgroundMessage(
         _firebaseMessagingBackgroundHandler,
       );
 
-      // Handle foreground messages
-      FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+      await _foregroundMessageSub?.cancel();
+      _foregroundMessageSub = FirebaseMessaging.onMessage.listen((
+        RemoteMessage message,
+      ) {
         dPrint('📨 Received foreground message: ${message.messageId}');
-        _handleMessage(message);
+        _showForegroundLocalNotification(message);
+        _trackMessageAnalytics(message);
       });
 
-      // Handle message when app is opened from notification
-      FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+      await _openedAppSub?.cancel();
+      _openedAppSub = FirebaseMessaging.onMessageOpenedApp.listen((
+        RemoteMessage message,
+      ) {
         dPrint('📱 App opened from notification: ${message.messageId}');
         _handleMessage(message);
       });
+
+      final initialMessage = await _messaging!.getInitialMessage();
+      if (initialMessage != null) {
+        _handleMessage(initialMessage);
+      }
     } catch (e) {
-      dPrint('❌ Messaging setup failed: $e');
+      dPrint('❌ Messaging listener setup failed: $e');
     }
   }
 
-  /// Setup Remote Config
+  /// Request permission contextually (e.g. after login or in Settings) and sync token with backend.
+  static Future<bool> syncDeviceRegistration({
+    bool requestPermissionIfNeeded = true,
+  }) async {
+    try {
+      if (_messaging == null) return false;
+
+      if (requestPermissionIfNeeded) {
+        final settings = await _messaging!.requestPermission();
+        await LocalNotificationService.requestPermissions();
+        final granted =
+            settings.authorizationStatus == AuthorizationStatus.authorized ||
+            settings.authorizationStatus == AuthorizationStatus.provisional;
+        await HiveService.saveSetting(
+          StorageKeys.notificationsEnabled,
+          granted,
+        );
+        if (!granted) {
+          dPrint('⚠️ Notification permission not granted');
+          return false;
+        }
+      }
+
+      await _messaging!.register();
+      if (_latestToken != null && _latestToken!.isNotEmpty) {
+        await _uploadDeviceToken(_latestToken!, tokenType: 'fid');
+      }
+      return true;
+    } catch (e) {
+      dPrint('❌ Device notification sync failed: $e');
+      return false;
+    }
+  }
+
+  static Future<void> _uploadDeviceToken(
+    String token, {
+    required String tokenType,
+  }) async {
+    try {
+      if (token.isEmpty ||
+          !Get.isRegistered<ApiServices>() ||
+          !Get.isRegistered<AuthController>()) {
+        return;
+      }
+      final auth = Get.find<AuthController>();
+      if (auth.token == null || auth.token!.isEmpty) return;
+
+      await HiveService.saveSetting(StorageKeys.fcmToken, token);
+      final api = Get.find<ApiServices>();
+      await api.post(
+        ApiEndpoints.deviceTokens,
+        data: {
+          'token': token,
+          'token_type': tokenType,
+          'platform': AppConfig.platformName.toLowerCase(),
+          'device_name': AppConfig.deviceModel,
+          'app_version': AppConfig.fullVersion,
+        },
+      );
+    } catch (e) {
+      dPrint('⚠️ Device token upload skipped: $e');
+    }
+  }
+
+  static Future<void> unregisterDeviceToken() async {
+    try {
+      final token =
+          _latestToken ?? HiveService.getSetting<String>(StorageKeys.fcmToken);
+      if (Get.isRegistered<ApiServices>() &&
+          token != null &&
+          token.isNotEmpty) {
+        await Get.find<ApiServices>().delete(
+          ApiEndpoints.deviceTokens,
+          data: {'token': token},
+        );
+      }
+      if (_messaging != null) {
+        await _messaging!.unregister();
+      }
+      _latestToken = null;
+    } catch (e) {
+      dPrint('⚠️ Device token unregister skipped: $e');
+    }
+  }
+
+  static void _showForegroundLocalNotification(RemoteMessage message) {
+    final enabled =
+        HiveService.getSetting<bool>(StorageKeys.notificationsEnabled) ?? true;
+    if (!enabled) return;
+
+    final title =
+        message.notification?.title ??
+        message.data['title']?.toString() ??
+        'Witte Dental PMS';
+    final body =
+        message.notification?.body ?? message.data['body']?.toString() ?? '';
+    if (title.isEmpty && body.isEmpty) return;
+
+    unawaited(
+      LocalNotificationService.showNotification(
+        title: title,
+        body: body,
+        data: message.data,
+      ),
+    );
+  }
+
+  static void _trackMessageAnalytics(RemoteMessage message) {
+    _analytics?.logEvent(
+      name: 'notification_received',
+      parameters: {
+        'message_id': message.messageId ?? 'unknown',
+        'type': (message.data['type'] ?? 'general').toString(),
+      },
+    );
+  }
+
   static Future<void> _setupRemoteConfig() async {
     try {
       await _remoteConfig!.setConfigSettings(
@@ -120,13 +240,12 @@ class FirebaseService {
         ),
       );
 
-      // Set default values
       await _remoteConfig!.setDefaults({
         'app_maintenance_mode': false,
         'min_app_version': '1.0.0',
         'feature_chat_enabled': true,
         'feature_telemedicine_enabled': false,
-        'api_base_url': 'https://witteapp..macincode.com/api',
+        'api_base_url': ApiEndpoints.baseUrl,
       });
 
       await _remoteConfig!.fetchAndActivate();
@@ -136,52 +255,55 @@ class FirebaseService {
     }
   }
 
-  /// Handle incoming messages
   static void _handleMessage(RemoteMessage message) {
-    final data = message.data;
-    final notification = message.notification;
+    _trackMessageAnalytics(message);
+    handleNotificationPayload(message.data);
+  }
 
-    // Log analytics event
-    _analytics?.logEvent(
-      name: 'notification_received',
-      parameters: {
-        'message_id': message.messageId ?? 'unknown',
-        'type': data['type'] ?? 'general',
-      },
-    );
+  static void handleNotificationPayload(Map<String, dynamic> data) {
+    if (!Get.isRegistered<AuthController>()) return;
+    final auth = Get.find<AuthController>();
+    if (!auth.isLoggedIn) return;
 
-    // Handle different message types
-    switch (data['type']) {
+    final type = (data['type'] ?? '').toString();
+    switch (type) {
       case 'appointment_reminder':
-        _handleAppointmentReminder(data);
+        if (auth.isPatient) {
+          Get.toNamed(AppConstants.patientAppointmentsRoute);
+        } else if (auth.isDoctor) {
+          Get.toNamed(AppConstants.doctorAppointmentsRoute);
+        } else {
+          Get.toNamed(AppConstants.appointmentScreen);
+        }
         break;
       case 'payment_due':
-        _handlePaymentDue(data);
+        if (auth.isPatient) {
+          Get.toNamed(AppConstants.patientPaymentsRoute);
+        } else {
+          Get.toNamed(AppConstants.billings);
+        }
+        break;
+      case 'enquiry':
+        if (auth.isPatient) {
+          Get.toNamed(AppConstants.patientEnquiryRoute);
+        } else {
+          Get.toNamed(AppConstants.inquiryScreen);
+        }
         break;
       case 'system_update':
-        _handleSystemUpdate(data);
+        Get.snackbar(
+          data['title']?.toString() ?? 'System Update',
+          data['message']?.toString() ?? 'A system update is available.',
+          snackPosition: SnackPosition.BOTTOM,
+        );
         break;
       default:
-        dPrint('📨 General notification: ${notification?.title}');
+        if (auth.isSuperAdmin) {
+          Get.toNamed(AppConstants.superAdminNotifications);
+        }
     }
   }
 
-  static void _handleAppointmentReminder(Map<String, dynamic> data) {
-    dPrint('📅 Appointment reminder: ${data['appointment_id']}');
-    // Navigate to appointment details
-  }
-
-  static void _handlePaymentDue(Map<String, dynamic> data) {
-    dPrint('💰 Payment due: ${data['invoice_id']}');
-    // Navigate to payment screen
-  }
-
-  static void _handleSystemUpdate(Map<String, dynamic> data) {
-    dPrint('🔄 System update: ${data['message']}');
-    // Show system update dialog
-  }
-
-  /// Log custom analytics event
   static Future<void> logEvent(
     String name,
     Map<String, Object>? parameters,
@@ -193,7 +315,6 @@ class FirebaseService {
     }
   }
 
-  /// Log custom error
   static Future<void> logError(
     dynamic error,
     StackTrace? stackTrace, {
@@ -206,7 +327,6 @@ class FirebaseService {
     }
   }
 
-  /// Set user properties for analytics
   static Future<void> setUserProperties({
     required String userId,
     String? userRole,
@@ -225,7 +345,6 @@ class FirebaseService {
     }
   }
 
-  /// Get Remote Config value
   static T getRemoteConfigValue<T>(String key, T defaultValue) {
     try {
       final value = _remoteConfig?.getValue(key);
@@ -243,13 +362,11 @@ class FirebaseService {
     }
   }
 
-  /// Create performance trace
   static Trace createTrace(String name) {
     return _performance!.newTrace(name);
   }
 }
 
-/// Background message handler (must be top-level function)
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();

@@ -1,13 +1,17 @@
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_core/firebase_core.dart' show Firebase;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
+import 'package:witte_dental_pms/core/services/security_service.dart';
 import 'package:witte_dental_pms/core/storage/hive_service.dart';
 import 'package:witte_dental_pms/features/admin/data/services/admin_api_service.dart';
 import 'package:witte_dental_pms/features/auth/data/api/auth_api_service.dart';
 import 'package:witte_dental_pms/features/auth/domain/repositories/auth_repository.dart';
 import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
+import 'package:witte_dental_pms/features/shared/widgets/security_gate_widget.dart';
 
 import 'app/routes/app_pages.dart';
 import 'core/config/app_config.dart';
@@ -25,11 +29,8 @@ import 'features/auth/presentation/controllers/auth_controller.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Set preferred orientations
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.portraitUp,
-    DeviceOrientation.portraitDown,
-  ]);
+  // Enable edge-to-edge layout for Android 15/16+ and support adaptive orientations
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
 
   // Initialize global services
   await _initializeServices();
@@ -46,8 +47,8 @@ Future<void> _initializeServices() async {
     // Initialize App Configuration
     await config.AppConfig.initialize();
 
-    // Set environment (can be configured via build flavors)
-    AppConfig.setEnvironment(Environment.dev);
+    // Set environment based on build mode
+    AppConfig.setEnvironment(kReleaseMode ? Environment.prod : Environment.dev);
 
     // Initialize Hive
     await HiveConfig.init();
@@ -69,13 +70,13 @@ Future<void> _initializeServices() async {
       ..put(AuthController(Get.find()));
 
     Get.find<AuthController>().checkAuthStatus();
+    Get.put(SecurityService(), permanent: true);
 
-    // Set system UI overlay style
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark,
-        systemNavigationBarColor: Colors.white,
+        systemNavigationBarColor: Colors.transparent,
         systemNavigationBarIconBrightness: Brightness.dark,
       ),
     );
@@ -123,12 +124,13 @@ class WitteDentalApp extends StatelessWidget {
             return _buildErrorWidget(errorDetails);
           };
 
-          return child ?? const SizedBox.shrink();
+          return SecurityGateWidget(child: child ?? const SizedBox.shrink());
         },
 
         // Navigation observer for analytics
         navigatorObservers: [
-          FirebaseAnalyticsObserver(analytics: FirebaseService.analytics),
+          if (Firebase.apps.isNotEmpty)
+            FirebaseAnalyticsObserver(analytics: FirebaseService.analytics),
         ],
       ),
     );

@@ -203,4 +203,8 @@ class ApiEndpoints {
   static const String savePatientMedicalReport = '/savePatientMedicalReport';
   static const String deletePatientMedicalReport =
       '/deletePatientMedicalReport';
+
+  // Push Device Tokens & Self-Service Account Deletion
+  static const String deviceTokens = '/device-tokens';
+  static const String deleteAccount = '/account/delete';
 }
