@@ -99,6 +99,16 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       drawer: const RoleBasedDrawer(),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () async {
+          final booked = await Get.toNamed('/patient/appointments/book');
+          if (booked == true) {
+            await _load();
+          }
+        },
+        icon: const Icon(Icons.add_rounded),
+        label: const Text('Book Visit'),
+      ),
       appBar: AppBar(
         title: const Text('My Appointments'),
         actions: [

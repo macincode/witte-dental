@@ -53,6 +53,8 @@ class AppConstants {
   static const String patientDetailsRoute = '/patient/details';
   static const String patientDicomRoute = '/patient/dicom';
   static const String patientAppointmentsRoute = '/patient/appointments';
+  static const String patientBookAppointmentRoute =
+      '/patient/appointments/book';
   static const String patientHistoryRoute = '/patient/history';
   static const String patientPrescriptionsRoute = '/patient/prescriptions';
   static const String patientPaymentsRoute = '/patient/payments';

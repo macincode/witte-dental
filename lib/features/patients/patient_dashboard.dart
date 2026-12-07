@@ -147,14 +147,35 @@ class _PatientDashboardState extends State<PatientDashboard> {
                         ),
                       ],
                       const SizedBox(height: 10),
-                      FilledButton.tonalIcon(
-                        onPressed: () =>
-                            Get.toNamed(AppConstants.patientDetailsRoute),
-                        icon: const Icon(
-                          Icons.assignment_ind_rounded,
-                          size: 18,
-                        ),
-                        label: const Text('View My Clinical Details'),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          FilledButton.icon(
+                            onPressed: () async {
+                              final booked = await Get.toNamed(
+                                AppConstants.patientBookAppointmentRoute,
+                              );
+                              if (booked == true) {
+                                await _loadDashboard();
+                              }
+                            },
+                            icon: const Icon(
+                              Icons.add_circle_outline_rounded,
+                              size: 18,
+                            ),
+                            label: const Text('Book Appointment'),
+                          ),
+                          FilledButton.tonalIcon(
+                            onPressed: () =>
+                                Get.toNamed(AppConstants.patientDetailsRoute),
+                            icon: const Icon(
+                              Icons.assignment_ind_rounded,
+                              size: 18,
+                            ),
+                            label: const Text('My Clinical Details'),
+                          ),
+                        ],
                       ),
                     ],
                   ),
@@ -270,6 +291,18 @@ class _PatientDashboardState extends State<PatientDashboard> {
                 mainAxisSpacing: 10,
                 childAspectRatio: 1.55,
                 children: [
+                  _PatientActionTile(
+                    icon: Icons.add_circle_outline_rounded,
+                    title: 'Book Appointment',
+                    onTap: () async {
+                      final booked = await Get.toNamed(
+                        AppConstants.patientBookAppointmentRoute,
+                      );
+                      if (booked == true) {
+                        await _loadDashboard();
+                      }
+                    },
+                  ),
                   _PatientActionTile(
                     icon: Icons.assignment_ind_rounded,
                     title: 'My Details (UHID)',

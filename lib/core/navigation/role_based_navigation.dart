@@ -346,6 +346,11 @@ class RoleBasedNavigation {
         route: AppConstants.patientDetailsRoute,
       ),
       NavigationItem(
+        title: 'Book Appointment',
+        icon: Icons.add_circle_outline_rounded,
+        route: AppConstants.patientBookAppointmentRoute,
+      ),
+      NavigationItem(
         title: 'appointments'.tr,
         icon: Icons.event_rounded,
         route: AppConstants.patientAppointmentsRoute,
