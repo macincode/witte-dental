@@ -121,7 +121,7 @@ class _PatientSmartCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -147,7 +147,7 @@ class _PatientSmartCard extends StatelessWidget {
                   height: 50,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(8),
-                    color: Colors.white.withOpacity(0.2),
+                    color: Colors.white.withValues(alpha: 0.2),
                   ),
                   child: _buildHospitalLogo(),
                 ),
@@ -247,10 +247,10 @@ class _PatientSmartCard extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF145BD9).withOpacity(0.1),
+                          color: const Color(0xFF145BD9).withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                              color: const Color(0xFF145BD9).withOpacity(0.3)),
+                              color: const Color(0xFF145BD9).withValues(alpha: 0.3)),
                         ),
                         child: Text(
                           'Patient ID: #${patient.id}',
@@ -331,9 +331,9 @@ class _PatientSmartCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -395,7 +395,7 @@ class _CallActionRow extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
-                color: Colors.grey.withOpacity(0.1),
+                color: Colors.grey.withValues(alpha: 0.1),
                 blurRadius: 5,
                 offset: const Offset(0, 2)),
           ],
@@ -451,7 +451,7 @@ class _EmergencyInfoCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-              color: Colors.grey.withOpacity(0.1),
+              color: Colors.grey.withValues(alpha: 0.1),
               blurRadius: 8,
               offset: const Offset(0, 2)),
         ],
@@ -538,7 +538,7 @@ class _ChipTabs extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color:
-                      isSelected ? primaryBlue : Colors.grey.withOpacity(0.3),
+                      isSelected ? primaryBlue : Colors.grey.withValues(alpha: 0.3),
                 ),
               ),
               child: Center(
@@ -663,7 +663,7 @@ class _ComingSoonPlaceholder extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: Colors.blue.withOpacity(0.1),
+              color: Colors.blue.withValues(alpha: 0.1),
               shape: BoxShape.circle,
             ),
             child: const Icon(Icons.construction, size: 40, color: Colors.blue),

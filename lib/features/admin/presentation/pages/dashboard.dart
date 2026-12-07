@@ -13,7 +13,7 @@ class AdminDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     return NetworkAwareWidget(
       child: Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.background,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         // drawer: const RoleBasedDrawer(),
         appBar: AppBar(
           title: Text('Dashboard'.tr),
@@ -83,7 +83,7 @@ class AdminDashboard extends StatelessWidget {
               ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xff30363d).withOpacity(0.2),
+                  color: const Color(0xff30363d).withValues(alpha: 0.2),
                   spreadRadius: 0.6,
                   blurRadius: 3,
                   offset: const Offset(-1, 1),
@@ -95,12 +95,12 @@ class AdminDashboard extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color:
-                    Theme.of(context).colorScheme.onSecondary.withOpacity(0.12),
+                    Theme.of(context).colorScheme.onSecondary.withValues(alpha: 0.12),
                 width: 2,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.grey.withOpacity(0.2),
+                  color: Colors.grey.withValues(alpha: 0.2),
                   spreadRadius: 0.8,
                   blurRadius: 10,
                   offset: const Offset(4, 8),
@@ -114,8 +114,8 @@ class AdminDashboard extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 colors: [
-                  Theme.of(context).colorScheme.primary.withOpacity(0.06),
-                  Theme.of(context).colorScheme.secondary.withOpacity(0.3),
+                  Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
+                  Theme.of(context).colorScheme.secondary.withValues(alpha: 0.3),
                 ],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,

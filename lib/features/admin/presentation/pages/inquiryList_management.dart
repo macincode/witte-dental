@@ -11,7 +11,7 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Inquiry List'),
         elevation: 0,
@@ -29,7 +29,7 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
+                          color: Colors.black.withValues(alpha: 0.05),
                           blurRadius: 10,
                           offset: const Offset(0, 2),
                         ),
@@ -59,7 +59,7 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
                 DecoratedBox(
                   decoration: BoxDecoration(
                     color:
-                        Theme.of(context).colorScheme.primary.withOpacity(0.1),
+                        Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: IconButton(
@@ -126,7 +126,7 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
+                        color: Colors.black.withValues(alpha: 0.05),
                         blurRadius: 10,
                         offset: const Offset(0, 2),
                       ),
@@ -143,7 +143,7 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
                               padding: const EdgeInsets.all(18),
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: categoryColor.withOpacity(0.1),
+                                color: categoryColor.withValues(alpha: 0.1),
                                 // borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -205,7 +205,7 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
                                 color: Theme.of(context)
                                     .colorScheme
                                     .primary
-                                    .withOpacity(0.09),
+                                    .withValues(alpha: 0.09),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -233,7 +233,7 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
                             color: Theme.of(context)
                                 .colorScheme
                                 .primary
-                                .withOpacity(0.09),
+                                .withValues(alpha: 0.09),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
@@ -257,11 +257,11 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
                                 Theme.of(context)
                                     .colorScheme
                                     .primary
-                                    .withOpacity(0.08),
+                                    .withValues(alpha: 0.08),
                                 Theme.of(context)
                                     .colorScheme
                                     .primary
-                                    .withOpacity(0.03),
+                                    .withValues(alpha: 0.03),
                               ],
                             ),
                             borderRadius: BorderRadius.circular(12),
@@ -269,7 +269,7 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
                               color: Theme.of(context)
                                   .colorScheme
                                   .primary
-                                  .withOpacity(0.2),
+                                  .withValues(alpha: 0.2),
                             ),
                           ),
                           child: Row(
@@ -284,7 +284,7 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
                                       color: Theme.of(context)
                                           .colorScheme
                                           .primary
-                                          .withOpacity(0.3),
+                                          .withValues(alpha: 0.3),
                                       blurRadius: 6,
                                       offset: const Offset(0, 2),
                                     ),
@@ -341,7 +341,7 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
                                       color: Theme.of(context)
                                           .colorScheme
                                           .primary
-                                          .withOpacity(0.3),
+                                          .withValues(alpha: 0.3),
                                       blurRadius: 4,
                                       offset: const Offset(0, 2),
                                     ),
@@ -381,7 +381,7 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
                                     borderRadius: BorderRadius.circular(10),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.blue.withOpacity(0.3),
+                                        color: Colors.blue.withValues(alpha: 0.3),
                                         blurRadius: 6,
                                         offset: const Offset(0, 2),
                                       ),
@@ -475,7 +475,7 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
                       color: Theme.of(context)
                           .colorScheme
                           .primary
-                          .withOpacity(0.1),
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: IconButton(
@@ -707,7 +707,7 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
                       color: Theme.of(context)
                           .colorScheme
                           .primary
-                          .withOpacity(0.1),
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: IconButton(

@@ -21,7 +21,7 @@ class _StaffScreenState extends State<StaffScreen> {
 
     return NetworkAwareWidget(
       child: Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.background,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
           title: const Text('Staff'),
         ),

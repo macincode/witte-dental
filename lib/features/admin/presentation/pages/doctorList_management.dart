@@ -25,7 +25,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
   }
 
   void _filterDoctors(String query) {
-    List<dynamic> doctors = _doctorController.adminDoctorList.toList();
+    var doctors = _doctorController.adminDoctorList.toList();
 
     if (_selectedFilter != null && _selectedFilterValue != null) {
       doctors = doctors.where((doctor) {
@@ -72,7 +72,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                       color: Theme.of(context)
                           .colorScheme
                           .primary
-                          .withOpacity(0.7),
+                          .withValues(alpha: 0.7),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -105,7 +105,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Doctor List'),
         elevation: 0,
@@ -123,7 +123,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
+                          color: Colors.black.withValues(alpha: 0.05),
                           blurRadius: 10,
                           offset: const Offset(0, 2),
                         ),
@@ -162,7 +162,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                       color: Theme.of(context)
                           .colorScheme
                           .primary
-                          .withOpacity(0.1),
+                          .withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Padding(
@@ -240,7 +240,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                       });
                       _filterDoctors(_searchController.text);
                     } else {
-                      _showFilterOptions(value.toString());
+                      _showFilterOptions(value);
                     }
                   },
                 ),
@@ -305,7 +305,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                             borderRadius: BorderRadius.circular(16),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.05),
+                                color: Colors.black.withValues(alpha: 0.05),
                                 blurRadius: 10,
                                 offset: const Offset(0, 2),
                               ),
@@ -322,7 +322,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                                       padding: const EdgeInsets.all(18),
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
-                                        color: categoryColor.withOpacity(0.1),
+                                        color: categoryColor.withValues(alpha: 0.1),
                                         // borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Text(
@@ -390,7 +390,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                                             color: Theme.of(context)
                                                 .colorScheme
                                                 .primary
-                                                .withOpacity(0.09),
+                                                .withValues(alpha: 0.09),
                                             borderRadius:
                                                 BorderRadius.circular(10),
                                           ),
@@ -418,7 +418,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                                             color: Theme.of(context)
                                                 .colorScheme
                                                 .primary
-                                                .withOpacity(0.09),
+                                                .withValues(alpha: 0.09),
                                             borderRadius:
                                                 BorderRadius.circular(10),
                                           ),
@@ -450,7 +450,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                                     color: Theme.of(context)
                                         .colorScheme
                                         .primary
-                                        .withOpacity(0.09),
+                                        .withValues(alpha: 0.09),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Text(
@@ -476,11 +476,11 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                                         Theme.of(context)
                                             .colorScheme
                                             .primary
-                                            .withOpacity(0.08),
+                                            .withValues(alpha: 0.08),
                                         Theme.of(context)
                                             .colorScheme
                                             .primary
-                                            .withOpacity(0.03),
+                                            .withValues(alpha: 0.03),
                                       ],
                                     ),
                                     borderRadius: BorderRadius.circular(12),
@@ -488,7 +488,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                                       color: Theme.of(context)
                                           .colorScheme
                                           .primary
-                                          .withOpacity(0.2),
+                                          .withValues(alpha: 0.2),
                                     ),
                                   ),
                                   child: Row(
@@ -505,7 +505,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                                               color: Theme.of(context)
                                                   .colorScheme
                                                   .primary
-                                                  .withOpacity(0.3),
+                                                  .withValues(alpha: 0.3),
                                               blurRadius: 6,
                                               offset: const Offset(0, 2),
                                             ),
@@ -559,7 +559,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                                             color: Theme.of(context)
                                                 .colorScheme
                                                 .onSecondary
-                                                .withOpacity(0.3),
+                                                .withValues(alpha: 0.3),
                                           ),
                                           const SizedBox(width: 8),
                                           Column(
@@ -610,11 +610,11 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                                               Theme.of(context)
                                                   .colorScheme
                                                   .onSecondary
-                                                  .withOpacity(0.02),
+                                                  .withValues(alpha: 0.02),
                                               Theme.of(context)
                                                   .colorScheme
                                                   .onSecondary
-                                                  .withOpacity(0.5),
+                                                  .withValues(alpha: 0.5),
                                             ],
                                             begin: Alignment.topLeft,
                                             end: Alignment.bottomRight,
@@ -628,7 +628,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                                           boxShadow: [
                                             BoxShadow(
                                               color:
-                                                  Colors.grey.withOpacity(0.3),
+                                                  Colors.grey.withValues(alpha: 0.3),
                                               blurRadius: 6,
                                               offset: const Offset(0, 2),
                                             ),
@@ -682,7 +682,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                                           boxShadow: [
                                             BoxShadow(
                                               color:
-                                                  Colors.blue.withOpacity(0.3),
+                                                  Colors.blue.withValues(alpha: 0.3),
                                               blurRadius: 6,
                                               offset: const Offset(0, 2),
                                             ),
@@ -728,11 +728,11 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                                     //           Theme.of(context)
                                     //               .colorScheme
                                     //               .error
-                                    //               .withOpacity(0.4),
+                                    //               .withValues(alpha: 0.4),
                                     //           Theme.of(context)
                                     //               .colorScheme
                                     //               .error
-                                    //               .withOpacity(0.9),
+                                    //               .withValues(alpha: 0.9),
                                     //         ],
                                     //         begin: Alignment.topLeft,
                                     //         end: Alignment.bottomRight,
@@ -740,7 +740,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                                     //       borderRadius: BorderRadius.circular(10),
                                     //       boxShadow: [
                                     //         BoxShadow(
-                                    //           color: Colors.red.withOpacity(0.3),
+                                    //           color: Colors.red.withValues(alpha: 0.3),
                                     //           blurRadius: 6,
                                     //           offset: const Offset(0, 2),
                                     //         ),
@@ -849,7 +849,7 @@ class AddDoctorHelper {
                         color: Theme.of(context)
                             .colorScheme
                             .primary
-                            .withOpacity(0.1),
+                            .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: IconButton(
@@ -888,7 +888,7 @@ class AddDoctorHelper {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onPrimary
-                                      .withOpacity(0.8),
+                                      .withValues(alpha: 0.8),
                                 ),
                             controller: firstNameController,
                             decoration: _getInputDecoration(context),
@@ -907,7 +907,7 @@ class AddDoctorHelper {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onPrimary
-                                      .withOpacity(0.8),
+                                      .withValues(alpha: 0.8),
                                 ),
                             controller: surnameController,
                             decoration: _getInputDecoration(context),
@@ -926,7 +926,7 @@ class AddDoctorHelper {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onPrimary
-                                      .withOpacity(0.8),
+                                      .withValues(alpha: 0.8),
                                 ),
                             controller: phoneController,
                             decoration: _getInputDecoration(
@@ -949,7 +949,7 @@ class AddDoctorHelper {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onPrimary
-                                      .withOpacity(0.8),
+                                      .withValues(alpha: 0.8),
                                 ),
                             controller: qualificationController,
                             decoration: _getInputDecoration(
@@ -971,7 +971,7 @@ class AddDoctorHelper {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onPrimary
-                                      .withOpacity(0.8),
+                                      .withValues(alpha: 0.8),
                                 ),
                             controller: specialistController,
                             decoration: _getInputDecoration(
@@ -993,7 +993,7 @@ class AddDoctorHelper {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onPrimary
-                                      .withOpacity(0.8),
+                                      .withValues(alpha: 0.8),
                                 ),
                             controller: emailController,
                             decoration: _getInputDecoration(
@@ -1016,7 +1016,7 @@ class AddDoctorHelper {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onPrimary
-                                      .withOpacity(0.8),
+                                      .withValues(alpha: 0.8),
                                 ),
                             controller: dobController,
                             decoration: _getInputDecoration(
@@ -1056,7 +1056,7 @@ class AddDoctorHelper {
                                         color: Theme.of(context)
                                             .colorScheme
                                             .onPrimary
-                                            .withOpacity(0.8),
+                                            .withValues(alpha: 0.8),
                                       ),
                                   controller: ageController,
                                   decoration: _getInputDecoration(
@@ -1080,9 +1080,9 @@ class AddDoctorHelper {
                                         color: Theme.of(context)
                                             .colorScheme
                                             .onPrimary
-                                            .withOpacity(0.8),
+                                            .withValues(alpha: 0.8),
                                       ),
-                                  value: selectedGender,
+                                  initialValue: selectedGender,
                                   decoration: _getInputDecoration(
                                     context,
                                   ),
@@ -1115,7 +1115,7 @@ class AddDoctorHelper {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onPrimary
-                                      .withOpacity(0.8),
+                                      .withValues(alpha: 0.8),
                                 ),
                             controller: aadharController,
                             decoration: _getInputDecoration(
@@ -1137,7 +1137,7 @@ class AddDoctorHelper {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onPrimary
-                                      .withOpacity(0.8),
+                                      .withValues(alpha: 0.8),
                                 ),
                             controller: addressController,
                             decoration: _getInputDecoration(
@@ -1158,7 +1158,7 @@ class AddDoctorHelper {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onPrimary
-                                      .withOpacity(0.8),
+                                      .withValues(alpha: 0.8),
                                 ),
                             controller: practicingController,
                             decoration: _getInputDecoration(
@@ -1179,7 +1179,7 @@ class AddDoctorHelper {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onPrimary
-                                      .withOpacity(0.8),
+                                      .withValues(alpha: 0.8),
                                 ),
                             controller: experienceController,
                             decoration: _getInputDecoration(
@@ -1200,7 +1200,7 @@ class AddDoctorHelper {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onPrimary
-                                      .withOpacity(0.8),
+                                      .withValues(alpha: 0.8),
                                 ),
                             controller: awardsController,
                             maxLines: 2,
@@ -1222,7 +1222,7 @@ class AddDoctorHelper {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onPrimary
-                                      .withOpacity(0.8),
+                                      .withValues(alpha: 0.8),
                                 ),
                             controller: journeyController,
                             maxLines: 2,
@@ -1246,7 +1246,7 @@ class AddDoctorHelper {
                                     color: Theme.of(context)
                                         .colorScheme
                                         .onPrimary
-                                        .withOpacity(0.8),
+                                        .withValues(alpha: 0.8),
                                   ),
                               decoration: _getInputDecoration(
                                   context, 'Enter password'),
@@ -1266,7 +1266,7 @@ class AddDoctorHelper {
                                     color: Theme.of(context)
                                         .colorScheme
                                         .onPrimary
-                                        .withOpacity(0.8),
+                                        .withValues(alpha: 0.8),
                                   ),
                               decoration: _getInputDecoration(
                                 context,
@@ -1285,11 +1285,11 @@ class AddDoctorHelper {
                                       Theme.of(context)
                                           .colorScheme
                                           .onSecondary
-                                          .withOpacity(0.02),
+                                          .withValues(alpha: 0.02),
                                       Theme.of(context)
                                           .colorScheme
                                           .onSecondary
-                                          .withOpacity(0.5),
+                                          .withValues(alpha: 0.5),
                                     ],
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
@@ -1474,7 +1474,7 @@ class AddDoctorHelper {
       hintText: label,
       hintStyle: label != null
           ? TextStyle(
-              color: Theme.of(context).colorScheme.onSecondary.withOpacity(0.5),
+              color: Theme.of(context).colorScheme.onSecondary.withValues(alpha: 0.5),
               fontSize: 14,
               fontWeight: FontWeight.w600,
             )
@@ -1482,7 +1482,7 @@ class AddDoctorHelper {
       prefixIcon: icon != null
           ? Icon(
               icon,
-              color: Theme.of(context).colorScheme.onSecondary.withOpacity(0.7),
+              color: Theme.of(context).colorScheme.onSecondary.withValues(alpha: 0.7),
             )
           : null,
       border: OutlineInputBorder(

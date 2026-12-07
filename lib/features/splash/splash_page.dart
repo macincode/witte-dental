@@ -235,7 +235,7 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w500,
                               // fontSize: 28,
-                              color: Colors.white.withOpacity(0.6),
+                              color: Colors.white.withValues(alpha: 0.6),
                               // letterSpacing: 1.5,
                             ),
                       ),
@@ -266,7 +266,7 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
           //               ),
           //               boxShadow: [
           //                 BoxShadow(
-          //                   color: const Color(0xFF00D4FF).withOpacity(0.3),
+          //                   color: const Color(0xFF00D4FF).withValues(alpha: 0.3),
           //                   blurRadius: 20,
           //                   spreadRadius: 2,
           //                 ),
@@ -298,8 +298,9 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
           decoration: BoxDecoration(
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF00D4FF)
-                    .withOpacity((_glowAnimation.value * 0.5).clamp(0.0, 1.0)),
+                color: const Color(0xFF00D4FF).withValues(
+                  alpha: (_glowAnimation.value * 0.5).clamp(0.0, 1.0),
+                ),
                 blurRadius: 30 * _glowAnimation.value.clamp(0.0, 1.0),
                 spreadRadius: 5 * _glowAnimation.value.clamp(0.0, 1.0),
               ),
@@ -365,7 +366,9 @@ class OrbitPainter extends CustomPainter {
     double offset,
   ) {
     final paint = Paint()
-      ..color = color.withOpacity((0.3 + glowIntensity * 0.4).clamp(0.0, 1.0))
+      ..color = color.withValues(
+        alpha: (0.3 + glowIntensity * 0.4).clamp(0.0, 1.0),
+      )
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
 

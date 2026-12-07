@@ -305,7 +305,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
         boxShadow: [
           if (!isDark)
             BoxShadow(
-              color: Colors.grey.withOpacity(0.08),
+              color: Colors.grey.withValues(alpha: 0.08),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -321,7 +321,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: accentColor.withOpacity(0.1),
+                  color: accentColor.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(icon, color: accentColor, size: 18),
@@ -376,7 +376,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
         boxShadow: [
           if (!isDark)
             BoxShadow(
-              color: Colors.grey.withOpacity(0.08),
+              color: Colors.grey.withValues(alpha: 0.08),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -413,7 +413,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: _primaryBlue.withOpacity(0.1),
+                  color: _primaryBlue.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -477,8 +477,8 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                       show: true,
                       gradient: LinearGradient(
                         colors: [
-                          _primaryBlue.withOpacity(0.2),
-                          _primaryBlue.withOpacity(0),
+                          _primaryBlue.withValues(alpha: 0.2),
+                          _primaryBlue.withValues(alpha: 0),
                         ],
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
@@ -511,7 +511,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
         boxShadow: [
           if (Theme.of(context).brightness == Brightness.light)
             BoxShadow(
-              color: Colors.grey.withOpacity(0.08),
+              color: Colors.grey.withValues(alpha: 0.08),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -530,7 +530,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                     height: 80,
                     child: CircularProgressIndicator(
                       value: percent,
-                      backgroundColor: color.withOpacity(0.1),
+                      backgroundColor: color.withValues(alpha: 0.1),
                       color: color,
                       strokeWidth: 8,
                       strokeCap: StrokeCap.round,
@@ -592,7 +592,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
         boxShadow: [
           if (Theme.of(context).brightness == Brightness.light)
             BoxShadow(
-              color: Colors.grey.withOpacity(0.08),
+              color: Colors.grey.withValues(alpha: 0.08),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -667,7 +667,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: _primaryBlue.withOpacity(0.1),
+                      color: _primaryBlue.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
@@ -696,7 +696,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFFF6B6B).withOpacity(0.1),
+                      color: const Color(0xFFFF6B6B).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Column(
@@ -766,7 +766,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: _lightBlue.withOpacity(0.1),
+                    color: _lightBlue.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
@@ -893,7 +893,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
         boxShadow: [
           if (!isDark)
             BoxShadow(
-              color: Colors.grey.withOpacity(0.08),
+              color: Colors.grey.withValues(alpha: 0.08),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -908,7 +908,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: accentColor.withOpacity(0.1),
+                  color: accentColor.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(icon, color: accentColor, size: 18),
@@ -976,7 +976,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
         boxShadow: [
           if (!isDark)
             BoxShadow(
-              color: Colors.grey.withOpacity(0.08),
+              color: Colors.grey.withValues(alpha: 0.08),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -1073,7 +1073,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
         boxShadow: [
           if (!isDark)
             BoxShadow(
-              color: Colors.grey.withOpacity(0.08),
+              color: Colors.grey.withValues(alpha: 0.08),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -1087,7 +1087,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
               children: [
                 CircleAvatar(
                   radius: 20,
-                  backgroundColor: _primaryBlue.withOpacity(0.1),
+                  backgroundColor: _primaryBlue.withValues(alpha: 0.1),
                   child: Text(
                     doctor.name.split(' ').map((n) => n[0]).take(2).join(),
                     style: TextStyle(
@@ -1166,7 +1166,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
         boxShadow: [
           if (Theme.of(context).brightness == Brightness.light)
             BoxShadow(
-              color: Colors.grey.withOpacity(0.08),
+              color: Colors.grey.withValues(alpha: 0.08),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -1251,7 +1251,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
         boxShadow: [
           if (Theme.of(context).brightness == Brightness.light)
             BoxShadow(
-              color: Colors.grey.withOpacity(0.08),
+              color: Colors.grey.withValues(alpha: 0.08),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -1351,7 +1351,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
         boxShadow: [
           if (!isDark)
             BoxShadow(
-              color: Colors.grey.withOpacity(0.08),
+              color: Colors.grey.withValues(alpha: 0.08),
               blurRadius: 15,
               offset: const Offset(0, 5),
             ),
@@ -1430,7 +1430,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: _primaryBlue.withOpacity(0.3),
+            color: _primaryBlue.withValues(alpha: 0.3),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
@@ -1444,7 +1444,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
             child: Icon(
               Icons.local_hospital,
               size: 150,
-              color: Colors.white.withOpacity(0.1),
+              color: Colors.white.withValues(alpha: 0.1),
             ),
           ),
           Padding(
@@ -1459,7 +1459,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
+                        color: Colors.white.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: const Text(
@@ -1519,7 +1519,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                   ],
                 ),
                 const SizedBox(height: 20),
-                Divider(color: Colors.white.withOpacity(0.2)),
+                Divider(color: Colors.white.withValues(alpha: 0.2)),
                 const SizedBox(height: 10),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1530,7 +1530,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                         Text(
                           'OPERATIONAL STATUS',
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.6),
+                            color: Colors.white.withValues(alpha: 0.6),
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
                           ),
@@ -1552,7 +1552,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                         Text(
                           'LAST UPDATED',
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.6),
+                            color: Colors.white.withValues(alpha: 0.6),
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
                           ),

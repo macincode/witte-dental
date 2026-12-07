@@ -25,7 +25,7 @@ class _LoginPageState extends State<LoginPage> {
 
     return NetworkAwareWidget(
       child: Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.background,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
           backgroundColor: Colors.transparent,
           elevation: 0,
@@ -168,7 +168,7 @@ class _LoginPageState extends State<LoginPage> {
                       fillColor: Theme.of(context)
                           .colorScheme
                           .surfaceContainerHighest
-                          .withOpacity(0.3),
+                          .withValues(alpha: 0.3),
                       enabledBorder: OutlineInputBorder(
                         borderSide: const BorderSide(color: Colors.grey),
                         borderRadius: BorderRadius.circular(12),
@@ -178,7 +178,7 @@ class _LoginPageState extends State<LoginPage> {
                           color: Theme.of(context)
                               .colorScheme
                               .primary
-                              .withOpacity(0.7),
+                              .withValues(alpha: 0.7),
                           width: 2,
                         ),
                         borderRadius: BorderRadius.circular(12),
@@ -222,7 +222,7 @@ class _LoginPageState extends State<LoginPage> {
                           color: Theme.of(context)
                               .colorScheme
                               .primary
-                              .withOpacity(0.7),
+                              .withValues(alpha: 0.7),
                           width: 2,
                         ),
                         borderRadius: BorderRadius.circular(12),
@@ -239,7 +239,7 @@ class _LoginPageState extends State<LoginPage> {
                       fillColor: Theme.of(context)
                           .colorScheme
                           .surfaceContainerHighest
-                          .withOpacity(0.3),
+                          .withValues(alpha: 0.3),
                     ),
                     obscureText: true,
                   ),

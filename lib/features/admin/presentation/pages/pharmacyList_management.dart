@@ -20,7 +20,7 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('All Medicines List'),
         elevation: 0,
@@ -38,7 +38,7 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
+                          color: Colors.black.withValues(alpha: 0.05),
                           blurRadius: 10,
                           offset: const Offset(0, 2),
                         ),
@@ -68,7 +68,7 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
                 DecoratedBox(
                   decoration: BoxDecoration(
                     color:
-                        Theme.of(context).colorScheme.primary.withOpacity(0.1),
+                        Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: IconButton(
@@ -125,7 +125,7 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
+                        color: Colors.black.withValues(alpha: 0.05),
                         blurRadius: 10,
                         offset: const Offset(0, 2),
                       ),
@@ -189,7 +189,7 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
                                 color: Theme.of(context)
                                     .colorScheme
                                     .primary
-                                    .withOpacity(0.09),
+                                    .withValues(alpha: 0.09),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Row(
@@ -225,7 +225,7 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
                                 color: Theme.of(context)
                                     .colorScheme
                                     .primary
-                                    .withOpacity(0.09),
+                                    .withValues(alpha: 0.09),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Row(
@@ -268,7 +268,7 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
                                 color: Theme.of(context)
                                     .colorScheme
                                     .primary
-                                    .withOpacity(0.09),
+                                    .withValues(alpha: 0.09),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Row(
@@ -322,7 +322,7 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
                                   borderRadius: BorderRadius.circular(10),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.blue.withOpacity(0.3),
+                                      color: Colors.blue.withValues(alpha: 0.3),
                                       blurRadius: 6,
                                       offset: const Offset(0, 2),
                                     ),
@@ -365,11 +365,11 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
                                       Theme.of(context)
                                           .colorScheme
                                           .error
-                                          .withOpacity(0.4),
+                                          .withValues(alpha: 0.4),
                                       Theme.of(context)
                                           .colorScheme
                                           .error
-                                          .withOpacity(0.9),
+                                          .withValues(alpha: 0.9),
                                     ],
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
@@ -377,7 +377,7 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
                                   borderRadius: BorderRadius.circular(10),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.red.withOpacity(0.3),
+                                      color: Colors.red.withValues(alpha: 0.3),
                                       blurRadius: 6,
                                       offset: const Offset(0, 2),
                                     ),
@@ -464,7 +464,7 @@ class AddPharmacyHelper {
                         color: Theme.of(context)
                             .colorScheme
                             .primary
-                            .withOpacity(0.1),
+                            .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: IconButton(
@@ -553,11 +553,11 @@ class AddPharmacyHelper {
                                       Theme.of(context)
                                           .colorScheme
                                           .onSecondary
-                                          .withOpacity(0.02),
+                                          .withValues(alpha: 0.02),
                                       Theme.of(context)
                                           .colorScheme
                                           .onSecondary
-                                          .withOpacity(0.5),
+                                          .withValues(alpha: 0.5),
                                     ],
                                     begin: Alignment.topLeft,
                                     end: Alignment.bottomRight,
@@ -683,7 +683,7 @@ class AddPharmacyHelper {
       hintText: label,
       hintStyle: label != null
           ? TextStyle(
-              color: Theme.of(context).colorScheme.onSecondary.withOpacity(0.5),
+              color: Theme.of(context).colorScheme.onSecondary.withValues(alpha: 0.5),
               fontSize: 14,
               fontWeight: FontWeight.w600,
             )
@@ -691,7 +691,7 @@ class AddPharmacyHelper {
       prefixIcon: icon != null
           ? Icon(
               icon,
-              color: Theme.of(context).colorScheme.onSecondary.withOpacity(0.7),
+              color: Theme.of(context).colorScheme.onSecondary.withValues(alpha: 0.7),
             )
           : null,
       border: OutlineInputBorder(

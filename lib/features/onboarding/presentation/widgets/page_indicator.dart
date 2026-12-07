@@ -25,7 +25,7 @@ class PageIndicator extends StatelessWidget {
             borderRadius: BorderRadius.circular(4),
             color: currentPage == index
                 ? Colors.white
-                : Colors.white.withOpacity(0.3),
+                : Colors.white.withValues(alpha: 0.3),
           ),
         ),
       ),

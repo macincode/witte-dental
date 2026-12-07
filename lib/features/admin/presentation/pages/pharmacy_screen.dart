@@ -21,7 +21,7 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
 
     return NetworkAwareWidget(
       child: Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.background,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
           title: const Text('Pharmacy'),
         ),

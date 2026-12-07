@@ -16,16 +16,16 @@ class AppTheme {
 
   static ThemeData lightTheme = ThemeData(
     useMaterial3: true,
+    scaffoldBackgroundColor: lightThemeBackgroundColor,
     colorScheme: const ColorScheme.light(
-        primary: primaryColor,
-        secondary: secondaryColor,
-        // secondaryContainer: secondaryContainerColor,
-        tertiary: tertiaryColor,
-        error: errorColor,
-        onPrimary: lightThemePrimaryText,
-        onSecondary: lightThemeSecondaryText,
-        background: lightThemeBackgroundColor,
-        surface: lightThemeSurfaceColor),
+      primary: primaryColor,
+      secondary: secondaryColor,
+      // secondaryContainer: secondaryContainerColor,
+      tertiary: tertiaryColor,
+      error: errorColor,
+      onPrimary: lightThemePrimaryText,
+      onSecondary: lightThemeSecondaryText,
+    ),
     appBarTheme: const AppBarTheme(
       backgroundColor: primaryColor,
       foregroundColor: Colors.white,
@@ -109,6 +109,7 @@ class AppTheme {
 
   static ThemeData darkTheme = ThemeData(
     useMaterial3: true,
+    scaffoldBackgroundColor: darkThemeBackgroundColor,
     colorScheme: const ColorScheme.dark(
       primary: primaryColor,
       secondary: secondaryColor,
@@ -117,7 +118,6 @@ class AppTheme {
       onPrimary: darkThemePrimaryText,
       onSecondary: darkThemeSecondaryText,
       // secondaryContainer: secondaryContainerColor,
-      background: darkThemeBackgroundColor,
       surface: darkThemeSurfaceColor,
     ),
     appBarTheme: const AppBarTheme(

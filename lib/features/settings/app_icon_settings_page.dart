@@ -149,6 +149,7 @@ class AppIconSettingsPage extends StatelessWidget {
     String iconId,
   ) async {
     final success = await controller.changeAppIcon(iconId);
+    if (!context.mounted) return;
 
     if (!success) {
       Get.snackbar(

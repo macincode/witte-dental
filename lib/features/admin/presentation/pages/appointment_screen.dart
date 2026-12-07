@@ -20,7 +20,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
 
     return NetworkAwareWidget(
       child: Scaffold(
-        backgroundColor: Theme.of(context).colorScheme.background,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         appBar: AppBar(
           title: const Text('Appointment'),
         ),
@@ -182,7 +182,7 @@ class AppointmentDialogHelper {
                         color: Theme.of(context)
                             .colorScheme
                             .primary
-                            .withOpacity(0.1),
+                            .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: IconButton(
@@ -292,7 +292,7 @@ class AppointmentDialogHelper {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onSecondary
-                                      .withOpacity(0.15),
+                                      .withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(50),
                                 ),
                                 child: ElevatedButton(
@@ -396,7 +396,7 @@ class AppointmentDialogHelper {
                         color: Theme.of(context)
                             .colorScheme
                             .primary
-                            .withOpacity(0.1),
+                            .withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: IconButton(
@@ -592,7 +592,7 @@ class AppointmentDialogHelper {
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onSecondary
-                                      .withOpacity(0.15),
+                                      .withValues(alpha: 0.15),
                                   borderRadius: BorderRadius.circular(50),
                                 ),
                                 child: ElevatedButton(
@@ -707,7 +707,7 @@ class AppointmentDialogHelper {
       hintText: label,
       hintStyle: label != null
           ? TextStyle(
-              color: Theme.of(context).colorScheme.onSecondary.withOpacity(0.5),
+              color: Theme.of(context).colorScheme.onSecondary.withValues(alpha: 0.5),
               fontSize: 14,
               fontWeight: FontWeight.w600,
             )
@@ -715,7 +715,7 @@ class AppointmentDialogHelper {
       prefixIcon: icon != null
           ? Icon(
               icon,
-              color: Theme.of(context).colorScheme.onSecondary.withOpacity(0.7),
+              color: Theme.of(context).colorScheme.onSecondary.withValues(alpha: 0.7),
             )
           : null,
       border: OutlineInputBorder(

@@ -104,7 +104,7 @@ class PatientListScreen extends StatelessWidget {
               boxShadow: [
                 if (!isDark)
                   BoxShadow(
-                      color: Colors.grey.withOpacity(0.05),
+                      color: Colors.grey.withValues(alpha: 0.05),
                       blurRadius: 10,
                       offset: const Offset(0, 4)),
               ],
@@ -192,7 +192,7 @@ class PatientListScreen extends StatelessWidget {
               boxShadow: [
                 if (!isDark)
                   BoxShadow(
-                      color: Colors.grey.withOpacity(0.05),
+                      color: Colors.grey.withValues(alpha: 0.05),
                       blurRadius: 10,
                       offset: const Offset(0, 4)),
               ],
@@ -313,9 +313,9 @@ class PatientListScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -341,7 +341,7 @@ class PatientListScreen extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: Colors.grey.withOpacity(0.1)),
+        border: Border.all(color: Colors.grey.withValues(alpha: 0.1)),
       ),
       child: ClipOval(
         child: url != null && url.isNotEmpty
@@ -359,7 +359,7 @@ class PatientListScreen extends StatelessWidget {
 
   Widget _buildFallbackAvatar() {
     return ColoredBox(
-      color: const Color(0xFF145BD9).withOpacity(0.05),
+      color: const Color(0xFF145BD9).withValues(alpha: 0.05),
       child: const Icon(Icons.person, color: Color(0xFF145BD9)),
     );
   }
@@ -395,7 +395,7 @@ class _SearchFilterHeader extends StatelessWidget {
                 boxShadow: [
                   if (!isDark)
                     BoxShadow(
-                        color: Colors.grey.withOpacity(0.1),
+                        color: Colors.grey.withValues(alpha: 0.1),
                         blurRadius: 10,
                         offset: const Offset(0, 4)),
                 ],
@@ -452,7 +452,7 @@ class _SearchFilterHeader extends StatelessWidget {
           boxShadow: [
             if (!isDark)
               BoxShadow(
-                  color: Colors.grey.withOpacity(0.1),
+                  color: Colors.grey.withValues(alpha: 0.1),
                   blurRadius: 10,
                   offset: const Offset(0, 4)),
           ],

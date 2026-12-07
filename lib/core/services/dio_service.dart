@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
@@ -26,10 +27,9 @@ class ApiServices {
         ) {
     // Configure for localhost and HTTP with proper threading
     (_dio.httpClientAdapter as IOHttpClientAdapter).createHttpClient = () {
-      final client = HttpClient()
-        ..badCertificateCallback = (cert, host, port) => true;
-      client.findProxy = (uri) => 'DIRECT';
-      return client;
+      return HttpClient()
+        ..badCertificateCallback = ((cert, host, port) => true)
+        ..findProxy = ((uri) => 'DIRECT');
     };
 
     _dio.interceptors.add(
@@ -53,8 +53,10 @@ class ApiServices {
               if (options.path.contains('/admin/dashboard')) {
                 // First try to get from currentBusiness, then use default fallback
                 String? businessId;
-                if (authResponse.currentBusiness != null) {
-                  businessId = authResponse.currentBusiness['id']?.toString();
+                if (authResponse.currentBusiness is Map<String, dynamic>) {
+                  final currentBusiness =
+                      authResponse.currentBusiness as Map<String, dynamic>;
+                  businessId = currentBusiness['id']?.toString();
                 } else {
                   businessId = '1'; // Default fallback
                 }
@@ -117,7 +119,7 @@ class ApiServices {
       return response;
     } on DioException catch (e) {
       dPrint('---GET Request Error---');
-      _handleDioError(e);
+      unawaited(_handleDioError(e));
       dPrint(e);
       dPrint('---GET Request Error---');
       rethrow;
@@ -146,7 +148,7 @@ class ApiServices {
       );
       return response;
     } on DioException catch (e) {
-      _handleDioError(e);
+      unawaited(_handleDioError(e));
       rethrow;
     } catch (e) {
       throw Exception('Failed to post data: $e');
@@ -205,7 +207,8 @@ class ApiServices {
         // Check connectivity before deciding
         final connectivity = await Connectivity().checkConnectivity();
 
-        if (connectivity == ConnectivityResult.none) {
+        if (connectivity.isEmpty ||
+            connectivity.every((result) => result == ConnectivityResult.none)) {
           errorMessage = 'No Internet Connection. Please check your network.';
         } else {
           final online = await hasInternet();
@@ -229,8 +232,10 @@ class ApiServices {
       dPrint('&**********');
       dPrint(errorMessage);
       dPrint('&**********');
-      Get.to(
-        () => ErrorPage(message: errorMessage),
+      unawaited(
+        Get.to(
+          () => ErrorPage(message: errorMessage),
+        ),
       );
     }
   }

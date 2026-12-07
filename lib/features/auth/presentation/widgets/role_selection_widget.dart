@@ -31,7 +31,7 @@ class RoleSelectionWidget extends StatelessWidget {
                 AppConstants.roleDoctor,
                 Icons.medical_services,
                 'Doctor',
-                Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
               ),
             ),
             const SizedBox(width: 8),
@@ -41,7 +41,7 @@ class RoleSelectionWidget extends StatelessWidget {
                 AppConstants.rolePatient,
                 Icons.person,
                 'Patient',
-                Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
               ),
             ),
             const SizedBox(width: 8),
@@ -51,7 +51,7 @@ class RoleSelectionWidget extends StatelessWidget {
                 AppConstants.roleAdmin,
                 Icons.admin_panel_settings,
                 'Admin',
-                Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
               ),
             ),
             const SizedBox(width: 8),
@@ -61,7 +61,7 @@ class RoleSelectionWidget extends StatelessWidget {
                 AppConstants.roleStaff,
                 Icons.support_agent,
                 'Staff',
-                Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
               ),
             ),
           ],
@@ -85,15 +85,15 @@ class RoleSelectionWidget extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: isSelected
-              ? color.withOpacity(0.1)
+              ? color.withValues(alpha: 0.1)
               : Theme.of(context)
                   .colorScheme
                   .surfaceContainerHighest
-                  .withOpacity(0.3),
+                  .withValues(alpha: 0.3),
           border: Border.all(
             color: isSelected
                 ? color
-                : Theme.of(context).colorScheme.outline.withOpacity(0.3),
+                : Theme.of(context).colorScheme.outline.withValues(alpha: 0.3),
             width: isSelected ? 2 : 1,
           ),
           borderRadius: BorderRadius.circular(12),

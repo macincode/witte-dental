@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -13,6 +15,8 @@ class FirebaseService {
   static FirebasePerformance? _performance;
   static FirebaseMessaging? _messaging;
   static FirebaseRemoteConfig? _remoteConfig;
+
+  static StreamSubscription<String>? _registrationSubscription;
 
   static FirebaseAnalytics get analytics => _analytics!;
   static FirebaseCrashlytics get crashlytics => _crashlytics!;
@@ -76,9 +80,12 @@ class FirebaseService {
         );
       }
 
-      // Get FCM token
-      final token = await _messaging!.getToken();
-      dPrint('📱 FCM Token: $token');
+      // Listen for FID registration and trigger FCM registration
+      await _registrationSubscription?.cancel();
+      _registrationSubscription = _messaging!.onRegistered.listen((fid) {
+        dPrint('📱 FCM Registration FID: $fid');
+      });
+      await _messaging!.register();
 
       // Handle background messages
       FirebaseMessaging.onBackgroundMessage(

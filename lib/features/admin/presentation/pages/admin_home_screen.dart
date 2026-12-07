@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/controllers/language_controller.dart';
 import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
@@ -19,7 +20,6 @@ class AdminHomeScreen extends StatefulWidget {
 class _AdminHomeScreenState extends State<AdminHomeScreen> {
   final themeController = Get.find<ThemeController>();
   final authController = Get.find<AuthController>();
-  late AdminDashboardController _controller;
   DateTime? _lastBackPressed;
 
   // Brand Colors
@@ -29,7 +29,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   @override
   void initState() {
     super.initState();
-    _controller = Get.put(AdminDashboardController(Get.find()));
+    Get.put(AdminDashboardController(Get.find()));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       authController.loadAdminDashboard();
     });
@@ -52,8 +52,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final backgroundColor =
         isDark ? const Color(0xFF121212) : const Color(0xFFF8F9FD);
 
-    return WillPopScope(
-      onWillPop: _onWillPop,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          _handleBackPress();
+        }
+      },
       child: NetworkAwareWidget(
         child: Scaffold(
           backgroundColor: backgroundColor,
@@ -250,7 +255,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: _primaryBlue.withOpacity(0.3),
+            color: _primaryBlue.withValues(alpha: 0.3),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
@@ -265,7 +270,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             child: Icon(
               Icons.business,
               size: 150,
-              color: Colors.white.withOpacity(0.1),
+              color: Colors.white.withValues(alpha: 0.1),
             ),
           ),
           Padding(
@@ -283,7 +288,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
+                        color: Colors.white.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
@@ -369,7 +374,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                 ),
 
                 const SizedBox(height: 20),
-                Divider(color: Colors.white.withOpacity(0.2)),
+                Divider(color: Colors.white.withValues(alpha: 0.2)),
                 const SizedBox(height: 10),
 
                 // Plan & Expiry Footer
@@ -382,7 +387,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         Text(
                           'CURRENT PLAN',
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.6),
+                            color: Colors.white.withValues(alpha: 0.6),
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
                           ),
@@ -404,7 +409,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                         Text(
                           'RENEWS ON',
                           style: TextStyle(
-                            color: Colors.white.withOpacity(0.6),
+                            color: Colors.white.withValues(alpha: 0.6),
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
                           ),
@@ -518,7 +523,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           boxShadow: [
             if (!isDark)
               BoxShadow(
-                color: Colors.grey.withOpacity(0.08),
+                color: Colors.grey.withValues(alpha: 0.08),
                 blurRadius: 15,
                 offset: const Offset(0, 5),
               ),
@@ -532,7 +537,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               child: Icon(
                 icon,
                 size: 60,
-                color: accentColor.withOpacity(0.1),
+                color: accentColor.withValues(alpha: 0.1),
               ),
             ),
             Column(
@@ -542,7 +547,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: accentColor.withOpacity(0.1),
+                    color: accentColor.withValues(alpha: 0.1),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(icon, color: accentColor, size: 20),
@@ -618,13 +623,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color:
-                  isMain ? _primaryBlue.withOpacity(0.3) : Colors.transparent,
+                  isMain ? _primaryBlue.withValues(alpha: 0.3) : Colors.transparent,
               width: 1.5,
             ),
             boxShadow: [
               if (!isDark)
                 BoxShadow(
-                  color: Colors.grey.withOpacity(0.05),
+                  color: Colors.grey.withValues(alpha: 0.05),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),
@@ -652,8 +657,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       height: 50,
                       decoration: BoxDecoration(
                         color: isMain
-                            ? _primaryBlue.withOpacity(0.1)
-                            : _lightBlue.withOpacity(0.1),
+                            ? _primaryBlue.withValues(alpha: 0.1)
+                            : _lightBlue.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: _buildHospitalLogo(hospital, isMain),
@@ -763,7 +768,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.error.withOpacity(0.1),
+                color: Theme.of(context).colorScheme.error.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
               child: Icon(
@@ -813,7 +818,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     );
   }
 
-  Future<bool> _onWillPop() async {
+  void _handleBackPress() {
     final now = DateTime.now();
     if (_lastBackPressed == null ||
         now.difference(_lastBackPressed!) > const Duration(seconds: 2)) {
@@ -828,9 +833,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         borderRadius: 12,
         duration: const Duration(seconds: 2),
       );
-      return false;
+      return;
     }
-    return true;
+    SystemNavigator.pop();
   }
 
   Widget _buildHospitalLogo(dynamic hospital, bool isMain) {

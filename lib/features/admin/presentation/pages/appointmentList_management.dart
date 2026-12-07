@@ -130,7 +130,7 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.background,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Appointments List'),
         elevation: 0,
@@ -148,7 +148,7 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.05),
+                          color: Colors.black.withValues(alpha: 0.05),
                           blurRadius: 10,
                           offset: const Offset(0, 2),
                         ),
@@ -178,7 +178,7 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                 DecoratedBox(
                   decoration: BoxDecoration(
                     color:
-                        Theme.of(context).colorScheme.primary.withOpacity(0.1),
+                        Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: IconButton(
@@ -245,7 +245,7 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                     borderRadius: BorderRadius.circular(16),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
+                        color: Colors.black.withValues(alpha: 0.05),
                         blurRadius: 10,
                         offset: const Offset(0, 2),
                       ),
@@ -262,7 +262,7 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                               padding: const EdgeInsets.all(18),
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: categoryColor.withOpacity(0.1),
+                                color: categoryColor.withValues(alpha: 0.1),
                                 // borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
@@ -319,7 +319,7 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                                     color: Theme.of(context)
                                         .colorScheme
                                         .primary
-                                        .withOpacity(0.09),
+                                        .withValues(alpha: 0.09),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Text(
@@ -343,7 +343,7 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.green.withOpacity(0.1),
+                                    color: Colors.green.withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: Text(
@@ -371,11 +371,11 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                                 Theme.of(context)
                                     .colorScheme
                                     .primary
-                                    .withOpacity(0.09),
+                                    .withValues(alpha: 0.09),
                                 Theme.of(context)
                                     .colorScheme
                                     .secondary
-                                    .withOpacity(0.03),
+                                    .withValues(alpha: 0.03),
                               ],
                             ),
                             borderRadius: BorderRadius.circular(12),
@@ -383,7 +383,7 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                               color: Theme.of(context)
                                   .colorScheme
                                   .primary
-                                  .withOpacity(0.2),
+                                  .withValues(alpha: 0.2),
                             ),
                           ),
                           child: Row(
@@ -398,7 +398,7 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                                       color: Theme.of(context)
                                           .colorScheme
                                           .primary
-                                          .withOpacity(0.3),
+                                          .withValues(alpha: 0.3),
                                       blurRadius: 6,
                                       offset: const Offset(0, 2),
                                     ),
@@ -455,7 +455,7 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                                       color: Theme.of(context)
                                           .colorScheme
                                           .primary
-                                          .withOpacity(0.3),
+                                          .withValues(alpha: 0.3),
                                       blurRadius: 4,
                                       offset: const Offset(0, 2),
                                     ),
@@ -495,7 +495,7 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                                     borderRadius: BorderRadius.circular(10),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: Colors.blue.withOpacity(0.3),
+                                        color: Colors.blue.withValues(alpha: 0.3),
                                         blurRadius: 6,
                                         offset: const Offset(0, 2),
                                       ),
