@@ -6,6 +6,7 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/dio_service.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
+import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 
 class DoctorDashboard extends StatefulWidget {
@@ -84,6 +85,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       appBar: AppBar(
         title: Text('doctor_dashboard'.tr),
         actions: [
+          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _loadDashboard,

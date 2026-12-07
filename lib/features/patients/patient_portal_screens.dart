@@ -6,6 +6,7 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/services/dio_service.dart';
 import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
+import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 
 dynamic _resolveActivePatientParam(AuthController auth) {
@@ -135,6 +136,27 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
 
                         return Card(
                           child: ListTile(
+                            onTap: () => HospitalDetailSheet.show(
+                              context,
+                              title: treatment,
+                              subtitle: doctor,
+                              badge: status,
+                              icon: Icons.calendar_today_rounded,
+                              fields: [
+                                HospitalDetailField(
+                                  label: 'Date & Time',
+                                  value:
+                                      '$date ${item['appointment_time'] ?? ''}',
+                                  icon: Icons.schedule_rounded,
+                                ),
+                                if (branch.isNotEmpty)
+                                  HospitalDetailField(
+                                    label: 'Branch',
+                                    value: branch,
+                                    icon: Icons.local_hospital_outlined,
+                                  ),
+                              ],
+                            ),
                             leading: const CircleAvatar(
                               child: Icon(Icons.calendar_today),
                             ),
@@ -233,6 +255,7 @@ class _PatientPrescriptionsScreenState
       appBar: AppBar(
         title: const Text('My Prescriptions'),
         actions: [
+          const HospitalThemeAction(),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
       ),
@@ -281,6 +304,27 @@ class _PatientPrescriptionsScreenState
 
                         return Card(
                           child: ListTile(
+                            onTap: () => HospitalDetailSheet.show(
+                              context,
+                              title: med,
+                              subtitle: 'Quantity: $qty',
+                              badge: 'Active',
+                              icon: Icons.medication_outlined,
+                              fields: [
+                                HospitalDetailField(
+                                  label: 'Dosage Schedule',
+                                  value: schedule.isNotEmpty
+                                      ? schedule
+                                      : 'As directed by dentist',
+                                  icon: Icons.schedule_rounded,
+                                ),
+                                HospitalDetailField(
+                                  label: 'Prescribed Date',
+                                  value: formatAppointmentDate(date),
+                                  icon: Icons.calendar_today_outlined,
+                                ),
+                              ],
+                            ),
                             leading: const CircleAvatar(
                               child: Icon(Icons.medication_outlined),
                             ),
@@ -364,6 +408,7 @@ class _PatientHistoryScreenState extends State<PatientHistoryScreen> {
       appBar: AppBar(
         title: const Text('Medical History'),
         actions: [
+          const HospitalThemeAction(),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
       ),
@@ -408,6 +453,23 @@ class _PatientHistoryScreenState extends State<PatientHistoryScreen> {
 
                         return Card(
                           child: ListTile(
+                            onTap: () => HospitalDetailSheet.show(
+                              context,
+                              title: (r['med_ran_id'] ?? 'Medical Record')
+                                  .toString(),
+                              subtitle: 'Health Screening Record',
+                              icon: Icons.medical_information_rounded,
+                              fields: [
+                                HospitalDetailField(
+                                  label: 'Reported Conditions',
+                                  value: flags.isEmpty
+                                      ? 'None reported'
+                                      : flags.join(', '),
+                                  icon: Icons.health_and_safety_outlined,
+                                ),
+                              ],
+                              notes: (r['other_conditions'] ?? '').toString(),
+                            ),
                             leading: const CircleAvatar(
                               child: Icon(Icons.medical_information),
                             ),
@@ -500,6 +562,7 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
       appBar: AppBar(
         title: const Text('My Payments'),
         actions: [
+          const HospitalThemeAction(),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
       ),
@@ -529,6 +592,31 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
 
                         return Card(
                           child: ListTile(
+                            onTap: () => HospitalDetailSheet.show(
+                              context,
+                              title: desc,
+                              subtitle: 'Payment Receipt',
+                              badge: status.toUpperCase(),
+                              icon: Icons.receipt_long_rounded,
+                              fields: [
+                                HospitalDetailField(
+                                  label: 'Amount',
+                                  value: '₹$amount',
+                                  icon: Icons.payments_outlined,
+                                ),
+                                HospitalDetailField(
+                                  label: 'Payment Method',
+                                  value: (p['payment_method'] ?? 'online')
+                                      .toString(),
+                                  icon: Icons.credit_card_outlined,
+                                ),
+                                HospitalDetailField(
+                                  label: 'Date',
+                                  value: (p['created_at'] ?? '').toString(),
+                                  icon: Icons.schedule_rounded,
+                                ),
+                              ],
+                            ),
                             leading: const CircleAvatar(
                               child: Icon(Icons.receipt_long),
                             ),

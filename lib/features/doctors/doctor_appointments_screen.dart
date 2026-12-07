@@ -4,7 +4,9 @@ import 'package:intl/intl.dart';
 
 import '../../core/constants/api_endpoints.dart';
 import '../../core/services/dio_service.dart';
+import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
+import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 
 class DoctorAppointmentsScreen extends StatefulWidget {
@@ -118,6 +120,7 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
       appBar: AppBar(
         title: const Text('Doctor Appointments'),
         actions: [
+          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.calendar_month),
             tooltip: 'Select Date',
@@ -184,11 +187,57 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
                                   (appt['treatment_plan'] ??
                                           appt['treatment_procedure'] ??
                                           appt['treatment_method'] ??
-                                          'Consultation')
+                                          formatTreatmentSummary(appt))
                                       .toString();
 
                               return Card(
                                 child: ListTile(
+                                  onTap: () => HospitalDetailSheet.show(
+                                    context,
+                                    title: patient.isNotEmpty
+                                        ? patient
+                                        : 'Patient #${appt['patient_id'] ?? ''}',
+                                    subtitle:
+                                        'Appointment ${appt['appointment_id'] ?? ''}',
+                                    badge:
+                                        (appt['appointment_status'] ??
+                                                'Scheduled')
+                                            .toString(),
+                                    icon: Icons.event_available_rounded,
+                                    fields: [
+                                      HospitalDetailField(
+                                        label: 'Treatment / Procedure',
+                                        value: procedure,
+                                        icon: Icons.healing_outlined,
+                                      ),
+                                      HospitalDetailField(
+                                        label: 'Appointment Date & Time',
+                                        value:
+                                            '${formatAppointmentDate(appt['appointment_date'] ?? formattedDate)} • ${appt['appointment_time'] ?? '-'}',
+                                        icon: Icons.schedule_rounded,
+                                      ),
+                                    ],
+                                    actions: [
+                                      OutlinedButton.icon(
+                                        onPressed: () {
+                                          Navigator.of(context).pop();
+                                          _updateStatus(appt, 'In Progress');
+                                        },
+                                        icon: const Icon(
+                                          Icons.play_arrow_rounded,
+                                        ),
+                                        label: const Text('In Progress'),
+                                      ),
+                                      FilledButton.icon(
+                                        onPressed: () {
+                                          Navigator.of(context).pop();
+                                          _updateStatus(appt, 'completed');
+                                        },
+                                        icon: const Icon(Icons.check_rounded),
+                                        label: const Text('Mark Completed'),
+                                      ),
+                                    ],
+                                  ),
                                   leading: const CircleAvatar(
                                     child: Icon(Icons.schedule),
                                   ),

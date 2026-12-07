@@ -5,6 +5,7 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/dio_service.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
+import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 
 class ProfileSecurityScreen extends StatefulWidget {
@@ -103,7 +104,10 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
 
     return Scaffold(
       drawer: const RoleBasedDrawer(),
-      appBar: AppBar(title: const Text('Profile & Security')),
+      appBar: AppBar(
+        title: const Text('Profile & Security'),
+        actions: const [HospitalThemeAction()],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

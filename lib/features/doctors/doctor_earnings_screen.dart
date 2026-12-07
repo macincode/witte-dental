@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../core/constants/api_endpoints.dart';
 import '../../core/services/dio_service.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
+import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 
 class DoctorEarningsScreen extends StatefulWidget {
@@ -80,6 +81,7 @@ class _DoctorEarningsScreenState extends State<DoctorEarningsScreen> {
       appBar: AppBar(
         title: const Text('My Earnings'),
         actions: [
+          const HospitalThemeAction(),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _loadEarnings),
         ],
       ),
@@ -138,6 +140,33 @@ class _DoctorEarningsScreenState extends State<DoctorEarningsScreen> {
 
                       return Card(
                         child: ListTile(
+                          onTap: () => HospitalDetailSheet.show(
+                            context,
+                            title: treatment,
+                            subtitle: 'Patient: $patient',
+                            badge: '₹$doctorPrice',
+                            icon: Icons.monetization_on_rounded,
+                            fields: [
+                              HospitalDetailField(
+                                label: 'Procedure / Method',
+                                value:
+                                    '${item['treatment_procedure'] ?? ''} • ${item['treatment_method'] ?? ''}',
+                                icon: Icons.medical_services_outlined,
+                              ),
+                              HospitalDetailField(
+                                label: 'Method Price / Doctor Share',
+                                value:
+                                    'Method: ₹${item['method_price'] ?? 0} • Share: ₹$doctorPrice',
+                                icon: Icons.payments_outlined,
+                              ),
+                              HospitalDetailField(
+                                label: 'Appointment Date & Time',
+                                value:
+                                    '$date ${item['appointment_time'] ?? ''}',
+                                icon: Icons.schedule_rounded,
+                              ),
+                            ],
+                          ),
                           leading: const CircleAvatar(
                             child: Icon(Icons.medical_services_outlined),
                           ),

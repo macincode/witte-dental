@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
+import 'package:witte_dental_pms/core/theme/app_theme.dart';
+import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_appointment_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_doctor_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_patient_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
+import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
 
 import '../../../shared/widgets/network_aware_widget.dart';
 
@@ -39,11 +43,21 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
   Widget build(BuildContext context) {
     return NetworkAwareWidget(
       child: Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        drawer: const RoleBasedDrawer(),
         appBar: AppBar(
           title: const Text('Appointments'),
           actions: [
-            IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
+            const HospitalThemeAction(),
+            IconButton(
+              icon: const Icon(Icons.list_alt_rounded),
+              tooltip: 'Full Appointment List',
+              onPressed: () =>
+                  Get.toNamed(AppConstants.appointmentListManagement),
+            ),
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: _load,
+            ),
           ],
         ),
         body: RefreshIndicator(
@@ -54,36 +68,33 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
               DashboardCard.buildHeaderCard(
                 context,
                 'Appointments Management',
-                'View and manage all appointments',
-                actionButton: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Theme.of(context).colorScheme.secondary,
-                        Theme.of(context).colorScheme.primary,
-                      ],
-                      begin: Alignment.bottomLeft,
-                      end: Alignment.topRight,
+                'Monitor schedules, clinical procedures, and visit status',
+                actionButton: Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: () =>
+                          AppointmentDialogHelper.showBookingOptions(context),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Book Appointment'),
                     ),
-                    borderRadius: BorderRadius.circular(50),
-                  ),
-                  child: ElevatedButton.icon(
-                    onPressed: () =>
-                        AppointmentDialogHelper.showBookingOptions(context),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Book Appointment'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.45),
+                        ),
                       ),
+                      onPressed: () =>
+                          Get.toNamed(AppConstants.appointmentListManagement),
+                      icon: const Icon(Icons.list_rounded, size: 18),
+                      label: const Text('View All'),
                     ),
-                  ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               Obx(() {
                 final list = _controller.adminAppointmentList;
                 final today = DateTime.now().toIso8601String().split('T').first;
@@ -112,47 +123,140 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                           .startsWith(today),
                     )
                     .length;
+                final preview = list.take(5).toList();
 
-                return GridView.count(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
-                  childAspectRatio: 0.92,
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    DashboardCard(
-                      title: 'Total Appointments',
-                      icon: Icons.calendar_month,
-                      count: '${list.length}',
-                      onTap: () {
-                        Get.toNamed(AppConstants.appointmentListManagement);
-                      },
+                    GridView.count(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 14,
+                      mainAxisSpacing: 14,
+                      childAspectRatio: 1.05,
+                      children: [
+                        DashboardCard(
+                          title: 'Total Appointments',
+                          icon: Icons.calendar_month_rounded,
+                          count: '${list.length}',
+                          onTap: () => Get.toNamed(
+                            AppConstants.appointmentListManagement,
+                          ),
+                        ),
+                        DashboardCard(
+                          title: 'Completed',
+                          icon: Icons.check_circle_rounded,
+                          count: '$completedCount',
+                          accentColor: AppTheme.successColor,
+                          onTap: () => Get.toNamed(
+                            AppConstants.appointmentListManagement,
+                          ),
+                        ),
+                        DashboardCard(
+                          title: 'Rescheduled',
+                          icon: Icons.schedule_rounded,
+                          count: '$rescheduledCount',
+                          accentColor: AppTheme.warningColor,
+                          onTap: () => Get.toNamed(
+                            AppConstants.appointmentListManagement,
+                          ),
+                        ),
+                        DashboardCard(
+                          title: "Today's Visits",
+                          icon: Icons.today_rounded,
+                          count: '$todayCount',
+                          accentColor: AppTheme.tealAccent,
+                          onTap: () => Get.toNamed(
+                            AppConstants.appointmentListManagement,
+                          ),
+                        ),
+                      ],
                     ),
-                    DashboardCard(
-                      title: 'Completed',
-                      icon: Icons.check_circle,
-                      count: '$completedCount',
-                      onTap: () {
-                        Get.toNamed(AppConstants.appointmentListManagement);
-                      },
+                    const SizedBox(height: 24),
+                    HospitalSectionHeader(
+                      title: 'Recent Appointments',
+                      subtitle: 'Tap any appointment to view treatment details',
+                      actionLabel: 'View All',
+                      onAction: () =>
+                          Get.toNamed(AppConstants.appointmentListManagement),
                     ),
-                    DashboardCard(
-                      title: 'Rescheduled',
-                      icon: Icons.schedule,
-                      count: '$rescheduledCount',
-                      onTap: () {
-                        Get.toNamed(AppConstants.appointmentListManagement);
-                      },
-                    ),
-                    DashboardCard(
-                      title: "Today's Appointments",
-                      icon: Icons.today,
-                      count: '$todayCount',
-                      onTap: () {
-                        Get.toNamed(AppConstants.appointmentListManagement);
-                      },
-                    ),
+                    const SizedBox(height: 10),
+                    if (_controller.isLoading.value && list.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 28),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (preview.isEmpty)
+                      const HospitalEmptyState(
+                        icon: Icons.event_busy_outlined,
+                        title: 'No appointments scheduled',
+                      )
+                    else
+                      ...preview.map((raw) {
+                        final a = Map<String, dynamic>.from(raw as Map);
+                        final patientName =
+                            '${a['patient_first_name'] ?? ''} ${a['patient_sur_name'] ?? a['patient_surname'] ?? ''}'
+                                .trim();
+                        final doctorName = formatDoctorName(
+                          a['doctor_name'] ?? a['doctor_first_name'],
+                        );
+                        final treatment = formatTreatmentSummary(a);
+                        final date = formatAppointmentDate(
+                          a['appointment_date'],
+                        );
+                        final time = (a['appointment_time'] ?? '')
+                            .toString()
+                            .trim();
+                        final status = (a['appointment_status'] ?? 'Open')
+                            .toString();
+
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Card(
+                            child: ListTile(
+                              onTap: () =>
+                                  AppointmentDialogHelper.showDetailSheet(
+                                    context,
+                                    a,
+                                    _controller,
+                                  ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
+                              leading: CircleAvatar(
+                                backgroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.12),
+                                child: Icon(
+                                  Icons.event_note_rounded,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                              ),
+                              title: Text(
+                                patientName.isNotEmpty
+                                    ? patientName
+                                    : (a['appointment_id'] ?? 'Patient')
+                                          .toString(),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                '$doctorName • $treatment\n$date ${time.isNotEmpty ? '• $time' : ''}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              isThreeLine: true,
+                              trailing: HospitalStatusBadge(label: status),
+                            ),
+                          ),
+                        );
+                      }),
                   ],
                 );
               }),
@@ -165,6 +269,84 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
 }
 
 class AppointmentDialogHelper {
+  static void showDetailSheet(
+    BuildContext context,
+    Map<String, dynamic> appt,
+    AdminAppointmentController controller,
+  ) {
+    final patientName =
+        '${appt['patient_first_name'] ?? ''} ${appt['patient_sur_name'] ?? appt['patient_surname'] ?? ''}'
+            .trim();
+    final doctorName = formatDoctorName(
+      appt['doctor_name'] ?? appt['doctor_first_name'],
+    );
+    final apptCode = (appt['appointment_id'] ?? appt['id'] ?? '').toString();
+    final status = (appt['appointment_status'] ?? 'Open').toString();
+    final date = formatAppointmentDate(appt['appointment_date']);
+    final time = (appt['appointment_time'] ?? '').toString().trim();
+    final treatment = formatTreatmentSummary(appt);
+    final uhid = (appt['global_patient_id'] ?? appt['patient_reg_no'] ?? '')
+        .toString();
+    final id = int.tryParse(appt['id']?.toString() ?? '') ?? 0;
+
+    HospitalDetailSheet.show(
+      context,
+      title: patientName.isNotEmpty ? patientName : 'Appointment $apptCode',
+      subtitle: 'ID: $apptCode${uhid.isNotEmpty ? ' • $uhid' : ''}',
+      badge: status,
+      icon: Icons.event_available_rounded,
+      fields: [
+        HospitalDetailField(
+          label: 'Attending Doctor',
+          value: doctorName,
+          icon: Icons.medical_services_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Treatment / Clinical Plan',
+          value: treatment,
+          icon: Icons.healing_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Scheduled Date & Time',
+          value: [date, time].where((s) => s.isNotEmpty).join(' • '),
+          icon: Icons.schedule_rounded,
+        ),
+        if ((appt['inprogress_date'] ?? '').toString().isNotEmpty)
+          HospitalDetailField(
+            label: 'Started On',
+            value: appt['inprogress_date'].toString(),
+            icon: Icons.play_circle_outline_rounded,
+          ),
+        if ((appt['complete_date'] ?? '').toString().isNotEmpty)
+          HospitalDetailField(
+            label: 'Completed On',
+            value: appt['complete_date'].toString(),
+            icon: Icons.check_circle_outline_rounded,
+          ),
+      ],
+      actions: [
+        if (id > 0 && status.toLowerCase() != 'in progress')
+          OutlinedButton.icon(
+            onPressed: () {
+              Navigator.of(context).pop();
+              controller.updateStatus(id, 'In Progress');
+            },
+            icon: const Icon(Icons.play_arrow_rounded, size: 18),
+            label: const Text('Start Visit'),
+          ),
+        if (id > 0 && status.toLowerCase() != 'completed')
+          FilledButton.icon(
+            onPressed: () {
+              Navigator.of(context).pop();
+              controller.updateStatus(id, 'Completed');
+            },
+            icon: const Icon(Icons.check_rounded, size: 18),
+            label: const Text('Mark Completed'),
+          ),
+      ],
+    );
+  }
+
   static void showBookingOptions(BuildContext context) {
     final apptController = Get.put(AdminAppointmentController());
     final doctorController = Get.put(AdminDoctorController());
@@ -211,8 +393,7 @@ class AppointmentDialogHelper {
                     children: [
                       Text(
                         'Book Appointment',
-                        style: Theme.of(ctx).textTheme.titleLarge
-                            ?.copyWith(fontWeight: FontWeight.bold),
+                        style: Theme.of(ctx).textTheme.titleLarge,
                       ),
                       const Spacer(),
                       IconButton(
@@ -253,14 +434,13 @@ class AppointmentDialogHelper {
                       decoration: const InputDecoration(labelText: 'Doctor *'),
                       items: doctors.map((d) {
                         final id = int.tryParse(d['id'].toString()) ?? 0;
-                        final name =
-                            (d['name'] ??
-                                    '${d['first_name'] ?? ''} ${d['surname'] ?? ''}')
-                                .toString()
-                                .trim();
+                        final name = formatDoctorName(
+                          d['name'] ??
+                              '${d['first_name'] ?? ''} ${d['surname'] ?? ''}',
+                        );
                         return DropdownMenuItem<int>(
                           value: id,
-                          child: Text('Dr. $name'),
+                          child: Text(name),
                         );
                       }).toList(),
                       onChanged: (v) =>
@@ -300,7 +480,7 @@ class AppointmentDialogHelper {
                   SizedBox(
                     width: double.infinity,
                     height: 48,
-                    child: ElevatedButton(
+                    child: FilledButton(
                       onPressed: () async {
                         if (selectedPatientId == null ||
                             selectedDoctorId == null) {

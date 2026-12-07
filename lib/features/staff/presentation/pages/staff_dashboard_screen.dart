@@ -6,6 +6,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/navigation/role_based_navigation.dart';
 import '../../../../core/services/dio_service.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
 
 class StaffDashboardScreen extends StatefulWidget {
@@ -65,6 +66,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       appBar: AppBar(
         title: const Text('Staff Workspace'),
         actions: [
+          const HospitalThemeAction(),
           IconButton(
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),

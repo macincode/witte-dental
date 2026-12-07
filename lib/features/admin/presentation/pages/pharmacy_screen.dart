@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
+import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/pharmacyList_management.dart';
 import 'package:witte_dental_pms/features/pharmacy/data/api/pharmacy_api_service.dart';
+import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
+import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
 
 import '../../../shared/widgets/network_aware_widget.dart';
 
@@ -48,17 +51,69 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
     }
   }
 
+  void _openDetail(Map<String, dynamic> item) {
+    final isActive = item['status'] != 0;
+    HospitalDetailSheet.show(
+      context,
+      title: (item['name'] ?? 'Medicine').toString(),
+      subtitle: (item['category_name'] ?? 'General Pharmacy').toString(),
+      badge: isActive ? 'Active' : 'Inactive',
+      icon: Icons.local_pharmacy_rounded,
+      fields: [
+        HospitalDetailField(
+          label: 'Unit Price',
+          value: '₹${item['price'] ?? 0}',
+          icon: Icons.payments_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Available Stock',
+          value: (item['available_stock'] ?? item['stock'] ?? 'N/A').toString(),
+          icon: Icons.inventory_2_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Category',
+          value: (item['category_name'] ?? 'General').toString(),
+          icon: Icons.category_outlined,
+        ),
+      ],
+      actions: [
+        FilledButton.icon(
+          onPressed: () {
+            Navigator.of(context).pop();
+            AddPharmacyHelper.addPharmacySheet(
+              context,
+              itemData: item,
+              onSaved: _loadData,
+            );
+          },
+          icon: const Icon(Icons.edit_rounded, size: 18),
+          label: const Text('Edit Medicine'),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final activeCount = _medicines.where((m) => m['status'] != 0).length;
+    final preview = _medicines.take(5).toList();
 
     return NetworkAwareWidget(
       child: Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        drawer: const RoleBasedDrawer(),
         appBar: AppBar(
           title: const Text('Pharmacy'),
           actions: [
-            IconButton(icon: const Icon(Icons.refresh), onPressed: _loadData),
+            const HospitalThemeAction(),
+            IconButton(
+              icon: const Icon(Icons.list_alt_rounded),
+              tooltip: 'Full Medicines List',
+              onPressed: () => Get.toNamed(AppConstants.pharmacyListManagement),
+            ),
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: _loadData,
+            ),
           ],
         ),
         body: RefreshIndicator(
@@ -69,73 +124,127 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
               DashboardCard.buildHeaderCard(
                 context,
                 'Pharmacy Management',
-                'Manage and track all medicines and pharmacy inventory',
-                actionButton: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Theme.of(context).colorScheme.secondary,
-                        Theme.of(context).colorScheme.primary,
-                      ],
-                      begin: Alignment.bottomLeft,
-                      end: Alignment.topRight,
-                    ),
-                    borderRadius: BorderRadius.circular(50),
-                  ),
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      AddPharmacyHelper.addPharmacySheet(
+                'Manage formulary, medicine pricing, and pharmacy stock',
+                actionButton: Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: () => AddPharmacyHelper.addPharmacySheet(
                         context,
                         onSaved: _loadData,
-                      );
-                    },
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Add Medicine'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
                       ),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Add Medicine'),
                     ),
-                  ),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      onPressed: () =>
+                          Get.toNamed(AppConstants.pharmacyListManagement),
+                      icon: const Icon(Icons.list_rounded, size: 18),
+                      label: const Text('View All'),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               if (_loading)
-                const Center(child: CircularProgressIndicator())
-              else
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 40),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else ...[
                 GridView.count(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   crossAxisCount: 2,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
+                  crossAxisSpacing: 14,
+                  mainAxisSpacing: 14,
+                  childAspectRatio: 1.05,
                   children: [
                     DashboardCard(
                       title: 'Total Medicines',
-                      icon: Icons.medication,
+                      icon: Icons.medication_rounded,
                       count: '${_medicines.length}',
                       onTap: () =>
                           Get.toNamed(AppConstants.pharmacyListManagement),
                     ),
                     DashboardCard(
                       title: 'Active Stock',
-                      icon: Icons.check_circle,
+                      icon: Icons.check_circle_rounded,
                       count: '$activeCount',
+                      accentColor: AppTheme.successColor,
                       onTap: () =>
                           Get.toNamed(AppConstants.pharmacyListManagement),
                     ),
                     DashboardCard(
                       title: 'Categories',
-                      icon: Icons.category,
+                      icon: Icons.category_rounded,
                       count: '${_categories.length}',
+                      accentColor: AppTheme.tealAccent,
                       onTap: () =>
                           Get.toNamed(AppConstants.pharmacyListManagement),
                     ),
                   ],
                 ),
+                const SizedBox(height: 24),
+                HospitalSectionHeader(
+                  title: 'Pharmacy Formulary',
+                  subtitle: 'Tap any medicine to view pricing & edit',
+                  actionLabel: 'View All',
+                  onAction: () =>
+                      Get.toNamed(AppConstants.pharmacyListManagement),
+                ),
+                const SizedBox(height: 10),
+                if (preview.isEmpty)
+                  const HospitalEmptyState(
+                    icon: Icons.medication_outlined,
+                    title: 'No medicines added yet',
+                  )
+                else
+                  ...preview.map((raw) {
+                    final item = Map<String, dynamic>.from(raw as Map);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Card(
+                        child: ListTile(
+                          onTap: () => _openDetail(item),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          leading: CircleAvatar(
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.12),
+                            child: Icon(
+                              Icons.medication_rounded,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                          title: Text(
+                            (item['name'] ?? 'Medicine').toString(),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            '${item['category_name'] ?? 'General'} • ₹${item['price'] ?? 0}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: const Icon(Icons.chevron_right_rounded),
+                        ),
+                      ),
+                    );
+                  }),
+              ],
             ],
           ),
         ),

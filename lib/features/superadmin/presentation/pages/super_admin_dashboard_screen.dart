@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/services/dio_service.dart';
+import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
 
 class SuperAdminDashboardScreen extends StatefulWidget {
@@ -43,15 +44,12 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
 
   List<Map<String, dynamic>> _asMapList(dynamic raw) {
     if (raw is List) {
-      return raw
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
+      return raw.whereType<Map>().map(Map<String, dynamic>.from).toList();
     }
     if (raw is Map && raw['data'] is List) {
       return (raw['data'] as List)
           .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
+          .map(Map<String, dynamic>.from)
           .toList();
     }
     return [];
@@ -76,7 +74,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
       final plansBody = results[2].data;
       final unreadBody = results[3].data;
 
-      Map<String, dynamic> parsedOverview = {};
+      var parsedOverview = <String, dynamic>{};
       if (overviewBody is Map) {
         final inner = overviewBody['data'] ?? overviewBody;
         if (inner is Map) {
@@ -84,7 +82,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
         }
       }
 
-      List<Map<String, dynamic>> parsedBusinesses = [];
+      var parsedBusinesses = <Map<String, dynamic>>[];
       if (businessesBody is Map) {
         parsedBusinesses = _asMapList(
           businessesBody['businesses'] ?? businessesBody['data'],
@@ -93,14 +91,14 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
         parsedBusinesses = _asMapList(businessesBody);
       }
 
-      List<Map<String, dynamic>> parsedPlans = [];
+      var parsedPlans = <Map<String, dynamic>>[];
       if (plansBody is Map) {
         parsedPlans = _asMapList(plansBody['plans'] ?? plansBody['data']);
       } else {
         parsedPlans = _asMapList(plansBody);
       }
 
-      int unread = 0;
+      var unread = 0;
       if (unreadBody is Map) {
         final rawCount =
             unreadBody['count'] ??
@@ -132,6 +130,61 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
         setState(() => _isLoading = false);
       }
     }
+  }
+
+  void _openBusinessDetail(Map<String, dynamic> biz) {
+    final status = (biz['status'] ?? 'active').toString();
+    final isSuspended = status.toLowerCase() == 'suspended';
+    final planName =
+        (biz['plan_name'] ??
+                (biz['plan'] is Map
+                    ? (biz['plan'] as Map)['name']
+                    : biz['subscription_plan']) ??
+                'Standard')
+            .toString();
+
+    HospitalDetailSheet.show(
+      context,
+      title: (biz['name'] ?? 'Business').toString(),
+      subtitle: (biz['email'] ?? '').toString(),
+      badge: isSuspended ? 'Suspended' : 'Active',
+      icon: Icons.apartment_rounded,
+      fields: [
+        HospitalDetailField(
+          label: 'Subscription Plan',
+          value: planName,
+          icon: Icons.workspace_premium_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Hospital Branches',
+          value: '${biz['hospitals_count'] ?? 1}',
+          icon: Icons.local_hospital_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Owner Phone',
+          value: (biz['phone'] ?? '').toString(),
+          icon: Icons.phone_rounded,
+        ),
+        HospitalDetailField(
+          label: 'Created At',
+          value: (biz['created_at'] ?? '').toString(),
+          icon: Icons.calendar_today_outlined,
+        ),
+      ],
+      actions: [
+        FilledButton.icon(
+          onPressed: () {
+            Navigator.of(context).pop();
+            _toggleBusinessStatus(biz);
+          },
+          icon: Icon(
+            isSuspended ? Icons.check_circle_outline : Icons.block_rounded,
+            size: 18,
+          ),
+          label: Text(isSuspended ? 'Activate Tenant' : 'Suspend Tenant'),
+        ),
+      ],
+    );
   }
 
   Future<void> _toggleBusinessStatus(Map<String, dynamic> business) async {
@@ -221,6 +274,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
       appBar: AppBar(
         title: const Text('SaaS Platform Control'),
         actions: [
+          const HospitalThemeAction(),
           IconButton(
             tooltip: 'Audit Logs',
             icon: const Icon(Icons.fact_check_outlined),
@@ -370,13 +424,8 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
           child: Row(
             children: [
               Expanded(
-                child: TextField(
-                  decoration: const InputDecoration(
-                    hintText: 'Search business or email...',
-                    prefixIcon: Icon(Icons.search),
-                    isDense: true,
-                    border: OutlineInputBorder(),
-                  ),
+                child: HospitalSearchField(
+                  hintText: 'Search business or email...',
                   onChanged: (v) => setState(() => _searchQuery = v),
                 ),
               ),
@@ -400,7 +449,10 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
         ),
         Expanded(
           child: items.isEmpty
-              ? const Center(child: Text('No businesses match your filter.'))
+              ? const HospitalEmptyState(
+                  icon: Icons.apartment_outlined,
+                  title: 'No businesses match your filter',
+                )
               : ListView.separated(
                   padding: const EdgeInsets.all(12),
                   itemCount: items.length,
@@ -421,10 +473,11 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
 
                     return Card(
                       child: ListTile(
+                        onTap: () => _openBusinessDetail(biz),
                         leading: CircleAvatar(
-                          backgroundColor: isSuspended
-                              ? Colors.red.withValues(alpha: 0.14)
-                              : Colors.green.withValues(alpha: 0.14),
+                          backgroundColor:
+                              (isSuspended ? Colors.red : Colors.green)
+                                  .withValues(alpha: 0.14),
                           child: Icon(
                             isSuspended ? Icons.block : Icons.business,
                             color: isSuspended ? Colors.red : Colors.green,
@@ -438,9 +491,8 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
                           '${biz['email'] ?? 'No email'} • Plan: $planName'
                           '${biz['hospitals_count'] != null ? ' • ${biz['hospitals_count']} branches' : ''}',
                         ),
-                        trailing: FilledButton.tonal(
-                          onPressed: () => _toggleBusinessStatus(biz),
-                          child: Text(isSuspended ? 'Activate' : 'Suspend'),
+                        trailing: HospitalStatusBadge(
+                          label: isSuspended ? 'Suspended' : 'Active',
                         ),
                       ),
                     );
@@ -453,7 +505,10 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
 
   Widget _buildPlansTab(BuildContext context) {
     if (_plans.isEmpty) {
-      return const Center(child: Text('No SaaS plans available.'));
+      return const HospitalEmptyState(
+        icon: Icons.workspace_premium_outlined,
+        title: 'No SaaS plans available',
+      );
     }
 
     return ListView.separated(
@@ -469,6 +524,30 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
 
         return Card(
           child: ListTile(
+            onTap: () => HospitalDetailSheet.show(
+              context,
+              title: name,
+              subtitle: 'SaaS Subscription Plan',
+              badge: 'Active',
+              icon: Icons.workspace_premium_outlined,
+              fields: [
+                HospitalDetailField(
+                  label: 'Monthly Price',
+                  value: '₹$price / month',
+                  icon: Icons.payments_outlined,
+                ),
+                HospitalDetailField(
+                  label: 'Max Hospital Branches',
+                  value: maxHospitals,
+                  icon: Icons.local_hospital_outlined,
+                ),
+                HospitalDetailField(
+                  label: 'Max Platform Users',
+                  value: maxUsers,
+                  icon: Icons.people_outline_rounded,
+                ),
+              ],
+            ),
             leading: const CircleAvatar(
               child: Icon(Icons.workspace_premium_outlined),
             ),

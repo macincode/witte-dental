@@ -4,6 +4,7 @@ import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_appointment_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/appointment_screen.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 
 class AppointmentlistManagement extends StatefulWidget {
   const AppointmentlistManagement({super.key});
@@ -41,23 +42,6 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
     return _controller.getAppointmentListData(doctorId: docId);
   }
 
-  Color _statusColor(String status) {
-    switch (status.toLowerCase()) {
-      case 'completed':
-        return Colors.green;
-      case 'in progress':
-        return Colors.blue;
-      case 'next':
-        return Colors.teal;
-      case 'rescheduled':
-        return Colors.orange;
-      case 'cancelled':
-        return Colors.red;
-      default:
-        return Colors.indigo;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     const statuses = [
@@ -72,13 +56,13 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
     ];
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Appointments List'),
         actions: [
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
+          const HospitalThemeAction(),
+          IconButton(icon: const Icon(Icons.refresh_rounded), onPressed: _load),
           IconButton(
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.add_rounded),
             onPressed: () =>
                 AppointmentDialogHelper.showBookingOptions(context),
           ),
@@ -87,38 +71,27 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(15, 10, 15, 6),
-            child: TextField(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: HospitalSearchField(
               controller: _searchController,
+              hintText: 'Search patient, doctor, treatment, or ID...',
               onChanged: (v) => _searchQuery.value = v,
-              decoration: InputDecoration(
-                hintText: 'Search patient, doctor, or appointment ID...',
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: Theme.of(context).colorScheme.surface,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
             ),
           ),
           SizedBox(
             height: 44,
             child: Obx(() {
-              // Read observable synchronously inside Obx before ListView.separated builds items lazily.
               final activeFilter = _statusFilter.value;
               return ListView.separated(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 15),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 itemCount: statuses.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 8),
                 itemBuilder: (_, idx) {
                   final s = statuses[idx];
-                  final selected = activeFilter == s;
                   return ChoiceChip(
                     label: Text(s),
-                    selected: selected,
+                    selected: activeFilter == s,
                     onSelected: (_) => _statusFilter.value = s,
                   );
                 },
@@ -164,18 +137,17 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
               }).toList();
 
               if (items.isEmpty) {
-                return Center(
-                  child: Text(
-                    'No appointments found',
-                    style: TextStyle(color: Colors.grey[500]),
-                  ),
+                return const HospitalEmptyState(
+                  icon: Icons.event_busy_outlined,
+                  title: 'No appointments found',
+                  subtitle: 'Try adjusting your search or status filter.',
                 );
               }
 
               return RefreshIndicator(
                 onRefresh: _load,
                 child: ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(15, 0, 15, 16),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                   itemCount: items.length,
                   itemBuilder: (context, index) {
                     final a = Map<String, dynamic>.from(items[index] as Map);
@@ -194,108 +166,89 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                         .toString()
                         .trim();
                     final treatment = formatTreatmentSummary(a);
-                    final statusColor = _statusColor(status);
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 10),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    patientName.isNotEmpty
-                                        ? '$patientName • $apptCode'
-                                        : apptCode,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 15,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: statusColor.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(20),
-                                    border: Border.all(
-                                      color: statusColor.withValues(alpha: 0.4),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => AppointmentDialogHelper.showDetailSheet(
+                          context,
+                          a,
+                          _controller,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      patientName.isNotEmpty
+                                          ? '$patientName • $apptCode'
+                                          : apptCode,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
-                                  child: Text(
-                                    status,
-                                    style: TextStyle(
-                                      color: statusColor,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                                  const SizedBox(width: 8),
+                                  HospitalStatusBadge(label: status),
+                                  PopupMenuButton<String>(
+                                    tooltip: 'Update Status',
+                                    icon: const Icon(Icons.more_vert, size: 20),
+                                    onSelected: (newStatus) {
+                                      final id =
+                                          int.tryParse(a['id'].toString()) ?? 0;
+                                      if (id > 0) {
+                                        _controller.updateStatus(id, newStatus);
+                                      }
+                                    },
+                                    itemBuilder: (_) => const [
+                                      PopupMenuItem(
+                                        value: 'Open',
+                                        child: Text('Open'),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'In Progress',
+                                        child: Text('In Progress'),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'Completed',
+                                        child: Text('Completed'),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'Rescheduled',
+                                        child: Text('Rescheduled'),
+                                      ),
+                                      PopupMenuItem(
+                                        value: 'Cancelled',
+                                        child: Text('Cancelled'),
+                                      ),
+                                    ],
                                   ),
-                                ),
-                                PopupMenuButton<String>(
-                                  tooltip: 'Update Status',
-                                  icon: const Icon(Icons.more_vert, size: 20),
-                                  onSelected: (newStatus) {
-                                    final id =
-                                        int.tryParse(a['id'].toString()) ?? 0;
-                                    if (id > 0) {
-                                      _controller.updateStatus(id, newStatus);
-                                    }
-                                  },
-                                  itemBuilder: (_) => const [
-                                    PopupMenuItem(
-                                      value: 'Open',
-                                      child: Text('Open'),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'In Progress',
-                                      child: Text('In Progress'),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'Completed',
-                                      child: Text('Completed'),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'Rescheduled',
-                                      child: Text('Rescheduled'),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'Cancelled',
-                                      child: Text('Cancelled'),
-                                    ),
-                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                '$doctorName • $treatment',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (date.isNotEmpty || time.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  [date, time]
+                                      .where((part) => part.isNotEmpty)
+                                      .join(' • '),
+                                  style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               ],
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              '$doctorName • $treatment',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
-                            if (date.isNotEmpty || time.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                [
-                                  date,
-                                  time,
-                                ].where((part) => part.isNotEmpty).join(' • '),
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
                             ],
-                          ],
+                          ),
                         ),
                       ),
                     );

@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/services/dio_service.dart';
+import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
 
 class AdminNotificationsScreen extends StatefulWidget {
@@ -125,6 +126,7 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
       appBar: AppBar(
         title: const Text('Platform Notifications'),
         actions: [
+          const HospitalThemeAction(),
           if (hasUnread)
             TextButton.icon(
               onPressed: _markAllAsRead,
@@ -217,7 +219,36 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
                                     onPressed: () => _markAsRead(item),
                                   )
                                 : null,
-                            onTap: unread ? () => _markAsRead(item) : null,
+                            onTap: () {
+                              HospitalDetailSheet.show(
+                                context,
+                                title: title,
+                                subtitle: createdAt,
+                                badge: unread ? 'Pending' : 'Processed',
+                                icon: Icons.notifications_active_outlined,
+                                fields: [
+                                  HospitalDetailField(
+                                    label: 'Category / Type',
+                                    value: (item['type'] ?? 'Platform')
+                                        .toString(),
+                                    icon: Icons.label_outline_rounded,
+                                  ),
+                                ],
+                                notesTitle: 'Notification Details',
+                                notes: message,
+                                actions: [
+                                  if (unread)
+                                    FilledButton.icon(
+                                      onPressed: () {
+                                        Navigator.of(context).pop();
+                                        _markAsRead(item);
+                                      },
+                                      icon: const Icon(Icons.check_rounded),
+                                      label: const Text('Mark as Read'),
+                                    ),
+                                ],
+                              );
+                            },
                           ),
                         );
                       },

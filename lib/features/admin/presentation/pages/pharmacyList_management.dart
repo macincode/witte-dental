@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
 import 'package:witte_dental_pms/features/pharmacy/data/api/pharmacy_api_service.dart';
+import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 
 class PharmacylistManagement extends StatefulWidget {
   const PharmacylistManagement({super.key});
@@ -35,6 +36,48 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
     }
   }
 
+  void _openDetail(Map<String, dynamic> item) {
+    final isActive = item['status'] != 0;
+    HospitalDetailSheet.show(
+      context,
+      title: (item['name'] ?? 'Medicine').toString(),
+      subtitle: (item['category_name'] ?? 'General Pharmacy').toString(),
+      badge: isActive ? 'Active' : 'Inactive',
+      icon: Icons.local_pharmacy_rounded,
+      fields: [
+        HospitalDetailField(
+          label: 'Unit Price',
+          value: '₹${item['price'] ?? 0}',
+          icon: Icons.payments_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Available Stock',
+          value: (item['available_stock'] ?? item['stock'] ?? 'N/A').toString(),
+          icon: Icons.inventory_2_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Category',
+          value: (item['category_name'] ?? 'General').toString(),
+          icon: Icons.category_outlined,
+        ),
+      ],
+      actions: [
+        FilledButton.icon(
+          onPressed: () {
+            Navigator.of(context).pop();
+            AddPharmacyHelper.addPharmacySheet(
+              context,
+              itemData: item,
+              onSaved: _loadData,
+            );
+          },
+          icon: const Icon(Icons.edit_rounded, size: 18),
+          label: const Text('Edit Medicine'),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtered = _items.where((m) {
@@ -45,12 +88,16 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
     }).toList();
 
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('All Medicines List'),
         actions: [
+          const HospitalThemeAction(),
           IconButton(
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _loadData,
+          ),
+          IconButton(
+            icon: const Icon(Icons.add_rounded),
             onPressed: () =>
                 AddPharmacyHelper.addPharmacySheet(context, onSaved: _loadData),
           ),
@@ -59,30 +106,24 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-            child: TextField(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: HospitalSearchField(
+              hintText: 'Search medicines by name or category...',
               onChanged: (v) => setState(() => _search = v),
-              decoration: InputDecoration(
-                hintText: 'Search medicines by name or category...',
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: Theme.of(context).colorScheme.surface,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
             ),
           ),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : filtered.isEmpty
-                ? const Center(child: Text('No medicines found'))
+                ? const HospitalEmptyState(
+                    icon: Icons.medication_outlined,
+                    title: 'No medicines found',
+                  )
                 : RefreshIndicator(
                     onRefresh: _loadData,
                     child: ListView.builder(
-                      padding: const EdgeInsets.symmetric(horizontal: 15),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                       itemCount: filtered.length,
                       itemBuilder: (context, idx) {
                         final item = Map<String, dynamic>.from(
@@ -90,10 +131,8 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
                         );
                         return Card(
                           margin: const EdgeInsets.only(bottom: 10),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
                           child: ListTile(
+                            onTap: () => _openDetail(item),
                             contentPadding: const EdgeInsets.all(14),
                             leading: CircleAvatar(
                               backgroundColor: Theme.of(context)
@@ -101,24 +140,23 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
                                   .primary
                                   .withValues(alpha: 0.12),
                               child: Icon(
-                                Icons.medication,
+                                Icons.medication_rounded,
                                 color: Theme.of(context).colorScheme.primary,
                               ),
                             ),
                             title: Text(
                               (item['name'] ?? '').toString(),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
+                              style: Theme.of(context).textTheme.titleSmall,
                             ),
                             subtitle: Text(
                               'Category: ${item['category_name'] ?? 'General'} • ₹${item['price'] ?? '0'}',
+                              style: Theme.of(context).textTheme.bodySmall,
                             ),
                             trailing: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  icon: const Icon(Icons.edit),
+                                  icon: const Icon(Icons.edit_rounded),
                                   onPressed: () =>
                                       AddPharmacyHelper.addPharmacySheet(
                                         context,
@@ -127,9 +165,9 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
                                       ),
                                 ),
                                 IconButton(
-                                  icon: const Icon(
-                                    Icons.delete,
-                                    color: Colors.red,
+                                  icon: Icon(
+                                    Icons.delete_outline_rounded,
+                                    color: Theme.of(context).colorScheme.error,
                                   ),
                                   onPressed: () async {
                                     final id =

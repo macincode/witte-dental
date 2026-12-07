@@ -1,7 +1,9 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/navigation/role_based_navigation.dart';
+import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/auth/data/models/user_model.dart';
 
@@ -146,5 +148,16 @@ void main() {
         expect(formatAppointmentDate('2026-12-02 10:10:00'), '2026-12-02');
       },
     );
+  });
+
+  group('Hospital Light and Dark AppTheme', () {
+    test('defines high-contrast light and dark surfaces and onPrimary ink', () {
+      expect(AppTheme.lightTheme.brightness, Brightness.light);
+      expect(AppTheme.darkTheme.brightness, Brightness.dark);
+      expect(AppTheme.lightTheme.colorScheme.onPrimary, Colors.white);
+      expect(AppTheme.darkTheme.colorScheme.onPrimary, Colors.white);
+      expect(AppTheme.statusColor('Next'), AppTheme.primaryColor);
+      expect(AppTheme.statusColor('Completed'), AppTheme.successColor);
+    });
   });
 }

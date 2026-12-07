@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/controllers/theme_controller.dart';
 import '../../../core/navigation/role_based_navigation.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
 
@@ -34,11 +35,13 @@ class RoleBasedDrawer extends StatelessWidget {
               // Modern Header with Gradient
               Container(
                 padding: const EdgeInsets.only(bottom: 12),
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [Color(0xFF145BD9), Color(0xFF07BDFF)],
+                    colors: Theme.of(context).brightness == Brightness.dark
+                        ? const [Color(0xFF0F1F38), Color(0xFF162B4D)]
+                        : const [Color(0xFF145BD9), Color(0xFF0EA5E9)],
                   ),
                 ),
                 child: SafeArea(
@@ -239,14 +242,15 @@ class RoleBasedDrawer extends StatelessWidget {
                       ),
                       child: Material(
                         color: isCurrentRoute
-                            ? const Color(0xFF07BDFF).withValues(alpha: 0.12)
+                            ? Theme.of(context).colorScheme.primary
+                                  .withValues(alpha: 0.12)
                             : Colors.transparent,
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(10),
                         clipBehavior: Clip.antiAlias,
                         child: ListTile(
                           dense: true,
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(10),
                           ),
                           contentPadding: const EdgeInsets.symmetric(
                             horizontal: 12,
@@ -257,15 +261,19 @@ class RoleBasedDrawer extends StatelessWidget {
                             height: 32,
                             decoration: BoxDecoration(
                               color: isCurrentRoute
-                                  ? const Color(0xFF07BDFF)
-                                  : Colors.grey.shade200,
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context)
+                                        .colorScheme
+                                        .surfaceContainerHighest,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Icon(
                               item.icon,
                               color: isCurrentRoute
-                                  ? Colors.white
-                                  : Colors.grey.shade700,
+                                  ? Theme.of(context).colorScheme.onPrimary
+                                  : Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
                               size: 16,
                             ),
                           ),
@@ -273,11 +281,8 @@ class RoleBasedDrawer extends StatelessWidget {
                             item.title,
                             style: TextStyle(
                               color: isCurrentRoute
-                                  ? const Color(0xFF07BDFF)
-                                  : Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium
-                                        ?.color,
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(context).colorScheme.onSurface,
                               fontWeight: isCurrentRoute
                                   ? FontWeight.w600
                                   : FontWeight.w500,
@@ -310,6 +315,11 @@ class RoleBasedDrawer extends StatelessWidget {
                 ),
                 child: Column(
                   children: [
+                    if (Get.isRegistered<ThemeController>())
+                      const Padding(
+                        padding: EdgeInsets.only(bottom: 10),
+                        child: _DrawerThemeSelector(),
+                      ),
                     _buildBottomAction(
                       context,
                       icon: Icons.settings_outlined,
@@ -355,7 +365,9 @@ class RoleBasedDrawer extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(8),
           border: Border.all(
-            color: isDestructive ? Colors.red.shade200 : Colors.grey.shade300,
+            color: isDestructive
+                ? Theme.of(context).colorScheme.error.withValues(alpha: 0.35)
+                : Theme.of(context).colorScheme.outlineVariant,
           ),
         ),
         child: Row(
@@ -363,8 +375,8 @@ class RoleBasedDrawer extends StatelessWidget {
             Icon(
               icon,
               color: isDestructive
-                  ? Colors.red.shade600
-                  : Theme.of(context).iconTheme.color,
+                  ? Theme.of(context).colorScheme.error
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
               size: 18,
             ),
             const SizedBox(width: 12),
@@ -372,8 +384,8 @@ class RoleBasedDrawer extends StatelessWidget {
               title,
               style: TextStyle(
                 color: isDestructive
-                    ? Colors.red.shade600
-                    : Theme.of(context).textTheme.bodyMedium?.color,
+                    ? Theme.of(context).colorScheme.error
+                    : Theme.of(context).colorScheme.onSurface,
                 fontWeight: FontWeight.w500,
                 fontSize: 15,
               ),
@@ -436,5 +448,98 @@ class RoleBasedDrawer extends StatelessWidget {
       default:
         return 'User';
     }
+  }
+}
+
+class _DrawerThemeSelector extends StatelessWidget {
+  const _DrawerThemeSelector();
+
+  @override
+  Widget build(BuildContext context) {
+    final themeController = Get.find<ThemeController>();
+    final scheme = Theme.of(context).colorScheme;
+
+    return Obx(() {
+      final current = themeController.currentThemeMode;
+      return Container(
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerHighest.withValues(alpha: 0.65),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Row(
+          children: [
+            _btn(
+              context,
+              AppThemeMode.light,
+              Icons.light_mode_rounded,
+              'Light',
+              current == AppThemeMode.light,
+              themeController,
+            ),
+            _btn(
+              context,
+              AppThemeMode.dark,
+              Icons.dark_mode_rounded,
+              'Dark',
+              current == AppThemeMode.dark,
+              themeController,
+            ),
+            _btn(
+              context,
+              AppThemeMode.system,
+              Icons.brightness_auto_rounded,
+              'Auto',
+              current == AppThemeMode.system,
+              themeController,
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _btn(
+    BuildContext context,
+    AppThemeMode mode,
+    IconData icon,
+    String label,
+    bool active,
+    ThemeController controller,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    return Expanded(
+      child: InkWell(
+        onTap: () => controller.setThemeMode(mode),
+        borderRadius: BorderRadius.circular(9),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          decoration: BoxDecoration(
+            color: active ? scheme.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(9),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 14,
+                color: active ? scheme.onPrimary : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                  color: active ? scheme.onPrimary : scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

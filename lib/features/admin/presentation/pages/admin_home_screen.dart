@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/controllers/language_controller.dart';
 import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_dashboard_controller.dart';
@@ -49,9 +50,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final backgroundColor = isDark
-        ? const Color(0xFF121212)
-        : const Color(0xFFF8F9FD);
+    final backgroundColor = Theme.of(context).scaffoldBackgroundColor;
 
     return PopScope(
       canPop: false,
@@ -134,12 +133,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       floating: true,
       pinned: true,
       elevation: 0,
-      backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-      iconTheme: IconThemeData(color: isDark ? Colors.white : Colors.black87),
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      iconTheme: IconThemeData(color: Theme.of(context).colorScheme.onSurface),
       title: Text(
         'Dashboard',
         style: TextStyle(
-          color: isDark ? Colors.white : Colors.black87,
+          color: Theme.of(context).colorScheme.onSurface,
           fontWeight: FontWeight.bold,
         ),
       ),
@@ -513,20 +512,27 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     return GestureDetector(
       onTap: () {
         if (title == 'Patients') {
-          Get.toNamed('/patient-list');
+          Get.toNamed(AppConstants.patientListManagement);
         } else if (title == 'Staff') {
-          Get.toNamed('/staff-list');
+          Get.toNamed(AppConstants.staffListManagement);
+        } else if (title == 'Today') {
+          Get.toNamed(AppConstants.appointmentListManagement);
+        } else if (title == 'Hospitals') {
+          Get.toNamed(AppConstants.businessProfileRoute);
         }
       },
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
           boxShadow: [
             if (!isDark)
               BoxShadow(
-                color: Colors.grey.withValues(alpha: 0.08),
+                color: Colors.black.withValues(alpha: 0.04),
                 blurRadius: 15,
                 offset: const Offset(0, 5),
               ),
@@ -563,14 +569,14 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       style: TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : Colors.black87,
+                        color: Theme.of(context).colorScheme.onSurface,
                       ),
                     ),
                     Text(
                       title,
                       style: TextStyle(
                         fontSize: 12,
-                        color: isDark ? Colors.grey[400] : Colors.grey[600],
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
@@ -624,12 +630,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
         return DecoratedBox(
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+            color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: isMain
-                  ? _primaryBlue.withValues(alpha: 0.3)
-                  : Colors.transparent,
+                  ? Theme.of(context).colorScheme.primary
+                        .withValues(alpha: 0.45)
+                  : Theme.of(context).colorScheme.outlineVariant,
               width: 1.5,
             ),
             boxShadow: [

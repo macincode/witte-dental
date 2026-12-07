@@ -5,6 +5,7 @@ import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/services/dio_service.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
 
 class ClinicalOpsScreen extends StatefulWidget {
@@ -36,6 +37,17 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
         return 'Audit Logs';
       default:
         return 'Clinical Operations';
+    }
+  }
+
+  IconData get _moduleIcon {
+    switch (widget.module) {
+      case 'lab_cases':
+        return Icons.biotech_rounded;
+      case 'sterilization_logs':
+        return Icons.cleaning_services_rounded;
+      default:
+        return Icons.fact_check_rounded;
     }
   }
 
@@ -101,7 +113,7 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
         return;
       }
 
-      List<dynamic> raw = [];
+      var raw = <dynamic>[];
       if (body is Map && body['data'] is List) {
         raw = body['data'] as List;
       } else if (body is List) {
@@ -125,6 +137,90 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
     }
   }
 
+  void _openDetail(Map<String, dynamic> item) {
+    final heading =
+        (item['patientName'] ??
+                item['cycleNumber'] ??
+                item['action'] ??
+                item['title'] ??
+                item['id'] ??
+                'Record')
+            .toString();
+    final status = (item['status'] ?? '').toString();
+    final fields = <HospitalDetailField>[
+      if (item['patientName'] != null)
+        HospitalDetailField(
+          label: 'Patient Name',
+          value: item['patientName'].toString(),
+          icon: Icons.person_outline_rounded,
+        ),
+      if (item['caseType'] != null || item['labName'] != null)
+        HospitalDetailField(
+          label: 'Lab / Case Type',
+          value: (item['caseType'] ?? item['labName'] ?? '').toString(),
+          icon: Icons.biotech_outlined,
+        ),
+      if (item['cycleNumber'] != null || item['autoclaveUnit'] != null)
+        HospitalDetailField(
+          label: 'Cycle / Unit ID',
+          value: (item['cycleNumber'] ?? item['autoclaveUnit'] ?? '')
+              .toString(),
+          icon: Icons.cleaning_services_outlined,
+        ),
+      if (item['operatorName'] != null)
+        HospitalDetailField(
+          label: 'Operator',
+          value: item['operatorName'].toString(),
+          icon: Icons.badge_outlined,
+        ),
+      if (item['actorName'] != null || item['module'] != null)
+        HospitalDetailField(
+          label: 'Actor / Module',
+          value: '${item['actorName'] ?? ''} • ${item['module'] ?? ''}'.trim(),
+          icon: Icons.security_outlined,
+        ),
+      if (item['createdAt'] != null)
+        HospitalDetailField(
+          label: 'Created At',
+          value: item['createdAt'].toString(),
+          icon: Icons.schedule_rounded,
+        ),
+    ];
+
+    HospitalDetailSheet.show(
+      context,
+      title: heading,
+      subtitle: _title,
+      badge: status.isNotEmpty ? status : null,
+      icon: _moduleIcon,
+      fields: fields,
+      notes: (item['notes'] ?? item['details'] ?? '').toString(),
+      actions: [
+        if (_canMutate) ...[
+          FilledButton.icon(
+            onPressed: () {
+              Navigator.of(context).pop();
+              _openRecordEditor(item);
+            },
+            icon: const Icon(Icons.edit_rounded, size: 18),
+            label: const Text('Edit Record'),
+          ),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+            onPressed: () {
+              Navigator.of(context).pop();
+              _deleteRecord(item);
+            },
+            icon: const Icon(Icons.delete_outline_rounded, size: 18),
+            label: const Text('Delete'),
+          ),
+        ],
+      ],
+    );
+  }
+
   Future<void> _openRecordEditor([Map<String, dynamic>? existing]) async {
     if (!_canMutate) return;
 
@@ -144,7 +240,7 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
     final notesCtrl = TextEditingController(
       text: (existing?['notes'] ?? existing?['details'] ?? '').toString(),
     );
-    String status = (existing?['status'] ?? (isLab ? 'Pending' : 'Passed'))
+    var status = (existing?['status'] ?? (isLab ? 'Pending' : 'Passed'))
         .toString();
 
     final saved = await showModalBottomSheet<bool>(
@@ -174,7 +270,6 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                     controller: primaryCtrl,
                     decoration: InputDecoration(
                       labelText: isLab ? 'Patient Name *' : 'Cycle / Unit ID *',
-                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -182,16 +277,12 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                     controller: secondaryCtrl,
                     decoration: InputDecoration(
                       labelText: isLab ? 'Lab / Case Type' : 'Operator Name',
-                      border: const OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     initialValue: status,
-                    decoration: const InputDecoration(
-                      labelText: 'Status',
-                      border: OutlineInputBorder(),
-                    ),
+                    decoration: const InputDecoration(labelText: 'Status'),
                     items:
                         (isLab
                                 ? ['Pending', 'In Lab', 'Received', 'Completed']
@@ -210,7 +301,6 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                     maxLines: 2,
                     decoration: const InputDecoration(
                       labelText: 'Notes / Details',
-                      border: OutlineInputBorder(),
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -330,45 +420,44 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
       appBar: AppBar(
         title: Text(_title),
         actions: [
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _loadRecords),
+          const HospitalThemeAction(),
+          IconButton(
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _loadRecords,
+          ),
         ],
       ),
       floatingActionButton: _canMutate
           ? FloatingActionButton.extended(
-              onPressed: () => _openRecordEditor(),
-              icon: const Icon(Icons.add),
-              label: const Text('Add'),
+              onPressed: _openRecordEditor,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Add Entry'),
             )
           : null,
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'Search $_title...',
-                prefixIcon: const Icon(Icons.search),
-                isDense: true,
-                border: const OutlineInputBorder(),
-              ),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+            child: HospitalSearchField(
+              hintText: 'Search $_title...',
               onChanged: (v) => setState(() => _searchQuery = v),
             ),
           ),
           if (widget.module == 'audit_logs')
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Row(
                 children: [
                   Icon(
-                    Icons.lock_outline,
+                    Icons.lock_outline_rounded,
                     size: 16,
                     color: Theme.of(context).colorScheme.secondary,
                   ),
                   const SizedBox(width: 6),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'Audit trail records are read-only and immutable.',
-                      style: TextStyle(fontSize: 12),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ),
                 ],
@@ -399,15 +488,18 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                     child: items.isEmpty
                         ? ListView(
                             children: [
-                              const SizedBox(height: 120),
-                              Center(child: Text('No $_title found.')),
+                              const SizedBox(height: 80),
+                              HospitalEmptyState(
+                                icon: _moduleIcon,
+                                title: 'No $_title found',
+                              ),
                             ],
                           )
                         : ListView.separated(
-                            padding: const EdgeInsets.all(12),
+                            padding: const EdgeInsets.fromLTRB(16, 6, 16, 80),
                             itemCount: items.length,
                             separatorBuilder: (_, __) =>
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 10),
                             itemBuilder: (context, index) {
                               final item = items[index];
                               final heading =
@@ -425,57 +517,46 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                                           item['module'] ??
                                           '')
                                       .toString();
-                              final notes =
-                                  (item['notes'] ?? item['details'] ?? '')
-                                      .toString();
-                              final status =
-                                  (item['status'] ?? item['createdAt'] ?? '')
-                                      .toString();
+                              final status = (item['status'] ?? '').toString();
+                              final created = (item['createdAt'] ?? '')
+                                  .toString();
 
                               return Card(
                                 child: ListTile(
+                                  onTap: () => _openDetail(item),
+                                  contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                    vertical: 8,
+                                  ),
+                                  leading: CircleAvatar(
+                                    backgroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.12),
+                                    child: Icon(
+                                      _moduleIcon,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .primary,
+                                    ),
+                                  ),
                                   title: Text(
                                     heading,
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                  subtitle: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      if (sub.isNotEmpty) Text(sub),
-                                      if (notes.isNotEmpty) Text(notes),
-                                      if (status.isNotEmpty)
-                                        Text(
-                                          status,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall,
-                                        ),
-                                    ],
+                                  subtitle: Text(
+                                    [
+                                      sub,
+                                      created,
+                                    ].where((s) => s.isNotEmpty).join(' • '),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  trailing: _canMutate
-                                      ? PopupMenuButton<String>(
-                                          onSelected: (value) {
-                                            if (value == 'edit') {
-                                              _openRecordEditor(item);
-                                            } else if (value == 'delete') {
-                                              _deleteRecord(item);
-                                            }
-                                          },
-                                          itemBuilder: (_) => const [
-                                            PopupMenuItem(
-                                              value: 'edit',
-                                              child: Text('Edit'),
-                                            ),
-                                            PopupMenuItem(
-                                              value: 'delete',
-                                              child: Text('Delete'),
-                                            ),
-                                          ],
-                                        )
-                                      : null,
+                                  trailing: status.isNotEmpty
+                                      ? HospitalStatusBadge(label: status)
+                                      : const Icon(Icons.chevron_right_rounded),
                                 ),
                               );
                             },

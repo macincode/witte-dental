@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
+import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_staff_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/staffList_management.dart';
+import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
+import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
 
 import '../../../shared/widgets/network_aware_widget.dart';
 
@@ -20,103 +23,248 @@ class _StaffScreenState extends State<StaffScreen> {
   @override
   void initState() {
     super.initState();
-    _staffController
-      ..getStaffListData()
-      ..loadStaffCategories();
+    _load();
+  }
+
+  Future<void> _load() => Future.wait([
+    _staffController.getStaffListData(),
+    _staffController.loadStaffCategories(),
+  ]);
+
+  void _openStaffDetail(Map<String, dynamic> s) {
+    final name = (s['name'] ?? '${s['first_name'] ?? ''} ${s['surname'] ?? ''}')
+        .toString()
+        .trim();
+    final isActive = s['status'] == 1;
+
+    HospitalDetailSheet.show(
+      context,
+      title: name.isNotEmpty ? name : 'Staff Member',
+      subtitle: (s['staff_category'] ?? 'Staff').toString(),
+      badge: isActive ? 'Active' : 'Inactive',
+      icon: Icons.badge_rounded,
+      fields: [
+        HospitalDetailField(
+          label: 'Employee Number',
+          value: (s['employee_number'] ?? 'N/A').toString(),
+          icon: Icons.confirmation_number_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Mobile Number',
+          value: (s['phone'] ?? '').toString(),
+          icon: Icons.phone_rounded,
+        ),
+        HospitalDetailField(
+          label: 'Email Address',
+          value: (s['email'] ?? '').toString(),
+          icon: Icons.email_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Qualification',
+          value: (s['qualification'] ?? '').toString(),
+          icon: Icons.school_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Aadhar Number',
+          value: (s['aadhar_number'] ?? '').toString(),
+          icon: Icons.credit_card_outlined,
+        ),
+      ],
+      actions: [
+        FilledButton.icon(
+          onPressed: () {
+            Navigator.of(context).pop();
+            Get.toNamed(AppConstants.staffListManagement);
+          },
+          icon: const Icon(Icons.list_alt_rounded, size: 18),
+          label: const Text('Open Staff Roster'),
+        ),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return NetworkAwareWidget(
       child: Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        drawer: const RoleBasedDrawer(),
         appBar: AppBar(
           title: const Text('Staff'),
           actions: [
+            const HospitalThemeAction(),
             IconButton(
-              icon: const Icon(Icons.refresh),
-              onPressed: _staffController.getStaffListData,
+              icon: const Icon(Icons.list_alt_rounded),
+              tooltip: 'Full Staff Directory',
+              onPressed: () => Get.toNamed(AppConstants.staffListManagement),
+            ),
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: _load,
             ),
           ],
         ),
         body: RefreshIndicator(
-          onRefresh: _staffController.getStaffListData,
+          onRefresh: _load,
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
               DashboardCard.buildHeaderCard(
                 context,
                 'Staff Management',
-                'Manage and track all staff members',
-                actionButton: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Theme.of(context).colorScheme.secondary,
-                        Theme.of(context).colorScheme.primary,
-                      ],
-                      begin: Alignment.bottomLeft,
-                      end: Alignment.topRight,
+                'Assign RBAC staff categories, credentials, and branch roles',
+                actionButton: Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: () => AddStaffHelper.addStaffSheet(context),
+                      icon: const Icon(Icons.person_add_rounded, size: 18),
+                      label: const Text('Add Staff'),
                     ),
-                    borderRadius: BorderRadius.circular(50),
-                  ),
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      AddStaffHelper.addStaffSheet(context);
-                    },
-                    icon: const Icon(Icons.person_add, size: 18),
-                    label: const Text('Add Staff'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.45),
+                        ),
                       ),
+                      onPressed: () =>
+                          Get.toNamed(AppConstants.staffListManagement),
+                      icon: const Icon(Icons.list_rounded, size: 18),
+                      label: const Text('View All'),
                     ),
-                  ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               Obx(() {
                 final list = _staffController.adminStaffList;
                 final activeCount = list.where((s) => s['status'] == 1).length;
                 final inactiveCount = list.length - activeCount;
                 final catCount = _staffController.staffCategories.length;
+                final preview = list.take(5).toList();
 
-                return GridView.count(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    DashboardCard(
-                      title: 'Total Staff',
-                      icon: Icons.group,
-                      count: '${list.length}',
-                      onTap: () {
-                        Get.toNamed(AppConstants.staffListManagement);
-                      },
+                    GridView.count(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 14,
+                      mainAxisSpacing: 14,
+                      childAspectRatio: 1.05,
+                      children: [
+                        DashboardCard(
+                          title: 'Total Staff',
+                          icon: Icons.groups_rounded,
+                          count: '${list.length}',
+                          onTap: () =>
+                              Get.toNamed(AppConstants.staffListManagement),
+                        ),
+                        DashboardCard(
+                          title: 'Active Staff',
+                          icon: Icons.verified_user_rounded,
+                          count: '$activeCount',
+                          accentColor: AppTheme.successColor,
+                          onTap: () =>
+                              Get.toNamed(AppConstants.staffListManagement),
+                        ),
+                        DashboardCard(
+                          title: 'Inactive',
+                          icon: Icons.person_off_rounded,
+                          count: '$inactiveCount',
+                          accentColor: AppTheme.warningColor,
+                          onTap: () =>
+                              Get.toNamed(AppConstants.staffListManagement),
+                        ),
+                        DashboardCard(
+                          title: 'Role Categories',
+                          icon: Icons.category_rounded,
+                          count: '$catCount',
+                          accentColor: AppTheme.tealAccent,
+                          onTap: () =>
+                              Get.toNamed(AppConstants.staffListManagement),
+                        ),
+                      ],
                     ),
-                    DashboardCard(
-                      title: 'Active Staff',
-                      icon: Icons.person_pin,
-                      count: '$activeCount',
-                      onTap: () {
-                        Get.toNamed(AppConstants.staffListManagement);
-                      },
+                    const SizedBox(height: 24),
+                    HospitalSectionHeader(
+                      title: 'Staff Roster',
+                      subtitle: 'Tap any member to inspect category & contact',
+                      actionLabel: 'View All',
+                      onAction: () =>
+                          Get.toNamed(AppConstants.staffListManagement),
                     ),
-                    DashboardCard(
-                      title: 'Inactive Staff',
-                      icon: Icons.person_off,
-                      count: '$inactiveCount',
-                    ),
-                    DashboardCard(
-                      title: 'Categories',
-                      icon: Icons.category,
-                      count: '$catCount',
-                    ),
+                    const SizedBox(height: 10),
+                    if (_staffController.isLoading.value && list.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 28),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (preview.isEmpty)
+                      const HospitalEmptyState(
+                        icon: Icons.badge_outlined,
+                        title: 'No staff members found',
+                      )
+                    else
+                      ...preview.map((raw) {
+                        final s = Map<String, dynamic>.from(raw as Map);
+                        final name =
+                            (s['name'] ??
+                                    '${s['first_name'] ?? ''} ${s['surname'] ?? ''}')
+                                .toString()
+                                .trim();
+                        final cat = (s['staff_category'] ?? 'Staff').toString();
+                        final isActive = s['status'] == 1;
+                        final initial = name.isNotEmpty
+                            ? name[0].toUpperCase()
+                            : 'S';
+
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Card(
+                            child: ListTile(
+                              onTap: () => _openStaffDetail(s),
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
+                              ),
+                              leading: CircleAvatar(
+                                backgroundColor: Theme.of(context)
+                                    .colorScheme
+                                    .primary
+                                    .withValues(alpha: 0.12),
+                                child: Text(
+                                  initial,
+                                  style: TextStyle(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primary,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                              title: Text(
+                                name.isNotEmpty ? name : 'Staff Member',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              subtitle: Text(
+                                '$cat • ${s['phone'] ?? 'No phone'}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              trailing: HospitalStatusBadge(
+                                label: isActive ? 'Active' : 'Inactive',
+                              ),
+                            ),
+                          ),
+                        );
+                      }),
                   ],
                 );
               }),

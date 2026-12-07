@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_staff_controller.dart';
+import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 
 class StafflistManagement extends StatefulWidget {
   const StafflistManagement({super.key});
@@ -30,16 +31,71 @@ class _StafflistManagementState extends State<StafflistManagement> {
     super.dispose();
   }
 
+  void _openStaffDetail(BuildContext context, Map<String, dynamic> s) {
+    final name = (s['name'] ?? '${s['first_name'] ?? ''} ${s['surname'] ?? ''}')
+        .toString()
+        .trim();
+    final isActive = s['status'] == 1;
+
+    HospitalDetailSheet.show(
+      context,
+      title: name.isNotEmpty ? name : 'Staff Member',
+      subtitle: (s['staff_category'] ?? 'Staff').toString(),
+      badge: isActive ? 'Active' : 'Inactive',
+      icon: Icons.badge_rounded,
+      fields: [
+        HospitalDetailField(
+          label: 'Employee Number',
+          value: (s['employee_number'] ?? 'N/A').toString(),
+          icon: Icons.confirmation_number_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Mobile Number',
+          value: (s['phone'] ?? '').toString(),
+          icon: Icons.phone_rounded,
+        ),
+        HospitalDetailField(
+          label: 'Email Address',
+          value: (s['email'] ?? '').toString(),
+          icon: Icons.email_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Qualification',
+          value: (s['qualification'] ?? '').toString(),
+          icon: Icons.school_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Aadhar Number',
+          value: (s['aadhar_number'] ?? '').toString(),
+          icon: Icons.credit_card_outlined,
+        ),
+      ],
+      actions: [
+        FilledButton.icon(
+          onPressed: () {
+            Navigator.of(context).pop();
+            AddStaffHelper.addStaffSheet(context, staffData: s);
+          },
+          icon: const Icon(Icons.edit_rounded, size: 18),
+          label: const Text('Edit Staff'),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Staff List'),
-        elevation: 0,
         actions: [
+          const HospitalThemeAction(),
           IconButton(
-            icon: const Icon(Icons.add),
+            icon: const Icon(Icons.refresh_rounded),
+            onPressed: _staffController.getStaffListData,
+          ),
+          IconButton(
+            icon: const Icon(Icons.person_add_rounded),
             onPressed: () => AddStaffHelper.addStaffSheet(context),
           ),
         ],
@@ -174,112 +230,107 @@ class _StafflistManagementState extends State<StafflistManagement> {
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                CircleAvatar(
-                                  backgroundColor: Theme.of(context)
-                                      .colorScheme
-                                      .primary
-                                      .withValues(alpha: 0.12),
-                                  child: Text(
-                                    staffName.isNotEmpty
-                                        ? staffName[0].toUpperCase()
-                                        : 'S',
-                                    style: TextStyle(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        staffName,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 16,
-                                        ),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => _openStaffDetail(context, staff),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  CircleAvatar(
+                                    backgroundColor: Theme.of(context)
+                                        .colorScheme
+                                        .primary
+                                        .withValues(alpha: 0.12),
+                                    child: Text(
+                                      staffName.isNotEmpty
+                                          ? staffName[0].toUpperCase()
+                                          : 'S',
+                                      style: TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        fontWeight: FontWeight.bold,
                                       ),
-                                      Text(
-                                        '$category • $empNo',
-                                        style: TextStyle(
-                                          color: Colors.grey[600],
-                                          fontSize: 12,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          staffName,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 16,
+                                          ),
                                         ),
+                                        Text(
+                                          '$category • $empNo',
+                                          style: TextStyle(
+                                            color: Colors.grey[600],
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  HospitalStatusBadge(
+                                    label: isActive ? 'Active' : 'Inactive',
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Phone: $phone  •  Email: $email',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: () {
+                                        AddStaffHelper.addStaffSheet(
+                                          context,
+                                          staffData: staff,
+                                        );
+                                      },
+                                      icon: const Icon(Icons.edit, size: 16),
+                                      label: const Text('Edit'),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: OutlinedButton.icon(
+                                      onPressed: () {
+                                        final id =
+                                            int.tryParse(
+                                              staff['id']?.toString() ?? '',
+                                            ) ??
+                                            0;
+                                        if (id > 0) {
+                                          _staffController.deleteStaffData(id);
+                                        }
+                                      },
+                                      style: OutlinedButton.styleFrom(
+                                        foregroundColor: Theme.of(context)
+                                            .colorScheme
+                                            .error,
                                       ),
-                                    ],
-                                  ),
-                                ),
-                                Chip(
-                                  label: Text(
-                                    isActive ? 'Active' : 'Inactive',
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: isActive
-                                          ? Colors.green
-                                          : Colors.red,
+                                      icon: const Icon(Icons.delete, size: 16),
+                                      label: const Text('Delete'),
                                     ),
                                   ),
-                                  backgroundColor:
-                                      (isActive ? Colors.green : Colors.red)
-                                          .withValues(alpha: 0.12),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text('Phone: $phone  •  Email: $email'),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: OutlinedButton.icon(
-                                    onPressed: () {
-                                      AddStaffHelper.addStaffSheet(
-                                        context,
-                                        staffData: staff,
-                                      );
-                                    },
-                                    icon: const Icon(Icons.edit, size: 16),
-                                    label: const Text('Edit'),
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: OutlinedButton.icon(
-                                    onPressed: () {
-                                      final id =
-                                          int.tryParse(
-                                            staff['id']?.toString() ?? '',
-                                          ) ??
-                                          0;
-                                      if (id > 0) {
-                                        _staffController.deleteStaffData(id);
-                                      }
-                                    },
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: Colors.red,
-                                    ),
-                                    icon: const Icon(Icons.delete, size: 16),
-                                    label: const Text('Delete'),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     );

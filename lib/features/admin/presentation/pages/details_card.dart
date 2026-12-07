@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
-import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 
 class DashboardCard extends StatelessWidget {
   const DashboardCard({
@@ -9,11 +7,14 @@ class DashboardCard extends StatelessWidget {
     this.count = '',
     super.key,
     this.onTap,
+    this.accentColor,
   });
+
   final String title;
   final IconData icon;
   final String count;
   final VoidCallback? onTap;
+  final Color? accentColor;
 
   static Widget buildHeaderCard(
     BuildContext context,
@@ -21,63 +22,61 @@ class DashboardCard extends StatelessWidget {
     String subtitle, {
     Widget? actionButton,
   }) {
-    final themeController = Get.find<ThemeController>();
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
-      decoration:
-          themeController.currentThemeMode == AppThemeMode.dark ||
-              (themeController.currentThemeMode == AppThemeMode.system &&
-                  Theme.of(context).brightness == Brightness.dark)
-          ? BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: const Color(0xff30363d), width: 2),
-              boxShadow: [
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isDark
+              ? const [Color(0xFF162B4D), Color(0xFF0F1F38)]
+              : [scheme.primary, const Color(0xFF0EA5E9)],
+        ),
+        border: isDark ? Border.all(color: scheme.outlineVariant) : null,
+        boxShadow: isDark
+            ? null
+            : [
                 BoxShadow(
-                  color: const Color(0xff30363d).withValues(alpha: 0.2),
-                  spreadRadius: 0.6,
-                  blurRadius: 3,
-                  offset: const Offset(1, 1),
+                  color: scheme.primary.withValues(alpha: 0.22),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
                 ),
               ],
-            )
-          : BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: Theme.of(context).colorScheme.onSecondary
-                    .withValues(alpha: 0.12),
-                width: 2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.grey.withValues(alpha: 0.2),
-                  spreadRadius: 0.8,
-                  blurRadius: 10,
-                  offset: const Offset(0, 1),
-                ),
-              ],
-            ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+            style: Theme.of(context).textTheme.headlineSmall
+                ?.copyWith(fontWeight: FontWeight.w700, color: Colors.white),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             subtitle,
-            style: Theme.of(context).textTheme.displaySmall
-                ?.copyWith(color: Theme.of(context).colorScheme.onSecondary),
+            style: Theme.of(context).textTheme.bodyMedium
+                ?.copyWith(color: Colors.white.withValues(alpha: 0.88)),
           ),
-          const SizedBox(height: 8),
-          if (actionButton != null) actionButton,
+          if (actionButton != null) ...[
+            const SizedBox(height: 14),
+            Theme(
+              data: Theme.of(context).copyWith(
+                elevatedButtonTheme: ElevatedButtonThemeData(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF0F2D6B),
+                    elevation: 0,
+                  ),
+                ),
+              ),
+              child: actionButton,
+            ),
+          ],
         ],
       ),
     );
@@ -85,93 +84,65 @@ class DashboardCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final themeController = Get.find<ThemeController>();
+    final scheme = Theme.of(context).colorScheme;
+    final tone = accentColor ?? scheme.primary;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return InkWell(
-      onTap: onTap ?? () {},
-      child: DecoratedBox(
-        decoration:
-            themeController.currentThemeMode == AppThemeMode.dark ||
-                (themeController.currentThemeMode == AppThemeMode.system &&
-                    Theme.of(context).brightness == Brightness.dark)
-            ? BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xff30363d), width: 2),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xff30363d).withValues(alpha: 0.2),
-                    spreadRadius: 0.6,
-                    blurRadius: 3,
-                    offset: const Offset(1, 1),
-                  ),
-                ],
-              )
-            : BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.onSecondary
-                      .withValues(alpha: 0.12),
-                  width: 2,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.grey.withValues(alpha: 0.2),
-                    spreadRadius: 0.8,
-                    blurRadius: 10,
-                    offset: const Offset(0, 1),
-                  ),
-                ],
-              ),
-        child: Padding(
-          padding: const EdgeInsets.all(10),
+    return Material(
+      color: scheme.surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: scheme.outlineVariant),
+            boxShadow: isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.03),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(11),
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      Theme.of(context).colorScheme.primary
-                          .withValues(alpha: 0.06),
-                      Theme.of(context).colorScheme.secondary
-                          .withValues(alpha: 0.3),
-                    ],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(15),
+                  color: tone.withValues(alpha: isDark ? 0.2 : 0.1),
+                  borderRadius: BorderRadius.circular(14),
                 ),
-                child: Icon(
-                  icon,
-                  size: 30,
-                  color: Theme.of(context).colorScheme.secondary,
-                ),
+                child: Icon(icon, size: 26, color: tone),
               ),
-              const SizedBox(height: 8),
-              if (count.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              if (count.isNotEmpty)
                 Text(
                   count,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onPrimary,
-                    fontWeight: FontWeight.bold,
+                    color: scheme.onSurface,
+                    fontWeight: FontWeight.w700,
                   ),
-                ),
-              ] else ...[
-                const SizedBox(height: 10),
-              ],
+                )
+              else
+                const SizedBox(height: 8),
               const SizedBox(height: 4),
               Flexible(
                 child: Text(
                   title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSecondary,
-                    fontWeight: FontWeight.bold,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
                   ),
                   textAlign: TextAlign.center,
                 ),

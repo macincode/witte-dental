@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
+import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/inventoryList_management.dart';
 import 'package:witte_dental_pms/features/inventory/data/api/inventory_api_service.dart';
+import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
+import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
 
 import '../../../shared/widgets/network_aware_widget.dart';
 
@@ -48,30 +51,91 @@ class _InventoryScreenState extends State<InventoryScreen> {
     }
   }
 
+  int _avail(dynamic item) =>
+      int.tryParse(item['stock_available']?.toString() ?? '') ??
+      ((int.tryParse(item['stock_in']?.toString() ?? '') ?? 0) -
+          (int.tryParse(item['stock_out']?.toString() ?? '') ?? 0));
+
+  String _stockLabel(int avail) {
+    if (avail <= 0) return 'Out of Stock';
+    if (avail <= 10) return 'Low Stock';
+    return 'In Stock';
+  }
+
+  void _openDetail(Map<String, dynamic> item) {
+    final avail = _avail(item);
+    HospitalDetailSheet.show(
+      context,
+      title: (item['material_name'] ?? 'Supply Item').toString(),
+      subtitle: (item['category_name'] ?? 'Uncategorized').toString(),
+      badge: _stockLabel(avail),
+      icon: Icons.inventory_2_rounded,
+      fields: [
+        HospitalDetailField(
+          label: 'Make / Brand',
+          value: (item['make'] ?? 'N/A').toString(),
+          icon: Icons.precision_manufacturing_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Available Quantity',
+          value: '$avail units',
+          icon: Icons.inventory_rounded,
+        ),
+        HospitalDetailField(
+          label: 'Stock In / Stock Out',
+          value:
+              'In: ${item['stock_in'] ?? 0}  •  Out: ${item['stock_out'] ?? 0}',
+          icon: Icons.swap_vert_rounded,
+        ),
+        HospitalDetailField(
+          label: 'Condition Status',
+          value: (item['condition_status'] ?? 'Good').toString(),
+          icon: Icons.verified_outlined,
+        ),
+      ],
+      actions: [
+        FilledButton.icon(
+          onPressed: () {
+            Navigator.of(context).pop();
+            AddInventoryHelper.addInventorySheet(
+              context,
+              itemData: item,
+              onSaved: _loadData,
+            );
+          },
+          icon: const Icon(Icons.edit_rounded, size: 18),
+          label: const Text('Update Stock'),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final lowStockCount = _items.where((item) {
-      final avail =
-          int.tryParse(item['stock_available']?.toString() ?? '') ??
-          ((int.tryParse(item['stock_in']?.toString() ?? '') ?? 0) -
-              (int.tryParse(item['stock_out']?.toString() ?? '') ?? 0));
+      final avail = _avail(item);
       return avail > 0 && avail <= 10;
     }).length;
-    final outOfStockCount = _items.where((item) {
-      final avail =
-          int.tryParse(item['stock_available']?.toString() ?? '') ??
-          ((int.tryParse(item['stock_in']?.toString() ?? '') ?? 0) -
-              (int.tryParse(item['stock_out']?.toString() ?? '') ?? 0));
-      return avail <= 0;
-    }).length;
+    final outOfStockCount = _items.where((item) => _avail(item) <= 0).length;
+    final preview = _items.take(5).toList();
 
     return NetworkAwareWidget(
       child: Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        drawer: const RoleBasedDrawer(),
         appBar: AppBar(
           title: const Text('Inventory'),
           actions: [
-            IconButton(icon: const Icon(Icons.refresh), onPressed: _loadData),
+            const HospitalThemeAction(),
+            IconButton(
+              icon: const Icon(Icons.list_alt_rounded),
+              tooltip: 'Full Inventory List',
+              onPressed: () =>
+                  Get.toNamed(AppConstants.inventoryListManagement),
+            ),
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: _loadData,
+            ),
           ],
         ),
         body: RefreshIndicator(
@@ -82,53 +146,52 @@ class _InventoryScreenState extends State<InventoryScreen> {
               DashboardCard.buildHeaderCard(
                 context,
                 'Inventory Management',
-                'Manage and track all equipment and supplies',
-                actionButton: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Theme.of(context).colorScheme.secondary,
-                        Theme.of(context).colorScheme.primary,
-                      ],
-                      begin: Alignment.bottomLeft,
-                      end: Alignment.topRight,
-                    ),
-                    borderRadius: BorderRadius.circular(50),
-                  ),
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      AddInventoryHelper.addInventorySheet(
+                'Monitor consumables, equipment condition, and stock levels',
+                actionButton: Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: () => AddInventoryHelper.addInventorySheet(
                         context,
                         onSaved: _loadData,
-                      );
-                    },
-                    icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Add Items'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.transparent,
-                      shadowColor: Colors.transparent,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 8,
                       ),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Add Items'),
                     ),
-                  ),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      onPressed: () =>
+                          Get.toNamed(AppConstants.inventoryListManagement),
+                      icon: const Icon(Icons.list_rounded, size: 18),
+                      label: const Text('View All'),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
               if (_loading)
-                const Center(child: CircularProgressIndicator())
-              else
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 40),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else ...[
                 GridView.count(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   crossAxisCount: 2,
-                  crossAxisSpacing: 16,
-                  mainAxisSpacing: 16,
+                  crossAxisSpacing: 14,
+                  mainAxisSpacing: 14,
+                  childAspectRatio: 1.05,
                   children: [
                     DashboardCard(
                       title: 'Total Items',
-                      icon: Icons.inventory_2,
+                      icon: Icons.inventory_2_rounded,
                       count: '${_items.length}',
                       onTap: () =>
                           Get.toNamed(AppConstants.inventoryListManagement),
@@ -137,25 +200,84 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       title: 'Low Stock',
                       icon: Icons.warning_amber_rounded,
                       count: '$lowStockCount',
+                      accentColor: AppTheme.warningColor,
                       onTap: () =>
                           Get.toNamed(AppConstants.inventoryListManagement),
                     ),
                     DashboardCard(
                       title: 'Out of Stock',
-                      icon: Icons.remove_shopping_cart,
+                      icon: Icons.remove_shopping_cart_rounded,
                       count: '$outOfStockCount',
+                      accentColor: AppTheme.errorColor,
                       onTap: () =>
                           Get.toNamed(AppConstants.inventoryListManagement),
                     ),
                     DashboardCard(
                       title: 'Categories',
-                      icon: Icons.category,
+                      icon: Icons.category_rounded,
                       count: '${_categories.length}',
+                      accentColor: AppTheme.tealAccent,
                       onTap: () =>
                           Get.toNamed(AppConstants.inventoryListManagement),
                     ),
                   ],
                 ),
+                const SizedBox(height: 24),
+                HospitalSectionHeader(
+                  title: 'Stock Overview',
+                  subtitle: 'Tap an item to view details or update stock',
+                  actionLabel: 'View All',
+                  onAction: () =>
+                      Get.toNamed(AppConstants.inventoryListManagement),
+                ),
+                const SizedBox(height: 10),
+                if (preview.isEmpty)
+                  const HospitalEmptyState(
+                    icon: Icons.inventory_2_outlined,
+                    title: 'No inventory items yet',
+                  )
+                else
+                  ...preview.map((raw) {
+                    final item = Map<String, dynamic>.from(raw as Map);
+                    final avail = _avail(item);
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Card(
+                        child: ListTile(
+                          onTap: () => _openDetail(item),
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 8,
+                          ),
+                          leading: CircleAvatar(
+                            backgroundColor: Theme.of(context)
+                                .colorScheme
+                                .primary
+                                .withValues(alpha: 0.12),
+                            child: Icon(
+                              Icons.inventory_2_rounded,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ),
+                          title: Text(
+                            (item['material_name'] ?? 'Item').toString(),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          subtitle: Text(
+                            '${item['category_name'] ?? 'Uncategorized'} • Avail: $avail',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: HospitalStatusBadge(
+                            label: _stockLabel(avail),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+              ],
             ],
           ),
         ),
