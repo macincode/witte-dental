@@ -1,6 +1,6 @@
 class ApiEndpoints {
   // Base URL
-  static const String baseUrl = 'http://10.71.98.64:8000/api';
+  static const String baseUrl = 'https://witte.macincode.com/api';
 
   // Auth
   static const String superAdminLogin = '/superadmin/login';
