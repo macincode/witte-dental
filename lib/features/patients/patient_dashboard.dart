@@ -146,6 +146,16 @@ class _PatientDashboardState extends State<PatientDashboard> {
                           visualDensity: VisualDensity.compact,
                         ),
                       ],
+                      const SizedBox(height: 10),
+                      FilledButton.tonalIcon(
+                        onPressed: () =>
+                            Get.toNamed(AppConstants.patientDetailsRoute),
+                        icon: const Icon(
+                          Icons.assignment_ind_rounded,
+                          size: 18,
+                        ),
+                        label: const Text('View My Clinical Details'),
+                      ),
                     ],
                   ),
                 ),
@@ -260,6 +270,16 @@ class _PatientDashboardState extends State<PatientDashboard> {
                 mainAxisSpacing: 10,
                 childAspectRatio: 1.55,
                 children: [
+                  _PatientActionTile(
+                    icon: Icons.assignment_ind_rounded,
+                    title: 'My Details (UHID)',
+                    onTap: () => Get.toNamed(AppConstants.patientDetailsRoute),
+                  ),
+                  _PatientActionTile(
+                    icon: Icons.image_search_rounded,
+                    title: 'DICOM & Labs',
+                    onTap: () => Get.toNamed(AppConstants.patientDicomRoute),
+                  ),
                   _PatientActionTile(
                     icon: Icons.event_rounded,
                     title: 'Appointments',

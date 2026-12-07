@@ -248,16 +248,50 @@ class _LoginPageState extends State<LoginPage> {
                         'Primary Account';
                     return Card(
                       margin: const EdgeInsets.only(bottom: 10),
+                      color: colorScheme.surfaceContainerHighest.withValues(
+                        alpha: 0.45,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(color: colorScheme.outlineVariant),
+                      ),
                       child: ListTile(
                         leading: CircleAvatar(
                           backgroundColor: colorScheme.primary.withValues(
-                            alpha: 0.12,
+                            alpha: 0.14,
                           ),
                           child: Icon(Icons.person, color: colorScheme.primary),
                         ),
-                        title: Text(fullName.isNotEmpty ? fullName : 'Patient'),
-                        subtitle: Text(uhid),
-                        trailing: const Icon(Icons.chevron_right),
+                        title: Text(
+                          fullName.isNotEmpty ? fullName : 'Patient',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: colorScheme.onSurface,
+                          ),
+                        ),
+                        subtitle: Text(
+                          uhid,
+                          style: TextStyle(color: colorScheme.onSurfaceVariant),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Select',
+                              style: TextStyle(
+                                color: colorScheme.primary,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 16,
+                              color: colorScheme.primary,
+                            ),
+                          ],
+                        ),
                         onTap: () {
                           setState(() {
                             _selectedMember = member;

@@ -62,6 +62,9 @@ class ApiEndpoints {
   static const String globalPatientList = '/global-patients/list';
   static const String searchByGlobalPatientId = '/search_by_global_patient_id';
   static const String patientByGlobalId = '/patient/global/{id}';
+  static const String checkPatientBranchAccess = '/check_patient_branch_access';
+  static const String crossBranchPatientData = '/cross_branch_patient_data';
+  static const String getPatientMemberId = '/global-patients/member-id';
   static const String generateAiSummary = '/generate_ai_summary';
   static const String patientInfo = '/patient_info';
 

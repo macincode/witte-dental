@@ -1,0 +1,800 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../../core/constants/api_endpoints.dart';
+import '../../core/services/dio_service.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/treatment_formatter.dart';
+import '../auth/presentation/controllers/auth_controller.dart';
+import '../payments/razorpay_payment_helper.dart';
+import '../shared/widgets/hospital_ui.dart';
+import '../shared/widgets/medical_reports_section.dart';
+import '../shared/widgets/role_based_drawer.dart';
+
+/// Full Patient Clinical Record view (equivalent to frontend `/patients/UHID-...`)
+/// supporting both UHID cross-branch lookup and numeric member ID records.
+class PatientMyDetailsScreen extends StatefulWidget {
+  const PatientMyDetailsScreen({super.key, this.initialTabIndex = 0});
+
+  final int initialTabIndex;
+
+  @override
+  State<PatientMyDetailsScreen> createState() => _PatientMyDetailsScreenState();
+}
+
+class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
+    with SingleTickerProviderStateMixin {
+  final ApiServices _api = Get.find<ApiServices>();
+  final AuthController _auth = Get.find<AuthController>();
+
+  late final TabController _tabController;
+  bool _loading = true;
+  bool _loadingAi = false;
+  String? _aiSummary;
+
+  Map<String, dynamic> _profile = {};
+  List<Map<String, dynamic>> _treatments = [];
+  List<Map<String, dynamic>> _appointments = [];
+  List<Map<String, dynamic>> _prescriptions = [];
+  List<Map<String, dynamic>> _payments = [];
+  List<Map<String, dynamic>> _labCases = [];
+  List<Map<String, dynamic>> _dicomFiles = [];
+
+  @override
+  void initState() {
+    super.initState();
+    var startTab = widget.initialTabIndex;
+    if (Get.arguments is Map && Get.arguments['tabIndex'] is int) {
+      startTab = Get.arguments['tabIndex'] as int;
+    }
+    _tabController = TabController(
+      length: 6,
+      vsync: this,
+      initialIndex: startTab.clamp(0, 5),
+    );
+    _loadDetails();
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  int get _memberId {
+    final profId = int.tryParse('${_profile['id'] ?? ''}');
+    if (profId != null && profId > 0) return profId;
+    final selId = int.tryParse('${_auth.selectedMember?['id'] ?? ''}');
+    if (selId != null && selId > 0) return selId;
+    return _auth.currentUser?.id ?? 0;
+  }
+
+  String get _uhid {
+    final raw =
+        (_profile['global_patient_id'] ??
+                _auth.selectedMember?['global_patient_id'] ??
+                _auth.currentUser?.globalPatientId ??
+                _auth.currentUser?.patientRegNo ??
+                '')
+            .toString()
+            .trim();
+    return raw;
+  }
+
+  Future<dynamic> _safeGet(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+  }) async {
+    try {
+      final res = await _api.get(path, queryParameters: queryParameters);
+      return res.data;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<dynamic> _safePost(String path, Map<String, dynamic> data) async {
+    try {
+      final res = await _api.post(path, data: data);
+      return res.data;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  List<Map<String, dynamic>> _extractList(dynamic body, [String? key]) {
+    if (body is Map) {
+      final target = key != null ? body[key] : body['data'];
+      if (target is List) {
+        return target
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+      if (body['data'] is Map &&
+          key != null &&
+          (body['data'] as Map)[key] is List) {
+        return ((body['data'] as Map)[key] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      }
+    }
+    if (body is List) {
+      return body
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+    return const [];
+  }
+
+  Future<void> _loadDetails() async {
+    setState(() => _loading = true);
+    try {
+      final selected = _auth.selectedMember ?? <String, dynamic>{};
+      final user = _auth.currentUser;
+      final baseProfile = <String, dynamic>{
+        if (user != null) ...{
+          'id': selected['id'] ?? user.id,
+          'first_name': selected['first_name'] ?? user.name,
+          'surname': selected['surname'] ?? '',
+          'email': selected['email'] ?? user.email,
+          'phone': selected['phone'] ?? user.phone,
+          'global_patient_id':
+              selected['global_patient_id'] ?? user.globalPatientId,
+          'patient_reg_no': selected['patient_reg_no'] ?? user.patientRegNo,
+        },
+        ...selected,
+      };
+
+      final uhid =
+          (baseProfile['global_patient_id'] ??
+                  baseProfile['patient_reg_no'] ??
+                  '')
+              .toString()
+              .trim();
+
+      // Enrich demographics via UHID endpoints when available
+      if (uhid.isNotEmpty) {
+        final globalResults = await Future.wait<dynamic>([
+          _safeGet(ApiEndpoints.patientByGlobalId.replaceAll('{id}', uhid)),
+          _safePost(ApiEndpoints.crossBranchPatientData, {
+            'patient_id': uhid,
+            'data_type': 'patient_info',
+          }),
+          _safePost(ApiEndpoints.crossBranchPatientData, {
+            'patient_id': uhid,
+            'data_type': 'diagnosis',
+          }),
+        ]);
+
+        final gRes = globalResults[0];
+        if (gRes is Map && gRes['data'] is Map) {
+          baseProfile.addAll(Map<String, dynamic>.from(gRes['data'] as Map));
+        }
+
+        final cRes = globalResults[1];
+        if (cRes is Map && cRes['data'] is Map) {
+          final cMap = Map<String, dynamic>.from(cRes['data'] as Map);
+          final info = cMap['patient_info'] is Map
+              ? Map<String, dynamic>.from(cMap['patient_info'] as Map)
+              : cMap;
+          baseProfile.addAll(info);
+        }
+
+        final diagRes = globalResults[2];
+        if (diagRes is Map && diagRes['data'] is Map) {
+          _treatments = _extractList(diagRes['data'], 'diagnosis_summary');
+        }
+      }
+
+      _profile = baseProfile;
+      final pid = _memberId;
+      final hospitalId =
+          int.tryParse('${_profile['hospital_id'] ?? ''}') ??
+          _auth.activeHospitalId ??
+          1;
+
+      final detailResults = await Future.wait<dynamic>([
+        _safePost(ApiEndpoints.patientAppointmentList, {
+          'patient_id': pid > 0 ? pid : uhid,
+        }),
+        _safePost(ApiEndpoints.patientPrescriptionListMapping, {
+          'patient_id': pid > 0 ? pid : uhid,
+        }),
+        _safeGet(
+          ApiEndpoints.patientPaymentHistory.replaceAll('{id}', '$pid'),
+          queryParameters: {'hospital_id': hospitalId},
+        ),
+        _safeGet(ApiEndpoints.clinicalOpsLabCases),
+        _safeGet(
+          ApiEndpoints.getPatientDicomFiles.replaceAll(
+            '{id}',
+            pid > 0 ? '$pid' : uhid,
+          ),
+        ),
+      ]);
+
+      _appointments = _extractList(detailResults[0]);
+
+      final rawPresc = _extractList(detailResults[1]);
+      final flatPresc = <Map<String, dynamic>>[];
+      for (final entry in rawPresc) {
+        if (entry['prescription'] is List) {
+          final date = (entry['date'] ?? '').toString();
+          for (final item in (entry['prescription'] as List).whereType<Map>()) {
+            flatPresc.add({
+              ...Map<String, dynamic>.from(item),
+              if (date.isNotEmpty) 'group_date': date,
+            });
+          }
+        } else {
+          flatPresc.add(entry);
+        }
+      }
+      _prescriptions = flatPresc;
+
+      _payments = _extractList(detailResults[2]);
+
+      _labCases = _extractList(detailResults[3]).where((c) {
+        final cid = (c['patientId'] ?? '').toString();
+        final creg = (c['patientRegNo'] ?? '').toString();
+        return (pid > 0 && cid == '$pid') ||
+            (uhid.isNotEmpty && (cid == uhid || creg == uhid));
+      }).toList();
+
+      _dicomFiles = _extractList(detailResults[4]);
+    } catch (_) {
+      // Partial tabs still accessible
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _generateAiSummary() async {
+    final target = _memberId > 0 ? _memberId : _uhid;
+    setState(() => _loadingAi = true);
+    try {
+      final res = await _api.post(
+        ApiEndpoints.generateAiSummary,
+        data: {'patient_id': target},
+      );
+      final body = res.data;
+      if (body is Map) {
+        final data = body['data'];
+        final raw = data is Map
+            ? (data['summary'] ?? data['ai_summary'] ?? data['report'])
+            : (body['summary'] ?? body['data']);
+        final text = stripHtmlSummary(raw?.toString() ?? '');
+        if (mounted) {
+          setState(
+            () => _aiSummary = text.isNotEmpty
+                ? text
+                : (body['message'] ?? 'No clinical summary generated yet.')
+                      .toString(),
+          );
+        }
+      }
+    } catch (e) {
+      Get.snackbar(
+        'AI Summary Error',
+        '$e',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } finally {
+      if (mounted) setState(() => _loadingAi = false);
+    }
+  }
+
+  String get _fullName {
+    final full =
+        '${_profile['first_name'] ?? ''} ${_profile['surname'] ?? _profile['sur_name'] ?? ''}'
+            .trim();
+    if (full.isNotEmpty) return full;
+    return (_profile['name'] ?? _auth.currentUser?.name ?? 'Patient')
+        .toString();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      drawer: const RoleBasedDrawer(),
+      body: NestedScrollView(
+        headerSliverBuilder: (_, __) => [
+          SliverAppBar(
+            pinned: true,
+            title: const Text('My Clinical Record'),
+            actions: [
+              const HospitalThemeAction(),
+              IconButton(
+                tooltip: 'Refresh',
+                icon: const Icon(Icons.refresh_rounded),
+                onPressed: _loadDetails,
+              ),
+            ],
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF145BD9), Color(0xFF0EA5E9)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 24,
+                          backgroundColor: Colors.white.withValues(alpha: 0.2),
+                          child: Text(
+                            _fullName.isNotEmpty
+                                ? _fullName[0].toUpperCase()
+                                : 'P',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 20,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _fullName,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 17,
+                                ),
+                              ),
+                              if (_uhid.isNotEmpty)
+                                Text(
+                                  'UHID: $_uhid',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.9),
+                                    fontSize: 12,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 14,
+                      runSpacing: 4,
+                      children: [
+                        if ((_profile['phone'] ?? '').toString().isNotEmpty)
+                          Text(
+                            '📞 ${_profile['phone']}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                            ),
+                          ),
+                        if ((_profile['email'] ?? '').toString().isNotEmpty)
+                          Text(
+                            '✉ ${_profile['email']}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                            ),
+                          ),
+                        if ((_profile['age'] ?? '').toString().isNotEmpty ||
+                            (_profile['gender'] ?? '').toString().isNotEmpty)
+                          Text(
+                            '• ${_profile['age'] ?? '-'} yrs, ${_profile['gender'] ?? '-'}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _SliverTabDelegate(
+              TabBar(
+                controller: _tabController,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                tabs: [
+                  const Tab(text: 'Overview & AI'),
+                  Tab(text: 'Visits (${_appointments.length})'),
+                  Tab(text: 'Reports'),
+                  Tab(text: 'Prescriptions (${_prescriptions.length})'),
+                  Tab(text: 'Payments (${_payments.length})'),
+                  Tab(
+                    text:
+                        'DICOM & Labs (${_dicomFiles.length + _labCases.length})',
+                  ),
+                ],
+              ),
+              scheme.surface,
+            ),
+          ),
+        ],
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : TabBarView(
+                controller: _tabController,
+                children: [
+                  _buildOverviewTab(),
+                  _buildVisitsTab(),
+                  MedicalReportsSection(
+                    patientId: _memberId,
+                    canUpload: true,
+                    canDelete: false,
+                  ),
+                  _buildPrescriptionsTab(),
+                  _buildPaymentsTab(),
+                  _buildDicomAndLabsTab(),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _buildOverviewTab() {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Demographics & Emergency Contact',
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 10),
+                _kv('Date of Birth', formatAppointmentDate(_profile['dob'])),
+                _kv('Profession', (_profile['profession'] ?? '-').toString()),
+                _kv('Address', (_profile['address'] ?? '-').toString()),
+                _kv(
+                  'Emergency Contact',
+                  '${_profile['primary_contact_name'] ?? '-'} (${_profile['relationship'] ?? '-'})',
+                ),
+                _kv(
+                  'Emergency Mobile',
+                  (_profile['contact_mobile'] ?? '-').toString(),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (_treatments.isNotEmpty) ...[
+          Text(
+            'Treatment Plans (${_treatments.length})',
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          ..._treatments.take(6).map((t) {
+            return Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: const CircleAvatar(
+                  child: Icon(Icons.medical_services_outlined),
+                ),
+                title: Text(formatTreatmentSummary(t)),
+                subtitle: Text(
+                  '${formatDoctorName(t['doctor_name'])} • ${formatAppointmentDate(t['created_at'])}',
+                ),
+                trailing: HospitalStatusBadge(
+                  label: (t['status'] ?? 'Planned').toString(),
+                ),
+              ),
+            );
+          }),
+          const SizedBox(height: 14),
+        ],
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.auto_awesome_rounded,
+                      color: AppTheme.tertiaryColor,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'AI Clinical Summary',
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    FilledButton.tonal(
+                      onPressed: _loadingAi ? null : _generateAiSummary,
+                      child: Text(_loadingAi ? 'Generating...' : 'Generate'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (_aiSummary != null)
+                  HospitalFormattedSummary(rawSummary: _aiSummary!)
+                else
+                  Text(
+                    'Tap Generate to view your structured AI diagnosis & treatment summary.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _kv(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 130,
+            child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+          ),
+          Expanded(
+            child: Text(
+              value.trim().isEmpty ? '-' : value,
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildVisitsTab() {
+    if (_appointments.isEmpty) {
+      return const HospitalEmptyState(
+        icon: Icons.event_busy_outlined,
+        title: 'No visits found',
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: _appointments.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      itemBuilder: (_, idx) {
+        final a = _appointments[idx];
+        return Card(
+          child: ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.event_rounded)),
+            title: Text(formatTreatmentSummary(a)),
+            subtitle: Text(
+              '${formatAppointmentDate(a['appointment_date'])} ${a['appointment_time'] ?? ''} • ${formatDoctorName(a['doctor_name'])}',
+            ),
+            trailing: HospitalStatusBadge(
+              label: (a['appointment_status'] ?? a['status'] ?? 'pending')
+                  .toString(),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildPrescriptionsTab() {
+    if (_prescriptions.isEmpty) {
+      return const HospitalEmptyState(
+        icon: Icons.medication_outlined,
+        title: 'No prescriptions found',
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: _prescriptions.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      itemBuilder: (_, idx) {
+        final p = _prescriptions[idx];
+        return Card(
+          child: ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.medication_rounded)),
+            title: Text(
+              (p['sub_name'] ?? p['medicine_name'] ?? 'Medicine').toString(),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              'Qty: ${p['quantity'] ?? '-'} • ${formatAppointmentDate(p['group_date'] ?? p['created_at'])}',
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildPaymentsTab() {
+    final payBtn = SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        onPressed: _memberId <= 0
+            ? null
+            : () => RazorpayPaymentSheet.show(
+                context,
+                patientId: _memberId,
+                patientName: _fullName,
+                patientPhone: _profile['phone']?.toString(),
+                patientEmail: _profile['email']?.toString(),
+                onSuccess: _loadDetails,
+              ),
+        icon: const Icon(Icons.credit_card_rounded),
+        label: const Text('Pay Online via Razorpay'),
+      ),
+    );
+
+    if (_payments.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            payBtn,
+            const SizedBox(height: 24),
+            const Expanded(
+              child: HospitalEmptyState(
+                icon: Icons.receipt_long_outlined,
+                title: 'No payment transactions yet',
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: _payments.length + 1,
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      itemBuilder: (_, idx) {
+        if (idx == 0) return payBtn;
+        final p = _payments[idx - 1];
+        return Card(
+          child: ListTile(
+            leading: const CircleAvatar(child: Icon(Icons.receipt_long)),
+            title: Text(
+              (p['description'] ?? 'Dental Payment').toString(),
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(
+              formatAppointmentDate(p['created_at'] ?? p['paid_at']),
+            ),
+            trailing: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '₹${p['amount'] ?? p['paid_amt'] ?? 0}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.successColor,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                HospitalStatusBadge(label: (p['status'] ?? 'paid').toString()),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildDicomAndLabsTab() {
+    if (_dicomFiles.isEmpty && _labCases.isEmpty) {
+      return const HospitalEmptyState(
+        icon: Icons.image_search_outlined,
+        title: 'No DICOM scans or lab cases yet',
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (_labCases.isNotEmpty) ...[
+          Text(
+            'Lab Cases (${_labCases.length})',
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          ..._labCases.map(
+            (c) => Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: const CircleAvatar(child: Icon(Icons.biotech_rounded)),
+                title: Text(
+                  (c['caseType'] ?? c['labName'] ?? 'Lab Case').toString(),
+                ),
+                subtitle: Text((c['notes'] ?? c['createdAt'] ?? '').toString()),
+                trailing: HospitalStatusBadge(
+                  label: (c['status'] ?? c['stage'] ?? 'Pending').toString(),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+        if (_dicomFiles.isNotEmpty) ...[
+          Text(
+            'DICOM Radiographs (${_dicomFiles.length})',
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          ..._dicomFiles.map(
+            (f) => Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                leading: const CircleAvatar(
+                  child: Icon(Icons.medical_services_rounded),
+                ),
+                title: Text(
+                  (f['file_name'] ?? f['study_description'] ?? 'DICOM Study')
+                      .toString(),
+                ),
+                subtitle: Text(
+                  '${f['modality'] ?? 'Dental'} • ${formatAppointmentDate(f['created_at'])}',
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SliverTabDelegate extends SliverPersistentHeaderDelegate {
+  _SliverTabDelegate(this.tabBar, this.bgColor);
+  final TabBar tabBar;
+  final Color bgColor;
+
+  @override
+  double get minExtent => tabBar.preferredSize.height;
+
+  @override
+  double get maxExtent => tabBar.preferredSize.height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return Container(color: bgColor, child: tabBar);
+  }
+
+  @override
+  bool shouldRebuild(covariant _SliverTabDelegate oldDelegate) =>
+      bgColor != oldDelegate.bgColor;
+}

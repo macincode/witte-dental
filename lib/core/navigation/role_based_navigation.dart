@@ -341,6 +341,11 @@ class RoleBasedNavigation {
         route: AppConstants.patientDashboard,
       ),
       NavigationItem(
+        title: 'My Clinical Record',
+        icon: Icons.assignment_ind_rounded,
+        route: AppConstants.patientDetailsRoute,
+      ),
+      NavigationItem(
         title: 'appointments'.tr,
         icon: Icons.event_rounded,
         route: AppConstants.patientAppointmentsRoute,
@@ -359,6 +364,11 @@ class RoleBasedNavigation {
         title: 'Lab Cases',
         icon: Icons.biotech_rounded,
         route: AppConstants.labCasesRoute,
+      ),
+      NavigationItem(
+        title: 'DICOM Scans',
+        icon: Icons.image_search_rounded,
+        route: AppConstants.patientDicomRoute,
       ),
       NavigationItem(
         title: 'Payments',

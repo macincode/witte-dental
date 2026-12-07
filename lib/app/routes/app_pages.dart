@@ -31,6 +31,7 @@ import '../../features/doctors/doctor_dashboard.dart';
 import '../../features/doctors/doctor_earnings_screen.dart';
 import '../../features/onboarding/presentation/pages/onboarding_screen.dart';
 import '../../features/patients/patient_dashboard.dart';
+import '../../features/patients/patient_my_details_screen.dart';
 import '../../features/patients/patient_portal_screens.dart';
 import '../../features/payroll/payslip_screen.dart';
 import '../../features/settings/app_icon_settings_page.dart';
@@ -141,6 +142,20 @@ class AppPages {
     GetPage(
       name: AppConstants.patientDashboard,
       page: () => const PatientDashboard(),
+      middlewares: [
+        RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdPatient]),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.patientDetailsRoute,
+      page: () => const PatientMyDetailsScreen(),
+      middlewares: [
+        RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdPatient]),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.patientDicomRoute,
+      page: () => const PatientMyDetailsScreen(initialTabIndex: 5),
       middlewares: [
         RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdPatient]),
       ],
