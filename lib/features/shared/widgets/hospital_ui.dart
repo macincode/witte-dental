@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 
 import '../../../core/controllers/theme_controller.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/haptic_utils.dart';
 import '../../../core/utils/treatment_formatter.dart';
 
 /// Quick Light / Dark / System theme menu button for any AppBar.
@@ -25,7 +26,10 @@ class HospitalThemeAction extends StatelessWidget {
       return PopupMenuButton<AppThemeMode>(
         tooltip: 'Switch Theme',
         icon: Icon(icon),
-        onSelected: themeController.setThemeMode,
+        onSelected: (mode) {
+          HapticUtils.selection();
+          themeController.setThemeMode(mode);
+        },
         itemBuilder: (_) => [
           _item(
             context,
@@ -152,7 +156,10 @@ class HospitalSectionHeader extends StatelessWidget {
         ),
         if (onAction != null && actionLabel != null)
           TextButton.icon(
-            onPressed: onAction,
+            onPressed: () {
+              HapticUtils.light();
+              onAction!();
+            },
             icon: Text(actionLabel!),
             label: const Icon(Icons.arrow_forward_rounded, size: 16),
           ),
@@ -268,6 +275,7 @@ class HospitalDetailSheet {
     String? notes,
     List<Widget> actions = const [],
   }) {
+    HapticUtils.light();
     final scheme = Theme.of(context).colorScheme;
     final visibleFields = fields
         .where((f) => f.value.trim().isNotEmpty && f.value.trim() != 'null')

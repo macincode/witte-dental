@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/services/dio_service.dart';
+import '../../core/utils/haptic_utils.dart';
 import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../shared/widgets/hospital_ui.dart';
@@ -46,6 +47,8 @@ class _PatientDashboardState extends State<PatientDashboard> {
   }
 
   void _selectTab(int index) {
+    if (_selectedTab == index) return;
+    HapticUtils.selection();
     setState(() {
       _selectedTab = index;
       _visitedTabs.add(index);
@@ -129,6 +132,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
   }
 
   Future<void> _openBookAppointment() async {
+    HapticUtils.medium();
     final booked = await Get.toNamed(AppConstants.patientBookAppointmentRoute);
     if (booked == true) {
       await _loadDashboard();

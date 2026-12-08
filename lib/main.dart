@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
+import 'package:witte_dental_pms/core/services/offline_sync_service.dart';
 import 'package:witte_dental_pms/core/services/security_service.dart';
+import 'package:witte_dental_pms/core/services/version_check_service.dart';
 import 'package:witte_dental_pms/core/storage/hive_service.dart';
 import 'package:witte_dental_pms/features/admin/data/services/admin_api_service.dart';
 import 'package:witte_dental_pms/features/auth/data/api/auth_api_service.dart';
@@ -71,6 +73,14 @@ Future<void> _initializeServices() async {
 
     Get.find<AuthController>().checkAuthStatus();
     Get.put(SecurityService(), permanent: true);
+
+    final offlineSyncService = OfflineSyncService();
+    await offlineSyncService.init();
+    Get.put(offlineSyncService, permanent: true);
+
+    final versionCheckService = VersionCheckService();
+    Get.put(versionCheckService, permanent: true);
+    versionCheckService.checkForUpdate();
 
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(

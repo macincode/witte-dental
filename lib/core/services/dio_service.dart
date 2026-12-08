@@ -8,7 +8,9 @@ import 'package:flutter/foundation.dart';
 import 'package:get/get.dart' hide FormData, Response;
 import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
+import 'package:witte_dental_pms/core/controllers/network_controller.dart';
 import 'package:witte_dental_pms/core/handlers/error_handler.dart';
+import 'package:witte_dental_pms/core/services/offline_sync_service.dart';
 import 'package:witte_dental_pms/core/storage/hive_service.dart';
 import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
 
@@ -79,9 +81,15 @@ class ApiServices {
           } else {
             dPrint('Request: ${options.method} ${options.path}');
           }
+          options.extra['_startedAtMs'] = DateTime.now().millisecondsSinceEpoch;
           return handler.next(options);
         },
         onResponse: (response, handler) {
+          final startedAt = response.requestOptions.extra['_startedAtMs'];
+          if (startedAt is int && Get.isRegistered<NetworkController>()) {
+            final elapsed = DateTime.now().millisecondsSinceEpoch - startedAt;
+            Get.find<NetworkController>().recordRequestLatency(elapsed);
+          }
           dPrint(
             'Response: ${response.statusCode} ${response.requestOptions.path}',
           );
@@ -94,6 +102,19 @@ class ApiServices {
           return handler.next(response);
         },
         onError: (error, handler) async {
+          if (Get.isRegistered<NetworkController>()) {
+            final isConnDrop =
+                error.type == DioExceptionType.connectionError ||
+                error.type == DioExceptionType.connectionTimeout ||
+                error.error is SocketException;
+            if (isConnDrop) {
+              unawaited(
+                Get.find<NetworkController>().recordConnectivityError(
+                  offlineHint: true,
+                ),
+              );
+            }
+          }
           if (_shouldRetryTransientConnectionError(error)) {
             final opts = error.requestOptions;
             final retryCount = (opts.extra['retryCount'] as int?) ?? 0;
@@ -177,6 +198,16 @@ class ApiServices {
       if (msg != null && msg.toString().trim().isNotEmpty) {
         return msg.toString();
       }
+      // Handle bare Laravel validator JSON maps, e.g. {"field": ["Error text"]}.
+      for (final entry in data.entries) {
+        final v = entry.value;
+        if (v is List && v.isNotEmpty) {
+          return v.first.toString();
+        }
+        if (v is String && v.trim().isNotEmpty && entry.key != 'status') {
+          return v.trim();
+        }
+      }
     }
     return fallback;
   }
@@ -225,8 +256,14 @@ class ApiServices {
     Map<String, dynamic>? queryParameters,
     Options? options,
   }) async {
-    try {
-      return await _dio.post(
+    return _executeMutation(
+      method: 'POST',
+      path: path,
+      data: data,
+      queryParameters: queryParameters,
+      options: options,
+      failurePrefix: 'Failed to post data',
+      execute: () => _dio.post(
         path,
         data: data,
         queryParameters: queryParameters,
@@ -237,13 +274,8 @@ class ApiServices {
               sendTimeout: const Duration(seconds: 60),
               receiveTimeout: const Duration(seconds: 60),
             ),
-      );
-    } on DioException catch (e) {
-      unawaited(_handleDioError(e));
-      rethrow;
-    } catch (e) {
-      throw Exception('Failed to post data: $e');
-    }
+      ),
+    );
   }
 
   Future<Response> put(
@@ -252,8 +284,14 @@ class ApiServices {
     Map<String, dynamic>? queryParameters,
     Options? options,
   }) async {
-    try {
-      return await _dio.put(
+    return _executeMutation(
+      method: 'PUT',
+      path: path,
+      data: data,
+      queryParameters: queryParameters,
+      options: options,
+      failurePrefix: 'Failed to update data',
+      execute: () => _dio.put(
         path,
         data: data,
         queryParameters: queryParameters,
@@ -264,13 +302,8 @@ class ApiServices {
               sendTimeout: const Duration(seconds: 60),
               receiveTimeout: const Duration(seconds: 60),
             ),
-      );
-    } on DioException catch (e) {
-      unawaited(_handleDioError(e));
-      rethrow;
-    } catch (e) {
-      throw Exception('Failed to update data: $e');
-    }
+      ),
+    );
   }
 
   Future<Response> patch(
@@ -279,8 +312,14 @@ class ApiServices {
     Map<String, dynamic>? queryParameters,
     Options? options,
   }) async {
-    try {
-      return await _dio.patch(
+    return _executeMutation(
+      method: 'PATCH',
+      path: path,
+      data: data,
+      queryParameters: queryParameters,
+      options: options,
+      failurePrefix: 'Failed to patch data',
+      execute: () => _dio.patch(
         path,
         data: data,
         queryParameters: queryParameters,
@@ -291,13 +330,8 @@ class ApiServices {
               sendTimeout: const Duration(seconds: 60),
               receiveTimeout: const Duration(seconds: 60),
             ),
-      );
-    } on DioException catch (e) {
-      unawaited(_handleDioError(e));
-      rethrow;
-    } catch (e) {
-      throw Exception('Failed to patch data: $e');
-    }
+      ),
+    );
   }
 
   Future<Response> delete(
@@ -306,8 +340,14 @@ class ApiServices {
     Map<String, dynamic>? queryParameters,
     Options? options,
   }) async {
-    try {
-      return await _dio.delete(
+    return _executeMutation(
+      method: 'DELETE',
+      path: path,
+      data: data,
+      queryParameters: queryParameters,
+      options: options,
+      failurePrefix: 'Failed to delete data',
+      execute: () => _dio.delete(
         path,
         data: data,
         queryParameters: queryParameters,
@@ -318,12 +358,108 @@ class ApiServices {
               sendTimeout: const Duration(seconds: 60),
               receiveTimeout: const Duration(seconds: 60),
             ),
+      ),
+    );
+  }
+
+  Future<Response> replayQueuedRequest(
+    String method,
+    String path, {
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+  }) {
+    final opts = Options(
+      method: method.toUpperCase(),
+      validateStatus: (status) => status != null && status <= 499,
+      sendTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(seconds: 30),
+      extra: const {'skipOfflineQueue': true, 'suppressErrorPage': true},
+    );
+    return _dio.request(
+      path,
+      data: data,
+      queryParameters: queryParameters,
+      options: opts,
+    );
+  }
+
+  bool _isConnectivityFailure(DioException e) {
+    return e.type == DioExceptionType.connectionError ||
+        e.type == DioExceptionType.connectionTimeout ||
+        e.type == DioExceptionType.sendTimeout ||
+        e.error is SocketException;
+  }
+
+  Future<Response> _executeMutation({
+    required String method,
+    required String path,
+    required dynamic data,
+    required Map<String, dynamic>? queryParameters,
+    required Options? options,
+    required String failurePrefix,
+    required Future<Response> Function() execute,
+  }) async {
+    final syncService = Get.isRegistered<OfflineSyncService>()
+        ? Get.find<OfflineSyncService>()
+        : null;
+    final network = Get.isRegistered<NetworkController>()
+        ? Get.find<NetworkController>()
+        : null;
+    final canQueue =
+        syncService != null &&
+        syncService.canQueueRequest(
+          method: method,
+          path: path,
+          data: data,
+          options: options,
+        );
+
+    if (canQueue && network != null && !network.isConnected) {
+      await syncService.enqueue(
+        method: method,
+        path: path,
+        data: data,
+        queryParameters: queryParameters,
       );
+      return Response(
+        requestOptions: RequestOptions(path: path),
+        statusCode: 202,
+        statusMessage: 'Queued Offline',
+        data: {
+          'status': true,
+          'offline_queued': true,
+          'queued': true,
+          'message': 'Saved offline. Will sync automatically when reconnected.',
+        },
+      );
+    }
+
+    try {
+      return await execute();
     } on DioException catch (e) {
+      if (canQueue && _isConnectivityFailure(e)) {
+        await syncService.enqueue(
+          method: method,
+          path: path,
+          data: data,
+          queryParameters: queryParameters,
+        );
+        return Response(
+          requestOptions: e.requestOptions,
+          statusCode: 202,
+          statusMessage: 'Queued Offline',
+          data: {
+            'status': true,
+            'offline_queued': true,
+            'queued': true,
+            'message': 'Connection dropped. Saved offline and will auto-sync.',
+          },
+        );
+      }
       unawaited(_handleDioError(e));
       rethrow;
     } catch (e) {
-      throw Exception('Failed to delete data: $e');
+      throw Exception('$failurePrefix: $e');
     }
   }
 

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_patient_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/admin_patient_detail_screen.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
@@ -609,70 +611,30 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                     spacing: 5,
                                     children: [
                                       Expanded(
-                                        child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            gradient: LinearGradient(
-                                              colors: [
-                                                Theme.of(context)
-                                                    .colorScheme
-                                                    .onSecondary
-                                                    .withValues(alpha: 0.02),
-                                                Theme.of(context)
-                                                    .colorScheme
-                                                    .onSecondary
-                                                    .withValues(alpha: 0.5),
-                                              ],
-                                              begin: Alignment.topLeft,
-                                              end: Alignment.bottomRight,
+                                        child: OutlinedButton.icon(
+                                          onPressed: () => _openPatientDetail(
+                                            context,
+                                            Map<String, dynamic>.from(
+                                              patient as Map,
                                             ),
-                                            border: Border.all(
-                                              width: 0.5,
-                                              color: Colors.grey,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              10,
-                                            ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Colors.grey.withValues(
-                                                  alpha: 0.3,
-                                                ),
-                                                blurRadius: 6,
-                                                offset: const Offset(0, 2),
-                                              ),
-                                            ],
                                           ),
-                                          child: ElevatedButton.icon(
-                                            onPressed: () => _openPatientDetail(
-                                              context,
-                                              Map<String, dynamic>.from(
-                                                patient as Map,
-                                              ),
+                                          icon: const Icon(
+                                            Icons.visibility_outlined,
+                                            size: 16,
+                                          ),
+                                          label: const Text(
+                                            'View',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w600,
                                             ),
-                                            icon: const Icon(
-                                              Icons.visibility_outlined,
-                                              size: 16,
-                                              color: Colors.white,
+                                          ),
+                                          style: OutlinedButton.styleFrom(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 12,
                                             ),
-                                            label: const Text(
-                                              'View',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor:
-                                                  Colors.transparent,
-                                              shadowColor: Colors.transparent,
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    vertical: 12,
-                                                  ),
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                              ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
                                             ),
                                           ),
                                         ),
@@ -945,428 +907,529 @@ class AddPatientHelper {
       text: patientData?['contact_mobile'],
     );
     String? selectedGender = patientData?['gender'];
+    var submitting = false;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: Container(
-          height: MediaQuery.of(context).size.height * 0.85,
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(24),
-              topRight: Radius.circular(24),
-            ),
+      builder: (modalContext) => StatefulBuilder(
+        builder: (context, setModalState) => Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[300],
-                    borderRadius: BorderRadius.circular(2),
+          child: Container(
+            height: MediaQuery.of(context).size.height * 0.85,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(24),
+                topRight: Radius.circular(24),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey[300],
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary
-                            .withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: IconButton(
-                        onPressed: () => Navigator.pop(context),
-                        icon: Icon(
-                          Icons.arrow_back,
-                          color: Theme.of(context).colorScheme.primary,
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary
+                              .withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Text(
-                      patientData != null ? 'Edit Patient' : 'Add Patient',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        _buildFormField(
-                          context,
-                          'First Name',
-                          isRequired: true,
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: firstNameController,
-                            decoration: _getInputDecoration(context),
+                        child: IconButton(
+                          onPressed: () => Navigator.pop(context),
+                          icon: Icon(
+                            Icons.arrow_back,
+                            color: Theme.of(context).colorScheme.primary,
                           ),
                         ),
-                        _buildFormField(
-                          context,
-                          'Last Name',
-                          isRequired: true,
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: surnameController,
-                            decoration: _getInputDecoration(context),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Mobile Number',
-                          isRequired: true,
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: phoneController,
-                            decoration: _getInputDecoration(
-                              context,
-                              'Enter mobile number',
-                              Icons.phone,
+                      ),
+                      const SizedBox(width: 16),
+                      Text(
+                        patientData != null ? 'Edit Patient' : 'Add Patient',
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: [
+                          _buildFormField(
+                            context,
+                            'First Name',
+                            isRequired: true,
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: firstNameController,
+                              decoration: _getInputDecoration(context),
                             ),
                           ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Date of Birth',
-                          isRequired: true,
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: dobController,
-                            decoration: _getInputDecoration(
-                              context,
-                              'MM/DD/YYYY',
-                              Icons.calendar_today,
+                          _buildFormField(
+                            context,
+                            'Last Name',
+                            isRequired: true,
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: surnameController,
+                              decoration: _getInputDecoration(context),
                             ),
-                            readOnly: true,
-                            onTap: () async {
-                              final pickedDate = await showDatePicker(
-                                context: context,
-                                initialDate: DateTime.now(),
-                                firstDate: DateTime(1900),
-                                lastDate: DateTime.now().add(
-                                  const Duration(days: 365),
-                                ),
-                              );
-                              if (pickedDate != null) {
-                                dobController.text =
-                                    '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}';
-                              }
-                            },
                           ),
-                        ),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildFormField(
+                          _buildFormField(
+                            context,
+                            'Mobile Number',
+                            isRequired: true,
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: phoneController,
+                              keyboardType: TextInputType.phone,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(10),
+                              ],
+                              maxLength: 10,
+                              decoration: _getInputDecoration(
                                 context,
-                                isRequired: true,
-                                'Age',
-                                child: TextField(
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .displayMedium
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onPrimary
-                                            .withValues(alpha: 0.8),
-                                      ),
-                                  controller: ageController,
-                                  decoration: _getInputDecoration(context),
-                                ),
+                                'Enter 10-digit mobile number',
+                                Icons.phone,
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _buildFormField(
+                          ),
+                          _buildFormField(
+                            context,
+                            'Date of Birth',
+                            isRequired: true,
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: dobController,
+                              decoration: _getInputDecoration(
                                 context,
-                                'Gender',
-                                isRequired: true,
-                                child: DropdownButtonFormField<String>(
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .displayMedium
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onPrimary
-                                            .withValues(alpha: 0.8),
-                                      ),
-                                  initialValue: selectedGender,
-                                  decoration: _getInputDecoration(context),
-                                  items: ['Male', 'Female', 'Others']
-                                      .map(
-                                        (e) => DropdownMenuItem(
-                                          value: e,
-                                          child: Text(e),
+                                'YYYY-MM-DD',
+                                Icons.calendar_today,
+                              ),
+                              readOnly: true,
+                              onTap: () async {
+                                final initial =
+                                    DateTime.tryParse(
+                                      dobController.text.trim(),
+                                    ) ??
+                                    DateTime(1995);
+                                final now = DateTime.now();
+                                final pickedDate = await showDatePicker(
+                                  context: context,
+                                  initialDate: initial.isAfter(now)
+                                      ? now
+                                      : initial,
+                                  firstDate: DateTime(1900),
+                                  lastDate: now,
+                                );
+                                if (pickedDate != null) {
+                                  final computedAge =
+                                      AppConstants.calculateAgeFromDob(
+                                        pickedDate,
+                                      );
+                                  setModalState(() {
+                                    dobController.text =
+                                        '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}';
+                                    ageController.text = '$computedAge';
+                                  });
+                                }
+                              },
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildFormField(
+                                  context,
+                                  isRequired: true,
+                                  'Age',
+                                  child: TextField(
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .displayMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
                                         ),
-                                      )
-                                      .toList(),
-                                  onChanged: (value) {
-                                    selectedGender = value;
-                                  },
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        _buildFormField(
-                          context,
-                          'Registration Number',
-                          isRequired: true,
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: regNoController,
-                            decoration: _getInputDecoration(
-                              context,
-                              'Auto Generated if empty',
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Email',
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: emailController,
-                            decoration: _getInputDecoration(
-                              context,
-                              'Enter email',
-                              Icons.email,
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Profession',
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: professionController,
-                            decoration: _getInputDecoration(
-                              context,
-                              'Enter profession',
-                              Icons.work,
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Emergency Contact Name',
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: contactNameController,
-                            decoration: _getInputDecoration(context),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Relationship',
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: relationshipController,
-                            decoration: _getInputDecoration(context),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Emergency Contact Mobile',
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: contactMobileController,
-                            decoration: _getInputDecoration(context),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Address',
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: addressController,
-                            maxLines: 2,
-                            decoration: _getInputDecoration(context),
-                          ),
-                        ),
-                        const SizedBox(height: 24),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSecondary
-                                      .withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(50),
-                                ),
-                                child: ElevatedButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  style: OutlinedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 16,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    'Cancel',
-                                    style: TextStyle(color: Colors.grey),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      Theme.of(context).colorScheme.secondary,
-                                      Theme.of(context).colorScheme.primary,
+                                    controller: ageController,
+                                    keyboardType: TextInputType.number,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                      LengthLimitingTextInputFormatter(3),
                                     ],
-                                    begin: Alignment.bottomLeft,
-                                    end: Alignment.topRight,
-                                  ),
-                                  borderRadius: BorderRadius.circular(50),
-                                ),
-                                child: ElevatedButton(
-                                  onPressed: () async {
-                                    final updatedData = <String, dynamic>{
-                                      if (patientData != null)
-                                        'id': patientData['id'],
-                                      'first_name': firstNameController.text
-                                          .trim(),
-                                      'surname': surnameController.text.trim(),
-                                      'phone': phoneController.text.trim(),
-                                      'email': emailController.text.trim(),
-                                      'dob': dobController.text.trim(),
-                                      'age':
-                                          int.tryParse(
-                                            ageController.text.trim(),
-                                          ) ??
-                                          ageController.text.trim(),
-                                      'gender': selectedGender,
-                                      'patient_reg_no': regNoController.text
-                                          .trim(),
-                                      'profession': professionController.text
-                                          .trim(),
-                                      'address': addressController.text.trim(),
-                                      'primary_contact_name':
-                                          contactNameController.text.trim(),
-                                      'relationship': relationshipController
-                                          .text
-                                          .trim(),
-                                      'contact_mobile': contactMobileController
-                                          .text
-                                          .trim(),
-                                    };
-                                    final patientController =
-                                        Get.find<AdminPatientController>();
-
-                                    final ok = patientData != null
-                                        ? await patientController
-                                              .updatePatientData(updatedData)
-                                        : await patientController
-                                              .addPatientData(updatedData);
-                                    if (ok && context.mounted) {
-                                      Navigator.pop(context);
-                                    }
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 16,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    patientData != null ? 'Update' : 'Submit',
+                                    decoration: _getInputDecoration(context),
                                   ),
                                 ),
                               ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _buildFormField(
+                                  context,
+                                  'Gender',
+                                  isRequired: true,
+                                  child: DropdownButtonFormField<String>(
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .displayMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
+                                        ),
+                                    initialValue:
+                                        [
+                                          'Male',
+                                          'Female',
+                                          'Others',
+                                        ].contains(selectedGender)
+                                        ? selectedGender
+                                        : null,
+                                    decoration: _getInputDecoration(context),
+                                    items: ['Male', 'Female', 'Others']
+                                        .map(
+                                          (e) => DropdownMenuItem(
+                                            value: e,
+                                            child: Text(e),
+                                          ),
+                                        )
+                                        .toList(),
+                                    onChanged: (value) {
+                                      setModalState(
+                                        () => selectedGender = value,
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          _buildFormField(
+                            context,
+                            'Registration Number',
+                            isRequired: true,
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: regNoController,
+                              decoration: _getInputDecoration(
+                                context,
+                                'Auto Generated if empty',
+                              ),
                             ),
-                          ],
-                        ),
-                      ],
+                          ),
+                          _buildFormField(
+                            context,
+                            'Email',
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: emailController,
+                              decoration: _getInputDecoration(
+                                context,
+                                'Enter email',
+                                Icons.email,
+                              ),
+                            ),
+                          ),
+                          _buildFormField(
+                            context,
+                            'Profession',
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: professionController,
+                              decoration: _getInputDecoration(
+                                context,
+                                'Enter profession',
+                                Icons.work,
+                              ),
+                            ),
+                          ),
+                          _buildFormField(
+                            context,
+                            'Emergency Contact Name',
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: contactNameController,
+                              decoration: _getInputDecoration(context),
+                            ),
+                          ),
+                          _buildFormField(
+                            context,
+                            'Relationship',
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: relationshipController,
+                              decoration: _getInputDecoration(context),
+                            ),
+                          ),
+                          _buildFormField(
+                            context,
+                            'Emergency Contact Mobile',
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: contactMobileController,
+                              decoration: _getInputDecoration(context),
+                            ),
+                          ),
+                          _buildFormField(
+                            context,
+                            'Address',
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: addressController,
+                              maxLines: 2,
+                              decoration: _getInputDecoration(context),
+                            ),
+                          ),
+                          const SizedBox(height: 24),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSecondary
+                                        .withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(50),
+                                  ),
+                                  child: ElevatedButton(
+                                    onPressed: () => Navigator.pop(context),
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: Colors.transparent,
+                                      shadowColor: Colors.transparent,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 16,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'Cancel',
+                                      style: TextStyle(color: Colors.grey),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        Theme.of(context).colorScheme.secondary,
+                                        Theme.of(context).colorScheme.primary,
+                                      ],
+                                      begin: Alignment.bottomLeft,
+                                      end: Alignment.topRight,
+                                    ),
+                                    borderRadius: BorderRadius.circular(50),
+                                  ),
+                                  child: ElevatedButton(
+                                    onPressed: submitting
+                                        ? null
+                                        : () async {
+                                            final phoneErr =
+                                                AppConstants.validateFixedDigits(
+                                                  phoneController.text,
+                                                  length: 10,
+                                                  label: 'Mobile number',
+                                                );
+                                            if (phoneErr != null) {
+                                              Get.snackbar(
+                                                'Validation',
+                                                phoneErr,
+                                                snackPosition:
+                                                    SnackPosition.BOTTOM,
+                                              );
+                                              return;
+                                            }
+                                            setModalState(
+                                              () => submitting = true,
+                                            );
+                                            final updatedData =
+                                                <String, dynamic>{
+                                                  if (patientData != null)
+                                                    'id': patientData['id'],
+                                                  'first_name':
+                                                      firstNameController.text
+                                                          .trim(),
+                                                  'surname': surnameController
+                                                      .text
+                                                      .trim(),
+                                                  'phone': phoneController.text
+                                                      .trim(),
+                                                  'email': emailController.text
+                                                      .trim(),
+                                                  'dob': dobController.text
+                                                      .trim(),
+                                                  'age':
+                                                      int.tryParse(
+                                                        ageController.text
+                                                            .trim(),
+                                                      ) ??
+                                                      ageController.text.trim(),
+                                                  'gender': selectedGender,
+                                                  'patient_reg_no':
+                                                      regNoController.text
+                                                          .trim(),
+                                                  'profession':
+                                                      professionController.text
+                                                          .trim(),
+                                                  'address': addressController
+                                                      .text
+                                                      .trim(),
+                                                  'primary_contact_name':
+                                                      contactNameController.text
+                                                          .trim(),
+                                                  'relationship':
+                                                      relationshipController
+                                                          .text
+                                                          .trim(),
+                                                  'contact_mobile':
+                                                      contactMobileController
+                                                          .text
+                                                          .trim(),
+                                                };
+                                            final patientController =
+                                                Get.find<
+                                                  AdminPatientController
+                                                >();
+
+                                            final ok = patientData != null
+                                                ? await patientController
+                                                      .updatePatientData(
+                                                        updatedData,
+                                                      )
+                                                : await patientController
+                                                      .addPatientData(
+                                                        updatedData,
+                                                      );
+                                            if (ok && context.mounted) {
+                                              Navigator.pop(context);
+                                            } else if (context.mounted) {
+                                              setModalState(
+                                                () => submitting = false,
+                                              );
+                                            }
+                                          },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.transparent,
+                                      shadowColor: Colors.transparent,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 16,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
+                                    child: submitting
+                                        ? const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        : Text(
+                                            patientData != null
+                                                ? 'Update'
+                                                : 'Submit',
+                                          ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

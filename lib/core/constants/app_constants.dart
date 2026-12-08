@@ -121,6 +121,30 @@ class AppConstants {
     return 'Password must contain at least ${missing[0]}, ${missing[1]}, and ${missing[2]}.';
   }
 
+  /// Calculates full age in years from [dob] relative to today.
+  static int calculateAgeFromDob(DateTime dob) {
+    final now = DateTime.now();
+    var age = now.year - dob.year;
+    if (now.month < dob.month ||
+        (now.month == dob.month && now.day < dob.day)) {
+      age--;
+    }
+    return age < 0 ? 0 : age;
+  }
+
+  /// Validates that [value] contains exactly [length] numeric digits.
+  static String? validateFixedDigits(
+    String? value, {
+    required int length,
+    required String label,
+  }) {
+    final digits = (value ?? '').trim();
+    if (!RegExp('^\\d{$length}\$').hasMatch(digits)) {
+      return '$label must be exactly $length digits.';
+    }
+    return null;
+  }
+
   // Healthcare Standards
   static const int maxFileUploadMB = 10;
   static const List<String> allowedImageTypes = ['jpg', 'jpeg', 'png', 'pdf'];

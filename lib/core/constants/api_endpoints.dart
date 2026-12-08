@@ -5,7 +5,8 @@ class ApiEndpoints {
     defaultValue: 'https://witteapp.macincode.com/api',
   );
 
-  // Auth
+  // Auth & App Config
+  static const String appVersion = '/app-version';
   static const String enhancedLogin = '/enhanced/login';
   static const String checkPatientMobile = '/check_patient_mobile';
   static const String superAdminLogin = '/superadmin/login';
@@ -130,6 +131,7 @@ class ApiEndpoints {
   static const String storeLabAccountEntry = '/store_lab_account';
   static const String getStaffSalary = '/get_staff_salary';
   static const String storeStaffSalary = '/store_staff_salary';
+  static const String storeDoctorSalary = '/store_doctor_salary';
   static const String listSalaries = '/list_salaries';
   static const String doctorConsultantDetails = '/doctor_consultant_details';
   static const String paymentList = '/payment_list';

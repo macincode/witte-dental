@@ -71,6 +71,17 @@
     <fields>;
 }
 
+# Printing / PDF / Connectivity / Package Info plugins
+-keep class net.nfet.flutter.printing.** { *; }
+-dontwarn net.nfet.flutter.printing.**
+-keep class dev.fluttercommunity.plus.** { *; }
+-dontwarn dev.fluttercommunity.plus.**
+
+# Hardening: obfuscate repackaging & keep Kotlin metadata safe
+-repackageclasses 'o'
+-allowaccessmodification
+-keep class kotlin.Metadata { *; }
+
 # Remove logging in release
 -assumenosideeffects class android.util.Log {
     public static boolean isLoggable(java.lang.String, int);

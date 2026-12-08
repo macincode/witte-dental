@@ -65,4 +65,22 @@ class InventoryApiService {
     }
     return [];
   }
+
+  Future<Map<String, dynamic>> addInventoryCategory(String name) async {
+    final res = await _apiService.post(
+      ApiEndpoints.storeInventoryCategory,
+      data: {'name': name},
+    );
+    if (res.data is Map<String, dynamic>) {
+      final map = res.data as Map<String, dynamic>;
+      if (map['status'] == true) return map;
+      throw Exception(
+        ApiServices.extractErrorMessage(
+          map,
+          fallback: 'Failed to add inventory category',
+        ),
+      );
+    }
+    throw Exception('Unexpected response format');
+  }
 }

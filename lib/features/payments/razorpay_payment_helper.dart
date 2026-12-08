@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show DioException, Options;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
@@ -240,11 +241,20 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
           if (widget.appointmentId != null)
             'appointment_id': widget.appointmentId,
         },
+        options: Options(
+          validateStatus: (status) => status != null && status <= 500,
+          extra: const {'suppressErrorPage': true},
+        ),
       );
 
       final body = orderRes.data;
       if (body is! Map || body['success'] != true || body['data'] is! Map) {
-        throw Exception(ApiServices.extractErrorMessage(body));
+        throw Exception(
+          ApiServices.extractErrorMessage(
+            body,
+            fallback: 'Unable to start Razorpay checkout.',
+          ),
+        );
       }
 
       final data = Map<String, dynamic>.from(body['data'] as Map);
@@ -295,11 +305,24 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
       };
 
       _razorpay.open(options);
+    } on DioException catch (e) {
+      if (mounted) setState(() => _processing = false);
+      final msg = ApiServices.extractErrorMessage(
+        e.response?.data,
+        fallback: e.message ?? 'Payment gateway error occurred.',
+      );
+      Get.snackbar(
+        'Checkout Failed',
+        msg,
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.withValues(alpha: 0.9),
+        colorText: Colors.white,
+      );
     } catch (e) {
       if (mounted) setState(() => _processing = false);
       Get.snackbar(
         'Checkout Failed',
-        e.toString(),
+        e.toString().replaceFirst('Exception: ', ''),
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.red.withValues(alpha: 0.9),
         colorText: Colors.white,
@@ -318,6 +341,10 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
           if ((response.signature ?? '').isNotEmpty)
             'signature': response.signature,
         },
+        options: Options(
+          validateStatus: (status) => status != null && status <= 500,
+          extra: const {'suppressErrorPage': true},
+        ),
       );
       final body = res.data;
       final verified = body is Map && body['success'] == true;

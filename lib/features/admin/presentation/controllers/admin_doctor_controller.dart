@@ -7,6 +7,7 @@ class AdminDoctorController extends GetxController {
   final RxList<dynamic> adminDoctorList = <dynamic>[].obs;
   final RxList<dynamic> departments = <dynamic>[].obs;
   final RxBool isLoading = false.obs;
+  final RxBool isSubmitting = false.obs;
 
   Future<void> loadDepartments() async {
     try {
@@ -18,6 +19,8 @@ class AdminDoctorController extends GetxController {
   }
 
   Future<bool> addDoctorData(Map<String, dynamic> doctorData) async {
+    if (isSubmitting.value) return false;
+    isSubmitting.value = true;
     try {
       final response = await _adminDoctorRepository.addDoctor(doctorData);
       if (response['status'] == true) {
@@ -35,6 +38,8 @@ class AdminDoctorController extends GetxController {
         e.toString().replaceFirst('Exception: ', ''),
         snackPosition: SnackPosition.BOTTOM,
       );
+    } finally {
+      isSubmitting.value = false;
     }
     return false;
   }

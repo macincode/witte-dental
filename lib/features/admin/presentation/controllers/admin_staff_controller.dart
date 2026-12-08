@@ -7,6 +7,7 @@ class AdminStaffController extends GetxController {
   final RxList<dynamic> adminStaffList = <dynamic>[].obs;
   final RxList<dynamic> staffCategories = <dynamic>[].obs;
   final RxBool isLoading = false.obs;
+  final RxBool isSubmitting = false.obs;
 
   Future<void> loadStaffCategories() async {
     try {
@@ -18,6 +19,8 @@ class AdminStaffController extends GetxController {
   }
 
   Future<bool> addStaffData(Map<String, dynamic> staffData) async {
+    if (isSubmitting.value) return false;
+    isSubmitting.value = true;
     try {
       final response = await _adminStaffRepository.addStaff(staffData);
       if (response['status'] == true) {
@@ -35,6 +38,8 @@ class AdminStaffController extends GetxController {
         e.toString().replaceFirst('Exception: ', ''),
         snackPosition: SnackPosition.BOTTOM,
       );
+    } finally {
+      isSubmitting.value = false;
     }
     return false;
   }

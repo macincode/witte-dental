@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:witte_dental_pms/core/services/version_check_service.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 
 import '../../core/constants/app_constants.dart';
@@ -88,6 +89,14 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
 
       // Wait for animations to be visible
       await Future.delayed(const Duration(seconds: 3));
+
+      if (Get.isRegistered<VersionCheckService>()) {
+        final versionService = Get.find<VersionCheckService>();
+        await versionService.checkForUpdate();
+        if (versionService.isBlocked) {
+          return;
+        }
+      }
 
       // Check authentication status
       final authController = Get.find<AuthController>();

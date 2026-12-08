@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
+import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/features/payments/razorpay_payment_helper.dart';
@@ -193,6 +194,11 @@ class _BillingScreenState extends State<BillingScreen> {
       appBar: AppBar(
         title: const Text('Accounts & Billings'),
         actions: [
+          IconButton(
+            tooltip: 'Payroll & Payslips',
+            icon: const Icon(Icons.receipt_long_rounded),
+            onPressed: () => Get.toNamed(AppConstants.payslipRoute),
+          ),
           const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),

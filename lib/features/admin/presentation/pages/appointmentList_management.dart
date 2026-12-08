@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:witte_dental_pms/core/utils/haptic_utils.dart';
 import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_appointment_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/appointment_screen.dart';
@@ -137,16 +138,32 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
               }).toList();
 
               if (items.isEmpty) {
-                return const HospitalEmptyState(
-                  icon: Icons.event_busy_outlined,
-                  title: 'No appointments found',
-                  subtitle: 'Try adjusting your search or status filter.',
+                return RefreshIndicator(
+                  onRefresh: () async {
+                    HapticUtils.medium();
+                    await _load();
+                  },
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: const [
+                      SizedBox(height: 80),
+                      HospitalEmptyState(
+                        icon: Icons.event_busy_outlined,
+                        title: 'No appointments found',
+                        subtitle: 'Try adjusting your search or status filter.',
+                      ),
+                    ],
+                  ),
                 );
               }
 
               return RefreshIndicator(
-                onRefresh: _load,
+                onRefresh: () async {
+                  HapticUtils.medium();
+                  await _load();
+                },
                 child: ListView.builder(
+                  physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                   itemCount: items.length,
                   itemBuilder: (context, index) {
@@ -167,15 +184,18 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                         .trim();
                     final treatment = formatTreatmentSummary(a);
 
-                    return Card(
+                    final card = Card(
                       margin: const EdgeInsets.only(bottom: 10),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(16),
-                        onTap: () => AppointmentDialogHelper.showDetailSheet(
-                          context,
-                          a,
-                          _controller,
-                        ),
+                        onTap: () {
+                          HapticUtils.light();
+                          AppointmentDialogHelper.showDetailSheet(
+                            context,
+                            a,
+                            _controller,
+                          );
+                        },
                         child: Padding(
                           padding: const EdgeInsets.all(14),
                           child: Column(
@@ -201,6 +221,7 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                                     tooltip: 'Update Status',
                                     icon: const Icon(Icons.more_vert, size: 20),
                                     onSelected: (newStatus) {
+                                      HapticUtils.selection();
                                       final id =
                                           int.tryParse(a['id'].toString()) ?? 0;
                                       if (id > 0) {
@@ -251,6 +272,84 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                           ),
                         ),
                       ),
+                    );
+                    return Dismissible(
+                      key: ValueKey('appt_${a['id'] ?? index}'),
+                      background: Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        alignment: Alignment.centerLeft,
+                        decoration: BoxDecoration(
+                          color: Colors.green.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(
+                              Icons.check_circle_outline,
+                              color: Colors.green,
+                            ),
+                            SizedBox(width: 8),
+                            Text(
+                              'Mark Completed',
+                              style: TextStyle(
+                                color: Colors.green,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      secondaryBackground: Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        alignment: Alignment.centerRight,
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primaryContainer,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Text(
+                              'Details',
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onPrimaryContainer,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Icon(
+                              Icons.info_outline_rounded,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onPrimaryContainer,
+                            ),
+                          ],
+                        ),
+                      ),
+                      confirmDismiss: (direction) async {
+                        if (direction == DismissDirection.startToEnd) {
+                          HapticUtils.medium();
+                          final id = int.tryParse(a['id'].toString()) ?? 0;
+                          if (id > 0) {
+                            await _controller.updateStatus(id, 'Completed');
+                          }
+                          return false;
+                        }
+                        HapticUtils.light();
+                        if (context.mounted) {
+                          AppointmentDialogHelper.showDetailSheet(
+                            context,
+                            a,
+                            _controller,
+                          );
+                        }
+                        return false;
+                      },
+                      child: card,
                     );
                   },
                 ),

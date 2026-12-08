@@ -1,23 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
-import '../../../core/controllers/network_controller.dart';
-import 'no_internet_screen.dart';
-
+/// Preserves child rendering during offline/degraded connectivity so users can
+/// continue working with cached screens and queued offline mutations while the
+/// global [NetworkBannerHost] communicates connectivity and sync state.
 class NetworkAwareWidget extends StatelessWidget {
   const NetworkAwareWidget({required this.child, super.key});
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final networkController = Get.find<NetworkController>();
-
-    return Obx(() {
-      if (networkController.isConnected) {
-        return child;
-      } else {
-        return const NoInternetScreen();
-      }
-    });
-  }
+  Widget build(BuildContext context) => child;
 }

@@ -203,17 +203,34 @@ class AddPharmacyHelper {
     final categories = await api.getPharmacyCategories();
     if (!context.mounted) return;
 
+    final mutableCategories = List<dynamic>.from(categories);
     final nameController = TextEditingController(
       text: (itemData?['name'] ?? '').toString(),
     );
     final priceController = TextEditingController(
       text: (itemData?['price'] ?? '').toString(),
     );
-    int selectedCategoryId =
-        int.tryParse(itemData?['category_id']?.toString() ?? '') ??
-        (categories.isNotEmpty
-            ? (int.tryParse(categories.first['id'].toString()) ?? 1)
-            : 1);
+    final descController = TextEditingController(
+      text: (itemData?['description'] ?? '').toString(),
+    );
+
+    int? resolveSelectedCat() {
+      if (mutableCategories.isEmpty) return null;
+      final preferred = int.tryParse(
+        itemData?['category_id']?.toString() ?? '',
+      );
+      final validIds = mutableCategories
+          .map((c) => int.tryParse(c['id']?.toString() ?? ''))
+          .whereType<int>()
+          .toList();
+      if (validIds.isEmpty) return null;
+      return preferred != null && validIds.contains(preferred)
+          ? preferred
+          : validIds.first;
+    }
+
+    int? selectedCategoryId = resolveSelectedCat();
+    var submitting = false;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -251,29 +268,99 @@ class AddPharmacyHelper {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  if (categories.isNotEmpty)
-                    DropdownButtonFormField<int>(
-                      initialValue: selectedCategoryId,
-                      decoration: const InputDecoration(
-                        labelText: 'Category *',
-                      ),
-                      items: categories
-                          .map(
-                            (c) => DropdownMenuItem<int>(
-                              value: int.tryParse(c['id'].toString()) ?? 1,
-                              child: Text(
-                                (c['name'] ?? c['category_name'] ?? 'Category')
-                                    .toString(),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: mutableCategories.isNotEmpty
+                            ? DropdownButtonFormField<int>(
+                                initialValue: selectedCategoryId,
+                                decoration: const InputDecoration(
+                                  labelText: 'Category *',
+                                ),
+                                items: mutableCategories
+                                    .map(
+                                      (c) => DropdownMenuItem<int>(
+                                        value:
+                                            int.tryParse(c['id'].toString()) ??
+                                            0,
+                                        child: Text(
+                                          (c['name'] ??
+                                                  c['category_name'] ??
+                                                  'Category')
+                                              .toString(),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (v) {
+                                  if (v != null) {
+                                    setModalState(() => selectedCategoryId = v);
+                                  }
+                                },
+                              )
+                            : const InputDecorator(
+                                decoration: InputDecoration(
+                                  labelText: 'Category *',
+                                ),
+                                child: Text('No category yet — add one'),
                               ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton.filledTonal(
+                        tooltip: 'Add Category',
+                        icon: const Icon(Icons.create_new_folder_outlined),
+                        onPressed: () async {
+                          final catCtrl = TextEditingController();
+                          final created = await showDialog<String>(
+                            context: ctx,
+                            builder: (dCtx) => AlertDialog(
+                              title: const Text('New Pharmacy Category'),
+                              content: TextField(
+                                controller: catCtrl,
+                                autofocus: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'Category Name *',
+                                ),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dCtx),
+                                  child: const Text('Cancel'),
+                                ),
+                                FilledButton(
+                                  onPressed: () =>
+                                      Navigator.pop(dCtx, catCtrl.text.trim()),
+                                  child: const Text('Create'),
+                                ),
+                              ],
                             ),
-                          )
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) {
-                          setModalState(() => selectedCategoryId = v);
-                        }
-                      },
-                    ),
+                          );
+                          if (created == null || created.isEmpty) return;
+                          try {
+                            await api.addPharmacyCategory(created, '');
+                            final refreshed = await api.getPharmacyCategories();
+                            setModalState(() {
+                              mutableCategories
+                                ..clear()
+                                ..addAll(refreshed);
+                              if (mutableCategories.isNotEmpty) {
+                                selectedCategoryId = int.tryParse(
+                                  mutableCategories.last['id'].toString(),
+                                );
+                              }
+                            });
+                          } catch (e) {
+                            Get.snackbar(
+                              'Error',
+                              e.toString().replaceFirst('Exception: ', ''),
+                              snackPosition: SnackPosition.BOTTOM,
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: nameController,
@@ -284,45 +371,98 @@ class AddPharmacyHelper {
                   const SizedBox(height: 10),
                   TextField(
                     controller: priceController,
-                    keyboardType: TextInputType.number,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
                     decoration: const InputDecoration(labelText: 'Price *'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: descController,
+                    decoration: const InputDecoration(
+                      labelText: 'Description / Notes',
+                    ),
                   ),
                   const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
                     height: 48,
                     child: ElevatedButton(
-                      onPressed: () async {
-                        try {
-                          final payload = <String, dynamic>{
-                            if (itemData != null) 'id': itemData['id'],
-                            'category_id': selectedCategoryId,
-                            'name': nameController.text.trim(),
-                            'price': priceController.text.trim(),
-                          };
-                          if (itemData != null) {
-                            await api.updatePharmacyItem(payload);
-                          } else {
-                            await api.addPharmacyItem(payload);
-                          }
-                          if (ctx.mounted) Navigator.pop(ctx);
-                          onSaved?.call();
-                          Get.snackbar(
-                            'Success',
-                            itemData != null
-                                ? 'Medicine updated'
-                                : 'Medicine added',
-                            snackPosition: SnackPosition.BOTTOM,
-                          );
-                        } catch (e) {
-                          Get.snackbar(
-                            'Error',
-                            e.toString().replaceFirst('Exception: ', ''),
-                            snackPosition: SnackPosition.BOTTOM,
-                          );
-                        }
-                      },
-                      child: Text(itemData != null ? 'Update' : 'Submit'),
+                      onPressed: submitting
+                          ? null
+                          : () async {
+                              if (selectedCategoryId == null) {
+                                Get.snackbar(
+                                  'Validation',
+                                  'Please create or select a pharmacy category first.',
+                                  snackPosition: SnackPosition.BOTTOM,
+                                );
+                                return;
+                              }
+                              final medName = nameController.text.trim();
+                              final priceVal = double.tryParse(
+                                priceController.text.trim(),
+                              );
+                              if (medName.isEmpty) {
+                                Get.snackbar(
+                                  'Validation',
+                                  'Medicine name is required.',
+                                  snackPosition: SnackPosition.BOTTOM,
+                                );
+                                return;
+                              }
+                              if (priceVal == null || priceVal < 0) {
+                                Get.snackbar(
+                                  'Validation',
+                                  'Please enter a valid non-negative price.',
+                                  snackPosition: SnackPosition.BOTTOM,
+                                );
+                                return;
+                              }
+                              setModalState(() => submitting = true);
+                              try {
+                                final payload = <String, dynamic>{
+                                  if (itemData != null) 'id': itemData['id'],
+                                  'category_id': selectedCategoryId,
+                                  'name': medName,
+                                  'price': priceController.text.trim(),
+                                  'description': descController.text.trim(),
+                                };
+                                if (itemData != null) {
+                                  await api.updatePharmacyItem(payload);
+                                } else {
+                                  await api.addPharmacyItem(payload);
+                                }
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                onSaved?.call();
+                                Get.snackbar(
+                                  'Success',
+                                  itemData != null
+                                      ? 'Medicine updated'
+                                      : 'Medicine added',
+                                  snackPosition: SnackPosition.BOTTOM,
+                                );
+                              } catch (e) {
+                                if (ctx.mounted) {
+                                  setModalState(() => submitting = false);
+                                }
+                                Get.snackbar(
+                                  'Error',
+                                  e.toString().replaceFirst('Exception: ', ''),
+                                  snackPosition: SnackPosition.BOTTOM,
+                                );
+                              }
+                            },
+                      child: submitting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(itemData != null ? 'Update' : 'Submit'),
                     ),
                   ),
                 ],

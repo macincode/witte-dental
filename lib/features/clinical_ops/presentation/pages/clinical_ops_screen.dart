@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/services/dio_service.dart';
+import '../../../../core/utils/haptic_utils.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
@@ -26,12 +29,78 @@ class ClinicalOpsScreen extends StatefulWidget {
 }
 
 class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
+  static const List<String> _labCaseStages = [
+    'Impression Taken',
+    'Sent to Lab',
+    'In Fabrication',
+    'Try-In Received',
+    'Quality Check',
+    'Delivered to Patient',
+  ];
+
+  static const List<String> _labCaseTypes = [
+    'Zirconia Crown',
+    'PFM Crown',
+    'E-max Veneer',
+    'Dental Bridge',
+    'Clear Aligner',
+    'Complete Denture',
+    'Cast Partial Denture',
+    'Implant Abutment / Crown',
+    'Night Guard / Splint',
+    'Ortho Retainer',
+  ];
+
+  static const List<String> _labShades = [
+    'A1',
+    'A2',
+    'A3',
+    'A3.5',
+    'A4',
+    'B1',
+    'B2',
+    'B3',
+    'C1',
+    'C2',
+    'D2',
+    'BL2',
+    'N/A',
+  ];
+
+  static const List<String> _cycleTypes = [
+    'Class B Vacuum (134°C / 2.1 bar)',
+    'Wrapped Instruments (134°C / 18 min)',
+    'Gravity Cycle (121°C / 30 min)',
+    'Flash / Unwrapped (134°C / 4 min)',
+    'Cold Chemical Sterilization',
+  ];
+
+  static const List<String> _autoclaveUnits = [
+    'Autoclave #1',
+    'Autoclave #2',
+    'Class B Vacuklav',
+    'Ultrasonic Cleaner',
+  ];
+
+  static const List<String> _operatories = [
+    'Operatory 1',
+    'Operatory 2',
+    'Operatory 3',
+    'Sterilization Room',
+  ];
+
+  static const List<String> _indicatorOptions = ['Pass', 'Fail'];
+  static const List<String> _sporeOptions = ['Pending', 'Pass', 'Fail'];
+
   final ApiServices _api = Get.find<ApiServices>();
   final AuthController _auth = Get.find<AuthController>();
 
   bool _isLoading = true;
   String? _error;
   List<Map<String, dynamic>> _records = [];
+  List<Map<String, dynamic>> _patients = [];
+  List<Map<String, dynamic>> _doctors = [];
+  List<Map<String, dynamic>> _staffMembers = [];
   String _searchQuery = '';
 
   String get _title {
@@ -98,6 +167,199 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
   void initState() {
     super.initState();
     _loadRecords();
+    if (widget.module != 'audit_logs') {
+      _loadReferenceOptions();
+    }
+  }
+
+  Future<void> _loadReferenceOptions() async {
+    Future<List<Map<String, dynamic>>> fetchList(String endpoint) async {
+      try {
+        final res = await _api.get(endpoint);
+        final body = res.data;
+        final raw = (body is Map && body['data'] is List)
+            ? body['data'] as List
+            : (body is List ? body : const <dynamic>[]);
+        return raw
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList();
+      } catch (_) {
+        return const [];
+      }
+    }
+
+    final results = await Future.wait([
+      fetchList(ApiEndpoints.getPatientList),
+      fetchList(ApiEndpoints.getDoctorList),
+      fetchList(ApiEndpoints.getStaffList),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _patients = results[0];
+      _doctors = results[1];
+      _staffMembers = results[2];
+    });
+  }
+
+  List<String> _mergeOptions(List<String> defaults, String? current) {
+    final items = <String>[...defaults];
+    final val = current?.trim() ?? '';
+    if (val.isNotEmpty && !items.contains(val)) {
+      items.insert(0, val);
+    }
+    return items;
+  }
+
+  Future<String?> _pickIsoDate(
+    BuildContext ctx,
+    String currentIso, {
+    DateTime? firstDate,
+    DateTime? lastDate,
+  }) async {
+    final initial = DateTime.tryParse(currentIso.trim()) ?? DateTime.now();
+    final picked = await showDatePicker(
+      context: ctx,
+      initialDate: initial,
+      firstDate: firstDate ?? DateTime(2020),
+      lastDate: lastDate ?? DateTime(2035),
+    );
+    if (picked == null) return null;
+    return DateFormat('yyyy-MM-dd').format(picked);
+  }
+
+  Future<Map<String, dynamic>?> _pickPatientDialog(
+    BuildContext ctx,
+    String currentName,
+  ) async {
+    var query = '';
+    final manualCtrl = TextEditingController(text: currentName);
+    return showDialog<Map<String, dynamic>>(
+      context: ctx,
+      builder: (dCtx) {
+        return StatefulBuilder(
+          builder: (dCtx, setDialogState) {
+            final q = query.trim().toLowerCase();
+            final filtered = q.isEmpty
+                ? _patients
+                : _patients.where((p) {
+                    final name = (p['name'] ?? '').toString().toLowerCase();
+                    final reg =
+                        (p['reg_no'] ??
+                                p['patient_id'] ??
+                                p['employee_number'] ??
+                                '')
+                            .toString()
+                            .toLowerCase();
+                    final phone =
+                        (p['phone_no'] ?? p['phone'] ?? p['mobile_no'] ?? '')
+                            .toString()
+                            .toLowerCase();
+                    return name.contains(q) ||
+                        reg.contains(q) ||
+                        phone.contains(q);
+                  }).toList();
+
+            return AlertDialog(
+              title: const Text('Select Patient'),
+              content: SizedBox(
+                width: double.maxFinite,
+                height: 360,
+                child: Column(
+                  children: [
+                    TextField(
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search_rounded),
+                        hintText: 'Search name, reg no, or phone...',
+                        isDense: true,
+                      ),
+                      onChanged: (v) => setDialogState(() => query = v),
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: filtered.isEmpty
+                          ? Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Text('No matching registered patient.'),
+                                  const SizedBox(height: 10),
+                                  TextField(
+                                    controller: manualCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText:
+                                          'Or type patient name manually',
+                                      isDense: true,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : ListView.separated(
+                              itemCount: filtered.length,
+                              separatorBuilder: (_, __) =>
+                                  const Divider(height: 1),
+                              itemBuilder: (_, idx) {
+                                final p = filtered[idx];
+                                final name = (p['name'] ?? 'Patient')
+                                    .toString();
+                                final reg =
+                                    (p['reg_no'] ??
+                                            p['patient_id'] ??
+                                            p['employee_number'] ??
+                                            '')
+                                        .toString();
+                                final phone =
+                                    (p['phone_no'] ??
+                                            p['phone'] ??
+                                            p['mobile_no'] ??
+                                            '')
+                                        .toString();
+                                return ListTile(
+                                  dense: true,
+                                  title: Text(name),
+                                  subtitle: Text(
+                                    [
+                                      reg,
+                                      phone,
+                                    ].where((s) => s.isNotEmpty).join(' • '),
+                                  ),
+                                  onTap: () => Navigator.of(dCtx).pop({
+                                    'patientId': (p['id'] ?? '').toString(),
+                                    'patientName': name,
+                                    'patientRegNo': reg,
+                                    'globalPatientId':
+                                        (p['global_patient_id'] ?? '')
+                                            .toString(),
+                                    'patientPhone': phone,
+                                  }),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dCtx).pop(),
+                  child: const Text('Cancel'),
+                ),
+                if (filtered.isEmpty)
+                  FilledButton(
+                    onPressed: () {
+                      final name = manualCtrl.text.trim();
+                      if (name.isEmpty) return;
+                      Navigator.of(dCtx).pop({'patientName': name});
+                    },
+                    child: const Text('Use Name'),
+                  ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   Future<void> _loadRecords() async {
@@ -145,40 +407,160 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
   }
 
   void _openDetail(Map<String, dynamic> item) {
+    final isLab = widget.module == 'lab_cases';
+    final isSterilization = widget.module == 'sterilization_logs';
     final heading =
         (item['patientName'] ??
+                item['batchCode'] ??
                 item['cycleNumber'] ??
                 item['action'] ??
                 item['title'] ??
                 item['id'] ??
                 'Record')
             .toString();
-    final status = (item['status'] ?? '').toString();
+    final status = (item['stage'] ?? item['status'] ?? '').toString();
     final fields = <HospitalDetailField>[
-      if (item['patientName'] != null)
+      if (isLab && (item['caseCode'] ?? '').toString().isNotEmpty)
+        HospitalDetailField(
+          label: 'Case Code',
+          value: item['caseCode'].toString(),
+          icon: Icons.tag_rounded,
+        ),
+      if (item['patientName'] != null &&
+          item['patientName'].toString().isNotEmpty)
         HospitalDetailField(
           label: 'Patient Name',
-          value: item['patientName'].toString(),
+          value: [
+            item['patientName'].toString(),
+            if ((item['patientRegNo'] ?? '').toString().isNotEmpty)
+              '(${item['patientRegNo']})',
+          ].join(' '),
           icon: Icons.person_outline_rounded,
         ),
-      if (item['caseType'] != null || item['labName'] != null)
+      if (isLab && (item['doctorName'] ?? '').toString().isNotEmpty)
         HospitalDetailField(
-          label: 'Lab / Case Type',
-          value: (item['caseType'] ?? item['labName'] ?? '').toString(),
+          label: 'Prescribing Doctor',
+          value: item['doctorName'].toString(),
+          icon: Icons.medical_services_outlined,
+        ),
+      if (item['caseType'] != null && item['caseType'].toString().isNotEmpty)
+        HospitalDetailField(
+          label: 'Prosthesis / Case Type',
+          value: item['caseType'].toString(),
           icon: Icons.biotech_outlined,
         ),
-      if (item['cycleNumber'] != null || item['autoclaveUnit'] != null)
+      if (isLab && (item['toothNumber'] ?? '').toString().isNotEmpty)
         HospitalDetailField(
-          label: 'Cycle / Unit ID',
-          value: (item['cycleNumber'] ?? item['autoclaveUnit'] ?? '')
-              .toString(),
+          label: 'Tooth Number(s)',
+          value: item['toothNumber'].toString(),
+          icon: Icons.grid_on_rounded,
+        ),
+      if (isLab && (item['shade'] ?? '').toString().isNotEmpty)
+        HospitalDetailField(
+          label: 'Shade',
+          value: item['shade'].toString(),
+          icon: Icons.palette_outlined,
+        ),
+      if (isLab && (item['labName'] ?? '').toString().isNotEmpty)
+        HospitalDetailField(
+          label: 'Dental Lab',
+          value: item['labName'].toString(),
+          icon: Icons.local_hospital_outlined,
+        ),
+      if (isLab && (item['labFee'] ?? '').toString().isNotEmpty)
+        HospitalDetailField(
+          label: 'Lab Fee',
+          value: '₹${item['labFee']}',
+          icon: Icons.currency_rupee_rounded,
+        ),
+      if (isLab && (item['sentDate'] ?? '').toString().isNotEmpty)
+        HospitalDetailField(
+          label: 'Sent Date',
+          value: item['sentDate'].toString(),
+          icon: Icons.event_outlined,
+        ),
+      if (isLab && (item['dueDate'] ?? '').toString().isNotEmpty)
+        HospitalDetailField(
+          label: 'Expected Due Date',
+          value: item['dueDate'].toString(),
+          icon: Icons.event_available_outlined,
+        ),
+      if (isSterilization &&
+          (item['batchCode'] ?? item['cycleNumber'] ?? '')
+              .toString()
+              .isNotEmpty)
+        HospitalDetailField(
+          label: 'Batch / Cycle Code',
+          value: (item['batchCode'] ?? item['cycleNumber']).toString(),
+          icon: Icons.qr_code_2_rounded,
+        ),
+      if (isSterilization &&
+          (item['autoclaveUnit'] ?? '').toString().isNotEmpty)
+        HospitalDetailField(
+          label: 'Autoclave Unit',
+          value: item['autoclaveUnit'].toString(),
           icon: Icons.cleaning_services_outlined,
         ),
-      if (item['operatorName'] != null)
+      if (isSterilization && (item['operatory'] ?? '').toString().isNotEmpty)
         HospitalDetailField(
-          label: 'Operator',
+          label: 'Operatory / Location',
+          value: item['operatory'].toString(),
+          icon: Icons.meeting_room_outlined,
+        ),
+      if (isSterilization && (item['cycleType'] ?? '').toString().isNotEmpty)
+        HospitalDetailField(
+          label: 'Cycle Program',
+          value: item['cycleType'].toString(),
+          icon: Icons.tune_rounded,
+        ),
+      if (isSterilization &&
+          ((item['temperatureC'] ?? '').toString().isNotEmpty ||
+              (item['holdMinutes'] ?? '').toString().isNotEmpty))
+        HospitalDetailField(
+          label: 'Temp / Pressure / Hold',
+          value:
+              '${item['temperatureC'] ?? '-'}°C • ${item['pressureBar'] ?? '-'} bar • ${item['holdMinutes'] ?? '-'} min',
+          icon: Icons.thermostat_rounded,
+        ),
+      if (isSterilization &&
+          (item['chemicalIndicator'] ?? '').toString().isNotEmpty)
+        HospitalDetailField(
+          label: 'Chemical Indicator',
+          value: item['chemicalIndicator'].toString(),
+          icon: Icons.verified_outlined,
+        ),
+      if (isSterilization &&
+          (item['sporeTestStatus'] ?? '').toString().isNotEmpty)
+        HospitalDetailField(
+          label: 'Spore Test',
+          value: item['sporeTestStatus'].toString(),
+          icon: Icons.science_outlined,
+        ),
+      if (item['operatorName'] != null &&
+          item['operatorName'].toString().isNotEmpty)
+        HospitalDetailField(
+          label: 'Operator / Staff',
           value: item['operatorName'].toString(),
           icon: Icons.badge_outlined,
+        ),
+      if (isSterilization &&
+          (item['instrumentPacks'] ?? '').toString().isNotEmpty)
+        HospitalDetailField(
+          label: 'Instrument Packs',
+          value: item['instrumentPacks'].toString(),
+          icon: Icons.inventory_2_outlined,
+        ),
+      if (isSterilization && (item['cycleDate'] ?? '').toString().isNotEmpty)
+        HospitalDetailField(
+          label: 'Cycle Date',
+          value: item['cycleDate'].toString(),
+          icon: Icons.calendar_today_outlined,
+        ),
+      if (isSterilization && (item['expiryDate'] ?? '').toString().isNotEmpty)
+        HospitalDetailField(
+          label: 'Expiry Date',
+          value: item['expiryDate'].toString(),
+          icon: Icons.event_busy_outlined,
         ),
       if (item['actorName'] != null || item['module'] != null)
         HospitalDetailField(
@@ -230,25 +612,519 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
 
   Future<void> _openRecordEditor([Map<String, dynamic>? existing]) async {
     if (!_canMutate) return;
+    if (widget.module != 'audit_logs' &&
+        _patients.isEmpty &&
+        _doctors.isEmpty &&
+        _staffMembers.isEmpty) {
+      await _loadReferenceOptions();
+      if (!mounted) return;
+    }
 
     final isLab = widget.module == 'lab_cases';
-    final primaryCtrl = TextEditingController(
-      text: isLab
-          ? (existing?['patientName'] ?? existing?['title'] ?? '').toString()
-          : (existing?['cycleNumber'] ?? existing?['autoclaveUnit'] ?? '')
-                .toString(),
+    final todayIso = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final dateStamp = DateFormat('yyMMdd').format(DateTime.now());
+    final seq = '${_records.length + 1}'.padLeft(3, '0');
+    var submitting = false;
+
+    if (isLab) {
+      final caseCodeCtrl = TextEditingController(
+        text: (existing?['caseCode'] ?? 'LC-$dateStamp-$seq').toString(),
+      );
+      var patientId = (existing?['patientId'] ?? '').toString();
+      var patientRegNo = (existing?['patientRegNo'] ?? '').toString();
+      var globalPatientId = (existing?['globalPatientId'] ?? '').toString();
+      var patientPhone = (existing?['patientPhone'] ?? '').toString();
+      final patientNameCtrl = TextEditingController(
+        text: (existing?['patientName'] ?? existing?['title'] ?? '').toString(),
+      );
+      final toothCtrl = TextEditingController(
+        text: (existing?['toothNumber'] ?? '').toString(),
+      );
+      final labNameCtrl = TextEditingController(
+        text: (existing?['labName'] ?? '').toString(),
+      );
+      final labFeeCtrl = TextEditingController(
+        text: (existing?['labFee'] ?? '').toString(),
+      );
+      final sentDateCtrl = TextEditingController(
+        text: (existing?['sentDate'] ?? todayIso).toString(),
+      );
+      final dueDateCtrl = TextEditingController(
+        text: (existing?['dueDate'] ?? '').toString(),
+      );
+      final notesCtrl = TextEditingController(
+        text: (existing?['notes'] ?? existing?['details'] ?? '').toString(),
+      );
+
+      final doctorNames = _doctors
+          .map((d) => (d['name'] ?? '').toString().trim())
+          .where((s) => s.isNotEmpty)
+          .toSet()
+          .toList();
+      var doctorName = (existing?['doctorName'] ?? '').toString().trim();
+      final doctorOptions = _mergeOptions(doctorNames, doctorName);
+      if (doctorName.isEmpty && doctorOptions.isNotEmpty) {
+        doctorName = doctorOptions.first;
+      }
+
+      var caseType = (existing?['caseType'] ?? _labCaseTypes.first).toString();
+      final caseTypeOptions = _mergeOptions(_labCaseTypes, caseType);
+      if (!caseTypeOptions.contains(caseType)) {
+        caseType = caseTypeOptions.first;
+      }
+
+      var shade = (existing?['shade'] ?? 'A2').toString();
+      final shadeOptions = _mergeOptions(_labShades, shade);
+
+      var stage = (existing?['stage'] ?? existing?['status'] ?? 'Sent to Lab')
+          .toString();
+      final stageOptions = _mergeOptions(_labCaseStages, stage);
+
+      final saved = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        builder: (ctx) {
+          return StatefulBuilder(
+            builder: (ctx, setModalState) {
+              return Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  20,
+                  16,
+                  MediaQuery.of(ctx).viewInsets.bottom + 20,
+                ),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+                  ),
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          existing == null ? 'New Lab Case' : 'Update Lab Case',
+                          style: Theme.of(ctx).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: caseCodeCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Case Code *',
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: patientNameCtrl,
+                          readOnly: _patients.isNotEmpty,
+                          decoration: InputDecoration(
+                            labelText: 'Patient Name *',
+                            hintText: _patients.isNotEmpty
+                                ? 'Tap to select patient'
+                                : 'Enter patient name',
+                            suffixIcon: IconButton(
+                              tooltip: 'Select Patient',
+                              icon: const Icon(Icons.person_search_rounded),
+                              onPressed: () async {
+                                final picked = await _pickPatientDialog(
+                                  ctx,
+                                  patientNameCtrl.text,
+                                );
+                                if (picked != null) {
+                                  setModalState(() {
+                                    patientId = (picked['patientId'] ?? '')
+                                        .toString();
+                                    patientRegNo =
+                                        (picked['patientRegNo'] ?? '')
+                                            .toString();
+                                    globalPatientId =
+                                        (picked['globalPatientId'] ?? '')
+                                            .toString();
+                                    patientPhone =
+                                        (picked['patientPhone'] ?? '')
+                                            .toString();
+                                    patientNameCtrl.text =
+                                        (picked['patientName'] ?? '')
+                                            .toString();
+                                  });
+                                }
+                              },
+                            ),
+                          ),
+                          onTap: _patients.isEmpty
+                              ? null
+                              : () async {
+                                  final picked = await _pickPatientDialog(
+                                    ctx,
+                                    patientNameCtrl.text,
+                                  );
+                                  if (picked != null) {
+                                    setModalState(() {
+                                      patientId = (picked['patientId'] ?? '')
+                                          .toString();
+                                      patientRegNo =
+                                          (picked['patientRegNo'] ?? '')
+                                              .toString();
+                                      globalPatientId =
+                                          (picked['globalPatientId'] ?? '')
+                                              .toString();
+                                      patientPhone =
+                                          (picked['patientPhone'] ?? '')
+                                              .toString();
+                                      patientNameCtrl.text =
+                                          (picked['patientName'] ?? '')
+                                              .toString();
+                                    });
+                                  }
+                                },
+                        ),
+                        const SizedBox(height: 10),
+                        if (doctorOptions.isNotEmpty)
+                          DropdownButtonFormField<String>(
+                            initialValue: doctorName.isEmpty
+                                ? null
+                                : doctorName,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Prescribing Doctor',
+                            ),
+                            items: doctorOptions
+                                .map(
+                                  (d) => DropdownMenuItem(
+                                    value: d,
+                                    child: Text(d),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) {
+                                setModalState(() => doctorName = v);
+                              }
+                            },
+                          ),
+                        if (doctorOptions.isNotEmpty)
+                          const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          initialValue: caseType,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Prosthesis / Case Type *',
+                          ),
+                          items: caseTypeOptions
+                              .map(
+                                (s) =>
+                                    DropdownMenuItem(value: s, child: Text(s)),
+                              )
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) setModalState(() => caseType = v);
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: toothCtrl,
+                                decoration: const InputDecoration(
+                                  labelText: 'Tooth Number(s)',
+                                  hintText: 'e.g. 16, 26',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: DropdownButtonFormField<String>(
+                                initialValue: shade,
+                                decoration: const InputDecoration(
+                                  labelText: 'Shade',
+                                ),
+                                items: shadeOptions
+                                    .map(
+                                      (s) => DropdownMenuItem(
+                                        value: s,
+                                        child: Text(s),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (v) {
+                                  if (v != null) setModalState(() => shade = v);
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              flex: 2,
+                              child: TextField(
+                                controller: labNameCtrl,
+                                decoration: const InputDecoration(
+                                  labelText: 'Dental Lab Name *',
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextField(
+                                controller: labFeeCtrl,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                      decimal: true,
+                                    ),
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.allow(
+                                    RegExp('[0-9.]'),
+                                  ),
+                                ],
+                                decoration: const InputDecoration(
+                                  labelText: 'Lab Fee',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: sentDateCtrl,
+                                readOnly: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'Sent Date',
+                                  suffixIcon: Icon(
+                                    Icons.calendar_today,
+                                    size: 18,
+                                  ),
+                                ),
+                                onTap: () async {
+                                  final picked = await _pickIsoDate(
+                                    ctx,
+                                    sentDateCtrl.text,
+                                  );
+                                  if (picked != null) {
+                                    setModalState(
+                                      () => sentDateCtrl.text = picked,
+                                    );
+                                  }
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextField(
+                                controller: dueDateCtrl,
+                                readOnly: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'Expected Due Date',
+                                  suffixIcon: Icon(
+                                    Icons.event_available,
+                                    size: 18,
+                                  ),
+                                ),
+                                onTap: () async {
+                                  final picked = await _pickIsoDate(
+                                    ctx,
+                                    dueDateCtrl.text,
+                                  );
+                                  if (picked != null) {
+                                    setModalState(
+                                      () => dueDateCtrl.text = picked,
+                                    );
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<String>(
+                          initialValue: stage,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Workflow Stage *',
+                          ),
+                          items: stageOptions
+                              .map(
+                                (s) =>
+                                    DropdownMenuItem(value: s, child: Text(s)),
+                              )
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) setModalState(() => stage = v);
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(
+                          controller: notesCtrl,
+                          maxLines: 2,
+                          decoration: const InputDecoration(
+                            labelText: 'Notes / Instructions',
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        FilledButton(
+                          onPressed: submitting
+                              ? null
+                              : () async {
+                                  if (patientNameCtrl.text.trim().isEmpty ||
+                                      labNameCtrl.text.trim().isEmpty) {
+                                    Get.snackbar(
+                                      'Validation',
+                                      'Please select Patient Name and enter Dental Lab Name.',
+                                      snackPosition: SnackPosition.BOTTOM,
+                                    );
+                                    return;
+                                  }
+                                  setModalState(() => submitting = true);
+                                  try {
+                                    final payload = <String, dynamic>{
+                                      ...?existing,
+                                      'caseCode':
+                                          caseCodeCtrl.text.trim().isEmpty
+                                          ? 'LC-$dateStamp-$seq'
+                                          : caseCodeCtrl.text.trim(),
+                                      if (patientId.isNotEmpty)
+                                        'patientId': patientId,
+                                      if (patientRegNo.isNotEmpty)
+                                        'patientRegNo': patientRegNo,
+                                      if (globalPatientId.isNotEmpty)
+                                        'globalPatientId': globalPatientId,
+                                      if (patientPhone.isNotEmpty)
+                                        'patientPhone': patientPhone,
+                                      'patientName': patientNameCtrl.text
+                                          .trim(),
+                                      'doctorName': doctorName,
+                                      'toothNumber': toothCtrl.text.trim(),
+                                      'caseType': caseType,
+                                      'shade': shade,
+                                      'labName': labNameCtrl.text.trim(),
+                                      'labFee': labFeeCtrl.text.trim(),
+                                      'sentDate': sentDateCtrl.text.trim(),
+                                      'dueDate': dueDateCtrl.text.trim(),
+                                      'stage': stage,
+                                      'status': stage,
+                                      'notes': notesCtrl.text.trim(),
+                                    };
+
+                                    final url = existing == null
+                                        ? '${ApiEndpoints.clinicalOpsBase}/${widget.module}'
+                                        : '${ApiEndpoints.clinicalOpsBase}/${widget.module}/${existing['id']}';
+                                    final res = existing == null
+                                        ? await _api.post(url, data: payload)
+                                        : await _api.put(url, data: payload);
+
+                                    if (res.statusCode != null &&
+                                        res.statusCode! < 300) {
+                                      if (ctx.mounted) {
+                                        Navigator.of(ctx).pop(true);
+                                      }
+                                    } else {
+                                      Get.snackbar(
+                                        'Error',
+                                        ApiServices.extractErrorMessage(
+                                          res.data,
+                                        ),
+                                        snackPosition: SnackPosition.BOTTOM,
+                                      );
+                                    }
+                                  } finally {
+                                    if (ctx.mounted) {
+                                      setModalState(() => submitting = false);
+                                    }
+                                  }
+                                },
+                          child: Text(
+                            submitting
+                                ? 'Saving...'
+                                : (existing == null
+                                      ? 'Save Lab Case'
+                                      : 'Update'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      );
+
+      if (saved == true) {
+        await _loadRecords();
+      }
+      return;
+    }
+
+    // Sterilization Logs modal (Web Parity)
+    final batchCtrl = TextEditingController(
+      text:
+          (existing?['batchCode'] ??
+                  existing?['cycleNumber'] ??
+                  'ST-$dateStamp-$seq')
+              .toString(),
     );
-    final secondaryCtrl = TextEditingController(
-      text: isLab
-          ? (existing?['labName'] ?? existing?['caseType'] ?? '').toString()
-          : (existing?['operatorName'] ?? existing?['batchNumber'] ?? '')
-                .toString(),
+    var autoclaveUnit = (existing?['autoclaveUnit'] ?? _autoclaveUnits.first)
+        .toString();
+    final unitOptions = _mergeOptions(_autoclaveUnits, autoclaveUnit);
+
+    var operatory = (existing?['operatory'] ?? _operatories.first).toString();
+    final operatoryOptions = _mergeOptions(_operatories, operatory);
+
+    var cycleType = (existing?['cycleType'] ?? _cycleTypes.first).toString();
+    final cycleTypeOptions = _mergeOptions(_cycleTypes, cycleType);
+
+    final tempCtrl = TextEditingController(
+      text: (existing?['temperatureC'] ?? '134').toString(),
+    );
+    final pressureCtrl = TextEditingController(
+      text: (existing?['pressureBar'] ?? '2.1').toString(),
+    );
+    final holdCtrl = TextEditingController(
+      text: (existing?['holdMinutes'] ?? '18').toString(),
+    );
+
+    var chemicalIndicator = (existing?['chemicalIndicator'] ?? 'Pass')
+        .toString();
+    final chemicalOptions = _mergeOptions(_indicatorOptions, chemicalIndicator);
+
+    var sporeTestStatus = (existing?['sporeTestStatus'] ?? 'Pending')
+        .toString();
+    final sporeOptions = _mergeOptions(_sporeOptions, sporeTestStatus);
+
+    final operatorNames = <String>{
+      ..._staffMembers
+          .map((s) => (s['name'] ?? '').toString().trim())
+          .where((s) => s.isNotEmpty),
+      ..._doctors
+          .map((d) => (d['name'] ?? '').toString().trim())
+          .where((s) => s.isNotEmpty),
+    }.toList();
+    var selectedOperator =
+        (existing?['operatorName'] ?? _auth.currentUser?.name ?? '')
+            .toString()
+            .trim();
+    final operatorOptions = _mergeOptions(operatorNames, selectedOperator);
+    final operatorCtrl = TextEditingController(text: selectedOperator);
+
+    final packsCtrl = TextEditingController(
+      text: (existing?['instrumentPacks'] ?? '').toString(),
+    );
+    final cycleDateCtrl = TextEditingController(
+      text: (existing?['cycleDate'] ?? todayIso).toString(),
+    );
+    final expiryDateCtrl = TextEditingController(
+      text: (existing?['expiryDate'] ?? '').toString(),
     );
     final notesCtrl = TextEditingController(
       text: (existing?['notes'] ?? existing?['details'] ?? '').toString(),
     );
-    var status = (existing?['status'] ?? (isLab ? 'Pending' : 'Passed'))
-        .toString();
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -263,97 +1139,360 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                 16,
                 MediaQuery.of(ctx).viewInsets.bottom + 20,
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    existing == null ? 'New $_title Entry' : 'Update Entry',
-                    style: Theme.of(ctx).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: primaryCtrl,
-                    decoration: InputDecoration(
-                      labelText: isLab ? 'Patient Name *' : 'Cycle / Unit ID *',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: secondaryCtrl,
-                    decoration: InputDecoration(
-                      labelText: isLab ? 'Lab / Case Type' : 'Operator Name',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<String>(
-                    initialValue: status,
-                    decoration: const InputDecoration(labelText: 'Status'),
-                    items:
-                        (isLab
-                                ? ['Pending', 'In Lab', 'Received', 'Completed']
-                                : ['Passed', 'In Progress', 'Failed'])
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        existing == null
+                            ? 'New Sterilization Log'
+                            : 'Update Sterilization Log',
+                        style: Theme.of(ctx).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: batchCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Batch / Cycle Code *',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: autoclaveUnit,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Autoclave Unit *',
+                              ),
+                              items: unitOptions
+                                  .map(
+                                    (s) => DropdownMenuItem(
+                                      value: s,
+                                      child: Text(s),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setModalState(() => autoclaveUnit = v);
+                                }
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: operatory,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Operatory',
+                              ),
+                              items: operatoryOptions
+                                  .map(
+                                    (s) => DropdownMenuItem(
+                                      value: s,
+                                      child: Text(s),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setModalState(() => operatory = v);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      DropdownButtonFormField<String>(
+                        initialValue: cycleType,
+                        isExpanded: true,
+                        decoration: const InputDecoration(
+                          labelText: 'Cycle Program *',
+                        ),
+                        items: cycleTypeOptions
                             .map(
                               (s) => DropdownMenuItem(value: s, child: Text(s)),
                             )
                             .toList(),
-                    onChanged: (v) {
-                      if (v != null) setModalState(() => status = v);
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: notesCtrl,
-                    maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'Notes / Details',
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  FilledButton(
-                    onPressed: () async {
-                      if (primaryCtrl.text.trim().isEmpty) {
-                        Get.snackbar(
-                          'Validation',
-                          'Please fill the required field.',
-                          snackPosition: SnackPosition.BOTTOM,
-                        );
-                        return;
-                      }
-                      final payload = <String, dynamic>{
-                        ...?existing,
-                        if (isLab) ...{
-                          'patientName': primaryCtrl.text.trim(),
-                          'caseType': secondaryCtrl.text.trim(),
-                        } else ...{
-                          'cycleNumber': primaryCtrl.text.trim(),
-                          'operatorName': secondaryCtrl.text.trim(),
+                        onChanged: (v) {
+                          if (v != null) setModalState(() => cycleType = v);
                         },
-                        'status': status,
-                        'notes': notesCtrl.text.trim(),
-                      };
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: tempCtrl,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: const InputDecoration(
+                                labelText: 'Temp (°C)',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: pressureCtrl,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: const InputDecoration(
+                                labelText: 'Pressure (bar)',
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: TextField(
+                              controller: holdCtrl,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(
+                                labelText: 'Hold (min)',
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: chemicalIndicator,
+                              decoration: const InputDecoration(
+                                labelText: 'Chemical Indicator',
+                              ),
+                              items: chemicalOptions
+                                  .map(
+                                    (s) => DropdownMenuItem(
+                                      value: s,
+                                      child: Text(s),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setModalState(() => chemicalIndicator = v);
+                                }
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: DropdownButtonFormField<String>(
+                              initialValue: sporeTestStatus,
+                              decoration: const InputDecoration(
+                                labelText: 'Spore Test',
+                              ),
+                              items: sporeOptions
+                                  .map(
+                                    (s) => DropdownMenuItem(
+                                      value: s,
+                                      child: Text(s),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setModalState(() => sporeTestStatus = v);
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      if (operatorOptions.isNotEmpty)
+                        DropdownButtonFormField<String>(
+                          initialValue: selectedOperator.isEmpty
+                              ? null
+                              : selectedOperator,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Operator / Staff',
+                          ),
+                          items: operatorOptions
+                              .map(
+                                (s) =>
+                                    DropdownMenuItem(value: s, child: Text(s)),
+                              )
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) {
+                              setModalState(() {
+                                selectedOperator = v;
+                                operatorCtrl.text = v;
+                              });
+                            }
+                          },
+                        )
+                      else
+                        TextField(
+                          controller: operatorCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Operator / Staff',
+                          ),
+                        ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: packsCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Instrument Packs / Contents',
+                          hintText: 'e.g. 4 surgical pouches, 2 ortho trays',
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: cycleDateCtrl,
+                              readOnly: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Cycle Date',
+                                suffixIcon: Icon(
+                                  Icons.calendar_today,
+                                  size: 18,
+                                ),
+                              ),
+                              onTap: () async {
+                                final picked = await _pickIsoDate(
+                                  ctx,
+                                  cycleDateCtrl.text,
+                                );
+                                if (picked != null) {
+                                  setModalState(
+                                    () => cycleDateCtrl.text = picked,
+                                  );
+                                }
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: expiryDateCtrl,
+                              readOnly: true,
+                              decoration: const InputDecoration(
+                                labelText: 'Expiry Date',
+                                suffixIcon: Icon(Icons.event_busy, size: 18),
+                              ),
+                              onTap: () async {
+                                final picked = await _pickIsoDate(
+                                  ctx,
+                                  expiryDateCtrl.text,
+                                );
+                                if (picked != null) {
+                                  setModalState(
+                                    () => expiryDateCtrl.text = picked,
+                                  );
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: notesCtrl,
+                        maxLines: 2,
+                        decoration: const InputDecoration(
+                          labelText: 'Notes / Details',
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      FilledButton(
+                        onPressed: submitting
+                            ? null
+                            : () async {
+                                if (batchCtrl.text.trim().isEmpty) {
+                                  Get.snackbar(
+                                    'Validation',
+                                    'Please fill the Batch / Cycle Code.',
+                                    snackPosition: SnackPosition.BOTTOM,
+                                  );
+                                  return;
+                                }
+                                setModalState(() => submitting = true);
+                                try {
+                                  final derivedStatus =
+                                      chemicalIndicator == 'Fail' ||
+                                          sporeTestStatus == 'Fail'
+                                      ? 'Failed'
+                                      : (chemicalIndicator == 'Pass' &&
+                                                sporeTestStatus == 'Pass'
+                                            ? 'Passed'
+                                            : 'Passed');
+                                  final batch = batchCtrl.text.trim();
+                                  final payload = <String, dynamic>{
+                                    ...?existing,
+                                    'batchCode': batch,
+                                    'cycleNumber': batch,
+                                    'autoclaveUnit': autoclaveUnit,
+                                    'operatory': operatory,
+                                    'cycleType': cycleType,
+                                    'temperatureC': tempCtrl.text.trim(),
+                                    'pressureBar': pressureCtrl.text.trim(),
+                                    'holdMinutes': holdCtrl.text.trim(),
+                                    'chemicalIndicator': chemicalIndicator,
+                                    'sporeTestStatus': sporeTestStatus,
+                                    'operatorName': operatorCtrl.text.trim(),
+                                    'instrumentPacks': packsCtrl.text.trim(),
+                                    'cycleDate': cycleDateCtrl.text.trim(),
+                                    'expiryDate': expiryDateCtrl.text.trim(),
+                                    'status': derivedStatus,
+                                    'notes': notesCtrl.text.trim(),
+                                  };
 
-                      final url = existing == null
-                          ? '${ApiEndpoints.clinicalOpsBase}/${widget.module}'
-                          : '${ApiEndpoints.clinicalOpsBase}/${widget.module}/${existing['id']}';
-                      final res = existing == null
-                          ? await _api.post(url, data: payload)
-                          : await _api.put(url, data: payload);
+                                  final url = existing == null
+                                      ? '${ApiEndpoints.clinicalOpsBase}/${widget.module}'
+                                      : '${ApiEndpoints.clinicalOpsBase}/${widget.module}/${existing['id']}';
+                                  final res = existing == null
+                                      ? await _api.post(url, data: payload)
+                                      : await _api.put(url, data: payload);
 
-                      if (res.statusCode != null && res.statusCode! < 300) {
-                        if (ctx.mounted) Navigator.of(ctx).pop(true);
-                      } else {
-                        Get.snackbar(
-                          'Error',
-                          ApiServices.extractErrorMessage(res.data),
-                          snackPosition: SnackPosition.BOTTOM,
-                        );
-                      }
-                    },
-                    child: Text(existing == null ? 'Save' : 'Update'),
+                                  if (res.statusCode != null &&
+                                      res.statusCode! < 300) {
+                                    if (ctx.mounted) {
+                                      Navigator.of(ctx).pop(true);
+                                    }
+                                  } else {
+                                    Get.snackbar(
+                                      'Error',
+                                      ApiServices.extractErrorMessage(res.data),
+                                      snackPosition: SnackPosition.BOTTOM,
+                                    );
+                                  }
+                                } finally {
+                                  if (ctx.mounted) {
+                                    setModalState(() => submitting = false);
+                                  }
+                                }
+                              },
+                        child: Text(
+                          submitting
+                              ? 'Saving...'
+                              : (existing == null ? 'Save Log' : 'Update'),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             );
           },
@@ -498,9 +1637,13 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                     ),
                   )
                 : RefreshIndicator(
-                    onRefresh: _loadRecords,
+                    onRefresh: () async {
+                      HapticUtils.medium();
+                      await _loadRecords();
+                    },
                     child: items.isEmpty
                         ? ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
                             children: [
                               const SizedBox(height: 80),
                               HospitalEmptyState(
@@ -510,6 +1653,7 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                             ],
                           )
                         : ListView.separated(
+                            physics: const AlwaysScrollableScrollPhysics(),
                             padding: const EdgeInsets.fromLTRB(16, 6, 16, 80),
                             itemCount: items.length,
                             separatorBuilder: (_, __) =>
@@ -518,26 +1662,45 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                               final item = items[index];
                               final heading =
                                   (item['patientName'] ??
+                                          item['batchCode'] ??
                                           item['cycleNumber'] ??
                                           item['action'] ??
                                           item['title'] ??
                                           item['id'] ??
                                           'Record')
                                       .toString();
-                              final sub =
-                                  (item['caseType'] ??
-                                          item['operatorName'] ??
-                                          item['actorName'] ??
-                                          item['module'] ??
-                                          '')
+                              final subParts = widget.module == 'lab_cases'
+                                  ? [
+                                      (item['caseCode'] ?? '').toString(),
+                                      (item['caseType'] ?? '').toString(),
+                                      (item['labName'] ?? '').toString(),
+                                      (item['dueDate'] ?? '').toString(),
+                                    ]
+                                  : widget.module == 'sterilization_logs'
+                                  ? [
+                                      (item['autoclaveUnit'] ?? '').toString(),
+                                      (item['operatory'] ?? '').toString(),
+                                      (item['operatorName'] ?? '').toString(),
+                                      (item['cycleDate'] ?? '').toString(),
+                                    ]
+                                  : [
+                                      (item['actorName'] ?? '').toString(),
+                                      (item['module'] ?? '').toString(),
+                                      (item['createdAt'] ?? '').toString(),
+                                    ];
+                              final status =
+                                  (item['stage'] ?? item['status'] ?? '')
                                       .toString();
-                              final status = (item['status'] ?? '').toString();
-                              final created = (item['createdAt'] ?? '')
-                                  .toString();
+                              final subLine = subParts
+                                  .where((s) => s.trim().isNotEmpty)
+                                  .join(' • ');
 
-                              return Card(
+                              final card = Card(
                                 child: ListTile(
-                                  onTap: () => _openDetail(item),
+                                  onTap: () {
+                                    HapticUtils.light();
+                                    _openDetail(item);
+                                  },
                                   contentPadding: const EdgeInsets.symmetric(
                                     horizontal: 16,
                                     vertical: 8,
@@ -561,10 +1724,9 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                                     ),
                                   ),
                                   subtitle: Text(
-                                    [
-                                      sub,
-                                      created,
-                                    ].where((s) => s.isNotEmpty).join(' • '),
+                                    subLine.isNotEmpty
+                                        ? subLine
+                                        : (item['createdAt'] ?? '').toString(),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -572,6 +1734,89 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                                       ? HospitalStatusBadge(label: status)
                                       : const Icon(Icons.chevron_right_rounded),
                                 ),
+                              );
+                              if (!_canMutate) return card;
+                              return Dismissible(
+                                key: ValueKey(
+                                  '${widget.module}_${item['id'] ?? index}',
+                                ),
+                                background: Container(
+                                  alignment: Alignment.centerLeft,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .primaryContainer,
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.edit_rounded,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onPrimaryContainer,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'Edit',
+                                        style: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onPrimaryContainer,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                secondaryBackground: Container(
+                                  alignment: Alignment.centerRight,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .errorContainer,
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        'Delete',
+                                        style: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onErrorContainer,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Icon(
+                                        Icons.delete_outline_rounded,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .onErrorContainer,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                confirmDismiss: (direction) async {
+                                  if (direction ==
+                                      DismissDirection.startToEnd) {
+                                    HapticUtils.medium();
+                                    await _openRecordEditor(item);
+                                    return false;
+                                  }
+                                  HapticUtils.heavy();
+                                  await _deleteRecord(item);
+                                  return false;
+                                },
+                                child: card,
                               );
                             },
                           ),

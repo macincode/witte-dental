@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/haptic_utils.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
 
 /// Persistent bottom navigation bar shown exclusively for Admin / Admin-Staff logins.
@@ -47,6 +48,7 @@ class AdminBottomNavBar extends StatelessWidget {
     ];
     final target = routes[index];
     if (currentRoute == target) return;
+    HapticUtils.selection();
 
     if (target == AppConstants.adminHomeScreen) {
       Get.offAllNamed(target);

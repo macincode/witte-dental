@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_staff_controller.dart';
@@ -16,10 +17,35 @@ class _StafflistManagementState extends State<StafflistManagement> {
   final TextEditingController _searchController = TextEditingController();
   final RxString _searchQuery = ''.obs;
   final RxString _selectedCategory = 'All'.obs;
+  int? _statusFilter;
+  bool _showCategoryBar = false;
+  String _screenTitle = 'Staff List';
+
+  static const List<String> _defaultRoleNames = [
+    'Admin',
+    'Clinical Assistant',
+    'Laboratory',
+    'Radiology',
+    'Pharmacist',
+    'Auditor',
+    'Maid',
+  ];
 
   @override
   void initState() {
     super.initState();
+    final args = Get.arguments;
+    if (args is Map) {
+      if (args['title'] is String && (args['title'] as String).isNotEmpty) {
+        _screenTitle = args['title'] as String;
+      }
+      if (args['statusFilter'] is int) {
+        _statusFilter = args['statusFilter'] as int;
+      }
+      if (args['showCategories'] == true) {
+        _showCategoryBar = true;
+      }
+    }
     _staffController
       ..getStaffListData()
       ..loadStaffCategories();
@@ -87,8 +113,20 @@ class _StafflistManagementState extends State<StafflistManagement> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Staff List'),
+        title: Text(_screenTitle),
         actions: [
+          IconButton(
+            tooltip: _showCategoryBar
+                ? 'Hide Role Categories'
+                : 'Filter by Role Category',
+            icon: Icon(
+              _showCategoryBar
+                  ? Icons.category_rounded
+                  : Icons.category_outlined,
+            ),
+            onPressed: () =>
+                setState(() => _showCategoryBar = !_showCategoryBar),
+          ),
           const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
@@ -133,8 +171,22 @@ class _StafflistManagementState extends State<StafflistManagement> {
                 ),
                 const SizedBox(width: 8),
                 Obx(() {
+                  final apiCats = _staffController.staffCategories
+                      .map(
+                        (c) =>
+                            (c['category_name'] ??
+                                    c['title'] ??
+                                    c['name'] ??
+                                    c['staff_category'] ??
+                                    '')
+                                .toString()
+                                .trim(),
+                      )
+                      .where((c) => c.isNotEmpty);
                   final cats = <String>{
                     'All',
+                    ..._defaultRoleNames,
+                    ...apiCats,
                     ..._staffController.adminStaffList
                         .map((s) => (s['staff_category'] ?? '').toString())
                         .where((c) => c.isNotEmpty),
@@ -156,6 +208,67 @@ class _StafflistManagementState extends State<StafflistManagement> {
               ],
             ),
           ),
+          if (_showCategoryBar || _selectedCategory.value != 'All')
+            Obx(() {
+              final apiCats = _staffController.staffCategories
+                  .map(
+                    (c) =>
+                        (c['category_name'] ??
+                                c['title'] ??
+                                c['name'] ??
+                                c['staff_category'] ??
+                                '')
+                            .toString()
+                            .trim(),
+                  )
+                  .where((c) => c.isNotEmpty);
+              final roles = <String>{
+                'All',
+                ..._defaultRoleNames,
+                ...apiCats,
+                ..._staffController.adminStaffList
+                    .map((s) => (s['staff_category'] ?? '').toString().trim())
+                    .where((c) => c.isNotEmpty),
+              }.toList();
+
+              int countFor(String role) {
+                final base = _statusFilter == null
+                    ? _staffController.adminStaffList
+                    : _staffController.adminStaffList
+                          .where((s) => (s as Map)['status'] == _statusFilter)
+                          .toList();
+                if (role == 'All') return base.length;
+                return base
+                    .where(
+                      (s) =>
+                          ((s as Map)['staff_category'] ?? '').toString() ==
+                          role,
+                    )
+                    .length;
+              }
+
+              return SizedBox(
+                height: 46,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 4,
+                  ),
+                  itemCount: roles.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (_, idx) {
+                    final role = roles[idx];
+                    final selected = _selectedCategory.value == role;
+                    return ChoiceChip(
+                      label: Text('$role (${countFor(role)})'),
+                      selected: selected,
+                      onSelected: (_) => _selectedCategory.value = role,
+                    );
+                  },
+                ),
+              );
+            }),
           Expanded(
             child: Obx(() {
               if (_staffController.isLoading.value &&
@@ -166,6 +279,8 @@ class _StafflistManagementState extends State<StafflistManagement> {
               final categoryFilter = _selectedCategory.value;
               final filtered = _staffController.adminStaffList.where((staff) {
                 final map = staff as Map;
+                final matchesStatus =
+                    _statusFilter == null || map['status'] == _statusFilter;
                 final name =
                     (map['name'] ??
                             '${map['first_name'] ?? ''} ${map['surname'] ?? ''}')
@@ -180,7 +295,7 @@ class _StafflistManagementState extends State<StafflistManagement> {
                     cat.toLowerCase().contains(query);
                 final matchesCat =
                     categoryFilter == 'All' || cat == categoryFilter;
-                return matchesQuery && matchesCat;
+                return matchesStatus && matchesQuery && matchesCat;
               }).toList();
 
               if (filtered.isEmpty) {
@@ -388,6 +503,7 @@ class AddStaffHelper {
     int selectedCategoryId =
         int.tryParse(staffData?['staff_category_id']?.toString() ?? '') ?? 2;
     String selectedGender = (staffData?['gender'] ?? 'Male').toString();
+    var submitting = false;
 
     showModalBottomSheet<void>(
       context: context,
@@ -484,8 +600,13 @@ class AddStaffHelper {
                         TextField(
                           controller: phoneController,
                           keyboardType: TextInputType.phone,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(10),
+                          ],
+                          maxLength: 10,
                           decoration: const InputDecoration(
-                            labelText: 'Phone *',
+                            labelText: 'Phone (10 digits) *',
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -499,8 +620,14 @@ class AddStaffHelper {
                         const SizedBox(height: 10),
                         TextField(
                           controller: aadharController,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            LengthLimitingTextInputFormatter(12),
+                          ],
+                          maxLength: 12,
                           decoration: const InputDecoration(
-                            labelText: 'Aadhar Number *',
+                            labelText: 'Aadhaar Number (12 digits) *',
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -510,6 +637,10 @@ class AddStaffHelper {
                               child: TextField(
                                 controller: ageController,
                                 keyboardType: TextInputType.number,
+                                inputFormatters: [
+                                  FilteringTextInputFormatter.digitsOnly,
+                                  LengthLimitingTextInputFormatter(3),
+                                ],
                                 decoration: const InputDecoration(
                                   labelText: 'Age *',
                                 ),
@@ -519,9 +650,41 @@ class AddStaffHelper {
                             Expanded(
                               child: TextField(
                                 controller: dobController,
+                                readOnly: true,
                                 decoration: const InputDecoration(
                                   labelText: 'DOB (YYYY-MM-DD)',
+                                  suffixIcon: Icon(
+                                    Icons.calendar_today_rounded,
+                                    size: 18,
+                                  ),
                                 ),
+                                onTap: () async {
+                                  final initial =
+                                      DateTime.tryParse(
+                                        dobController.text.trim(),
+                                      ) ??
+                                      DateTime(1995);
+                                  final now = DateTime.now();
+                                  final pickedDate = await showDatePicker(
+                                    context: ctx,
+                                    initialDate: initial.isAfter(now)
+                                        ? now
+                                        : initial,
+                                    firstDate: DateTime(1900),
+                                    lastDate: now,
+                                  );
+                                  if (pickedDate != null) {
+                                    final computedAge =
+                                        AppConstants.calculateAgeFromDob(
+                                          pickedDate,
+                                        );
+                                    setModalState(() {
+                                      dobController.text =
+                                          '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}';
+                                      ageController.text = '$computedAge';
+                                    });
+                                  }
+                                },
                               ),
                             ),
                           ],
@@ -596,53 +759,96 @@ class AddStaffHelper {
                   width: double.infinity,
                   height: 48,
                   child: ElevatedButton(
-                    onPressed: () async {
-                      if (staffData == null) {
-                        final pwErr = AppConstants.validateStrongPassword(
-                          passwordController.text,
-                        );
-                        if (pwErr != null) {
-                          Get.snackbar(
-                            'Password Error',
-                            pwErr,
-                            snackPosition: SnackPosition.BOTTOM,
-                          );
-                          return;
-                        }
-                      }
+                    onPressed: submitting
+                        ? null
+                        : () async {
+                            final phoneErr = AppConstants.validateFixedDigits(
+                              phoneController.text,
+                              length: 10,
+                              label: 'Mobile number',
+                            );
+                            if (phoneErr != null) {
+                              Get.snackbar(
+                                'Validation Error',
+                                phoneErr,
+                                snackPosition: SnackPosition.BOTTOM,
+                              );
+                              return;
+                            }
+                            final aadharErr = AppConstants.validateFixedDigits(
+                              aadharController.text,
+                              length: 12,
+                              label: 'Aadhaar number',
+                            );
+                            if (aadharErr != null) {
+                              Get.snackbar(
+                                'Validation Error',
+                                aadharErr,
+                                snackPosition: SnackPosition.BOTTOM,
+                              );
+                              return;
+                            }
+                            if (staffData == null) {
+                              final pwErr = AppConstants.validateStrongPassword(
+                                passwordController.text,
+                              );
+                              if (pwErr != null) {
+                                Get.snackbar(
+                                  'Password Error',
+                                  pwErr,
+                                  snackPosition: SnackPosition.BOTTOM,
+                                );
+                                return;
+                              }
+                            }
 
-                      final fullName =
-                          '${firstNameController.text.trim()} ${surnameController.text.trim()}'
-                              .trim();
-                      final payload = <String, dynamic>{
-                        if (staffData != null) 'id': staffData['id'],
-                        'name': fullName,
-                        'first_name': firstNameController.text.trim(),
-                        'surname': surnameController.text.trim(),
-                        'staff_category_id': selectedCategoryId,
-                        'phone': phoneController.text.trim(),
-                        'email': emailController.text.trim(),
-                        'aadhar_number': aadharController.text.trim(),
-                        'age': int.tryParse(ageController.text.trim()) ?? 0,
-                        if (dobController.text.trim().isNotEmpty)
-                          'dob': dobController.text.trim(),
-                        'gender': selectedGender,
-                        'qualification': qualificationController.text.trim(),
-                        'address': addressController.text.trim(),
-                        if (staffData == null) ...{
-                          'password': passwordController.text,
-                          'confirm_password': confirmPasswordController.text,
-                        },
-                      };
+                            setModalState(() => submitting = true);
+                            final fullName =
+                                '${firstNameController.text.trim()} ${surnameController.text.trim()}'
+                                    .trim();
+                            final payload = <String, dynamic>{
+                              if (staffData != null) 'id': staffData['id'],
+                              'name': fullName,
+                              'first_name': firstNameController.text.trim(),
+                              'surname': surnameController.text.trim(),
+                              'staff_category_id': selectedCategoryId,
+                              'phone': phoneController.text.trim(),
+                              'email': emailController.text.trim(),
+                              'aadhar_number': aadharController.text.trim(),
+                              'age':
+                                  int.tryParse(ageController.text.trim()) ?? 0,
+                              if (dobController.text.trim().isNotEmpty)
+                                'dob': dobController.text.trim(),
+                              'gender': selectedGender,
+                              'qualification': qualificationController.text
+                                  .trim(),
+                              'address': addressController.text.trim(),
+                              if (staffData == null) ...{
+                                'password': passwordController.text,
+                                'confirm_password':
+                                    confirmPasswordController.text,
+                              },
+                            };
 
-                      final ok = staffData != null
-                          ? await staffController.updateStaffData(payload)
-                          : await staffController.addStaffData(payload);
-                      if (ok && ctx.mounted) {
-                        Navigator.pop(ctx);
-                      }
-                    },
-                    child: Text(staffData != null ? 'Update' : 'Submit'),
+                            final ok = staffData != null
+                                ? await staffController.updateStaffData(payload)
+                                : await staffController.addStaffData(payload);
+                            if (ok && ctx.mounted) {
+                              Navigator.pop(ctx);
+                            } else if (ctx.mounted) {
+                              setModalState(() => submitting = false);
+                            }
+                          },
+                    child: submitting
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Text(staffData != null ? 'Update' : 'Submit'),
                   ),
                 ),
               ],

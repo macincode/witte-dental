@@ -1,7 +1,9 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:dio/dio.dart' show DioException, Options;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
@@ -601,6 +603,427 @@ class _PayslipScreenState extends State<PayslipScreen> {
     }
   }
 
+  Future<void> _openGeneratePayslipSheet() async {
+    if (!_isAdminOrPayrollManager) return;
+
+    var loadingEmployees = true;
+    List<Map<String, dynamic>> staffList = [];
+    List<Map<String, dynamic>> doctorList = [];
+    var employeeType = 'staff';
+    String? selectedEmpId;
+    var submitting = false;
+
+    final salaryCtrl = TextEditingController();
+    final allowanceCtrl = TextEditingController(text: '0');
+    final otcCtrl = TextEditingController(text: '0');
+    final taxCtrl = TextEditingController(text: '0');
+    final epfCtrl = TextEditingController(text: '0');
+
+    double parseAmt(TextEditingController ctrl) =>
+        double.tryParse(ctrl.text.trim()) ?? 0;
+
+    double computeNet() =>
+        parseAmt(salaryCtrl) +
+        parseAmt(allowanceCtrl) +
+        parseAmt(otcCtrl) -
+        parseAmt(taxCtrl) -
+        parseAmt(epfCtrl);
+
+    String employeeIdOf(Map<String, dynamic> emp) {
+      final empNo = (emp['employee_number'] ?? '').toString().trim();
+      return empNo.isNotEmpty ? empNo : (emp['id'] ?? '').toString().trim();
+    }
+
+    String? savedSlipId;
+    final generated = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) {
+        var didTriggerLoad = false;
+        return StatefulBuilder(
+          builder: (ctx, setModalState) {
+            if (!didTriggerLoad) {
+              didTriggerLoad = true;
+              Future.wait([
+                _safeGet(ApiEndpoints.getStaffList),
+                _safeGet(ApiEndpoints.getDoctorList),
+              ]).then((results) {
+                List<Map<String, dynamic>> parseRows(dynamic res) {
+                  final raw = (res is Map && res['data'] is List)
+                      ? res['data'] as List
+                      : (res is List ? res : const <dynamic>[]);
+                  return raw
+                      .whereType<Map>()
+                      .map((e) => Map<String, dynamic>.from(e))
+                      .where((e) => employeeIdOf(e).isNotEmpty)
+                      .toList();
+                }
+
+                staffList = parseRows(results[0]);
+                doctorList = parseRows(results[1]);
+                final activeRows = employeeType == 'staff'
+                    ? staffList
+                    : doctorList;
+                selectedEmpId = activeRows.isNotEmpty
+                    ? employeeIdOf(activeRows.first)
+                    : null;
+                if (ctx.mounted) {
+                  setModalState(() => loadingEmployees = false);
+                }
+              });
+            }
+
+            final activeList = employeeType == 'staff' ? staffList : doctorList;
+            final netAmount = computeNet();
+
+            return Padding(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                20,
+                16,
+                MediaQuery.of(ctx).viewInsets.bottom + 20,
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Generate Payslip',
+                        style: Theme.of(ctx).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 12),
+                      SegmentedButton<String>(
+                        segments: const [
+                          ButtonSegment(
+                            value: 'staff',
+                            label: Text('Staff'),
+                            icon: Icon(Icons.badge_outlined),
+                          ),
+                          ButtonSegment(
+                            value: 'doctor',
+                            label: Text('Doctor'),
+                            icon: Icon(Icons.medical_services_outlined),
+                          ),
+                        ],
+                        selected: {employeeType},
+                        onSelectionChanged: (sel) {
+                          final next = sel.first;
+                          setModalState(() {
+                            employeeType = next;
+                            final list = employeeType == 'staff'
+                                ? staffList
+                                : doctorList;
+                            selectedEmpId = list.isNotEmpty
+                                ? employeeIdOf(list.first)
+                                : null;
+                          });
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      if (loadingEmployees)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 16),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else if (activeList.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          child: Text(
+                            'No ${employeeType == 'staff' ? 'staff' : 'doctors'} available in this hospital.',
+                            style: TextStyle(
+                              color: Theme.of(ctx).colorScheme.error,
+                            ),
+                          ),
+                        )
+                      else
+                        DropdownButtonFormField<String>(
+                          initialValue:
+                              activeList.any(
+                                (e) => employeeIdOf(e) == selectedEmpId,
+                              )
+                              ? selectedEmpId
+                              : null,
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: employeeType == 'staff'
+                                ? 'Select Staff Member *'
+                                : 'Select Doctor *',
+                          ),
+                          items: activeList.map((e) {
+                            final id = employeeIdOf(e);
+                            final name = (e['name'] ?? 'Employee').toString();
+                            final subtitle =
+                                (e['staff_category_name'] ??
+                                        e['department_name'] ??
+                                        e['employee_number'] ??
+                                        '')
+                                    .toString();
+                            return DropdownMenuItem<String>(
+                              value: id,
+                              child: Text(
+                                subtitle.isNotEmpty
+                                    ? '$name ($subtitle)'
+                                    : name,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            );
+                          }).toList(),
+                          onChanged: (v) =>
+                              setModalState(() => selectedEmpId = v),
+                        ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: salaryCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(RegExp('[0-9.]')),
+                        ],
+                        decoration: const InputDecoration(
+                          labelText: 'Basic Salary *',
+                          prefixText: '₹ ',
+                        ),
+                        onChanged: (_) => setModalState(() {}),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: allowanceCtrl,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                  RegExp('[0-9.]'),
+                                ),
+                              ],
+                              decoration: const InputDecoration(
+                                labelText: 'Allowance',
+                                prefixText: '₹ ',
+                              ),
+                              onChanged: (_) => setModalState(() {}),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: otcCtrl,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                  RegExp('[0-9.]'),
+                                ),
+                              ],
+                              decoration: const InputDecoration(
+                                labelText: 'Bonus / OTC',
+                                prefixText: '₹ ',
+                              ),
+                              onChanged: (_) => setModalState(() {}),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: taxCtrl,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                  RegExp('[0-9.]'),
+                                ),
+                              ],
+                              decoration: const InputDecoration(
+                                labelText: 'Income Tax',
+                                prefixText: '₹ ',
+                              ),
+                              onChanged: (_) => setModalState(() {}),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: epfCtrl,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                  RegExp('[0-9.]'),
+                                ),
+                              ],
+                              decoration: const InputDecoration(
+                                labelText: 'EPF Deduction',
+                                prefixText: '₹ ',
+                              ),
+                              onChanged: (_) => setModalState(() {}),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Theme.of(ctx).colorScheme.primaryContainer
+                              .withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Estimated Net Salary',
+                              style: TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            Text(
+                              '₹${netAmount.toStringAsFixed(2)}',
+                              style: Theme.of(ctx).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      FilledButton.icon(
+                        onPressed:
+                            submitting ||
+                                loadingEmployees ||
+                                selectedEmpId == null
+                            ? null
+                            : () async {
+                                final basic = parseAmt(salaryCtrl);
+                                if (basic <= 0) {
+                                  Get.snackbar(
+                                    'Validation',
+                                    'Please enter a valid Basic Salary.',
+                                    snackPosition: SnackPosition.BOTTOM,
+                                  );
+                                  return;
+                                }
+                                if (netAmount < 0) {
+                                  Get.snackbar(
+                                    'Validation',
+                                    'Deductions cannot exceed total earnings.',
+                                    snackPosition: SnackPosition.BOTTOM,
+                                  );
+                                  return;
+                                }
+                                setModalState(() => submitting = true);
+                                try {
+                                  final endpoint = employeeType == 'staff'
+                                      ? ApiEndpoints.storeStaffSalary
+                                      : ApiEndpoints.storeDoctorSalary;
+                                  final payload = <String, dynamic>{
+                                    employeeType == 'staff'
+                                            ? 'staff_id'
+                                            : 'doctor_id':
+                                        selectedEmpId,
+                                    'salary': basic,
+                                    'allowance': parseAmt(allowanceCtrl),
+                                    'otc': parseAmt(otcCtrl),
+                                    'income_tax': parseAmt(taxCtrl),
+                                    'epf': parseAmt(epfCtrl),
+                                  };
+                                  final res = await _api.post(
+                                    endpoint,
+                                    data: payload,
+                                    options: Options(
+                                      validateStatus: (s) =>
+                                          s != null && s <= 500,
+                                      extra: const {'suppressErrorPage': true},
+                                    ),
+                                  );
+                                  final body = res.data;
+                                  if (res.statusCode != null &&
+                                      res.statusCode! < 300 &&
+                                      body is Map &&
+                                      body['status'] == true) {
+                                    if (body['data'] is Map) {
+                                      savedSlipId = body['data']['id']
+                                          ?.toString();
+                                    }
+                                    if (ctx.mounted) {
+                                      Navigator.of(ctx).pop(true);
+                                    }
+                                  } else {
+                                    Get.snackbar(
+                                      'Payslip Error',
+                                      ApiServices.extractErrorMessage(
+                                        body,
+                                        fallback: 'Failed to generate payslip',
+                                      ),
+                                      snackPosition: SnackPosition.BOTTOM,
+                                    );
+                                  }
+                                } on DioException catch (e) {
+                                  Get.snackbar(
+                                    'Payslip Error',
+                                    ApiServices.extractErrorMessage(
+                                      e.response?.data,
+                                      fallback:
+                                          e.message ?? 'Failed to save salary',
+                                    ),
+                                    snackPosition: SnackPosition.BOTTOM,
+                                  );
+                                } finally {
+                                  if (ctx.mounted) {
+                                    setModalState(() => submitting = false);
+                                  }
+                                }
+                              },
+                        icon: const Icon(Icons.receipt_long_rounded),
+                        label: Text(
+                          submitting ? 'Generating...' : 'Generate Payslip',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (generated == true) {
+      Get.snackbar(
+        'Payslip Generated',
+        'Salary record saved and payslip PDF is ready.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      await _loadData();
+      if (mounted && savedSlipId != null) {
+        final idx = _slips.indexWhere(
+          (s) => s['id']?.toString() == savedSlipId,
+        );
+        if (idx >= 0) {
+          setState(() => _selectedSlipIndex = idx);
+        }
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final active = _activeSlip;
@@ -619,6 +1042,12 @@ class _PayslipScreenState extends State<PayslipScreen> {
             : null,
         title: const Text('Salary Payslip'),
         actions: [
+          if (_isAdminOrPayrollManager)
+            IconButton(
+              tooltip: 'Generate Payslip',
+              onPressed: _openGeneratePayslipSheet,
+              icon: const Icon(Icons.add_card_rounded),
+            ),
           const HospitalThemeAction(),
           if (active != null)
             IconButton(
@@ -641,6 +1070,13 @@ class _PayslipScreenState extends State<PayslipScreen> {
           ),
         ],
       ),
+      floatingActionButton: (_isAdminOrPayrollManager && active == null)
+          ? FloatingActionButton.extended(
+              onPressed: _openGeneratePayslipSheet,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Generate Payslip'),
+            )
+          : null,
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null

@@ -385,6 +385,7 @@ class AppointmentDialogHelper {
     final treatmentNameController = TextEditingController(
       text: 'General Checkup',
     );
+    var submitting = false;
 
     showModalBottomSheet<void>(
       context: context,
@@ -478,18 +479,60 @@ class AppointmentDialogHelper {
                       Expanded(
                         child: TextField(
                           controller: dateController,
+                          readOnly: true,
                           decoration: const InputDecoration(
                             labelText: 'Date (YYYY-MM-DD)',
+                            suffixIcon: Icon(
+                              Icons.calendar_today_rounded,
+                              size: 18,
+                            ),
                           ),
+                          onTap: () async {
+                            final initial =
+                                DateTime.tryParse(dateController.text.trim()) ??
+                                DateTime.now();
+                            final picked = await showDatePicker(
+                              context: ctx,
+                              initialDate: initial,
+                              firstDate: DateTime.now().subtract(
+                                const Duration(days: 30),
+                              ),
+                              lastDate: DateTime.now().add(
+                                const Duration(days: 365),
+                              ),
+                            );
+                            if (picked != null) {
+                              setModalState(() {
+                                dateController.text =
+                                    '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
+                              });
+                            }
+                          },
                         ),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: TextField(
                           controller: timeController,
+                          readOnly: true,
                           decoration: const InputDecoration(
-                            labelText: 'Time (e.g. 10:00 AM)',
+                            labelText: 'Time *',
+                            suffixIcon: Icon(
+                              Icons.access_time_rounded,
+                              size: 18,
+                            ),
                           ),
+                          onTap: () async {
+                            final picked = await showTimePicker(
+                              context: ctx,
+                              initialTime: const TimeOfDay(hour: 10, minute: 0),
+                            );
+                            if (picked != null && ctx.mounted) {
+                              setModalState(() {
+                                timeController.text = picked.format(ctx);
+                              });
+                            }
+                          },
                         ),
                       ),
                     ],
@@ -499,29 +542,53 @@ class AppointmentDialogHelper {
                     width: double.infinity,
                     height: 48,
                     child: FilledButton(
-                      onPressed: () async {
-                        if (selectedPatientId == null ||
-                            selectedDoctorId == null) {
-                          Get.snackbar(
-                            'Validation',
-                            'Please select both patient and doctor',
-                            snackPosition: SnackPosition.BOTTOM,
-                          );
-                          return;
-                        }
-                        final ok = await apptController.addAppointmentData({
-                          'patient_id': selectedPatientId,
-                          'doctor_id': selectedDoctorId,
-                          'treatment_name': treatmentNameController.text.trim(),
-                          'appointment_date': dateController.text.trim(),
-                          'appointment_time': timeController.text.trim(),
-                          'appointment_status': 'Open',
-                        });
-                        if (ok && ctx.mounted) {
-                          Navigator.pop(ctx);
-                        }
-                      },
-                      child: const Text('Confirm Booking'),
+                      onPressed: submitting
+                          ? null
+                          : () async {
+                              if (selectedPatientId == null ||
+                                  selectedDoctorId == null) {
+                                Get.snackbar(
+                                  'Validation',
+                                  'Please select both patient and doctor',
+                                  snackPosition: SnackPosition.BOTTOM,
+                                );
+                                return;
+                              }
+                              setModalState(() => submitting = true);
+                              final ok = await apptController
+                                  .addAppointmentData({
+                                    'patient_id': selectedPatientId,
+                                    'doctor_id': selectedDoctorId,
+                                    'treatment_id': '0',
+                                    'service_id': '0',
+                                    'treatment_name':
+                                        treatmentNameController.text
+                                            .trim()
+                                            .isNotEmpty
+                                        ? treatmentNameController.text.trim()
+                                        : 'General Checkup',
+                                    'appointment_date': dateController.text
+                                        .trim(),
+                                    'appointment_time': timeController.text
+                                        .trim(),
+                                    'appointment_status': 'Open',
+                                  });
+                              if (ok && ctx.mounted) {
+                                Navigator.pop(ctx);
+                              } else if (ctx.mounted) {
+                                setModalState(() => submitting = false);
+                              }
+                            },
+                      child: submitting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text('Confirm Booking'),
                     ),
                   ),
                 ],

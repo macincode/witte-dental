@@ -310,6 +310,7 @@ class AddInventoryHelper {
     final categories = await api.getInventoryCategories();
     if (!context.mounted) return;
 
+    final mutableCategories = List<dynamic>.from(categories);
     final materialController = TextEditingController(
       text: (itemData?['material_name'] ?? '').toString(),
     );
@@ -322,12 +323,25 @@ class AddInventoryHelper {
     final stockOutController = TextEditingController(
       text: (itemData?['stock_out'] ?? '0').toString(),
     );
-    int selectedCategoryId =
-        int.tryParse(itemData?['category_id']?.toString() ?? '') ??
-        (categories.isNotEmpty
-            ? (int.tryParse(categories.first['id'].toString()) ?? 1)
-            : 1);
+
+    int? resolveSelectedCat() {
+      if (mutableCategories.isEmpty) return null;
+      final preferred = int.tryParse(
+        itemData?['category_id']?.toString() ?? '',
+      );
+      final validIds = mutableCategories
+          .map((c) => int.tryParse(c['id']?.toString() ?? ''))
+          .whereType<int>()
+          .toList();
+      if (validIds.isEmpty) return null;
+      return preferred != null && validIds.contains(preferred)
+          ? preferred
+          : validIds.first;
+    }
+
+    int? selectedCategoryId = resolveSelectedCat();
     String condition = (itemData?['condition_status'] ?? 'Good').toString();
+    var submitting = false;
 
     await showModalBottomSheet<void>(
       context: context,
@@ -367,26 +381,97 @@ class AddInventoryHelper {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  if (categories.isNotEmpty)
-                    DropdownButtonFormField<int>(
-                      initialValue: selectedCategoryId,
-                      decoration: const InputDecoration(
-                        labelText: 'Category *',
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: mutableCategories.isNotEmpty
+                            ? DropdownButtonFormField<int>(
+                                initialValue: selectedCategoryId,
+                                decoration: const InputDecoration(
+                                  labelText: 'Category *',
+                                ),
+                                items: mutableCategories
+                                    .map(
+                                      (c) => DropdownMenuItem<int>(
+                                        value:
+                                            int.tryParse(c['id'].toString()) ??
+                                            0,
+                                        child: Text(
+                                          (c['name'] ?? 'Category').toString(),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (v) {
+                                  if (v != null) {
+                                    setModalState(() => selectedCategoryId = v);
+                                  }
+                                },
+                              )
+                            : const InputDecorator(
+                                decoration: InputDecoration(
+                                  labelText: 'Category *',
+                                ),
+                                child: Text('No category yet — add one'),
+                              ),
                       ),
-                      items: categories
-                          .map(
-                            (c) => DropdownMenuItem<int>(
-                              value: int.tryParse(c['id'].toString()) ?? 1,
-                              child: Text(c['name'].toString()),
+                      const SizedBox(width: 8),
+                      IconButton.filledTonal(
+                        tooltip: 'Add Category',
+                        icon: const Icon(Icons.create_new_folder_outlined),
+                        onPressed: () async {
+                          final catCtrl = TextEditingController();
+                          final created = await showDialog<String>(
+                            context: ctx,
+                            builder: (dCtx) => AlertDialog(
+                              title: const Text('New Inventory Category'),
+                              content: TextField(
+                                controller: catCtrl,
+                                autofocus: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'Category Name *',
+                                ),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dCtx),
+                                  child: const Text('Cancel'),
+                                ),
+                                FilledButton(
+                                  onPressed: () =>
+                                      Navigator.pop(dCtx, catCtrl.text.trim()),
+                                  child: const Text('Create'),
+                                ),
+                              ],
                             ),
-                          )
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) {
-                          setModalState(() => selectedCategoryId = v);
-                        }
-                      },
-                    ),
+                          );
+                          if (created == null || created.isEmpty) return;
+                          try {
+                            await api.addInventoryCategory(created);
+                            final refreshed = await api
+                                .getInventoryCategories();
+                            setModalState(() {
+                              mutableCategories
+                                ..clear()
+                                ..addAll(refreshed);
+                              if (mutableCategories.isNotEmpty) {
+                                selectedCategoryId = int.tryParse(
+                                  mutableCategories.last['id'].toString(),
+                                );
+                              }
+                            });
+                          } catch (e) {
+                            Get.snackbar(
+                              'Error',
+                              e.toString().replaceFirst('Exception: ', ''),
+                              snackPosition: SnackPosition.BOTTOM,
+                            );
+                          }
+                        },
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 10),
                   TextField(
                     controller: materialController,
@@ -444,52 +529,89 @@ class AddInventoryHelper {
                     width: double.infinity,
                     height: 48,
                     child: ElevatedButton(
-                      onPressed: () async {
-                        final stockIn =
-                            int.tryParse(stockInController.text.trim()) ?? -1;
-                        final stockOut =
-                            int.tryParse(stockOutController.text.trim()) ?? 0;
-                        if (stockIn < 0 || stockOut < 0) {
-                          Get.snackbar(
-                            'Validation',
-                            'Stock quantities must be 0 or greater.',
-                            snackPosition: SnackPosition.BOTTOM,
-                          );
-                          return;
-                        }
-                        try {
-                          final payload = <String, dynamic>{
-                            if (itemData != null) 'id': itemData['id'],
-                            'category_id': selectedCategoryId,
-                            'material_name': materialController.text.trim(),
-                            'make': makeController.text.trim(),
-                            'stock_in': stockIn,
-                            'stock_out': stockOut,
-                            'condition_status': condition,
-                          };
-                          if (itemData != null) {
-                            await api.updateInventoryItem(payload);
-                          } else {
-                            await api.addInventoryItem(payload);
-                          }
-                          if (ctx.mounted) Navigator.pop(ctx);
-                          onSaved?.call();
-                          Get.snackbar(
-                            'Success',
-                            itemData != null
-                                ? 'Inventory updated'
-                                : 'Inventory item added',
-                            snackPosition: SnackPosition.BOTTOM,
-                          );
-                        } catch (e) {
-                          Get.snackbar(
-                            'Error',
-                            e.toString().replaceFirst('Exception: ', ''),
-                            snackPosition: SnackPosition.BOTTOM,
-                          );
-                        }
-                      },
-                      child: Text(itemData != null ? 'Update' : 'Submit'),
+                      onPressed: submitting
+                          ? null
+                          : () async {
+                              if (selectedCategoryId == null) {
+                                Get.snackbar(
+                                  'Validation',
+                                  'Please create or select an inventory category first.',
+                                  snackPosition: SnackPosition.BOTTOM,
+                                );
+                                return;
+                              }
+                              final materialName = materialController.text
+                                  .trim();
+                              if (materialName.isEmpty) {
+                                Get.snackbar(
+                                  'Validation',
+                                  'Material name is required.',
+                                  snackPosition: SnackPosition.BOTTOM,
+                                );
+                                return;
+                              }
+                              final stockIn =
+                                  int.tryParse(stockInController.text.trim()) ??
+                                  -1;
+                              final stockOut =
+                                  int.tryParse(
+                                    stockOutController.text.trim(),
+                                  ) ??
+                                  0;
+                              if (stockIn < 0 || stockOut < 0) {
+                                Get.snackbar(
+                                  'Validation',
+                                  'Stock quantities must be 0 or greater.',
+                                  snackPosition: SnackPosition.BOTTOM,
+                                );
+                                return;
+                              }
+                              setModalState(() => submitting = true);
+                              try {
+                                final payload = <String, dynamic>{
+                                  if (itemData != null) 'id': itemData['id'],
+                                  'category_id': selectedCategoryId,
+                                  'material_name': materialName,
+                                  'make': makeController.text.trim(),
+                                  'stock_in': stockIn,
+                                  'stock_out': stockOut,
+                                  'condition_status': condition,
+                                };
+                                if (itemData != null) {
+                                  await api.updateInventoryItem(payload);
+                                } else {
+                                  await api.addInventoryItem(payload);
+                                }
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                onSaved?.call();
+                                Get.snackbar(
+                                  'Success',
+                                  itemData != null
+                                      ? 'Inventory updated'
+                                      : 'Inventory item added',
+                                  snackPosition: SnackPosition.BOTTOM,
+                                );
+                              } catch (e) {
+                                if (ctx.mounted) {
+                                  setModalState(() => submitting = false);
+                                }
+                                Get.snackbar(
+                                  'Error',
+                                  e.toString().replaceFirst('Exception: ', ''),
+                                  snackPosition: SnackPosition.BOTTOM,
+                                );
+                              }
+                            },
+                      child: submitting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : Text(itemData != null ? 'Update' : 'Submit'),
                     ),
                   ),
                 ],

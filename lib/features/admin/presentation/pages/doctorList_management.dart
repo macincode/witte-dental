@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_doctor_controller.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
@@ -19,11 +21,32 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
   final RxList<dynamic> _filteredDoctors = <dynamic>[].obs;
   String? _selectedFilter;
   String? _selectedFilterValue;
+  String _selectedDepartment = 'All';
+  int? _statusFilter;
+  bool _showDepartmentBar = false;
+  String _screenTitle = 'Doctor List';
+  late final Worker _doctorListWorker;
 
   @override
   void initState() {
     super.initState();
-    _filteredDoctors.value = _doctorController.adminDoctorList;
+    final args = Get.arguments;
+    if (args is Map) {
+      if (args['title'] is String && (args['title'] as String).isNotEmpty) {
+        _screenTitle = args['title'] as String;
+      }
+      if (args['statusFilter'] is int) {
+        _statusFilter = args['statusFilter'] as int;
+      }
+      if (args['showDepartments'] == true) {
+        _showDepartmentBar = true;
+      }
+    }
+    _doctorListWorker = ever(_doctorController.adminDoctorList, (_) {
+      if (mounted) _filterDoctors(_searchController.text);
+    });
+    _doctorController.loadDepartments();
+    _filterDoctors(_searchController.text);
     if (_doctorController.adminDoctorList.isEmpty) {
       _doctorController.getDoctorListData().then((_) {
         if (mounted) _filterDoctors(_searchController.text);
@@ -86,6 +109,19 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
 
   void _filterDoctors(String query) {
     var doctors = _doctorController.adminDoctorList.toList();
+
+    if (_statusFilter != null) {
+      doctors = doctors
+          .where((doctor) => (doctor as Map)['status'] == _statusFilter)
+          .toList();
+    }
+
+    if (_selectedDepartment != 'All') {
+      doctors = doctors.where((doctor) {
+        final dept = ((doctor as Map)['department_name'] ?? '').toString();
+        return dept == _selectedDepartment;
+      }).toList();
+    }
 
     if (_selectedFilter != null && _selectedFilterValue != null) {
       doctors = doctors.where((doctor) {
@@ -162,6 +198,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
 
   @override
   void dispose() {
+    _doctorListWorker.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -170,8 +207,20 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Doctor List'),
+        title: Text(_screenTitle),
         actions: [
+          IconButton(
+            tooltip: _showDepartmentBar
+                ? 'Hide Departments'
+                : 'Filter by Department',
+            icon: Icon(
+              _showDepartmentBar
+                  ? Icons.local_hospital_rounded
+                  : Icons.local_hospital_outlined,
+            ),
+            onPressed: () =>
+                setState(() => _showDepartmentBar = !_showDepartmentBar),
+          ),
           const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
@@ -351,6 +400,71 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
               ],
             ),
           ),
+          if (_showDepartmentBar || _selectedDepartment != 'All')
+            Obx(() {
+              final apiDepts = _doctorController.departments
+                  .map(
+                    (d) =>
+                        (d['title'] ?? d['department_name'] ?? d['name'] ?? '')
+                            .toString()
+                            .trim(),
+                  )
+                  .where((s) => s.isNotEmpty);
+              final doctorDepts = _doctorController.adminDoctorList
+                  .map(
+                    (d) =>
+                        ((d as Map)['department_name'] ?? '').toString().trim(),
+                  )
+                  .where((s) => s.isNotEmpty);
+              final deptOptions = <String>{
+                'All',
+                ...apiDepts,
+                ...doctorDepts,
+              }.toList();
+
+              int countFor(String dept) {
+                final base = _statusFilter == null
+                    ? _doctorController.adminDoctorList
+                    : _doctorController.adminDoctorList
+                          .where((d) => (d as Map)['status'] == _statusFilter)
+                          .toList();
+                if (dept == 'All') return base.length;
+                return base
+                    .where(
+                      (d) =>
+                          ((d as Map)['department_name'] ?? '')
+                              .toString()
+                              .trim() ==
+                          dept,
+                    )
+                    .length;
+              }
+
+              return SizedBox(
+                height: 46,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 4,
+                  ),
+                  itemCount: deptOptions.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (_, idx) {
+                    final dept = deptOptions[idx];
+                    final selected = _selectedDepartment == dept;
+                    return ChoiceChip(
+                      label: Text('$dept (${countFor(dept)})'),
+                      selected: selected,
+                      onSelected: (_) {
+                        setState(() => _selectedDepartment = dept);
+                        _filterDoctors(_searchController.text);
+                      },
+                    );
+                  },
+                ),
+              );
+            }),
           Expanded(
             child: Obx(
               () => _filteredDoctors.isEmpty
@@ -702,70 +816,30 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                                     spacing: 5,
                                     children: [
                                       Expanded(
-                                        child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            gradient: LinearGradient(
-                                              colors: [
-                                                Theme.of(context)
-                                                    .colorScheme
-                                                    .onSecondary
-                                                    .withValues(alpha: 0.02),
-                                                Theme.of(context)
-                                                    .colorScheme
-                                                    .onSecondary
-                                                    .withValues(alpha: 0.5),
-                                              ],
-                                              begin: Alignment.topLeft,
-                                              end: Alignment.bottomRight,
+                                        child: OutlinedButton.icon(
+                                          onPressed: () => _openDoctorDetail(
+                                            context,
+                                            Map<String, dynamic>.from(
+                                              doctor as Map,
                                             ),
-                                            border: Border.all(
-                                              width: 0.5,
-                                              color: Colors.grey,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              10,
-                                            ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Colors.grey.withValues(
-                                                  alpha: 0.3,
-                                                ),
-                                                blurRadius: 6,
-                                                offset: const Offset(0, 2),
-                                              ),
-                                            ],
                                           ),
-                                          child: ElevatedButton.icon(
-                                            onPressed: () => _openDoctorDetail(
-                                              context,
-                                              Map<String, dynamic>.from(
-                                                doctor as Map,
-                                              ),
+                                          icon: const Icon(
+                                            Icons.visibility_outlined,
+                                            size: 16,
+                                          ),
+                                          label: const Text(
+                                            'View',
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w600,
                                             ),
-                                            icon: const Icon(
-                                              Icons.visibility_outlined,
-                                              size: 16,
-                                              color: Colors.white,
+                                          ),
+                                          style: OutlinedButton.styleFrom(
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 12,
                                             ),
-                                            label: const Text(
-                                              'View',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor:
-                                                  Colors.transparent,
-                                              shadowColor: Colors.transparent,
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    vertical: 12,
-                                                  ),
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                              ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
                                             ),
                                           ),
                                         ),
@@ -949,598 +1023,780 @@ class AddDoctorHelper {
     if (doctorCtrl.departments.isEmpty) {
       doctorCtrl.loadDepartments();
     }
-    var selectedDepartmentId = doctorData?['department_id']?.toString() ?? '1';
+    var selectedDepartmentId =
+        doctorData?['department_id']?.toString() ??
+        (doctorCtrl.departments.isNotEmpty
+            ? doctorCtrl.departments.first['id']?.toString() ?? '1'
+            : '1');
     String? selectedGender = doctorData?['gender']?.toString();
+    var submitting = false;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: Container(
-          height: MediaQuery.of(context).size.height * 0.85,
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(24),
-              topRight: Radius.circular(24),
-            ),
+      builder: (modalContext) => StatefulBuilder(
+        builder: (context, setModalState) => Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom,
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey[300],
-                    borderRadius: BorderRadius.circular(2),
+          child: Container(
+            height: MediaQuery.of(context).size.height * 0.85,
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(24),
+                topRight: Radius.circular(24),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.grey[300],
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.primary
-                            .withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Theme.of(context).colorScheme.primary
+                              .withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: IconButton(
+                          onPressed: () => Navigator.pop(context),
+                          icon: Icon(
+                            Icons.arrow_back,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
                       ),
-                      child: IconButton(
-                        onPressed: () => Navigator.pop(context),
-                        icon: Icon(
-                          Icons.arrow_back,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
+                      const SizedBox(width: 16),
+                      Text(
+                        doctorData != null ? 'Edit Doctor' : 'Add Doctor',
+                        style: Theme.of(context).textTheme.headlineSmall
+                            ?.copyWith(fontWeight: FontWeight.w600),
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Text(
-                      doctorData != null ? 'Edit Doctor' : 'Add Doctor',
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 24),
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        _buildFormField(
-                          context,
-                          'First Name',
-                          isRequired: true,
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: firstNameController,
-                            decoration: _getInputDecoration(context),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Last Name',
-                          isRequired: true,
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: surnameController,
-                            decoration: _getInputDecoration(context),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Mobile Number',
-                          isRequired: true,
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: phoneController,
-                            decoration: _getInputDecoration(
-                              context,
-                              'Enter mobile number',
-                              Icons.phone,
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        children: [
+                          _buildFormField(
+                            context,
+                            'First Name',
+                            isRequired: true,
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: firstNameController,
+                              decoration: _getInputDecoration(context),
                             ),
                           ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Qualification',
-                          isRequired: true,
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: qualificationController,
-                            decoration: _getInputDecoration(
-                              context,
-                              'Enter qualification',
+                          _buildFormField(
+                            context,
+                            'Last Name',
+                            isRequired: true,
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: surnameController,
+                              decoration: _getInputDecoration(context),
                             ),
                           ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Specialist',
-                          isRequired: true,
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: specialistController,
-                            decoration: _getInputDecoration(
-                              context,
-                              'Enter specialist area',
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Email',
-                          isRequired: true,
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: emailController,
-                            decoration: _getInputDecoration(
-                              context,
-                              'Enter email',
-                              Icons.email,
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Date of Birth',
-                          isRequired: true,
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: dobController,
-                            decoration: _getInputDecoration(
-                              context,
-                              'MM/DD/YYYY',
-                              Icons.calendar_today,
-                            ),
-                            readOnly: true,
-                            onTap: () async {
-                              final pickedDate = await showDatePicker(
-                                context: context,
-                                initialDate: DateTime.now(),
-                                firstDate: DateTime(1900),
-                                lastDate: DateTime.now().add(
-                                  const Duration(days: 365),
-                                ),
-                              );
-                              if (pickedDate != null) {
-                                dobController.text =
-                                    '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}';
-                              }
-                            },
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _buildFormField(
+                          _buildFormField(
+                            context,
+                            'Mobile Number',
+                            isRequired: true,
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: phoneController,
+                              keyboardType: TextInputType.phone,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(10),
+                              ],
+                              maxLength: 10,
+                              decoration: _getInputDecoration(
                                 context,
-                                isRequired: true,
-                                'Age',
-                                child: TextField(
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .displayMedium
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onPrimary
-                                            .withValues(alpha: 0.8),
-                                      ),
-                                  controller: ageController,
-                                  decoration: _getInputDecoration(context),
-                                ),
+                                'Enter 10-digit mobile number',
+                                Icons.phone,
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: _buildFormField(
-                                context,
-                                'Gender',
-                                isRequired: true,
-                                child: DropdownButtonFormField<String>(
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .displayMedium
-                                      ?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onPrimary
-                                            .withValues(alpha: 0.8),
-                                      ),
-                                  initialValue: selectedGender,
-                                  decoration: _getInputDecoration(context),
-                                  items: ['Male', 'Female', 'Others']
-                                      .map(
-                                        (e) => DropdownMenuItem(
-                                          value: e,
-                                          child: Text(e),
+                          ),
+                          Obx(() {
+                            final depts = doctorCtrl.departments;
+                            if (depts.isEmpty) return const SizedBox.shrink();
+                            final deptIds = depts
+                                .map((d) => d['id']?.toString() ?? '')
+                                .where((s) => s.isNotEmpty)
+                                .toList();
+                            final effectiveDeptId =
+                                deptIds.contains(selectedDepartmentId)
+                                ? selectedDepartmentId
+                                : deptIds.first;
+                            return _buildFormField(
+                              context,
+                              'Department',
+                              isRequired: true,
+                              child: DropdownButtonFormField<String>(
+                                style: Theme.of(context).textTheme.displayMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface,
+                                    ),
+                                initialValue: effectiveDeptId,
+                                decoration: _getInputDecoration(context),
+                                items: depts
+                                    .map(
+                                      (d) => DropdownMenuItem<String>(
+                                        value: d['id'].toString(),
+                                        child: Text(
+                                          (d['title'] ??
+                                                  d['name'] ??
+                                                  'Department')
+                                              .toString(),
                                         ),
-                                      )
-                                      .toList(),
-                                  onChanged: (value) {
-                                    selectedGender = value;
-                                  },
-                                ),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (value) {
+                                  if (value != null) {
+                                    setModalState(
+                                      () => selectedDepartmentId = value,
+                                    );
+                                  }
+                                },
                               ),
-                            ),
-                          ],
-                        ),
-                        _buildFormField(
-                          context,
-                          'Aadhar Number',
-                          isRequired: true,
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: aadharController,
-                            decoration: _getInputDecoration(
-                              context,
-                              'Enter Aadhar Number',
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Address',
-                          isRequired: true,
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: addressController,
-                            decoration: _getInputDecoration(
-                              context,
-                              'Enter Address',
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Currently Practicing',
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: practicingController,
-                            decoration: _getInputDecoration(
-                              context,
-                              'Enter current practice',
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Experience (Years)',
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: experienceController,
-                            decoration: _getInputDecoration(
-                              context,
-                              'Enter years of experience',
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Awards & Achievements',
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: awardsController,
-                            maxLines: 2,
-                            decoration: _getInputDecoration(
-                              context,
-                              'Enter awards and achievements',
-                            ),
-                          ),
-                        ),
-                        _buildFormField(
-                          context,
-                          'Experience Journey',
-                          child: TextField(
-                            style: Theme.of(context).textTheme.displayMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: Theme.of(context).colorScheme.onPrimary
-                                      .withValues(alpha: 0.8),
-                                ),
-                            controller: journeyController,
-                            maxLines: 2,
-                            decoration: _getInputDecoration(
-                              context,
-                              'Describe your professional journey and experience',
-                            ),
-                          ),
-                        ),
-                        if (doctorData == null || doctorData.isEmpty)
+                            );
+                          }),
                           _buildFormField(
                             context,
-                            'Password',
+                            'Qualification',
                             isRequired: true,
                             child: TextField(
-                              controller: passwordController,
-                              obscureText: true,
                               style: Theme.of(context).textTheme.displayMedium
                                   ?.copyWith(
                                     fontWeight: FontWeight.w600,
                                     color: Theme.of(context)
                                         .colorScheme
-                                        .onPrimary
-                                        .withValues(alpha: 0.8),
+                                        .onSurface,
                                   ),
+                              controller: qualificationController,
                               decoration: _getInputDecoration(
                                 context,
-                                'Min 6-16 chars, 1 upper, 1 number, 1 symbol',
+                                'Enter qualification',
                               ),
                             ),
                           ),
-                        if (doctorData == null || doctorData.isEmpty)
                           _buildFormField(
                             context,
-                            'Confirm Password',
+                            'Specialist',
                             isRequired: true,
                             child: TextField(
-                              controller: confirmPasswordController,
-                              obscureText: true,
                               style: Theme.of(context).textTheme.displayMedium
                                   ?.copyWith(
                                     fontWeight: FontWeight.w600,
                                     color: Theme.of(context)
                                         .colorScheme
-                                        .onPrimary
-                                        .withValues(alpha: 0.8),
+                                        .onSurface,
                                   ),
+                              controller: specialistController,
                               decoration: _getInputDecoration(
                                 context,
-                                'Confirm password',
+                                'Enter specialist area',
                               ),
                             ),
                           ),
-                        const SizedBox(height: 24),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      Theme.of(context).colorScheme.onSecondary
-                                          .withValues(alpha: 0.02),
-                                      Theme.of(context).colorScheme.onSecondary
-                                          .withValues(alpha: 0.5),
+                          _buildFormField(
+                            context,
+                            'Email',
+                            isRequired: true,
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: emailController,
+                              decoration: _getInputDecoration(
+                                context,
+                                'Enter email',
+                                Icons.email,
+                              ),
+                            ),
+                          ),
+                          _buildFormField(
+                            context,
+                            'Date of Birth',
+                            isRequired: true,
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: dobController,
+                              decoration: _getInputDecoration(
+                                context,
+                                'YYYY-MM-DD',
+                                Icons.calendar_today,
+                              ),
+                              readOnly: true,
+                              onTap: () async {
+                                final initial =
+                                    DateTime.tryParse(
+                                      dobController.text.trim(),
+                                    ) ??
+                                    DateTime(1990);
+                                final now = DateTime.now();
+                                final pickedDate = await showDatePicker(
+                                  context: context,
+                                  initialDate: initial.isAfter(now)
+                                      ? now
+                                      : initial,
+                                  firstDate: DateTime(1900),
+                                  lastDate: now,
+                                );
+                                if (pickedDate != null) {
+                                  final computedAge =
+                                      AppConstants.calculateAgeFromDob(
+                                        pickedDate,
+                                      );
+                                  setModalState(() {
+                                    dobController.text =
+                                        '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}';
+                                    ageController.text = '$computedAge';
+                                  });
+                                }
+                              },
+                            ),
+                          ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _buildFormField(
+                                  context,
+                                  isRequired: true,
+                                  'Age',
+                                  child: TextField(
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .displayMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
+                                        ),
+                                    controller: ageController,
+                                    keyboardType: TextInputType.number,
+                                    inputFormatters: [
+                                      FilteringTextInputFormatter.digitsOnly,
+                                      LengthLimitingTextInputFormatter(3),
                                     ],
-                                    begin: Alignment.topLeft,
-                                    end: Alignment.bottomRight,
+                                    decoration: _getInputDecoration(context),
                                   ),
-                                  border: Border.all(
-                                    width: 0.5,
-                                    color: Colors.grey,
-                                  ),
-                                  borderRadius: BorderRadius.circular(50),
                                 ),
-                                child: ElevatedButton.icon(
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: _buildFormField(
+                                  context,
+                                  'Gender',
+                                  isRequired: true,
+                                  child: DropdownButtonFormField<String>(
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .displayMedium
+                                        ?.copyWith(
+                                          fontWeight: FontWeight.w600,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .onSurface,
+                                        ),
+                                    initialValue:
+                                        [
+                                          'Male',
+                                          'Female',
+                                          'Others',
+                                        ].contains(selectedGender)
+                                        ? selectedGender
+                                        : null,
+                                    decoration: _getInputDecoration(context),
+                                    items: ['Male', 'Female', 'Others']
+                                        .map(
+                                          (e) => DropdownMenuItem(
+                                            value: e,
+                                            child: Text(e),
+                                          ),
+                                        )
+                                        .toList(),
+                                    onChanged: (value) {
+                                      setModalState(
+                                        () => selectedGender = value,
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          _buildFormField(
+                            context,
+                            'Aadhar Number',
+                            isRequired: true,
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: aadharController,
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                                LengthLimitingTextInputFormatter(12),
+                              ],
+                              maxLength: 12,
+                              decoration: _getInputDecoration(
+                                context,
+                                'Enter 12-digit Aadhaar Number',
+                              ),
+                            ),
+                          ),
+                          _buildFormField(
+                            context,
+                            'Address',
+                            isRequired: true,
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: addressController,
+                              decoration: _getInputDecoration(
+                                context,
+                                'Enter Address',
+                              ),
+                            ),
+                          ),
+                          _buildFormField(
+                            context,
+                            'Currently Practicing',
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: practicingController,
+                              decoration: _getInputDecoration(
+                                context,
+                                'Enter current practice',
+                              ),
+                            ),
+                          ),
+                          _buildFormField(
+                            context,
+                            'Experience (Years)',
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: experienceController,
+                              decoration: _getInputDecoration(
+                                context,
+                                'Enter years of experience',
+                              ),
+                            ),
+                          ),
+                          _buildFormField(
+                            context,
+                            'Awards & Achievements',
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: awardsController,
+                              maxLines: 2,
+                              decoration: _getInputDecoration(
+                                context,
+                                'Enter awards and achievements',
+                              ),
+                            ),
+                          ),
+                          _buildFormField(
+                            context,
+                            'Experience Journey',
+                            child: TextField(
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              controller: journeyController,
+                              maxLines: 2,
+                              decoration: _getInputDecoration(
+                                context,
+                                'Describe your professional journey and experience',
+                              ),
+                            ),
+                          ),
+                          if (doctorData == null || doctorData.isEmpty)
+                            _buildFormField(
+                              context,
+                              'Password',
+                              isRequired: true,
+                              child: TextField(
+                                controller: passwordController,
+                                obscureText: true,
+                                style: Theme.of(context).textTheme.displayMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface,
+                                    ),
+                                decoration: _getInputDecoration(
+                                  context,
+                                  'Min 6-16 chars, 1 upper, 1 number, 1 symbol',
+                                ),
+                              ),
+                            ),
+                          if (doctorData == null || doctorData.isEmpty)
+                            _buildFormField(
+                              context,
+                              'Confirm Password',
+                              isRequired: true,
+                              child: TextField(
+                                controller: confirmPasswordController,
+                                obscureText: true,
+                                style: Theme.of(context).textTheme.displayMedium
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .onSurface,
+                                    ),
+                                decoration: _getInputDecoration(
+                                  context,
+                                  'Confirm password',
+                                ),
+                              ),
+                            ),
+                          const SizedBox(height: 24),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton(
                                   onPressed: () => Navigator.pop(context),
-                                  label: const Text(
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 16,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(50),
+                                    ),
+                                  ),
+                                  child: const Text(
                                     'Cancel',
                                     style: TextStyle(
-                                      color: Colors.white,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 16,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: DecoratedBox(
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      Theme.of(context).colorScheme.secondary,
-                                      Theme.of(context).colorScheme.primary,
-                                    ],
-                                    begin: Alignment.bottomLeft,
-                                    end: Alignment.topRight,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        Theme.of(context).colorScheme.secondary,
+                                        Theme.of(context).colorScheme.primary,
+                                      ],
+                                      begin: Alignment.bottomLeft,
+                                      end: Alignment.topRight,
+                                    ),
+                                    borderRadius: BorderRadius.circular(50),
                                   ),
-                                  borderRadius: BorderRadius.circular(50),
-                                ),
-                                child: ElevatedButton(
-                                  onPressed: () async {
-                                    final fullName =
-                                        '${firstNameController.text.trim()} ${surnameController.text.trim()}'
-                                            .trim();
-                                    final deptId =
-                                        doctorCtrl.departments.isNotEmpty
-                                        ? (doctorData?['department_id'] ??
-                                                  doctorCtrl
-                                                      .departments
-                                                      .first['id'])
-                                              .toString()
-                                        : selectedDepartmentId;
-                                    if (doctorData != null) {
-                                      final updatedData = {
-                                        'id': doctorData['id'],
-                                        'name': fullName,
-                                        'first_name': firstNameController.text
-                                            .trim(),
-                                        'surname': surnameController.text
-                                            .trim(),
-                                        'department_id': deptId,
-                                        'phone': phoneController.text.trim(),
-                                        'qualification': qualificationController
-                                            .text
-                                            .trim(),
-                                        'specialist': specialistController.text
-                                            .trim(),
-                                        'email': emailController.text.trim(),
-                                        'dob': dobController.text.trim(),
-                                        'age':
-                                            int.tryParse(
-                                              ageController.text.trim(),
-                                            ) ??
-                                            ageController.text.trim(),
-                                        'gender': selectedGender,
-                                        'aadhar_number': aadharController.text
-                                            .trim(),
-                                        'address': addressController.text
-                                            .trim(),
-                                        'currently_practicing':
-                                            practicingController.text.trim(),
-                                        'experience': experienceController.text
-                                            .trim(),
-                                        'awards_achievements': awardsController
-                                            .text
-                                            .trim(),
-                                        'journey': journeyController.text
-                                            .trim(),
-                                      };
+                                  child: ElevatedButton(
+                                    onPressed: submitting
+                                        ? null
+                                        : () async {
+                                            final phoneErr =
+                                                AppConstants.validateFixedDigits(
+                                                  phoneController.text,
+                                                  length: 10,
+                                                  label: 'Mobile number',
+                                                );
+                                            if (phoneErr != null) {
+                                              Get.snackbar(
+                                                'Validation Error',
+                                                phoneErr,
+                                                snackPosition:
+                                                    SnackPosition.BOTTOM,
+                                              );
+                                              return;
+                                            }
+                                            final aadharErr =
+                                                AppConstants.validateFixedDigits(
+                                                  aadharController.text,
+                                                  length: 12,
+                                                  label: 'Aadhaar number',
+                                                );
+                                            if (aadharErr != null) {
+                                              Get.snackbar(
+                                                'Validation Error',
+                                                aadharErr,
+                                                snackPosition:
+                                                    SnackPosition.BOTTOM,
+                                              );
+                                              return;
+                                            }
+                                            if (doctorData == null) {
+                                              final pwErr =
+                                                  AppConstants.validateStrongPassword(
+                                                    passwordController.text,
+                                                  );
+                                              if (pwErr != null) {
+                                                Get.snackbar(
+                                                  'Password Error',
+                                                  pwErr,
+                                                  snackPosition:
+                                                      SnackPosition.BOTTOM,
+                                                );
+                                                return;
+                                              }
+                                            }
 
-                                      final ok = await doctorCtrl
-                                          .updateDoctorData(updatedData);
-                                      if (ok && context.mounted) {
-                                        Navigator.pop(context);
-                                      }
-                                    } else {
-                                      final addData = {
-                                        'name': fullName,
-                                        'first_name': firstNameController.text
-                                            .trim(),
-                                        'surname': surnameController.text
-                                            .trim(),
-                                        'phone': phoneController.text.trim(),
-                                        'qualification': qualificationController
-                                            .text
-                                            .trim(),
-                                        'specialist': specialistController.text
-                                            .trim(),
-                                        'department_id': deptId,
-                                        'email': emailController.text.trim(),
-                                        'dob': dobController.text.trim(),
-                                        'age':
-                                            int.tryParse(
-                                              ageController.text.trim(),
-                                            ) ??
-                                            ageController.text.trim(),
-                                        'gender': selectedGender,
-                                        'aadhar_number': aadharController.text
-                                            .trim(),
-                                        'address': addressController.text
-                                            .trim(),
-                                        'currently_practicing':
-                                            practicingController.text.trim(),
-                                        'experience': experienceController.text
-                                            .trim(),
-                                        'awards_achievements': awardsController
-                                            .text
-                                            .trim(),
-                                        'journey': journeyController.text
-                                            .trim(),
-                                        'password': passwordController.text,
-                                        'confirm_password':
-                                            confirmPasswordController.text,
-                                      };
-                                      final ok = await doctorCtrl.addDoctorData(
-                                        addData,
-                                      );
-                                      if (ok && context.mounted) {
-                                        Navigator.pop(context);
-                                      }
-                                    }
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: Colors.transparent,
-                                    shadowColor: Colors.transparent,
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 16,
+                                            setModalState(
+                                              () => submitting = true,
+                                            );
+                                            final fullName =
+                                                '${firstNameController.text.trim()} ${surnameController.text.trim()}'
+                                                    .trim();
+                                            final deptId =
+                                                doctorCtrl
+                                                    .departments
+                                                    .isNotEmpty
+                                                ? (doctorCtrl.departments.any(
+                                                        (d) =>
+                                                            d['id']
+                                                                ?.toString() ==
+                                                            selectedDepartmentId,
+                                                      )
+                                                      ? selectedDepartmentId
+                                                      : doctorCtrl
+                                                            .departments
+                                                            .first['id']
+                                                            .toString())
+                                                : selectedDepartmentId;
+                                            if (doctorData != null) {
+                                              final updatedData = {
+                                                'id': doctorData['id'],
+                                                'name': fullName,
+                                                'first_name':
+                                                    firstNameController.text
+                                                        .trim(),
+                                                'surname': surnameController
+                                                    .text
+                                                    .trim(),
+                                                'department_id': deptId,
+                                                'phone': phoneController.text
+                                                    .trim(),
+                                                'qualification':
+                                                    qualificationController.text
+                                                        .trim(),
+                                                'specialist':
+                                                    specialistController.text
+                                                        .trim(),
+                                                'email': emailController.text
+                                                    .trim(),
+                                                'dob': dobController.text
+                                                    .trim(),
+                                                'age':
+                                                    int.tryParse(
+                                                      ageController.text.trim(),
+                                                    ) ??
+                                                    ageController.text.trim(),
+                                                'gender': selectedGender,
+                                                'aadhar_number':
+                                                    aadharController.text
+                                                        .trim(),
+                                                'address': addressController
+                                                    .text
+                                                    .trim(),
+                                                'currently_practicing':
+                                                    practicingController.text
+                                                        .trim(),
+                                                'experience':
+                                                    experienceController.text
+                                                        .trim(),
+                                                'awards_achievements':
+                                                    awardsController.text
+                                                        .trim(),
+                                                'journey': journeyController
+                                                    .text
+                                                    .trim(),
+                                              };
+
+                                              final ok = await doctorCtrl
+                                                  .updateDoctorData(
+                                                    updatedData,
+                                                  );
+                                              if (ok && context.mounted) {
+                                                Navigator.pop(context);
+                                              } else if (context.mounted) {
+                                                setModalState(
+                                                  () => submitting = false,
+                                                );
+                                              }
+                                            } else {
+                                              final addData = {
+                                                'name': fullName,
+                                                'first_name':
+                                                    firstNameController.text
+                                                        .trim(),
+                                                'surname': surnameController
+                                                    .text
+                                                    .trim(),
+                                                'phone': phoneController.text
+                                                    .trim(),
+                                                'qualification':
+                                                    qualificationController.text
+                                                        .trim(),
+                                                'specialist':
+                                                    specialistController.text
+                                                        .trim(),
+                                                'department_id': deptId,
+                                                'email': emailController.text
+                                                    .trim(),
+                                                'dob': dobController.text
+                                                    .trim(),
+                                                'age':
+                                                    int.tryParse(
+                                                      ageController.text.trim(),
+                                                    ) ??
+                                                    ageController.text.trim(),
+                                                'gender': selectedGender,
+                                                'aadhar_number':
+                                                    aadharController.text
+                                                        .trim(),
+                                                'address': addressController
+                                                    .text
+                                                    .trim(),
+                                                'currently_practicing':
+                                                    practicingController.text
+                                                        .trim(),
+                                                'experience':
+                                                    experienceController.text
+                                                        .trim(),
+                                                'awards_achievements':
+                                                    awardsController.text
+                                                        .trim(),
+                                                'journey': journeyController
+                                                    .text
+                                                    .trim(),
+                                                'password':
+                                                    passwordController.text,
+                                                'confirm_password':
+                                                    confirmPasswordController
+                                                        .text,
+                                              };
+                                              final ok = await doctorCtrl
+                                                  .addDoctorData(addData);
+                                              if (ok && context.mounted) {
+                                                Navigator.pop(context);
+                                              } else if (context.mounted) {
+                                                setModalState(
+                                                  () => submitting = false,
+                                                );
+                                              }
+                                            }
+                                          },
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: Colors.transparent,
+                                      shadowColor: Colors.transparent,
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 16,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
                                     ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
+                                    child: submitting
+                                        ? const SizedBox(
+                                            width: 20,
+                                            height: 20,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        : (doctorData != null
+                                              ? const Text('Update')
+                                              : const Text('Submit')),
                                   ),
-                                  child: doctorData != null
-                                      ? const Text('Update')
-                                      : const Text('Submit'),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ],
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

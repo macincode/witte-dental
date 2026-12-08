@@ -7,6 +7,8 @@ import 'package:get/get.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:witte_dental_pms/core/config/app_config.dart';
 import 'package:witte_dental_pms/core/constants/storage_keys.dart';
+import 'package:witte_dental_pms/core/services/offline_sync_service.dart';
+import 'package:witte_dental_pms/core/services/version_check_service.dart';
 import 'package:witte_dental_pms/core/storage/hive_service.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
@@ -26,6 +28,7 @@ class SecurityService extends GetxController with WidgetsBindingObserver {
   final RxInt _idleTimeoutMinutes = AppConfig.sessionTimeoutMinutes.obs;
   final RxBool _isLocked = false.obs;
   final RxBool _isAuthenticating = false.obs;
+  final RxBool _isAppInBackground = false.obs;
 
   DateTime _lastActivityAt = DateTime.now();
   DateTime? _pausedAt;
@@ -38,6 +41,7 @@ class SecurityService extends GetxController with WidgetsBindingObserver {
   int get idleTimeoutMinutes => _idleTimeoutMinutes.value;
   bool get isLocked => _isLocked.value;
   bool get isAuthenticating => _isAuthenticating.value;
+  bool get isAppInBackground => _isAppInBackground.value;
 
   @override
   void onInit() {
@@ -250,9 +254,18 @@ class SecurityService extends GetxController with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive) {
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden) {
+      _isAppInBackground.value = true;
       _pausedAt ??= DateTime.now();
     } else if (state == AppLifecycleState.resumed) {
+      _isAppInBackground.value = false;
+      if (Get.isRegistered<VersionCheckService>()) {
+        unawaited(Get.find<VersionCheckService>().checkForUpdate());
+      }
+      if (Get.isRegistered<OfflineSyncService>()) {
+        unawaited(Get.find<OfflineSyncService>().syncPendingMutations());
+      }
       final pausedAt = _pausedAt;
       _pausedAt = null;
 
