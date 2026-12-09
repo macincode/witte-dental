@@ -6,6 +6,7 @@ import '../../core/services/dio_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
+import '../dicom/presentation/widgets/dicom_viewer_sheet.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/medical_reports_section.dart';
 import '../shared/widgets/role_based_drawer.dart';
@@ -815,16 +816,21 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
             (f) => Card(
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
+                onTap: () => DicomViewerSheet.show(context, f),
                 leading: const CircleAvatar(
                   child: Icon(Icons.medical_services_rounded),
                 ),
                 title: Text(
-                  (f['file_name'] ?? f['study_description'] ?? 'DICOM Study')
+                  (f['filename'] ??
+                          f['file_name'] ??
+                          f['study_description'] ??
+                          'DICOM Study')
                       .toString(),
                 ),
                 subtitle: Text(
-                  '${f['modality'] ?? 'Dental'} • ${formatAppointmentDate(f['created_at'])}',
+                  '${f['modality'] ?? 'Dental'} • ${formatAppointmentDate(f['study_date'] ?? f['created_at'])}',
                 ),
+                trailing: const Icon(Icons.visibility_rounded),
               ),
             ),
           ),

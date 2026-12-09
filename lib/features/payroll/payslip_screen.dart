@@ -76,7 +76,14 @@ class _PayslipScreenState extends State<PayslipScreen> {
 
   Future<dynamic> _safePost(String path, Map<String, dynamic> data) async {
     try {
-      final res = await _api.post(path, data: data);
+      final res = await _api.post(
+        path,
+        data: data,
+        options: Options(
+          validateStatus: (s) => s != null && s <= 500,
+          extra: const {'suppressErrorPage': true},
+        ),
+      );
       return res.data;
     } catch (_) {
       return null;
@@ -101,9 +108,6 @@ class _PayslipScreenState extends State<PayslipScreen> {
               : null);
 
       // Load business/hospital info & user profile in parallel
-      final profilePath = roleId == AppConstants.roleIdDoctor
-          ? ApiEndpoints.doctorProfile
-          : ApiEndpoints.staffProfile;
       final baseResults = await Future.wait<dynamic>([
         _safeGet(ApiEndpoints.getBusinessProfile),
         _safeGet(
@@ -111,7 +115,6 @@ class _PayslipScreenState extends State<PayslipScreen> {
           queryParameters: {'hospital_id': hospitalId},
         ),
         _safeGet('/saas/me'),
-        _safeGet(profilePath),
       ]);
 
       final bizRaw = baseResults[0];
@@ -132,12 +135,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
                 : Map<String, dynamic>.from(meRaw['data'] as Map))
           : <String, dynamic>{};
 
-      final profRaw = baseResults[3];
-      final profData = (profRaw is Map && profRaw['data'] is Map)
-          ? Map<String, dynamic>.from(profRaw['data'] as Map)
-          : <String, dynamic>{};
-
-      _userProfile = {...meUser, ...profData};
+      _userProfile = meUser;
 
       final employeeNumber = (_userProfile['employee_number'] ?? user?.id ?? '')
           .toString();

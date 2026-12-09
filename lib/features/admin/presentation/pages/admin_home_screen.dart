@@ -883,8 +883,11 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             color: Colors.transparent,
             child: InkWell(
               borderRadius: BorderRadius.circular(16),
-              onTap: () {
-                Get.to(
+              onTap: () async {
+                await authController.switchHospital(
+                  Map<String, dynamic>.from(hospital),
+                );
+                await Get.to(
                   () => HospitalDashboardScreen(
                     hospitalId: hospitalId,
                     hospitalName: hospitalName,

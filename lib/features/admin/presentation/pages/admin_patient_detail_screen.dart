@@ -6,6 +6,7 @@ import '../../../../core/services/dio_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/treatment_formatter.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../dicom/presentation/widgets/dicom_viewer_sheet.dart';
 import '../../../payments/razorpay_payment_helper.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/medical_reports_section.dart';
@@ -845,7 +846,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
     if (_dicomFiles.isEmpty) {
       return const HospitalEmptyState(
         icon: Icons.image_search_outlined,
-        title: 'No DICOM / radiographic scans uploaded',
+        title: 'No DICOM / Radiographic scans uploaded',
       );
     }
     return ListView.separated(
@@ -854,17 +855,24 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (_, idx) {
         final f = _dicomFiles[idx];
+        final title =
+            (f['filename'] ??
+                    f['file_name'] ??
+                    f['study_description'] ??
+                    'DICOM Study')
+                .toString();
         return Card(
           child: ListTile(
+            onTap: () => DicomViewerSheet.show(context, f),
             leading: const CircleAvatar(child: Icon(Icons.medical_services)),
             title: Text(
-              (f['file_name'] ?? f['study_description'] ?? 'DICOM Study')
-                  .toString(),
+              title,
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             subtitle: Text(
-              '${f['modality'] ?? 'Dental'} • ${formatAppointmentDate(f['created_at'])}',
+              '${f['modality'] ?? 'Dental'} • ${formatAppointmentDate(f['study_date'] ?? f['created_at'])}',
             ),
+            trailing: const Icon(Icons.visibility_rounded),
           ),
         );
       },

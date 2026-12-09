@@ -108,11 +108,11 @@ class ApiEndpoints {
   static const String appointmentCheckDelays =
       '/appointment-delays/check-delays';
 
-  // Pharmacy Management
-  static const String getPharmacyList = '/pharmacy_list';
-  static const String storePharmacyItem = '/store_pharmacy';
-  static const String updatePharmacyItem = '/update_pharmacy';
-  static const String deletePharmacyItem = '/delete_pharmacy';
+  // Pharmacy Management (synchronized with web prescription_subcategory)
+  static const String getPharmacyList = '/prescriptionsubCategoryList';
+  static const String storePharmacyItem = '/storetprescriptionsubCategory';
+  static const String updatePharmacyItem = '/updatetprescriptionsubCategory';
+  static const String deletePharmacyItem = '/deletetprescriptionsubCategory';
   static const String getPharmacyCategories = '/pharmacy_category_list';
   static const String storePharmacyCategory = '/store_pharmacy_category';
 
@@ -184,6 +184,9 @@ class ApiEndpoints {
   static const String uploadDicomFile = '/dicom/upload';
   static const String getPatientDicomFiles = '/dicom/patient/{id}/files';
   static const String getDicomFileDetails = '/dicom/file/{id}';
+  static const String getDicomFileImage = '/dicom/file/{id}/image';
+  static const String getDicomFileThumbnail = '/dicom/file/{id}/thumbnail';
+  static const String downloadDicomFile = '/dicom/file/{id}/download';
   static const String saveDicomAnnotations = '/dicom/annotations';
 
   // Clinical Operations (Lab Cases, Sterilization Logs, Audit Logs)

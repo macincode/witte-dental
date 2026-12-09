@@ -8,7 +8,16 @@ class PharmacyApiService {
   Future<List<dynamic>> getPharmacyList() async {
     final res = await _apiService.get(ApiEndpoints.getPharmacyList);
     if (res.data is Map && res.data['data'] is List) {
-      return res.data['data'] as List<dynamic>;
+      return (res.data['data'] as List<dynamic>).map((raw) {
+        if (raw is Map) {
+          final m = Map<String, dynamic>.from(raw);
+          m['name'] = (m['sub_name'] ?? m['name'] ?? '').toString();
+          m['category_id'] = m['prescription_category_id'] ?? m['category_id'];
+          m['available_stock'] = m['available_stock'] ?? m['stock'] ?? 0;
+          return m;
+        }
+        return raw;
+      }).toList();
     }
     return [];
   }

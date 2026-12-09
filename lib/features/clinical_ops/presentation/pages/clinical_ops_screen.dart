@@ -92,6 +92,16 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
   static const List<String> _indicatorOptions = ['Pass', 'Fail'];
   static const List<String> _sporeOptions = ['Pending', 'Pass', 'Fail'];
 
+  static const List<Map<String, String>> _auditCategories = [
+    {'id': 'all', 'label': 'All Categories'},
+    {'id': 'patient', 'label': 'Patient Records'},
+    {'id': 'clinical', 'label': 'Clinical / AI'},
+    {'id': 'lab', 'label': 'Lab Cases'},
+    {'id': 'sterilization', 'label': 'Sterilization'},
+    {'id': 'data', 'label': 'Import / Export'},
+    {'id': 'settings', 'label': 'Settings & Security'},
+  ];
+
   final ApiServices _api = Get.find<ApiServices>();
   final AuthController _auth = Get.find<AuthController>();
 
@@ -102,6 +112,7 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
   List<Map<String, dynamic>> _doctors = [];
   List<Map<String, dynamic>> _staffMembers = [];
   String _searchQuery = '';
+  String _auditCategory = 'all';
 
   String get _title {
     switch (widget.module) {
@@ -228,6 +239,29 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
     return DateFormat('yyyy-MM-dd').format(picked);
   }
 
+  String _resolvePatientDisplayName(Map<String, dynamic> p) {
+    final full =
+        '${p['first_name'] ?? ''} ${p['surname'] ?? p['sur_name'] ?? ''}'
+            .trim();
+    if (full.isNotEmpty) return full;
+    final direct = (p['name'] ?? p['patient_name'] ?? '').toString().trim();
+    if (direct.isNotEmpty) return direct;
+    return 'Patient';
+  }
+
+  String _resolvePatientRegNo(Map<String, dynamic> p) {
+    return (p['patient_reg_no'] ??
+            p['registration_number'] ??
+            p['global_patient_id'] ??
+            p['patient_unique_id'] ??
+            p['reg_no'] ??
+            p['patient_id'] ??
+            p['employee_number'] ??
+            '')
+        .toString()
+        .trim();
+  }
+
   Future<Map<String, dynamic>?> _pickPatientDialog(
     BuildContext ctx,
     String currentName,
@@ -243,16 +277,14 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
             final filtered = q.isEmpty
                 ? _patients
                 : _patients.where((p) {
-                    final name = (p['name'] ?? '').toString().toLowerCase();
-                    final reg =
-                        (p['reg_no'] ??
-                                p['patient_id'] ??
-                                p['employee_number'] ??
-                                '')
-                            .toString()
-                            .toLowerCase();
+                    final name = _resolvePatientDisplayName(p).toLowerCase();
+                    final reg = _resolvePatientRegNo(p).toLowerCase();
                     final phone =
-                        (p['phone_no'] ?? p['phone'] ?? p['mobile_no'] ?? '')
+                        (p['phone_no'] ??
+                                p['phone'] ??
+                                p['contact_mobile'] ??
+                                p['mobile_no'] ??
+                                '')
                             .toString()
                             .toLowerCase();
                     return name.contains(q) ||
@@ -301,23 +333,24 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                                   const Divider(height: 1),
                               itemBuilder: (_, idx) {
                                 final p = filtered[idx];
-                                final name = (p['name'] ?? 'Patient')
-                                    .toString();
-                                final reg =
-                                    (p['reg_no'] ??
-                                            p['patient_id'] ??
-                                            p['employee_number'] ??
-                                            '')
-                                        .toString();
+                                final name = _resolvePatientDisplayName(p);
+                                final reg = _resolvePatientRegNo(p);
                                 final phone =
                                     (p['phone_no'] ??
                                             p['phone'] ??
+                                            p['contact_mobile'] ??
                                             p['mobile_no'] ??
                                             '')
-                                        .toString();
+                                        .toString()
+                                        .trim();
                                 return ListTile(
                                   dense: true,
-                                  title: Text(name),
+                                  title: Text(
+                                    name,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                   subtitle: Text(
                                     [
                                       reg,
@@ -1116,11 +1149,14 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
     final packsCtrl = TextEditingController(
       text: (existing?['instrumentPacks'] ?? '').toString(),
     );
+    final expiryDefault = DateFormat(
+      'yyyy-MM-dd',
+    ).format(DateTime.now().add(const Duration(days: 30)));
     final cycleDateCtrl = TextEditingController(
       text: (existing?['cycleDate'] ?? todayIso).toString(),
     );
     final expiryDateCtrl = TextEditingController(
-      text: (existing?['expiryDate'] ?? '').toString(),
+      text: (existing?['expiryDate'] ?? expiryDefault).toString(),
     );
     final notesCtrl = TextEditingController(
       text: (existing?['notes'] ?? existing?['details'] ?? '').toString(),
@@ -1352,7 +1388,7 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                       TextField(
                         controller: packsCtrl,
                         decoration: const InputDecoration(
-                          labelText: 'Instrument Packs / Contents',
+                          labelText: 'Instrument Packs *',
                           hintText: 'e.g. 4 surgical pouches, 2 ortho trays',
                         ),
                       ),
@@ -1420,10 +1456,11 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                         onPressed: submitting
                             ? null
                             : () async {
-                                if (batchCtrl.text.trim().isEmpty) {
+                                if (batchCtrl.text.trim().isEmpty ||
+                                    packsCtrl.text.trim().isEmpty) {
                                   Get.snackbar(
                                     'Validation',
-                                    'Please fill the Batch / Cycle Code.',
+                                    'Batch / Cycle Code and Instrument Packs are required.',
                                     snackPosition: SnackPosition.BOTTOM,
                                   );
                                   return;
@@ -1550,9 +1587,16 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
   }
 
   List<Map<String, dynamic>> get _filteredRecords {
-    if (_searchQuery.trim().isEmpty) return _records;
+    var list = _records;
+    if (widget.module == 'audit_logs' && _auditCategory != 'all') {
+      list = list.where((r) {
+        final cat = (r['category'] ?? r['module'] ?? '').toString().toLowerCase();
+        return cat == _auditCategory;
+      }).toList();
+    }
+    if (_searchQuery.trim().isEmpty) return list;
     final q = _searchQuery.trim().toLowerCase();
-    return _records
+    return list
         .where((r) => r.values.any((v) => '$v'.toLowerCase().contains(q)))
         .toList();
   }
@@ -1596,7 +1640,40 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
               onChanged: (v) => setState(() => _searchQuery = v),
             ),
           ),
-          if (widget.module == 'audit_logs')
+          if (widget.module == 'audit_logs') ...[
+            SizedBox(
+              height: 46,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                itemCount: _auditCategories.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (_, idx) {
+                  final cat = _auditCategories[idx];
+                  final id = cat['id']!;
+                  final label = cat['label']!;
+                  final count = id == 'all'
+                      ? _records.length
+                      : _records
+                            .where(
+                              (r) =>
+                                  (r['category'] ?? r['module'] ?? '')
+                                      .toString()
+                                      .toLowerCase() ==
+                                  id,
+                            )
+                            .length;
+                  return ChoiceChip(
+                    label: Text('$label ($count)'),
+                    selected: _auditCategory == id,
+                    onSelected: (_) {
+                      HapticUtils.selection();
+                      setState(() => _auditCategory = id);
+                    },
+                  );
+                },
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Row(
@@ -1616,6 +1693,7 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                 ],
               ),
             ),
+          ],
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
@@ -1664,6 +1742,7 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                                   (item['patientName'] ??
                                           item['batchCode'] ??
                                           item['cycleNumber'] ??
+                                          item['summary'] ??
                                           item['action'] ??
                                           item['title'] ??
                                           item['id'] ??
@@ -1684,9 +1763,13 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                                       (item['cycleDate'] ?? '').toString(),
                                     ]
                                   : [
+                                      (item['category'] ?? item['module'] ?? '')
+                                          .toString(),
                                       (item['actorName'] ?? '').toString(),
-                                      (item['module'] ?? '').toString(),
-                                      (item['createdAt'] ?? '').toString(),
+                                      (item['timestamp'] ??
+                                              item['createdAt'] ??
+                                              '')
+                                          .toString(),
                                     ];
                               final status =
                                   (item['stage'] ?? item['status'] ?? '')

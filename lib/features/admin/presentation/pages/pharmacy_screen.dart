@@ -235,7 +235,7 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           subtitle: Text(
-                            '${item['category_name'] ?? 'General'} • ₹${item['price'] ?? 0}',
+                            '${item['category_name'] ?? 'General'} • ₹${item['price'] ?? 0} • Stock: ${item['available_stock'] ?? item['stock'] ?? 0}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),

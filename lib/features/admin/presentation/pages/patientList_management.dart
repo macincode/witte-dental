@@ -21,16 +21,18 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
   final RxList<dynamic> _filteredPatients = <dynamic>[].obs;
   String? _selectedFilter;
   String? _selectedFilterValue;
+  late final Worker _patientListWorker;
 
   @override
   void initState() {
     super.initState();
     _filteredPatients.value = _patientController.adminPatientList;
-    if (_patientController.adminPatientList.isEmpty) {
-      _patientController.getPatientListData().then((_) {
-        if (mounted) _filterPatients(_searchController.text);
-      });
-    }
+    _patientListWorker = ever(_patientController.adminPatientList, (_) {
+      if (mounted) _filterPatients(_searchController.text);
+    });
+    _patientController.getPatientListData().then((_) {
+      if (mounted) _filterPatients(_searchController.text);
+    });
   }
 
   void _openPatientDetail(BuildContext context, Map<String, dynamic> patient) {
@@ -122,6 +124,7 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
 
   @override
   void dispose() {
+    _patientListWorker.dispose();
     _searchController.dispose();
     super.dispose();
   }

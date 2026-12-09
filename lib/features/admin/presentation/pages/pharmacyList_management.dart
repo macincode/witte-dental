@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
 import 'package:witte_dental_pms/features/pharmacy/data/api/pharmacy_api_service.dart';
@@ -145,11 +146,12 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
                               ),
                             ),
                             title: Text(
-                              (item['name'] ?? '').toString(),
+                              (item['sub_name'] ?? item['name'] ?? '')
+                                  .toString(),
                               style: Theme.of(context).textTheme.titleSmall,
                             ),
                             subtitle: Text(
-                              'Category: ${item['category_name'] ?? 'General'} • ₹${item['price'] ?? '0'}',
+                              'Category: ${item['category_name'] ?? 'General'} • ₹${item['price'] ?? '0'} • Stock: ${item['available_stock'] ?? item['stock'] ?? 0}',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                             trailing: Row(
@@ -205,10 +207,14 @@ class AddPharmacyHelper {
 
     final mutableCategories = List<dynamic>.from(categories);
     final nameController = TextEditingController(
-      text: (itemData?['name'] ?? '').toString(),
+      text: (itemData?['sub_name'] ?? itemData?['name'] ?? '').toString(),
     );
     final priceController = TextEditingController(
       text: (itemData?['price'] ?? '').toString(),
+    );
+    final stockController = TextEditingController(
+      text: (itemData?['available_stock'] ?? itemData?['stock'] ?? '0')
+          .toString(),
     );
     final descController = TextEditingController(
       text: (itemData?['description'] ?? '').toString(),
@@ -217,7 +223,8 @@ class AddPharmacyHelper {
     int? resolveSelectedCat() {
       if (mutableCategories.isEmpty) return null;
       final preferred = int.tryParse(
-        itemData?['category_id']?.toString() ?? '',
+        (itemData?['prescription_category_id'] ?? itemData?['category_id'] ?? '')
+            .toString(),
       );
       final validIds = mutableCategories
           .map((c) => int.tryParse(c['id']?.toString() ?? ''))
@@ -378,6 +385,16 @@ class AddPharmacyHelper {
                   ),
                   const SizedBox(height: 10),
                   TextField(
+                    controller: stockController,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    decoration: const InputDecoration(
+                      labelText: 'Stock Quantity *',
+                      hintText: 'Available units in stock',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
                     controller: descController,
                     decoration: const InputDecoration(
                       labelText: 'Description / Notes',
@@ -403,6 +420,9 @@ class AddPharmacyHelper {
                               final priceVal = double.tryParse(
                                 priceController.text.trim(),
                               );
+                              final stockVal = int.tryParse(
+                                stockController.text.trim(),
+                              );
                               if (medName.isEmpty) {
                                 Get.snackbar(
                                   'Validation',
@@ -419,13 +439,23 @@ class AddPharmacyHelper {
                                 );
                                 return;
                               }
+                              if (stockVal == null || stockVal < 0) {
+                                Get.snackbar(
+                                  'Validation',
+                                  'Please enter a valid Stock Quantity.',
+                                  snackPosition: SnackPosition.BOTTOM,
+                                );
+                                return;
+                              }
                               setModalState(() => submitting = true);
                               try {
                                 final payload = <String, dynamic>{
                                   if (itemData != null) 'id': itemData['id'],
                                   'category_id': selectedCategoryId,
+                                  'sub_name': medName,
                                   'name': medName,
                                   'price': priceController.text.trim(),
+                                  'available_stock': stockVal,
                                   'description': descController.text.trim(),
                                 };
                                 if (itemData != null) {

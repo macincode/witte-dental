@@ -120,12 +120,24 @@ class _HospitalBranchesScreenState extends State<HospitalBranchesScreen> {
                           return Card(
                             child: ListTile(
                               contentPadding: const EdgeInsets.all(14),
-                              onTap: () => Get.to(
-                                () => HospitalDashboardScreen(
-                                  hospitalId: id,
-                                  hospitalName: name,
-                                ),
-                              ),
+                              onTap: () async {
+                                await _auth.switchHospital(
+                                  h is Map
+                                      ? Map<String, dynamic>.from(h)
+                                      : {
+                                          'id': id,
+                                          'name': name,
+                                          'code': code,
+                                          'is_main': isMain,
+                                        },
+                                );
+                                Get.to(
+                                  () => HospitalDashboardScreen(
+                                    hospitalId: id,
+                                    hospitalName: name,
+                                  ),
+                                );
+                              },
                               leading: Container(
                                 padding: const EdgeInsets.all(10),
                                 decoration: BoxDecoration(
