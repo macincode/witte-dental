@@ -54,7 +54,7 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
       );
 
       final body = response.data;
-      List<dynamic> rawList = [];
+      var rawList = <dynamic>[];
       if (body is Map && body['data'] is List) {
         rawList = body['data'] as List;
       }
@@ -63,7 +63,7 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
         setState(() {
           _appointments = rawList
               .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
+              .map(Map<String, dynamic>.from)
               .toList();
         });
       }

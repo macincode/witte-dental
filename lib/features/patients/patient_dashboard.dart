@@ -113,7 +113,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
         if (apptBody is Map && apptBody['data'] is List) {
           _upcomingAppointments = (apptBody['data'] as List)
               .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
+              .map(Map<String, dynamic>.from)
               .toList();
         } else {
           _upcomingAppointments = [];

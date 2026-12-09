@@ -243,16 +243,18 @@ class _PatientSmartCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 8),
                           _buildInfoChip(
-                            patient.gender,
+                            patient.gender.isNotEmpty ? patient.gender : 'N/A',
                             Icons.wc,
                             Colors.purple,
                           ),
-                          const SizedBox(width: 8),
-                          _buildInfoChip(
-                            'O+',
-                            Icons.bloodtype,
-                            Colors.red,
-                          ), // TODO: Use patient.bloodGroup
+                          if ((patient.bloodGroup ?? '').trim().isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            _buildInfoChip(
+                              patient.bloodGroup!,
+                              Icons.bloodtype,
+                              Colors.red,
+                            ),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 12),
@@ -640,6 +642,7 @@ class _ChipTabs extends StatelessWidget {
 
 // --- UI Components ---
 // --- Delegate for Sticky Tab Bar ---
+// ignore: unused_element
 class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
   _SliverAppBarDelegate(this._tabBar, this._backgroundColor);
   final TabBar _tabBar;
@@ -661,7 +664,7 @@ class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(_SliverAppBarDelegate oldDelegate) {
-    return false;
+    return true;
   }
 }
 

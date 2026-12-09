@@ -93,7 +93,79 @@ class StaffListController extends GetxController {
   }
 
   void showFilterDialog(BuildContext context) {
-    // TODO: Implement filter dialog
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+          child: Obx(
+            () => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'Filter Staff',
+                      style: Theme.of(ctx).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () {
+                        selectedGender.value = 'All';
+                        selectedCategory.value = 'All';
+                        applyFilters();
+                      },
+                      child: const Text('Reset'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text('Gender', style: Theme.of(ctx).textTheme.labelMedium),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  children: genderOptions
+                      .map(
+                        (g) => ChoiceChip(
+                          label: Text(g),
+                          selected: selectedGender.value == g,
+                          onSelected: (_) => filterByGender(g),
+                        ),
+                      )
+                      .toList(),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Role Category',
+                  style: Theme.of(ctx).textTheme.labelMedium,
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: categoryOptions
+                      .map(
+                        (c) => ChoiceChip(
+                          label: Text(c),
+                          selected: selectedCategory.value == c,
+                          onSelected: (_) => filterByCategory(c),
+                        ),
+                      )
+                      .toList(),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Done'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   void toggleView() {

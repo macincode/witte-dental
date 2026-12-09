@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart' show DioException, Options;
 import 'package:flutter/material.dart';
@@ -169,19 +168,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
         final listRes = await _safePost(ApiEndpoints.listSalaries, {
           'hospital_id': hospitalId,
         });
-        if (listRes is Map && listRes['data'] is List) {
-          for (final monthGroup in (listRes['data'] as List).whereType<Map>()) {
-            final groupList = monthGroup['salary_list'];
-            if (groupList is List) {
-              for (final entry in groupList.whereType<Map>()) {
-                loadedSlips.add({
-                  ...Map<String, dynamic>.from(entry),
-                  'period_date': monthGroup['date'],
-                });
-              }
-            }
-          }
-        }
+        loadedSlips.addAll(_extractListSalaryRows(listRes));
       }
 
       // Deduplicate by primary key if argMap overlapped
@@ -194,6 +181,9 @@ class _PayslipScreenState extends State<PayslipScreen> {
           uniqueSlips.add(s);
         }
       }
+
+      // Sort newest first so newly generated payslips appear first
+      uniqueSlips.sort((a, b) => _slipDate(b).compareTo(_slipDate(a)));
 
       if (mounted) {
         setState(() {
@@ -222,19 +212,93 @@ class _PayslipScreenState extends State<PayslipScreen> {
 
   DateTime _slipDate(Map<String, dynamic> slip) {
     final raw = (slip['created_at'] ?? slip['updated_at'] ?? '').toString();
-    return DateTime.tryParse(raw) ?? DateTime.now();
+    final parsed = DateTime.tryParse(raw);
+    if (parsed != null) return parsed;
+    final period = (slip['period_date'] ?? '').toString().trim();
+    if (period.isNotEmpty) {
+      final periodDt = DateTime.tryParse('$period-01');
+      if (periodDt != null) return periodDt;
+    }
+    return DateTime.now();
   }
 
   String _slipTitle(Map<String, dynamic> slip) {
     final dt = _slipDate(slip);
     final monthStr = DateFormat('MMMM yyyy').format(dt);
-    final name = (slip['staff_name'] ?? _auth.currentUser?.name ?? '')
-        .toString()
+    final fullName = '${slip['first_name'] ?? ''} ${slip['surname'] ?? ''}'
         .trim();
-    if (_isAdminOrPayrollManager && name.isNotEmpty) {
-      return '$name • $monthStr';
+    final rawName =
+        (slip['staff_name'] ??
+                slip['employee_name'] ??
+                slip['doctor_name'] ??
+                (fullName.isNotEmpty ? fullName : null) ??
+                (_isAdminOrPayrollManager ? null : _auth.currentUser?.name) ??
+                '')
+            .toString()
+            .trim();
+    if (_isAdminOrPayrollManager && rawName.isNotEmpty) {
+      return '$rawName • $monthStr';
     }
     return monthStr;
+  }
+
+  String _slipRecordId(Map<String, dynamic> slip) =>
+      (slip['id'] ?? slip['doctor_salary_id'] ?? slip['staff_salary_id'] ?? '')
+          .toString()
+          .trim();
+
+  String _slipEmployeeId(Map<String, dynamic> slip) =>
+      (slip['doctor_id'] ?? slip['staff_id'] ?? '').toString().trim();
+
+  String _slipEmployeeType(Map<String, dynamic> slip) {
+    final explicit = (slip['type'] ?? '').toString().trim().toLowerCase();
+    if (explicit == 'doctor' || explicit == 'staff') return explicit;
+    if ((slip['doctor_id'] ?? slip['doctor_salary_id']) != null) {
+      return 'doctor';
+    }
+    return 'staff';
+  }
+
+  bool _hasMonthlyPayslip(
+    List<Map<String, dynamic>> slips, {
+    required String employeeType,
+    required Set<String> candidateIds,
+    DateTime? period,
+  }) {
+    if (candidateIds.isEmpty) return false;
+    final now = period ?? DateTime.now();
+    final normalizedIds = candidateIds
+        .map((id) => id.trim().toLowerCase())
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    if (normalizedIds.isEmpty) return false;
+
+    for (final slip in slips) {
+      if (_slipEmployeeType(slip) != employeeType) continue;
+      final dt = _slipDate(slip);
+      if (dt.year != now.year || dt.month != now.month) continue;
+      final slipEmpId = _slipEmployeeId(slip).toLowerCase();
+      if (normalizedIds.contains(slipEmpId)) return true;
+    }
+    return false;
+  }
+
+  List<Map<String, dynamic>> _extractListSalaryRows(dynamic listRes) {
+    final rows = <Map<String, dynamic>>[];
+    if (listRes is Map && listRes['data'] is List) {
+      for (final monthGroup in (listRes['data'] as List).whereType<Map>()) {
+        final groupList = monthGroup['salary_list'];
+        if (groupList is List) {
+          for (final entry in groupList.whereType<Map>()) {
+            rows.add({
+              ...Map<String, dynamic>.from(entry),
+              'period_date': monthGroup['date'],
+            });
+          }
+        }
+      }
+    }
+    return rows;
   }
 
   Future<Uint8List> _buildPayslipPdfBytes(
@@ -256,28 +320,40 @@ class _PayslipScreenState extends State<PayslipScreen> {
     final clinicEmail = (_businessInfo['email'] ?? _hospitalInfo['email'] ?? '')
         .toString();
 
+    final fallbackFullName =
+        '${slip['first_name'] ?? ''} ${slip['surname'] ?? ''}'.trim();
+    final isDoctorSlip = _slipEmployeeType(slip) == 'doctor';
     final empName =
         (slip['staff_name'] ??
-                _userProfile['name'] ??
-                _auth.currentUser?.name ??
-                'Employee')
+                slip['employee_name'] ??
+                slip['doctor_name'] ??
+                (fallbackFullName.isNotEmpty ? fallbackFullName : null) ??
+                (_isAdminOrPayrollManager
+                    ? 'Employee'
+                    : (_userProfile['name'] ??
+                          _auth.currentUser?.name ??
+                          'Employee')))
             .toString()
             .trim();
     final empId =
         (slip['staff_id'] ??
                 slip['doctor_id'] ??
-                _userProfile['employee_number'] ??
-                _auth.currentUser?.id ??
-                '-')
+                (_isAdminOrPayrollManager
+                    ? '-'
+                    : (_userProfile['employee_number'] ??
+                          _auth.currentUser?.id ??
+                          '-')))
             .toString();
     final designation =
         (slip['doctor_department_name'] ??
                 slip['staff_category_name'] ??
-                (_auth.roleId == AppConstants.roleIdDoctor
+                (isDoctorSlip
                     ? 'Doctor'
-                    : _auth.staffCategoryName.isNotEmpty
-                    ? _auth.staffCategoryName
-                    : 'Staff'))
+                    : (_auth.roleId == AppConstants.roleIdDoctor
+                          ? 'Doctor'
+                          : _auth.staffCategoryName.isNotEmpty
+                          ? _auth.staffCategoryName
+                          : 'Staff')))
             .toString();
 
     final basic = _numVal(slip['salary']);
@@ -380,7 +456,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
                       pw.SizedBox(height: 4),
                       pw.Text(
                         monthYear,
-                        style: pw.TextStyle(
+                        style: const pw.TextStyle(
                           fontSize: 11,
                           fontWeight: pw.FontWeight.bold,
                         ),
@@ -413,7 +489,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
                     children: [
                       pw.Text(
                         'Employee Name: $empName',
-                        style: pw.TextStyle(
+                        style: const pw.TextStyle(
                           fontSize: 11,
                           fontWeight: pw.FontWeight.bold,
                         ),
@@ -430,7 +506,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
                     children: [
                       pw.Text(
                         'Employee ID: $empId',
-                        style: pw.TextStyle(
+                        style: const pw.TextStyle(
                           fontSize: 10.5,
                           fontWeight: pw.FontWeight.bold,
                         ),
@@ -520,7 +596,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
                 children: [
                   pw.Text(
                     'NET SALARY PAYABLE',
-                    style: pw.TextStyle(
+                    style: const pw.TextStyle(
                       color: PdfColors.white,
                       fontSize: 12,
                       fontWeight: pw.FontWeight.bold,
@@ -528,7 +604,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
                   ),
                   pw.Text(
                     fmt(netSalary),
-                    style: pw.TextStyle(
+                    style: const pw.TextStyle(
                       color: PdfColors.white,
                       fontSize: 14,
                       fontWeight: pw.FontWeight.bold,
@@ -542,7 +618,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
             pw.Center(
               child: pw.Text(
                 '**** This is a system-generated payslip and does not require a physical signature ****',
-                style: pw.TextStyle(
+                style: const pw.TextStyle(
                   fontSize: 9,
                   color: PdfColors.grey600,
                   fontStyle: pw.FontStyle.italic,
@@ -605,8 +681,10 @@ class _PayslipScreenState extends State<PayslipScreen> {
     if (!_isAdminOrPayrollManager) return;
 
     var loadingEmployees = true;
-    List<Map<String, dynamic>> staffList = [];
-    List<Map<String, dynamic>> doctorList = [];
+    var didTriggerLoad = false;
+    var staffList = <Map<String, dynamic>>[];
+    var doctorList = <Map<String, dynamic>>[];
+    var latestSlips = List<Map<String, dynamic>>.from(_slips);
     var employeeType = 'staff';
     String? selectedEmpId;
     var submitting = false;
@@ -629,42 +707,76 @@ class _PayslipScreenState extends State<PayslipScreen> {
 
     String employeeIdOf(Map<String, dynamic> emp) {
       final empNo = (emp['employee_number'] ?? '').toString().trim();
-      return empNo.isNotEmpty ? empNo : (emp['id'] ?? '').toString().trim();
+      if (empNo.isNotEmpty && empNo.toLowerCase() != 'null') return empNo;
+      return (emp['id'] ?? '').toString().trim();
+    }
+
+    Set<String> candidateIdsOf(Map<String, dynamic> emp) {
+      return {
+        (emp['employee_number'] ?? '').toString().trim(),
+        (emp['id'] ?? '').toString().trim(),
+      }..removeWhere((s) => s.isEmpty || s.toLowerCase() == 'null');
+    }
+
+    String employeeNameOf(Map<String, dynamic> emp) {
+      final direct = (emp['name'] ?? '').toString().trim();
+      if (direct.isNotEmpty) return direct;
+      final combined = '${emp['first_name'] ?? ''} ${emp['surname'] ?? ''}'
+          .trim();
+      return combined.isNotEmpty ? combined : 'Employee';
     }
 
     String? savedSlipId;
+    String? generatedType;
+    var generatedCandidateIds = <String>{};
     final generated = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) {
-        var didTriggerLoad = false;
         return StatefulBuilder(
           builder: (ctx, setModalState) {
             if (!didTriggerLoad) {
               didTriggerLoad = true;
+              final hospitalId = _auth.activeHospitalId ?? 1;
               Future.wait([
                 _safeGet(ApiEndpoints.getStaffList),
                 _safeGet(ApiEndpoints.getDoctorList),
+                _safePost(ApiEndpoints.listSalaries, {
+                  'hospital_id': hospitalId,
+                }),
               ]).then((results) {
                 List<Map<String, dynamic>> parseRows(dynamic res) {
                   final raw = (res is Map && res['data'] is List)
                       ? res['data'] as List
                       : (res is List ? res : const <dynamic>[]);
-                  return raw
-                      .whereType<Map>()
-                      .map((e) => Map<String, dynamic>.from(e))
-                      .where((e) => employeeIdOf(e).isNotEmpty)
-                      .toList();
+                  final seenIds = <String>{};
+                  final rows = <Map<String, dynamic>>[];
+                  for (final item in raw.whereType<Map>()) {
+                    final map = Map<String, dynamic>.from(item);
+                    final id = employeeIdOf(map);
+                    if (id.isEmpty || !seenIds.add(id)) continue;
+                    rows.add(map);
+                  }
+                  return rows;
                 }
 
                 staffList = parseRows(results[0]);
                 doctorList = parseRows(results[1]);
+                final fetchedSlips = _extractListSalaryRows(results[2]);
+                if (fetchedSlips.isNotEmpty) {
+                  latestSlips = fetchedSlips;
+                }
                 final activeRows = employeeType == 'staff'
                     ? staffList
                     : doctorList;
-                selectedEmpId = activeRows.isNotEmpty
-                    ? employeeIdOf(activeRows.first)
-                    : null;
+                final hasValidSelection =
+                    selectedEmpId != null &&
+                    activeRows.any((e) => employeeIdOf(e) == selectedEmpId);
+                if (!hasValidSelection) {
+                  selectedEmpId = activeRows.isNotEmpty
+                      ? employeeIdOf(activeRows.first)
+                      : null;
+                }
                 if (ctx.mounted) {
                   setModalState(() => loadingEmployees = false);
                 }
@@ -672,6 +784,25 @@ class _PayslipScreenState extends State<PayslipScreen> {
             }
 
             final activeList = employeeType == 'staff' ? staffList : doctorList;
+            final currentSelection =
+                activeList.any((e) => employeeIdOf(e) == selectedEmpId)
+                ? selectedEmpId
+                : null;
+            final selectedEmployee = currentSelection == null
+                ? null
+                : activeList.firstWhere(
+                    (e) => employeeIdOf(e) == currentSelection,
+                  );
+            final selectedCandidateIds = selectedEmployee != null
+                ? candidateIdsOf(selectedEmployee)
+                : <String>{if (currentSelection != null) currentSelection};
+            final duplicateForMonth = _hasMonthlyPayslip(
+              latestSlips,
+              employeeType: employeeType,
+              candidateIds: selectedCandidateIds,
+            );
+            final currentMonthLabel = DateFormat('MMMM yyyy')
+                .format(DateTime.now());
             final netAmount = computeNet();
 
             return Padding(
@@ -741,12 +872,10 @@ class _PayslipScreenState extends State<PayslipScreen> {
                         )
                       else
                         DropdownButtonFormField<String>(
-                          initialValue:
-                              activeList.any(
-                                (e) => employeeIdOf(e) == selectedEmpId,
-                              )
-                              ? selectedEmpId
-                              : null,
+                          key: ValueKey(
+                            'payslip-emp-$employeeType-${currentSelection ?? 'none'}',
+                          ),
+                          initialValue: currentSelection,
                           isExpanded: true,
                           decoration: InputDecoration(
                             labelText: employeeType == 'staff'
@@ -755,19 +884,29 @@ class _PayslipScreenState extends State<PayslipScreen> {
                           ),
                           items: activeList.map((e) {
                             final id = employeeIdOf(e);
-                            final name = (e['name'] ?? 'Employee').toString();
+                            final name = employeeNameOf(e);
                             final subtitle =
-                                (e['staff_category_name'] ??
+                                (e['staff_category'] ??
+                                        e['staff_category_name'] ??
                                         e['department_name'] ??
                                         e['employee_number'] ??
                                         '')
-                                    .toString();
+                                    .toString()
+                                    .trim();
+                            final alreadyExists = _hasMonthlyPayslip(
+                              latestSlips,
+                              employeeType: employeeType,
+                              candidateIds: candidateIdsOf(e),
+                            );
+                            final baseLabel = subtitle.isNotEmpty
+                                ? '$name ($subtitle)'
+                                : name;
                             return DropdownMenuItem<String>(
                               value: id,
                               child: Text(
-                                subtitle.isNotEmpty
-                                    ? '$name ($subtitle)'
-                                    : name,
+                                alreadyExists
+                                    ? '$baseLabel • Generated'
+                                    : baseLabel,
                                 overflow: TextOverflow.ellipsis,
                               ),
                             );
@@ -775,6 +914,42 @@ class _PayslipScreenState extends State<PayslipScreen> {
                           onChanged: (v) =>
                               setModalState(() => selectedEmpId = v),
                         ),
+                      if (duplicateForMonth) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Theme.of(ctx).colorScheme.errorContainer
+                                .withValues(alpha: 0.7),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: Theme.of(ctx).colorScheme.error,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.warning_amber_rounded,
+                                size: 18,
+                                color: Theme.of(ctx).colorScheme.error,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Payslip already generated for this ${employeeType == 'doctor' ? 'doctor' : 'staff member'} in $currentMonthLabel.',
+                                  style: Theme.of(ctx).textTheme.bodySmall
+                                      ?.copyWith(
+                                        color: Theme.of(ctx)
+                                            .colorScheme
+                                            .onErrorContainer,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 10),
                       TextField(
                         controller: salaryCtrl,
@@ -906,7 +1081,8 @@ class _PayslipScreenState extends State<PayslipScreen> {
                         onPressed:
                             submitting ||
                                 loadingEmployees ||
-                                selectedEmpId == null
+                                currentSelection == null ||
+                                duplicateForMonth
                             ? null
                             : () async {
                                 final basic = parseAmt(salaryCtrl);
@@ -928,6 +1104,36 @@ class _PayslipScreenState extends State<PayslipScreen> {
                                 }
                                 setModalState(() => submitting = true);
                                 try {
+                                  // Refresh branch salaries first so duplicate payslips for the same month are blocked.
+                                  final freshListRes = await _safePost(
+                                    ApiEndpoints.listSalaries,
+                                    {
+                                      'hospital_id':
+                                          _auth.activeHospitalId ?? 1,
+                                    },
+                                  );
+                                  final freshSlips = _extractListSalaryRows(
+                                    freshListRes,
+                                  );
+                                  if (freshSlips.isNotEmpty) {
+                                    latestSlips = freshSlips;
+                                  }
+                                  if (_hasMonthlyPayslip(
+                                    latestSlips,
+                                    employeeType: employeeType,
+                                    candidateIds: selectedCandidateIds,
+                                  )) {
+                                    if (ctx.mounted) {
+                                      setModalState(() {});
+                                    }
+                                    Get.snackbar(
+                                      'Duplicate Payslip',
+                                      'Payslip already generated for this ${employeeType == 'doctor' ? 'doctor' : 'staff member'} in $currentMonthLabel.',
+                                      snackPosition: SnackPosition.BOTTOM,
+                                    );
+                                    return;
+                                  }
+
                                   final endpoint = employeeType == 'staff'
                                       ? ApiEndpoints.storeStaffSalary
                                       : ApiEndpoints.storeDoctorSalary;
@@ -935,7 +1141,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
                                     employeeType == 'staff'
                                             ? 'staff_id'
                                             : 'doctor_id':
-                                        selectedEmpId,
+                                        currentSelection,
                                     'salary': basic,
                                     'allowance': parseAmt(allowanceCtrl),
                                     'otc': parseAmt(otcCtrl),
@@ -956,9 +1162,16 @@ class _PayslipScreenState extends State<PayslipScreen> {
                                       res.statusCode! < 300 &&
                                       body is Map &&
                                       body['status'] == true) {
+                                    generatedType = employeeType;
+                                    generatedCandidateIds =
+                                        selectedCandidateIds;
                                     if (body['data'] is Map) {
-                                      savedSlipId = body['data']['id']
-                                          ?.toString();
+                                      final dataMap = body['data'] as Map;
+                                      savedSlipId =
+                                          (dataMap['id'] ??
+                                                  dataMap['doctor_salary_id'] ??
+                                                  dataMap['staff_salary_id'])
+                                              ?.toString();
                                     }
                                     if (ctx.mounted) {
                                       Navigator.of(ctx).pop(true);
@@ -991,7 +1204,11 @@ class _PayslipScreenState extends State<PayslipScreen> {
                               },
                         icon: const Icon(Icons.receipt_long_rounded),
                         label: Text(
-                          submitting ? 'Generating...' : 'Generate Payslip',
+                          submitting
+                              ? 'Generating...'
+                              : duplicateForMonth
+                              ? 'Already Generated ($currentMonthLabel)'
+                              : 'Generate Payslip',
                         ),
                       ),
                     ],
@@ -1011,10 +1228,24 @@ class _PayslipScreenState extends State<PayslipScreen> {
         snackPosition: SnackPosition.BOTTOM,
       );
       await _loadData();
-      if (mounted && savedSlipId != null) {
-        final idx = _slips.indexWhere(
-          (s) => s['id']?.toString() == savedSlipId,
-        );
+      if (mounted) {
+        var idx = -1;
+        if (savedSlipId != null && savedSlipId!.isNotEmpty) {
+          idx = _slips.indexWhere((s) => _slipRecordId(s) == savedSlipId);
+        }
+        if (idx < 0 &&
+            generatedType != null &&
+            generatedCandidateIds.isNotEmpty) {
+          final targets = generatedCandidateIds
+              .map((id) => id.trim().toLowerCase())
+              .where((id) => id.isNotEmpty)
+              .toSet();
+          idx = _slips.indexWhere(
+            (s) =>
+                _slipEmployeeType(s) == generatedType &&
+                targets.contains(_slipEmployeeId(s).toLowerCase()),
+          );
+        }
         if (idx >= 0) {
           setState(() => _selectedSlipIndex = idx);
         }
@@ -1123,7 +1354,9 @@ class _PayslipScreenState extends State<PayslipScreen> {
                   ),
                 Expanded(
                   child: PdfPreview(
-                    key: ValueKey(_selectedSlipIndex),
+                    key: ValueKey(
+                      '${_selectedSlipIndex}_${_slipRecordId(active)}_${_slipEmployeeId(active)}',
+                    ),
                     build: (format) => _buildPayslipPdfBytes(format, active),
                     canChangeOrientation: false,
                     canChangePageFormat: false,

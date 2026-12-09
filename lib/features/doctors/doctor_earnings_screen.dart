@@ -56,10 +56,7 @@ class _DoctorEarningsScreenState extends State<DoctorEarningsScreen> {
         setState(() {
           _totalEarning = num.tryParse(totalRaw.toString()) ?? 0;
           _entries = listRaw is List
-              ? listRaw
-                    .whereType<Map>()
-                    .map((e) => Map<String, dynamic>.from(e))
-                    .toList()
+              ? listRaw.whereType<Map>().map(Map<String, dynamic>.from).toList()
               : [];
         });
       } else {

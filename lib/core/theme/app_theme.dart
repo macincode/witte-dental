@@ -76,7 +76,6 @@ class AppTheme {
     dividerColor: lightThemeBorderColor,
     colorScheme: const ColorScheme.light(
       primary: primaryColor,
-      onPrimary: Colors.white,
       primaryContainer: Color(0xFFDBEAFE),
       onPrimaryContainer: Color(0xFF0F2D6B),
       secondary: tealAccent,
@@ -85,14 +84,12 @@ class AppTheme {
       onSecondaryContainer: Color(0xFF134E4A),
       tertiary: tertiaryColor,
       onTertiary: Colors.white,
-      surface: lightThemeSurfaceColor,
       onSurface: lightThemePrimaryText,
       surfaceContainerHighest: lightThemeContainerHigh,
       onSurfaceVariant: lightThemeSecondaryText,
       outline: Color(0xFFCBD5E1),
       outlineVariant: lightThemeBorderColor,
       error: errorColor,
-      onError: Colors.white,
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: lightThemeSurfaceColor,

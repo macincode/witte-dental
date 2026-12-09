@@ -238,7 +238,7 @@ class AddPharmacyHelper {
           : validIds.first;
     }
 
-    int? selectedCategoryId = resolveSelectedCat();
+    var selectedCategoryId = resolveSelectedCat();
     var submitting = false;
 
     await showModalBottomSheet<void>(

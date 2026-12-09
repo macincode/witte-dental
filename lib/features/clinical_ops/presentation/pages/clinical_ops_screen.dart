@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show DioException, Options;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -191,10 +192,7 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
         final raw = (body is Map && body['data'] is List)
             ? body['data'] as List
             : (body is List ? body : const <dynamic>[]);
-        return raw
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
+        return raw.whereType<Map>().map(Map<String, dynamic>.from).toList();
       } catch (_) {
         return const [];
       }
@@ -216,10 +214,23 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
   List<String> _mergeOptions(List<String> defaults, String? current) {
     final items = <String>[...defaults];
     final val = current?.trim() ?? '';
-    if (val.isNotEmpty && !items.contains(val)) {
+    if (val.isNotEmpty && val.toLowerCase() != 'null' && !items.contains(val)) {
       items.insert(0, val);
     }
     return items;
+  }
+
+  String _pickInitialValue(dynamic raw, String fallback) {
+    final value = (raw ?? '').toString().trim();
+    if (value.isNotEmpty && value.toLowerCase() != 'null') return value;
+    return fallback;
+  }
+
+  String _resolvePersonName(Map<String, dynamic> p) {
+    final direct = (p['name'] ?? '').toString().trim();
+    if (direct.isNotEmpty) return direct;
+    return '${p['first_name'] ?? ''} ${p['surname'] ?? p['sur_name'] ?? ''}'
+        .trim();
   }
 
   Future<String?> _pickIsoDate(
@@ -426,7 +437,7 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
         setState(() {
           _records = raw
               .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
+              .map(Map<String, dynamic>.from)
               .toList();
         });
       }
@@ -690,27 +701,32 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
       );
 
       final doctorNames = _doctors
-          .map((d) => (d['name'] ?? '').toString().trim())
+          .map(_resolvePersonName)
           .where((s) => s.isNotEmpty)
           .toSet()
           .toList();
-      var doctorName = (existing?['doctorName'] ?? '').toString().trim();
+      var doctorName = _pickInitialValue(existing?['doctorName'], '');
       final doctorOptions = _mergeOptions(doctorNames, doctorName);
       if (doctorName.isEmpty && doctorOptions.isNotEmpty) {
         doctorName = doctorOptions.first;
       }
 
-      var caseType = (existing?['caseType'] ?? _labCaseTypes.first).toString();
+      var caseType = _pickInitialValue(
+        existing?['caseType'],
+        _labCaseTypes.first,
+      );
       final caseTypeOptions = _mergeOptions(_labCaseTypes, caseType);
       if (!caseTypeOptions.contains(caseType)) {
         caseType = caseTypeOptions.first;
       }
 
-      var shade = (existing?['shade'] ?? 'A2').toString();
+      var shade = _pickInitialValue(existing?['shade'], 'A2');
       final shadeOptions = _mergeOptions(_labShades, shade);
 
-      var stage = (existing?['stage'] ?? existing?['status'] ?? 'Sent to Lab')
-          .toString();
+      var stage = _pickInitialValue(
+        existing?['stage'] ?? existing?['status'],
+        'Sent to Lab',
+      );
       final stageOptions = _mergeOptions(_labCaseStages, stage);
 
       final saved = await showModalBottomSheet<bool>(
@@ -1042,29 +1058,67 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                                       'stage': stage,
                                       'status': stage,
                                       'notes': notesCtrl.text.trim(),
+                                      'createdAt':
+                                          existing?['createdAt'] ??
+                                          DateTime.now().toIso8601String(),
+                                      'updatedAt': DateTime.now()
+                                          .toIso8601String(),
                                     };
 
                                     final url = existing == null
                                         ? '${ApiEndpoints.clinicalOpsBase}/${widget.module}'
-                                        : '${ApiEndpoints.clinicalOpsBase}/${widget.module}/${existing['id']}';
+                                        : '${ApiEndpoints.clinicalOpsBase}/${widget.module}/${Uri.encodeComponent(existing['id'].toString())}';
+                                    final reqOpts = Options(
+                                      validateStatus: (s) =>
+                                          s != null && s <= 500,
+                                      extra: const {'suppressErrorPage': true},
+                                    );
                                     final res = existing == null
-                                        ? await _api.post(url, data: payload)
-                                        : await _api.put(url, data: payload);
+                                        ? await _api.post(
+                                            url,
+                                            data: payload,
+                                            options: reqOpts,
+                                          )
+                                        : await _api.put(
+                                            url,
+                                            data: payload,
+                                            options: reqOpts,
+                                          );
+                                    final body = res.data;
+                                    final okStatus =
+                                        res.statusCode != null &&
+                                        res.statusCode! < 300 &&
+                                        !(body is Map &&
+                                            body['status'] == false);
 
-                                    if (res.statusCode != null &&
-                                        res.statusCode! < 300) {
+                                    if (okStatus) {
                                       if (ctx.mounted) {
                                         Navigator.of(ctx).pop(true);
                                       }
                                     } else {
                                       Get.snackbar(
                                         'Error',
-                                        ApiServices.extractErrorMessage(
-                                          res.data,
-                                        ),
+                                        ApiServices.extractErrorMessage(body),
                                         snackPosition: SnackPosition.BOTTOM,
                                       );
                                     }
+                                  } on DioException catch (e) {
+                                    Get.snackbar(
+                                      'Error',
+                                      ApiServices.extractErrorMessage(
+                                        e.response?.data,
+                                        fallback:
+                                            e.message ??
+                                            'Failed to save lab case',
+                                      ),
+                                      snackPosition: SnackPosition.BOTTOM,
+                                    );
+                                  } catch (e) {
+                                    Get.snackbar(
+                                      'Error',
+                                      'Failed to save lab case: $e',
+                                      snackPosition: SnackPosition.BOTTOM,
+                                    );
                                   } finally {
                                     if (ctx.mounted) {
                                       setModalState(() => submitting = false);
@@ -1090,6 +1144,13 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
       );
 
       if (saved == true) {
+        Get.snackbar(
+          existing == null ? 'Lab Case Added' : 'Lab Case Updated',
+          existing == null
+              ? 'New lab case record saved.'
+              : 'Lab case changes updated successfully.',
+          snackPosition: SnackPosition.BOTTOM,
+        );
         await _loadRecords();
       }
       return;
@@ -1097,52 +1158,59 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
 
     // Sterilization Logs modal (Web Parity)
     final batchCtrl = TextEditingController(
-      text:
-          (existing?['batchCode'] ??
-                  existing?['cycleNumber'] ??
-                  'ST-$dateStamp-$seq')
-              .toString(),
+      text: _pickInitialValue(
+        existing?['batchCode'] ?? existing?['cycleNumber'],
+        'ST-$dateStamp-$seq',
+      ),
     );
-    var autoclaveUnit = (existing?['autoclaveUnit'] ?? _autoclaveUnits.first)
-        .toString();
+    var autoclaveUnit = _pickInitialValue(
+      existing?['autoclaveUnit'],
+      _autoclaveUnits.first,
+    );
     final unitOptions = _mergeOptions(_autoclaveUnits, autoclaveUnit);
 
-    var operatory = (existing?['operatory'] ?? _operatories.first).toString();
+    var operatory = _pickInitialValue(
+      existing?['operatory'],
+      _operatories.first,
+    );
     final operatoryOptions = _mergeOptions(_operatories, operatory);
 
-    var cycleType = (existing?['cycleType'] ?? _cycleTypes.first).toString();
+    var cycleType = _pickInitialValue(
+      existing?['cycleType'],
+      _cycleTypes.first,
+    );
     final cycleTypeOptions = _mergeOptions(_cycleTypes, cycleType);
 
     final tempCtrl = TextEditingController(
-      text: (existing?['temperatureC'] ?? '134').toString(),
+      text: _pickInitialValue(existing?['temperatureC'], '134'),
     );
     final pressureCtrl = TextEditingController(
-      text: (existing?['pressureBar'] ?? '2.1').toString(),
+      text: _pickInitialValue(existing?['pressureBar'], '2.1'),
     );
     final holdCtrl = TextEditingController(
-      text: (existing?['holdMinutes'] ?? '18').toString(),
+      text: _pickInitialValue(existing?['holdMinutes'], '18'),
     );
 
-    var chemicalIndicator = (existing?['chemicalIndicator'] ?? 'Pass')
-        .toString();
+    var chemicalIndicator = _pickInitialValue(
+      existing?['chemicalIndicator'],
+      'Pass',
+    );
     final chemicalOptions = _mergeOptions(_indicatorOptions, chemicalIndicator);
 
-    var sporeTestStatus = (existing?['sporeTestStatus'] ?? 'Pending')
-        .toString();
+    var sporeTestStatus = _pickInitialValue(
+      existing?['sporeTestStatus'],
+      'Pending',
+    );
     final sporeOptions = _mergeOptions(_sporeOptions, sporeTestStatus);
 
     final operatorNames = <String>{
-      ..._staffMembers
-          .map((s) => (s['name'] ?? '').toString().trim())
-          .where((s) => s.isNotEmpty),
-      ..._doctors
-          .map((d) => (d['name'] ?? '').toString().trim())
-          .where((s) => s.isNotEmpty),
+      ..._staffMembers.map(_resolvePersonName).where((s) => s.isNotEmpty),
+      ..._doctors.map(_resolvePersonName).where((s) => s.isNotEmpty),
     }.toList();
-    var selectedOperator =
-        (existing?['operatorName'] ?? _auth.currentUser?.name ?? '')
-            .toString()
-            .trim();
+    var selectedOperator = _pickInitialValue(
+      existing?['operatorName'],
+      _auth.currentUser?.name ?? '',
+    );
     final operatorOptions = _mergeOptions(operatorNames, selectedOperator);
     final operatorCtrl = TextEditingController(text: selectedOperator);
 
@@ -1152,10 +1220,10 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
     final expiryDefault = DateFormat('yyyy-MM-dd')
         .format(DateTime.now().add(const Duration(days: 30)));
     final cycleDateCtrl = TextEditingController(
-      text: (existing?['cycleDate'] ?? todayIso).toString(),
+      text: _pickInitialValue(existing?['cycleDate'], todayIso),
     );
     final expiryDateCtrl = TextEditingController(
-      text: (existing?['expiryDate'] ?? expiryDefault).toString(),
+      text: _pickInitialValue(existing?['expiryDate'], expiryDefault),
     );
     final notesCtrl = TextEditingController(
       text: (existing?['notes'] ?? existing?['details'] ?? '').toString(),
@@ -1470,11 +1538,12 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                                       chemicalIndicator == 'Fail' ||
                                           sporeTestStatus == 'Fail'
                                       ? 'Failed'
-                                      : (chemicalIndicator == 'Pass' &&
-                                                sporeTestStatus == 'Pass'
-                                            ? 'Passed'
+                                      : (sporeTestStatus == 'Pending'
+                                            ? 'Pending'
                                             : 'Passed');
                                   final batch = batchCtrl.text.trim();
+                                  final nowIso = DateTime.now()
+                                      .toIso8601String();
                                   final payload = <String, dynamic>{
                                     ...?existing,
                                     'batchCode': batch,
@@ -1493,27 +1562,64 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                                     'expiryDate': expiryDateCtrl.text.trim(),
                                     'status': derivedStatus,
                                     'notes': notesCtrl.text.trim(),
+                                    'createdAt':
+                                        existing?['createdAt'] ?? nowIso,
+                                    'updatedAt': nowIso,
                                   };
 
                                   final url = existing == null
                                       ? '${ApiEndpoints.clinicalOpsBase}/${widget.module}'
-                                      : '${ApiEndpoints.clinicalOpsBase}/${widget.module}/${existing['id']}';
+                                      : '${ApiEndpoints.clinicalOpsBase}/${widget.module}/${Uri.encodeComponent(existing['id'].toString())}';
+                                  final reqOpts = Options(
+                                    validateStatus: (s) =>
+                                        s != null && s <= 500,
+                                    extra: const {'suppressErrorPage': true},
+                                  );
                                   final res = existing == null
-                                      ? await _api.post(url, data: payload)
-                                      : await _api.put(url, data: payload);
+                                      ? await _api.post(
+                                          url,
+                                          data: payload,
+                                          options: reqOpts,
+                                        )
+                                      : await _api.put(
+                                          url,
+                                          data: payload,
+                                          options: reqOpts,
+                                        );
+                                  final body = res.data;
+                                  final okStatus =
+                                      res.statusCode != null &&
+                                      res.statusCode! < 300 &&
+                                      !(body is Map && body['status'] == false);
 
-                                  if (res.statusCode != null &&
-                                      res.statusCode! < 300) {
+                                  if (okStatus) {
                                     if (ctx.mounted) {
                                       Navigator.of(ctx).pop(true);
                                     }
                                   } else {
                                     Get.snackbar(
                                       'Error',
-                                      ApiServices.extractErrorMessage(res.data),
+                                      ApiServices.extractErrorMessage(body),
                                       snackPosition: SnackPosition.BOTTOM,
                                     );
                                   }
+                                } on DioException catch (e) {
+                                  Get.snackbar(
+                                    'Error',
+                                    ApiServices.extractErrorMessage(
+                                      e.response?.data,
+                                      fallback:
+                                          e.message ??
+                                          'Failed to save sterilization log',
+                                    ),
+                                    snackPosition: SnackPosition.BOTTOM,
+                                  );
+                                } catch (e) {
+                                  Get.snackbar(
+                                    'Error',
+                                    'Failed to save sterilization log: $e',
+                                    snackPosition: SnackPosition.BOTTOM,
+                                  );
                                 } finally {
                                   if (ctx.mounted) {
                                     setModalState(() => submitting = false);
@@ -1537,6 +1643,15 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
     );
 
     if (saved == true) {
+      Get.snackbar(
+        existing == null
+            ? 'Sterilization Log Saved'
+            : 'Sterilization Log Updated',
+        existing == null
+            ? 'New sterilization cycle recorded.'
+            : 'Sterilization log changes updated successfully.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
       await _loadRecords();
     }
   }

@@ -5,7 +5,7 @@ import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_patient_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/admin_patient_detail_screen.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.dart';
-import 'package:witte_dental_pms/features/admin/presentation/pages/patientList_management.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/patient_list_management.dart';
 import 'package:witte_dental_pms/features/shared/widgets/admin_bottom_nav.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';

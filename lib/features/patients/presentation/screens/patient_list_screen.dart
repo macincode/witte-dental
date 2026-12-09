@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/patient_list_management.dart';
 import 'package:witte_dental_pms/features/patients/presentation/controllers/patient_list_controller.dart';
 
 class PatientListScreen extends StatelessWidget {
@@ -73,7 +74,10 @@ class PatientListScreen extends StatelessWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {},
+        onPressed: () async {
+          await AddPatientHelper.addPatientSheet(context);
+          await controller.loadPatients();
+        },
         backgroundColor: const Color(0xFF145BD9),
         elevation: 4,
         icon: const Icon(Icons.add, color: Colors.white),
@@ -315,12 +319,22 @@ class PatientListScreen extends StatelessWidget {
                               ),
                               const SizedBox(width: 4),
                               _buildInfoChip(
-                                patient.gender[0],
+                                patient.gender.isNotEmpty
+                                    ? patient.gender[0]
+                                    : '-',
                                 Icons.wc,
                                 Colors.purple,
                               ),
-                              const SizedBox(width: 4),
-                              _buildInfoChip('O+', Icons.bloodtype, Colors.red),
+                              if ((patient.bloodGroup ?? '')
+                                  .trim()
+                                  .isNotEmpty) ...[
+                                const SizedBox(width: 4),
+                                _buildInfoChip(
+                                  patient.bloodGroup!,
+                                  Icons.bloodtype,
+                                  Colors.red,
+                                ),
+                              ],
                             ],
                           ),
                           const SizedBox(height: 6),

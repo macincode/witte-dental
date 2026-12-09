@@ -46,9 +46,13 @@ class Patient {
     this.patientType,
     this.aadharNumber,
     this.contactMobile,
+    this.bloodGroup,
   });
 
   factory Patient.fromJson(Map<String, dynamic> json) {
+    final rawBlood = (json['blood_group'] ?? json['bloodGroup'] ?? '')
+        .toString()
+        .trim();
     return Patient(
       id: _toInt(json['id']) ?? 0,
       userId: _toInt(json['user_id']) ?? 0,
@@ -72,6 +76,9 @@ class Patient {
       patientType: json['patient_type']?.toString(),
       aadharNumber: json['aadhar_number']?.toString(),
       contactMobile: json['contact_mobile']?.toString(),
+      bloodGroup: rawBlood.isEmpty || rawBlood.toLowerCase() == 'null'
+          ? null
+          : rawBlood,
     );
   }
 
@@ -102,6 +109,7 @@ class Patient {
   final String? patientType;
   final String? aadharNumber;
   final String? contactMobile;
+  final String? bloodGroup;
 
   String get fullName => '$firstName $surname'.trim();
 }

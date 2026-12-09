@@ -166,7 +166,7 @@ class ApiServices {
   Future<void> _handleDeactivatedSession(String? message) async {
     await HiveService.clearAllData();
     if (Get.currentRoute != AppConstants.loginRoute) {
-      Get.offAllNamed(AppConstants.loginRoute);
+      unawaited(Get.offAllNamed(AppConstants.loginRoute));
       Get.snackbar(
         'Session Ended',
         message ?? 'Your account has been deactivated.',

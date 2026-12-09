@@ -131,7 +131,7 @@ class _HospitalBranchesScreenState extends State<HospitalBranchesScreen> {
                                           'is_main': isMain,
                                         },
                                 );
-                                Get.to(
+                                await Get.to(
                                   () => HospitalDashboardScreen(
                                     hospitalId: id,
                                     hospitalName: name,

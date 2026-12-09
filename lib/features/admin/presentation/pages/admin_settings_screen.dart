@@ -3,7 +3,6 @@ import 'package:get/get.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/constants/app_constants.dart';
-import '../../../../core/controllers/language_controller.dart';
 import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
 import '../../../../core/services/local_notification_service.dart';
@@ -25,7 +24,6 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
   final ApiServices _api = Get.find<ApiServices>();
   final AuthController _auth = Get.find<AuthController>();
   final ThemeController _theme = Get.find<ThemeController>();
-  final LanguageController _language = Get.find<LanguageController>();
   final SecurityService _security = Get.find<SecurityService>();
 
   bool _loadingSettings = true;
@@ -293,7 +291,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             // Branch & Clinic Profile Card
-            _SettingsSectionTitle('Clinic & Branch Configuration'),
+            const _SettingsSectionTitle('Clinic & Branch Configuration'),
             const SizedBox(height: 8),
             Card(
               child: Column(
@@ -330,7 +328,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             ),
 
             const SizedBox(height: 20),
-            _SettingsSectionTitle('Integrations & Clinical AI'),
+            const _SettingsSectionTitle('Integrations & Clinical AI'),
             const SizedBox(height: 8),
             if (_loadingSettings)
               const Card(
@@ -436,7 +434,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             ),
 
             const SizedBox(height: 20),
-            _SettingsSectionTitle('App Preferences & Appearance'),
+            const _SettingsSectionTitle('App Preferences & Appearance'),
             const SizedBox(height: 8),
             Card(
               child: Padding(
@@ -478,32 +476,9 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 10),
-            Card(
-              child: Column(
-                children: [
-                  Obx(
-                    () => ListTile(
-                      leading: _LeadingIcon(
-                        icon: Icons.language_rounded,
-                        color: scheme.primary,
-                      ),
-                      title: Text('change_language'.tr),
-                      subtitle: Text(
-                        _language.currentLanguage == 'ta'
-                            ? 'தமிழ் (Tamil)'
-                            : 'English',
-                      ),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: _language.showLanguageDialog,
-                    ),
-                  ),
-                ],
-              ),
-            ),
 
             const SizedBox(height: 20),
-            _SettingsSectionTitle('Security & Privacy'),
+            const _SettingsSectionTitle('Security & Privacy'),
             const SizedBox(height: 8),
             Card(
               child: Column(
@@ -559,7 +534,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             ),
 
             const SizedBox(height: 20),
-            _SettingsSectionTitle('Account & Governance'),
+            const _SettingsSectionTitle('Account & Governance'),
             const SizedBox(height: 8),
             Card(
               child: Column(

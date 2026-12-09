@@ -53,7 +53,7 @@ class _AppointmentCalendarCardState extends State<AppointmentCalendarCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final firstDay = DateTime(_currentMonth.year, _currentMonth.month, 1);
+    final firstDay = DateTime(_currentMonth.year, _currentMonth.month);
     final daysInMonth = DateUtils.getDaysInMonth(
       _currentMonth.year,
       _currentMonth.month,
@@ -123,7 +123,7 @@ class _AppointmentCalendarCardState extends State<AppointmentCalendarCard> {
                       child: Center(
                         child: Text(
                           d.toUpperCase(),
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.6,
@@ -293,77 +293,78 @@ class _AppointmentCalendarCardState extends State<AppointmentCalendarCard> {
                     (apt['appointment_status'] ?? apt['status'] ?? 'pending')
                         .toString();
 
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  decoration: BoxDecoration(
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Material(
                     color: scheme.surfaceContainerHighest.withValues(
                       alpha: 0.4,
                     ),
                     borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: ListTile(
-                    dense: true,
-                    onTap: () => HospitalDetailSheet.show(
-                      context,
-                      title: patient,
-                      subtitle:
-                          '$_selectedDateKey ${time.isNotEmpty ? '• $time' : ''}',
-                      badge: status,
-                      icon: Icons.event_available_rounded,
-                      fields: [
-                        HospitalDetailField(
-                          label: 'Treatment',
-                          value: treatment,
-                          icon: Icons.medical_services_outlined,
-                        ),
-                        HospitalDetailField(
-                          label: 'Doctor',
-                          value: doctor,
-                          icon: Icons.medical_information_outlined,
-                        ),
-                        HospitalDetailField(
-                          label: 'Time',
-                          value: time.isNotEmpty ? time : 'Scheduled',
-                          icon: Icons.schedule_rounded,
-                        ),
-                      ],
-                    ),
-                    leading: CircleAvatar(
-                      radius: 17,
-                      backgroundColor: AppTheme.primaryColor.withValues(
-                        alpha: 0.14,
-                      ),
-                      child: const Icon(
-                        Icons.event_note_rounded,
-                        size: 17,
-                        color: AppTheme.primaryColor,
-                      ),
-                    ),
-                    title: Text(
-                      patient,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      '$treatment • $doctor',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    trailing: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        if (time.isNotEmpty)
-                          Text(
-                            time,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      dense: true,
+                      onTap: () => HospitalDetailSheet.show(
+                        context,
+                        title: patient,
+                        subtitle:
+                            '$_selectedDateKey ${time.isNotEmpty ? '• $time' : ''}',
+                        badge: status,
+                        icon: Icons.event_available_rounded,
+                        fields: [
+                          HospitalDetailField(
+                            label: 'Treatment',
+                            value: treatment,
+                            icon: Icons.medical_services_outlined,
                           ),
-                        const SizedBox(height: 2),
-                        HospitalStatusBadge(label: status),
-                      ],
+                          HospitalDetailField(
+                            label: 'Doctor',
+                            value: doctor,
+                            icon: Icons.medical_information_outlined,
+                          ),
+                          HospitalDetailField(
+                            label: 'Time',
+                            value: time.isNotEmpty ? time : 'Scheduled',
+                            icon: Icons.schedule_rounded,
+                          ),
+                        ],
+                      ),
+                      leading: CircleAvatar(
+                        radius: 17,
+                        backgroundColor: AppTheme.primaryColor.withValues(
+                          alpha: 0.14,
+                        ),
+                        child: const Icon(
+                          Icons.event_note_rounded,
+                          size: 17,
+                          color: AppTheme.primaryColor,
+                        ),
+                      ),
+                      title: Text(
+                        patient,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        '$treatment • $doctor',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          if (time.isNotEmpty)
+                            Text(
+                              time,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          const SizedBox(height: 2),
+                          HospitalStatusBadge(label: status),
+                        ],
+                      ),
                     ),
                   ),
                 );

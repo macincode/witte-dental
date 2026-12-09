@@ -49,6 +49,7 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
   List<Map<String, dynamic>> _payments = [];
   List<Map<String, dynamic>> _labCases = [];
   List<Map<String, dynamic>> _dicomFiles = [];
+  int _medicalReportsCount = 0;
 
   @override
   void initState() {
@@ -116,25 +117,19 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
     if (body is Map) {
       final target = key != null ? body[key] : body['data'];
       if (target is List) {
-        return target
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList();
+        return target.whereType<Map>().map(Map<String, dynamic>.from).toList();
       }
       if (body['data'] is Map &&
           key != null &&
           (body['data'] as Map)[key] is List) {
         return ((body['data'] as Map)[key] as List)
             .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
+            .map(Map<String, dynamic>.from)
             .toList();
       }
     }
     if (body is List) {
-      return body
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
+      return body.whereType<Map>().map(Map<String, dynamic>.from).toList();
     }
     return const [];
   }
@@ -267,6 +262,13 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
       }).toList();
 
       _dicomFiles = _extractList(detailResults[4]);
+
+      if (pid > 0) {
+        final repRes = await _safePost(ApiEndpoints.getPatientMedicalReport, {
+          'patient_id': pid,
+        });
+        _medicalReportsCount = _extractList(repRes).length;
+      }
     } catch (_) {
       // Partial tabs still accessible
     } finally {
@@ -450,7 +452,7 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                 tabs: [
                   const Tab(text: 'Overview & AI'),
                   Tab(text: 'Visits (${_appointments.length})'),
-                  Tab(text: 'Reports'),
+                  Tab(text: 'Reports ($_medicalReportsCount)'),
                   Tab(text: 'Prescriptions (${_prescriptions.length})'),
                   Tab(text: 'Payments (${_payments.length})'),
                   Tab(
@@ -472,8 +474,12 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                   _buildVisitsTab(),
                   MedicalReportsSection(
                     patientId: _memberId,
-                    canUpload: true,
                     canDelete: false,
+                    onCountChanged: (c) {
+                      if (mounted && c != _medicalReportsCount) {
+                        setState(() => _medicalReportsCount = c);
+                      }
+                    },
                   ),
                   _buildPrescriptionsTab(),
                   _buildPaymentsTab(),
@@ -857,10 +863,9 @@ class _SliverTabDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return Container(color: bgColor, child: tabBar);
+    return ColoredBox(color: bgColor, child: tabBar);
   }
 
   @override
-  bool shouldRebuild(covariant _SliverTabDelegate oldDelegate) =>
-      bgColor != oldDelegate.bgColor;
+  bool shouldRebuild(covariant _SliverTabDelegate oldDelegate) => true;
 }

@@ -65,7 +65,7 @@ class HospitalDashboardController extends GetxController {
     }
 
     // Load full appointment list + 7-day upcoming visits for the calendar UI
-    _loadCalendarAndUpcoming();
+    await _loadCalendarAndUpcoming();
   }
 
   Future<dynamic> _safeGetData(String path) async {

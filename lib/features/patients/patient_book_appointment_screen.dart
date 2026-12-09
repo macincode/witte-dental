@@ -68,7 +68,7 @@ class _PatientBookAppointmentScreenState
           : (body is List ? body : const []);
       final active = raw
           .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
+          .map(Map<String, dynamic>.from)
           .where((d) => d['status'] == null || '${d['status']}' == '1')
           .toList();
       if (mounted) {

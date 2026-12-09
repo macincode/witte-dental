@@ -1,3 +1,5 @@
+// ignore_for_file: use_setters_to_change_properties
+
 enum Environment { dev, staging, prod }
 
 class AppConfig {
@@ -12,11 +14,11 @@ class AppConfig {
   static String get baseUrl {
     switch (_environment) {
       case Environment.dev:
-        return 'https://dev-api.healthcare.com';
+        return 'https://witteapp.macincode.com/api';
       case Environment.staging:
-        return 'https://staging-api.healthcare.com';
+        return 'https://witteapp.macincode.com/api';
       case Environment.prod:
-        return 'https://api.healthcare.com';
+        return 'https://witteapp.macincode.com/api';
     }
   }
 

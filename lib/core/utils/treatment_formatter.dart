@@ -386,7 +386,7 @@ double? _toDoubleValue(dynamic v) {
 /// Date, APT ID, Type / Tooth No., Diagnosis Name, Doctor Name,
 /// Treatment Method, Total, and Summary entries.
 WebAppointmentInfo extractWebAppointmentInfo(Map<String, dynamic> apt) {
-  Map<String, dynamic> parsedTreatment = {};
+  var parsedTreatment = <String, dynamic>{};
   final rawPt = apt['patient_treatment'];
   if (rawPt is Map) {
     parsedTreatment = Map<String, dynamic>.from(rawPt);
@@ -561,7 +561,7 @@ class WebTreatmentPaymentItem {
 /// Parses `POST /list_payment_trans` response rows using the exact math of
 /// `payment.jsx` (`getPaymentCalculation`, `paidDisplay`, and `due`).
 List<WebTreatmentPaymentItem> extractTreatmentPayments(dynamic rawBody) {
-  List<dynamic> rawRows = const [];
+  var rawRows = const <dynamic>[];
   if (rawBody is Map && rawBody['data'] is List) {
     rawRows = rawBody['data'] as List;
   } else if (rawBody is List) {
@@ -582,7 +582,7 @@ List<WebTreatmentPaymentItem> extractTreatmentPayments(dynamic rawBody) {
         ? (p['services'] as List).whereType<Map>().toList()
         : const <Map>[];
 
-    double totalAmount = _toDoubleValue(p['total']) ?? 0;
+    var totalAmount = _toDoubleValue(p['total']) ?? 0;
     final titles = <String>[];
     final methods = <String>[];
     final types = <String>[];
@@ -594,7 +594,7 @@ List<WebTreatmentPaymentItem> extractTreatmentPayments(dynamic rawBody) {
       treatmentId ??= int.tryParse('${svc['treatment_id'] ?? ''}');
 
       final rawPt = svc['patient_treatment'];
-      Map<String, dynamic> pt = {};
+      var pt = <String, dynamic>{};
       if (rawPt is Map) {
         pt = Map<String, dynamic>.from(rawPt);
       } else if (rawPt is String && rawPt.trim().startsWith('{')) {

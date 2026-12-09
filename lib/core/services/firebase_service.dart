@@ -21,7 +21,7 @@ import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
 class FirebaseService {
   static FirebaseAnalytics? _analytics;
   static FirebaseCrashlytics? _crashlytics;
-  static FirebasePerformance? _performance;
+  static late FirebasePerformance _performance;
   static FirebaseMessaging? _messaging;
   static FirebaseRemoteConfig? _remoteConfig;
   static StreamSubscription<String>? _registrationSubscription;
@@ -31,7 +31,7 @@ class FirebaseService {
 
   static FirebaseAnalytics get analytics => _analytics!;
   static FirebaseCrashlytics get crashlytics => _crashlytics!;
-  static FirebasePerformance get performance => _performance!;
+  static FirebasePerformance get performance => _performance;
   static FirebaseMessaging get messaging => _messaging!;
   static FirebaseRemoteConfig get remoteConfig => _remoteConfig!;
   static String? get latestDeviceToken => _latestToken;
@@ -53,8 +53,9 @@ class FirebaseService {
         return true;
       };
 
-      _performance = FirebasePerformance.instance;
-      await _performance!.setPerformanceCollectionEnabled(!kDebugMode);
+      final perf = FirebasePerformance.instance;
+      _performance = perf;
+      await perf.setPerformanceCollectionEnabled(!kDebugMode);
 
       await LocalNotificationService.initialize();
 
@@ -363,7 +364,7 @@ class FirebaseService {
   }
 
   static Trace createTrace(String name) {
-    return _performance!.newTrace(name);
+    return _performance.newTrace(name);
   }
 }
 

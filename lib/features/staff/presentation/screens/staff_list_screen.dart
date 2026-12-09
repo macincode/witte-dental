@@ -1,6 +1,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/staff_list_management.dart';
 import 'package:witte_dental_pms/features/staff/presentation/controllers/staff_list_controller.dart';
 
 class StaffListScreen extends StatelessWidget {
@@ -78,8 +79,9 @@ class StaffListScreen extends StatelessWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          // TODO: Navigate to Add Staff Screen
+        onPressed: () async {
+          await AddStaffHelper.addStaffSheet(context);
+          await controller.loadStaff();
         },
         backgroundColor: const Color(0xFF145BD9),
         elevation: 4,

@@ -461,7 +461,7 @@ class _StafflistManagementState extends State<StafflistManagement> {
 }
 
 class AddStaffHelper {
-  static void addStaffSheet(
+  static Future<void> addStaffSheet(
     BuildContext context, {
     Map<String, dynamic>? staffData,
   }) {
@@ -500,12 +500,12 @@ class AddStaffHelper {
     final passwordController = TextEditingController();
     final confirmPasswordController = TextEditingController();
 
-    int selectedCategoryId =
+    var selectedCategoryId =
         int.tryParse(staffData?['staff_category_id']?.toString() ?? '') ?? 2;
-    String selectedGender = (staffData?['gender'] ?? 'Male').toString();
+    var selectedGender = (staffData?['gender'] ?? 'Male').toString();
     var submitting = false;
 
-    showModalBottomSheet<void>(
+    return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -572,7 +572,7 @@ class AddStaffHelper {
                           final items = categories.isNotEmpty
                               ? categories
                                     .whereType<Map>()
-                                    .map((e) => Map<String, dynamic>.from(e))
+                                    .map(Map<String, dynamic>.from)
                                     .toList()
                               : fallback;
                           return DropdownButtonFormField<int>(

@@ -80,7 +80,7 @@ Future<void> _initializeServices() async {
 
     final versionCheckService = VersionCheckService();
     Get.put(versionCheckService, permanent: true);
-    versionCheckService.checkForUpdate();
+    await versionCheckService.checkForUpdate();
 
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
@@ -152,9 +152,10 @@ class WitteDentalApp extends StatelessWidget {
       child: ColoredBox(
         color: Colors.red.shade50,
         child: Center(
-          child: Padding(
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(Icons.error_outline, color: Colors.red.shade700, size: 48),

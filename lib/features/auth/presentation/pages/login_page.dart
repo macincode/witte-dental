@@ -55,7 +55,7 @@ class _LoginPageState extends State<LoginPage> {
         final rawList = (res['members_list'] as List?) ?? [];
         final parsed = rawList
             .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
+            .map(Map<String, dynamic>.from)
             .toList();
         if (parsed.isNotEmpty) {
           setState(() {

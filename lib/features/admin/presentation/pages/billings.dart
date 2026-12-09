@@ -40,7 +40,6 @@ class _BillingScreenState extends State<BillingScreen> {
       final fromDate = DateTime(
         now.year,
         now.month - 5,
-        1,
       ).toIso8601String().split('T').first;
       final toDate = now.toIso8601String().split('T').first;
 
@@ -411,17 +410,14 @@ class _BillingScreenState extends State<BillingScreen> {
   }
 
   Future<void> _openCollectRazorpayPicker() async {
-    List<Map<String, dynamic>> patients = [];
+    var patients = <Map<String, dynamic>>[];
     try {
       final res = await _api.get(ApiEndpoints.getPatientList);
       final body = res.data;
       final raw = body is Map && body['data'] is List
           ? body['data'] as List
           : (body is List ? body : const []);
-      patients = raw
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
+      patients = raw.whereType<Map>().map(Map<String, dynamic>.from).toList();
     } catch (_) {}
 
     if (!mounted) return;

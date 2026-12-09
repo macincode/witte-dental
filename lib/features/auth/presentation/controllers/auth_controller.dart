@@ -84,7 +84,7 @@ class AuthController extends GetxController {
     if (biz != null && biz['hospitals'] is List) {
       return (biz['hospitals'] as List)
           .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
+          .map(Map<String, dynamic>.from)
           .where((h) => h['has_access'] != false)
           .toList();
     }
@@ -302,7 +302,7 @@ class AuthController extends GetxController {
       _patientMembers.clear();
     }
 
-    Map<String, dynamic>? resolvedMember = selectedMember;
+    var resolvedMember = selectedMember;
     if (resolvedMember == null &&
         response.autoSelectMemberId != null &&
         _patientMembers.isNotEmpty) {

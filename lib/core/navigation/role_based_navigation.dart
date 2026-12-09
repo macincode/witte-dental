@@ -191,20 +191,21 @@ class RoleBasedNavigation {
         staffCategoryId != null && categories.contains(staffCategoryId);
 
     if (allow([1, 2])) {
-      items.add(
-        NavigationItem(
-          title: 'Inquiries',
-          icon: Icons.all_inbox_rounded,
-          route: AppConstants.inquiryScreen,
-        ),
-      );
-      items.add(
-        NavigationItem(
-          title: 'Appointments',
-          icon: Icons.calendar_today_rounded,
-          route: AppConstants.appointmentScreen,
-        ),
-      );
+      items
+        ..add(
+          NavigationItem(
+            title: 'Inquiries',
+            icon: Icons.all_inbox_rounded,
+            route: AppConstants.inquiryScreen,
+          ),
+        )
+        ..add(
+          NavigationItem(
+            title: 'Appointments',
+            icon: Icons.calendar_today_rounded,
+            route: AppConstants.appointmentScreen,
+          ),
+        );
     }
 
     if (allow([1, 2, 3, 4, 5])) {

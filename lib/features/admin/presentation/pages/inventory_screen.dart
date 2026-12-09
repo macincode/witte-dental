@@ -4,7 +4,7 @@ import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.dart';
-import 'package:witte_dental_pms/features/admin/presentation/pages/inventoryList_management.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/inventory_list_management.dart';
 import 'package:witte_dental_pms/features/inventory/data/api/inventory_api_service.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';

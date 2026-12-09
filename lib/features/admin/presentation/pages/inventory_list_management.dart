@@ -339,8 +339,8 @@ class AddInventoryHelper {
           : validIds.first;
     }
 
-    int? selectedCategoryId = resolveSelectedCat();
-    String condition = (itemData?['condition_status'] ?? 'Good').toString();
+    var selectedCategoryId = resolveSelectedCat();
+    var condition = (itemData?['condition_status'] ?? 'Good').toString();
     var submitting = false;
 
     await showModalBottomSheet<void>(

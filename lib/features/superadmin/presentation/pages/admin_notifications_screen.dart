@@ -35,7 +35,7 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
     try {
       final response = await _api.get(ApiEndpoints.adminNotifications);
       final body = response.data;
-      List<dynamic> rawList = [];
+      var rawList = <dynamic>[];
       if (body is List) {
         rawList = body;
       } else if (body is Map) {
@@ -51,7 +51,7 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
         setState(() {
           _notifications = rawList
               .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
+              .map(Map<String, dynamic>.from)
               .toList();
         });
       }

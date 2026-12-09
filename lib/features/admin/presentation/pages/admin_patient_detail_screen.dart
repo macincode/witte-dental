@@ -11,7 +11,7 @@ import '../../../payments/razorpay_payment_helper.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/medical_reports_section.dart';
 import '../controllers/admin_patient_controller.dart';
-import 'patientList_management.dart';
+import 'patient_list_management.dart';
 
 class AdminPatientDetailScreen extends StatefulWidget {
   const AdminPatientDetailScreen({required this.patient, super.key});
@@ -970,5 +970,5 @@ class _PinnedTabBarDelegate extends SliverPersistentHeaderDelegate {
   }
 
   @override
-  bool shouldRebuild(covariant _PinnedTabBarDelegate oldDelegate) => false;
+  bool shouldRebuild(covariant _PinnedTabBarDelegate oldDelegate) => true;
 }

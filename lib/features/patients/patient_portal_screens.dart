@@ -70,7 +70,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
       final patientParam = _resolveActivePatientParam(_auth);
       final numericId = _resolveNumericMemberId(_auth);
 
-      List<dynamic> list = [];
+      var list = <dynamic>[];
 
       // 1. Canonical web endpoint (`DiagnosisSummary.jsx`) returning all
       // clinical fields, `summaries`, `has_next_appointment`, and statuses
@@ -119,10 +119,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
       }
 
       final normalized =
-          list
-              .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
-              .toList()
+          list.whereType<Map>().map(Map<String, dynamic>.from).toList()
             ..sort((a, b) {
               final da = formatAppointmentDate(
                 a['appointment_date'] ?? a['date'],
@@ -878,123 +875,110 @@ class _PatientHistoryScreenState extends State<PatientHistoryScreen> {
         ),
         body: TabBarView(
           children: [
-            _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _error != null
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.cloud_off_rounded,
-                            size: 48,
-                            color: Colors.grey.shade400,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            _error!,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 14),
-                          ),
-                          const SizedBox(height: 16),
-                          ElevatedButton.icon(
-                            onPressed: _load,
-                            icon: const Icon(Icons.refresh),
-                            label: const Text('Try Again'),
-                          ),
-                        ],
+            if (_isLoading)
+              const Center(child: CircularProgressIndicator())
+            else if (_error != null)
+              Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.cloud_off_rounded,
+                        size: 48,
+                        color: Colors.grey.shade400,
                       ),
-                    ),
-                  )
-                : RefreshIndicator(
-                    onRefresh: _load,
-                    child: _records.isEmpty
-                        ? ListView(
-                            children: const [
-                              SizedBox(height: 120),
-                              Center(
-                                child: Text('No medical history records.'),
-                              ),
-                            ],
-                          )
-                        : ListView.separated(
-                            padding: const EdgeInsets.all(12),
-                            itemCount: _records.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(height: 8),
-                            itemBuilder: (_, i) {
-                              final r = _records[i];
-                              final flags = <String>[
-                                if ('${r['astjma'] ?? ''}' == '1' ||
-                                    '${r['astjma'] ?? ''}'.toLowerCase() ==
-                                        'yes')
-                                  'Asthma',
-                                if ('${r['diabets'] ?? ''}' == '1' ||
-                                    '${r['diabets'] ?? ''}'.toLowerCase() ==
-                                        'yes')
-                                  'Diabetes',
-                                if ('${r['heart_problem'] ?? ''}' == '1' ||
-                                    '${r['heart_problem'] ?? ''}'
-                                            .toLowerCase() ==
-                                        'yes')
-                                  'Heart Condition',
-                                if ('${r['epilepsy'] ?? ''}' == '1' ||
-                                    '${r['epilepsy'] ?? ''}'.toLowerCase() ==
-                                        'yes')
-                                  'Epilepsy',
-                                if ('${r['blood_disease'] ?? ''}' == '1' ||
-                                    '${r['blood_disease'] ?? ''}'
-                                            .toLowerCase() ==
-                                        'yes')
-                                  'Blood Disorder',
-                              ];
-
-                              return Card(
-                                child: ListTile(
-                                  onTap: () => HospitalDetailSheet.show(
-                                    context,
-                                    title: (r['med_ran_id'] ?? 'Medical Record')
-                                        .toString(),
-                                    subtitle: 'Health Screening Record',
-                                    icon: Icons.medical_information_rounded,
-                                    fields: [
-                                      HospitalDetailField(
-                                        label: 'Reported Conditions',
-                                        value: flags.isEmpty
-                                            ? 'None reported'
-                                            : flags.join(', '),
-                                        icon: Icons.health_and_safety_outlined,
-                                      ),
-                                    ],
-                                    notes: (r['other_conditions'] ?? '')
-                                        .toString(),
-                                  ),
-                                  leading: const CircleAvatar(
-                                    child: Icon(Icons.medical_information),
-                                  ),
-                                  title: Text(
-                                    (r['med_ran_id'] ?? 'Medical Record')
-                                        .toString(),
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  subtitle: Text(
-                                    'Conditions: ${flags.isEmpty ? 'None reported' : flags.join(', ')}'
-                                    '${(r['other_conditions'] ?? '').toString().isNotEmpty ? '\nNotes: ${r['other_conditions']}' : ''}',
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
+                      const SizedBox(height: 12),
+                      Text(
+                        _error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 14),
+                      ),
+                      const SizedBox(height: 16),
+                      ElevatedButton.icon(
+                        onPressed: _load,
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Try Again'),
+                      ),
+                    ],
                   ),
-            MedicalReportsSection(
-              patientId: memberId,
-              canUpload: true,
-              canDelete: false,
-            ),
+                ),
+              )
+            else
+              RefreshIndicator(
+                onRefresh: _load,
+                child: _records.isEmpty
+                    ? ListView(
+                        children: const [
+                          SizedBox(height: 120),
+                          Center(child: Text('No medical history records.')),
+                        ],
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(12),
+                        itemCount: _records.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
+                        itemBuilder: (_, i) {
+                          final r = _records[i];
+                          final flags = <String>[
+                            if ('${r['astjma'] ?? ''}' == '1' ||
+                                '${r['astjma'] ?? ''}'.toLowerCase() == 'yes')
+                              'Asthma',
+                            if ('${r['diabets'] ?? ''}' == '1' ||
+                                '${r['diabets'] ?? ''}'.toLowerCase() == 'yes')
+                              'Diabetes',
+                            if ('${r['heart_problem'] ?? ''}' == '1' ||
+                                '${r['heart_problem'] ?? ''}'.toLowerCase() ==
+                                    'yes')
+                              'Heart Condition',
+                            if ('${r['epilepsy'] ?? ''}' == '1' ||
+                                '${r['epilepsy'] ?? ''}'.toLowerCase() == 'yes')
+                              'Epilepsy',
+                            if ('${r['blood_disease'] ?? ''}' == '1' ||
+                                '${r['blood_disease'] ?? ''}'.toLowerCase() ==
+                                    'yes')
+                              'Blood Disorder',
+                          ];
+
+                          return Card(
+                            child: ListTile(
+                              onTap: () => HospitalDetailSheet.show(
+                                context,
+                                title: (r['med_ran_id'] ?? 'Medical Record')
+                                    .toString(),
+                                subtitle: 'Health Screening Record',
+                                fields: [
+                                  HospitalDetailField(
+                                    label: 'Reported Conditions',
+                                    value: flags.isEmpty
+                                        ? 'None reported'
+                                        : flags.join(', '),
+                                    icon: Icons.health_and_safety_outlined,
+                                  ),
+                                ],
+                                notes: (r['other_conditions'] ?? '').toString(),
+                              ),
+                              leading: const CircleAvatar(
+                                child: Icon(Icons.medical_information),
+                              ),
+                              title: Text(
+                                (r['med_ran_id'] ?? 'Medical Record')
+                                    .toString(),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              subtitle: Text(
+                                'Conditions: ${flags.isEmpty ? 'None reported' : flags.join(', ')}'
+                                '${(r['other_conditions'] ?? '').toString().isNotEmpty ? '\nNotes: ${r['other_conditions']}' : ''}',
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+              ),
+            MedicalReportsSection(patientId: memberId, canDelete: false),
           ],
         ),
       ),
@@ -1055,7 +1039,7 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
                 )
                 .then<dynamic>((r) => r.data)
                 .catchError((_) => null)
-          : Future<dynamic>.value(null);
+          : Future<dynamic>.value();
 
       final transFuture = _api
           .post(
@@ -1069,7 +1053,7 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
       final treatmentList = extractTreatmentPayments(results[0]);
 
       final historyBody = results[1];
-      List<dynamic> rawList = [];
+      var rawList = <dynamic>[];
       if (historyBody is Map) {
         final data = historyBody['data'];
         if (data is List) {
@@ -1084,7 +1068,7 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
           _treatmentPayments = treatmentList;
           _payments = rawList
               .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
+              .map(Map<String, dynamic>.from)
               .toList();
         });
       }
@@ -1102,9 +1086,7 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
     final selected = _auth.selectedMember;
     final memberName =
         '${selected?['first_name'] ?? ''} ${selected?['surname'] ?? ''}'.trim();
-    final name = memberName.isNotEmpty
-        ? memberName
-        : (user?.name ?? 'Patient').toString();
+    final name = memberName.isNotEmpty ? memberName : (user?.name ?? 'Patient');
     final hospitalId =
         int.tryParse('${selected?['hospital_id'] ?? ''}') ??
         _auth.activeHospitalId ??

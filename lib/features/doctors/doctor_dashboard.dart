@@ -83,7 +83,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         if (apptBody is Map && apptBody['data'] is List) {
           _todayAppointments = (apptBody['data'] as List)
               .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
+              .map(Map<String, dynamic>.from)
               .toList();
         } else {
           _todayAppointments = [];

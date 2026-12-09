@@ -100,14 +100,11 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
     if (raw is Map && raw['data'] is List) {
       return (raw['data'] as List)
           .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
+          .map(Map<String, dynamic>.from)
           .toList();
     }
     if (raw is List) {
-      return raw
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
+      return raw.whereType<Map>().map(Map<String, dynamic>.from).toList();
     }
     return const [];
   }
@@ -131,7 +128,7 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
   }
 
   Future<void> _openUploadSheet() async {
-    int? chosenCatId =
+    var chosenCatId =
         _selectedCategoryId ??
         (_categories.isNotEmpty
             ? int.tryParse('${_categories.first['id'] ?? ''}')

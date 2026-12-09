@@ -14,15 +14,20 @@ class LanguageController extends GetxController {
   }
 
   void _loadLanguage() {
-    final savedLanguage = HiveService.getSetting<String>('language') ?? 'en';
-    _currentLanguage.value = savedLanguage;
-    Get.updateLocale(Locale(savedLanguage));
+    // Full localization is hidden; keep app locale consistently on English.
+    _currentLanguage.value = 'en';
+    HiveService.saveSetting('language', 'en');
+    Get.updateLocale(const Locale('en', 'US'));
   }
 
   void changeLanguage(String languageCode) {
     _currentLanguage.value = languageCode;
     HiveService.saveSetting('language', languageCode);
-    Get.updateLocale(Locale(languageCode));
+    Get.updateLocale(
+      languageCode == 'ta'
+          ? const Locale('ta', 'IN')
+          : const Locale('en', 'US'),
+    );
   }
 
   void showLanguageDialog() {

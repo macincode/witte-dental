@@ -267,10 +267,10 @@ class HospitalDetailSheet {
   static Future<void> show(
     BuildContext context, {
     required String title,
+    required List<HospitalDetailField> fields,
     String? subtitle,
     String? badge,
     IconData icon = Icons.medical_information_rounded,
-    required List<HospitalDetailField> fields,
     String? notesTitle,
     String? notes,
     List<Widget> actions = const [],
@@ -285,122 +285,213 @@ class HospitalDetailSheet {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: DraggableScrollableSheet(
-          expand: false,
-          initialChildSize: 0.62,
-          minChildSize: 0.4,
-          maxChildSize: 0.92,
-          builder: (_, scrollController) => ListView(
-            controller: scrollController,
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: scheme.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(14),
+      builder: (ctx) {
+        final maxSheetHeight = MediaQuery.sizeOf(ctx).height * 0.88;
+        final sheetTheme = Theme.of(ctx);
+        final sheetScheme = sheetTheme.colorScheme;
+
+        Widget buildFieldCard(HospitalDetailField field) {
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: sheetScheme.surfaceContainerHighest.withValues(
+                alpha: 0.45,
+              ),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: sheetScheme.outlineVariant.withValues(alpha: 0.6),
+              ),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (field.icon != null) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Icon(
+                      field.icon,
+                      size: 16,
+                      color: sheetScheme.primary,
                     ),
-                    child: Icon(icon, color: scheme.primary, size: 26),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
+                  const SizedBox(width: 8),
+                ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        field.label,
+                        style: sheetTheme.textTheme.labelSmall?.copyWith(
+                          color: sheetScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        field.value,
+                        style: sheetTheme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+
+        return SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxSheetHeight),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Pinned header
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(11),
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(icon, color: scheme.primary, size: 24),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(title, style: sheetTheme.textTheme.titleLarge),
+                            if (subtitle != null && subtitle.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                subtitle,
+                                style: sheetTheme.textTheme.bodySmall,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (badge != null && badge.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        HospitalStatusBadge(label: badge),
+                      ],
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                // Scrollable rearranged detail body
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(title, style: Theme.of(ctx).textTheme.titleLarge),
-                        if (subtitle != null && subtitle.isNotEmpty) ...[
-                          const SizedBox(height: 3),
-                          Text(
-                            subtitle,
-                            style: Theme.of(ctx).textTheme.bodySmall,
+                        if (visibleFields.isNotEmpty)
+                          LayoutBuilder(
+                            builder: (_, constraints) {
+                              final canTwoCol = constraints.maxWidth >= 320;
+                              if (!canTwoCol) {
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    for (
+                                      var i = 0;
+                                      i < visibleFields.length;
+                                      i++
+                                    ) ...[
+                                      buildFieldCard(visibleFields[i]),
+                                      if (i < visibleFields.length - 1)
+                                        const SizedBox(height: 8),
+                                    ],
+                                  ],
+                                );
+                              }
+
+                              const spacing = 8.0;
+                              final halfWidth =
+                                  (constraints.maxWidth - spacing) / 2;
+                              return Wrap(
+                                spacing: spacing,
+                                runSpacing: spacing,
+                                children: visibleFields.map((field) {
+                                  final isLongValue =
+                                      field.value.contains('\n') ||
+                                      field.value.length > 26 ||
+                                      field.label.length > 22;
+                                  return SizedBox(
+                                    width: isLongValue
+                                        ? constraints.maxWidth
+                                        : halfWidth,
+                                    child: buildFieldCard(field),
+                                  );
+                                }).toList(),
+                              );
+                            },
+                          ),
+                        if (notes != null && notes.trim().isNotEmpty) ...[
+                          if (visibleFields.isNotEmpty)
+                            const SizedBox(height: 10),
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: sheetScheme.surfaceContainerHighest
+                                  .withValues(alpha: 0.6),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: sheetScheme.outlineVariant,
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  notesTitle ?? 'Clinical Notes / Details',
+                                  style: sheetTheme.textTheme.labelMedium,
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  notes.trim(),
+                                  style: sheetTheme.textTheme.bodyMedium,
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ],
                     ),
                   ),
-                  if (badge != null && badge.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    HospitalStatusBadge(label: badge),
-                  ],
+                ),
+                // Pinned action bar so Edit / Delete buttons are always visible
+                if (actions.isNotEmpty) ...[
+                  const Divider(height: 1),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                    child: actions.length <= 2
+                        ? Row(
+                            children: [
+                              for (var i = 0; i < actions.length; i++) ...[
+                                if (i > 0) const SizedBox(width: 10),
+                                Expanded(child: actions[i]),
+                              ],
+                            ],
+                          )
+                        : Wrap(spacing: 10, runSpacing: 10, children: actions),
+                  ),
                 ],
-              ),
-              const SizedBox(height: 18),
-              const Divider(),
-              const SizedBox(height: 14),
-              ...visibleFields.map(
-                (field) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (field.icon != null) ...[
-                        Icon(
-                          field.icon,
-                          size: 18,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 10),
-                      ],
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              field.label,
-                              style: Theme.of(ctx).textTheme.labelSmall,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              field.value,
-                              style: Theme.of(ctx).textTheme.bodyMedium
-                                  ?.copyWith(fontWeight: FontWeight.w500),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (notes != null && notes.trim().isNotEmpty) ...[
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest.withValues(
-                      alpha: 0.6,
-                    ),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: scheme.outlineVariant),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        notesTitle ?? 'Clinical Notes / Details',
-                        style: Theme.of(ctx).textTheme.labelMedium,
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        notes.trim(),
-                        style: Theme.of(ctx).textTheme.bodyMedium,
-                      ),
-                    ],
-                  ),
-                ),
               ],
-              if (actions.isNotEmpty) ...[
-                const SizedBox(height: 20),
-                Wrap(spacing: 10, runSpacing: 10, children: actions),
-              ],
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

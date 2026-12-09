@@ -130,7 +130,7 @@ class _PatientProfileEditFormState extends State<_PatientProfileEditForm> {
         return;
       }
 
-      Map<String, dynamic> serverRecord = {};
+      var serverRecord = <String, dynamic>{};
       if (body is Map) {
         final rawData = body['data'];
         if (rawData is Map) {

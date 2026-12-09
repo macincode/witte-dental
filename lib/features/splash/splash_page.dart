@@ -19,12 +19,10 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
   late AnimationController _orbitController;
   late AnimationController _scaleController;
   late AnimationController _glowController;
-  late AnimationController _ctaController;
 
   late Animation<double> _orbitAnimation;
   late Animation<double> _scaleAnimation;
   late Animation<double> _glowAnimation;
-  late Animation<double> _ctaAnimation;
 
   @override
   void initState() {
@@ -49,11 +47,6 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
       vsync: this,
     );
 
-    _ctaController = AnimationController(
-      duration: const Duration(milliseconds: 800),
-      vsync: this,
-    );
-
     _orbitAnimation = Tween<double>(
       begin: 0,
       end: 2 * math.pi,
@@ -65,10 +58,6 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
 
     _glowAnimation = Tween<double>(begin: 0.3, end: 1).animate(
       CurvedAnimation(parent: _glowController, curve: Curves.easeInOut),
-    );
-
-    _ctaAnimation = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _ctaController, curve: Curves.elasticOut),
     );
   }
 
@@ -83,12 +72,8 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
       _orbitController.repeat();
       _glowController.repeat(reverse: true);
 
-      // Start CTA animation
-      await Future.delayed(const Duration(milliseconds: 1000));
-      _ctaController.forward();
-
-      // Wait for animations to be visible
-      await Future.delayed(const Duration(seconds: 3));
+      // Allow branding animation to settle before routing
+      await Future.delayed(const Duration(seconds: 4));
 
       if (Get.isRegistered<VersionCheckService>()) {
         final versionService = Get.find<VersionCheckService>();
@@ -99,11 +84,10 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
       }
 
       // Check authentication status
-      final authController = Get.find<AuthController>();
-      authController.checkAuthStatus();
+      final authController = Get.find<AuthController>()..checkAuthStatus();
 
       if (authController.token != null && authController.currentUser != null) {
-        Get.offAllNamed(authController.getDashboardRouteForCurrentUser());
+        await Get.offAllNamed(authController.getDashboardRouteForCurrentUser());
       } else {
         // User not logged in, check onboarding
         final onboardingCompleted =
@@ -111,16 +95,16 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
 
         if (mounted) {
           if (onboardingCompleted) {
-            Get.offAllNamed(AppConstants.loginRoute);
+            await Get.offAllNamed(AppConstants.loginRoute);
           } else {
-            Get.offAllNamed(AppConstants.onboardingRoute);
+            await Get.offAllNamed(AppConstants.onboardingRoute);
           }
         }
       }
     } catch (e) {
       // Fallback navigation in case of any error
       if (mounted) {
-        Get.offAllNamed(AppConstants.onboardingRoute);
+        await Get.offAllNamed(AppConstants.onboardingRoute);
       }
     }
   }
@@ -130,7 +114,6 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
     _orbitController.dispose();
     _scaleController.dispose();
     _glowController.dispose();
-    _ctaController.dispose();
     super.dispose();
   }
 

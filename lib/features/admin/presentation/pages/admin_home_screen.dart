@@ -5,10 +5,10 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
-import 'package:witte_dental_pms/core/controllers/language_controller.dart';
 import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_dashboard_controller.dart';
+import 'package:witte_dental_pms/features/auth/data/models/hospital_model.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/dashboard/data/models/hospital_dashboard_response.dart';
 import 'package:witte_dental_pms/features/dashboard/presentation/screens/hospital_dashboard_screen.dart';
@@ -244,11 +244,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       ),
       actions: [
         _buildThemeAction(),
-        IconButton(
-          onPressed: () => Get.find<LanguageController>().showLanguageDialog(),
-          icon: const Icon(Icons.language_rounded),
-          tooltip: 'change_language'.tr,
-        ),
         IconButton(
           onPressed: () => _showLogoutDialog(context),
           icon: const Icon(Icons.logout_rounded),
@@ -884,9 +879,20 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             child: InkWell(
               borderRadius: BorderRadius.circular(16),
               onTap: () async {
-                await authController.switchHospital(
-                  Map<String, dynamic>.from(hospital),
-                );
+                final Map<String, dynamic> hospitalMap;
+                if (hospital is Map) {
+                  hospitalMap = Map<String, dynamic>.from(hospital);
+                } else if (hospital is Hospital) {
+                  hospitalMap = hospital.toJson();
+                } else {
+                  hospitalMap = {
+                    'id': hospitalId,
+                    'name': hospitalName,
+                    'code': hospitalCode,
+                    'is_main': isMain,
+                  };
+                }
+                await authController.switchHospital(hospitalMap);
                 await Get.to(
                   () => HospitalDashboardScreen(
                     hospitalId: hospitalId,
@@ -1043,8 +1049,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               height: 45,
               child: ElevatedButton.icon(
                 onPressed: () {
-                  authController.clearError();
-                  authController.loadAdminDashboard();
+                  authController
+                    ..clearError()
+                    ..loadAdminDashboard();
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _primaryBlue,
@@ -1102,8 +1109,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               height: 45,
               child: ElevatedButton.icon(
                 onPressed: () {
-                  authController.clearError();
-                  authController.loadAdminDashboard();
+                  authController
+                    ..clearError()
+                    ..loadAdminDashboard();
                 },
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _primaryBlue,
