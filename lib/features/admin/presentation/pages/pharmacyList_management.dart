@@ -223,7 +223,9 @@ class AddPharmacyHelper {
     int? resolveSelectedCat() {
       if (mutableCategories.isEmpty) return null;
       final preferred = int.tryParse(
-        (itemData?['prescription_category_id'] ?? itemData?['category_id'] ?? '')
+        (itemData?['prescription_category_id'] ??
+                itemData?['category_id'] ??
+                '')
             .toString(),
       );
       final validIds = mutableCategories

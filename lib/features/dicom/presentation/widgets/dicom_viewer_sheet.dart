@@ -170,10 +170,26 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
     final inv = _invertColors ? -1.0 : 1.0;
     final offset = (_invertColors ? 255.0 : 0.0) + (_brightness * 255.0);
     return <double>[
-      inv, 0, 0, 0, offset,
-      0, inv, 0, 0, offset,
-      0, 0, inv, 0, offset,
-      0, 0, 0, 1, 0,
+      inv,
+      0,
+      0,
+      0,
+      offset,
+      0,
+      inv,
+      0,
+      0,
+      offset,
+      0,
+      0,
+      inv,
+      0,
+      offset,
+      0,
+      0,
+      0,
+      1,
+      0,
     ];
   }
 
@@ -193,11 +209,7 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: Text(
-          _displayName,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+        title: Text(_displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           IconButton(
             tooltip: 'Invert Radiograph',

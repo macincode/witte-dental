@@ -1149,9 +1149,8 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
     final packsCtrl = TextEditingController(
       text: (existing?['instrumentPacks'] ?? '').toString(),
     );
-    final expiryDefault = DateFormat(
-      'yyyy-MM-dd',
-    ).format(DateTime.now().add(const Duration(days: 30)));
+    final expiryDefault = DateFormat('yyyy-MM-dd')
+        .format(DateTime.now().add(const Duration(days: 30)));
     final cycleDateCtrl = TextEditingController(
       text: (existing?['cycleDate'] ?? todayIso).toString(),
     );
@@ -1590,7 +1589,9 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
     var list = _records;
     if (widget.module == 'audit_logs' && _auditCategory != 'all') {
       list = list.where((r) {
-        final cat = (r['category'] ?? r['module'] ?? '').toString().toLowerCase();
+        final cat = (r['category'] ?? r['module'] ?? '')
+            .toString()
+            .toLowerCase();
         return cat == _auditCategory;
       }).toList();
     }
@@ -1645,7 +1646,10 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
               height: 46,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
                 itemCount: _auditCategories.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 8),
                 itemBuilder: (_, idx) {
