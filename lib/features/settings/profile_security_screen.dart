@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/constants/storage_keys.dart';
-import '../../core/services/app_config.dart' as app_cfg;
 import '../../core/services/dio_service.dart';
 import '../../core/services/firebase_service.dart';
 import '../../core/services/local_notification_service.dart';
@@ -14,6 +12,7 @@ import '../../core/storage/hive_service.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../patients/patient_profile_edit_sheet.dart';
 import '../shared/widgets/role_based_drawer.dart';
+import 'legal_document_screen.dart';
 
 class ProfileSecurityScreen extends StatefulWidget {
   const ProfileSecurityScreen({super.key});
@@ -191,19 +190,6 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
       body: 'Local and push notifications are configured properly.',
       data: {'type': 'general'},
     );
-  }
-
-  Future<void> _launchExternalUrl(String rawUrl) async {
-    final uri = Uri.tryParse(rawUrl);
-    if (uri == null) return;
-    final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!launched) {
-      Get.snackbar(
-        'Unable to open link',
-        rawUrl,
-        snackPosition: SnackPosition.BOTTOM,
-      );
-    }
   }
 
   Future<void> _confirmDeleteAccount() async {
@@ -564,17 +550,45 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                 ListTile(
                   leading: const Icon(Icons.privacy_tip_outlined),
                   title: const Text('Privacy Policy'),
-                  trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-                  onTap: () =>
-                      _launchExternalUrl(app_cfg.AppConfig.privacyPolicyUrl),
+                  subtitle: const Text('Data collection, security & patient rights'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => LegalDocumentScreen(
+                        onRequestAccountDeletion: _confirmDeleteAccount,
+                      ),
+                    ),
+                  ),
                 ),
                 const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.description_outlined),
                   title: const Text('Terms of Service'),
-                  trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-                  onTap: () =>
-                      _launchExternalUrl(app_cfg.AppConfig.termsOfServiceUrl),
+                  subtitle: const Text('Authorized use, clinical disclaimer & SLA'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => LegalDocumentScreen(
+                        initialType: LegalDocumentType.terms,
+                        onRequestAccountDeletion: _confirmDeleteAccount,
+                      ),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.policy_outlined),
+                  title: const Text('Account & Data Deletion Guide'),
+                  subtitle: const Text('What gets deleted, retention & timelines'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => LegalDocumentScreen(
+                        initialType: LegalDocumentType.deleteAccount,
+                        onRequestAccountDeletion: _confirmDeleteAccount,
+                      ),
+                    ),
+                  ),
                 ),
                 const Divider(height: 1),
                 ListTile(
