@@ -596,16 +596,17 @@ List<WebTreatmentPaymentItem> extractTreatmentPayments(dynamic rawBody) {
     int? treatmentId;
     int? serviceId;
     int? paymentPatientId;
-    int? paymentTransactionId;
+    // Legacy payment rows can have no linked treatment services. Read the
+    // transaction ID from the payment itself so its due can still be paid.
+    final paymentTransactionId = int.tryParse(
+      '${p['payment_transaction_id'] ?? p['payment_id'] ?? ''}',
+    );
 
     for (final svc in services) {
       appointmentId ??= int.tryParse('${svc['appointment_id'] ?? ''}');
       treatmentId ??= int.tryParse('${svc['treatment_id'] ?? ''}');
       serviceId ??= int.tryParse('${svc['service_id'] ?? ''}');
       paymentPatientId ??= int.tryParse('${svc['patient_id'] ?? ''}');
-      paymentTransactionId ??= int.tryParse(
-        '${p['payment_transaction_id'] ?? p['payment_id'] ?? ''}',
-      );
 
       final rawPt = svc['patient_treatment'];
       var pt = <String, dynamic>{};
