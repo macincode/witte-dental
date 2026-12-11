@@ -9,7 +9,6 @@ import '../../core/constants/app_constants.dart';
 import '../../core/services/dio_service.dart';
 import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
-import '../payments/razorpay_payment_helper.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/medical_reports_section.dart';
 import '../shared/widgets/role_based_drawer.dart';
@@ -21,7 +20,8 @@ dynamic _resolveActivePatientParam(AuthController auth) {
       member?['global_patient_id']?.toString() ??
       auth.currentUser?.globalPatientId ??
       auth.currentUser?.patientRegNo;
-  if (globalId != null && globalId.startsWith('UHID')) {
+  if (globalId != null &&
+      RegExp(r'^(UHID|WDC|TMP)', caseSensitive: false).hasMatch(globalId)) {
     return globalId;
   }
   return member?['id'] ?? auth.currentUser?.id;
@@ -619,8 +619,9 @@ class _PatientPrescriptionsScreenState
     } catch (e) {
       debugPrint('Failed to load patient prescriptions: $e');
       if (mounted) {
-        setState(() => _error =
-            'Prescriptions couldn’t be loaded. Please try again.');
+        setState(
+          () => _error = 'Prescriptions couldn’t be loaded. Please try again.',
+        );
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -688,6 +689,15 @@ class _PatientPrescriptionsScreenState
                                     'Medicine')
                                 .toString();
                         final qty = (item['quantity'] ?? '-').toString();
+                        final amount = item['total_amt']?.toString();
+                        final paymentRef = item['prescription_payment_id']
+                            ?.toString();
+                        final paymentStatus =
+                            (item['status'] ??
+                                    (paymentRef != null && paymentRef.isNotEmpty
+                                        ? 'Recorded'
+                                        : 'Unpaid'))
+                                .toString();
                         final date =
                             (item['group_date'] ?? item['created_at'] ?? '')
                                 .toString();
@@ -727,6 +737,23 @@ class _PatientPrescriptionsScreenState
                                   value: formatAppointmentDate(date),
                                   icon: Icons.calendar_today_outlined,
                                 ),
+                                if (amount != null)
+                                  HospitalDetailField(
+                                    label: 'Prescription Amount',
+                                    value: '₹$amount',
+                                    icon: Icons.payments_outlined,
+                                  ),
+                                HospitalDetailField(
+                                  label: 'Payment Status',
+                                  value: paymentStatus,
+                                  icon: Icons.info_outline_rounded,
+                                ),
+                                if (paymentRef != null && paymentRef.isNotEmpty)
+                                  HospitalDetailField(
+                                    label: 'Payment Reference',
+                                    value: paymentRef,
+                                    icon: Icons.tag_rounded,
+                                  ),
                               ],
                             ),
                             leading: const CircleAvatar(
@@ -740,7 +767,9 @@ class _PatientPrescriptionsScreenState
                             ),
                             subtitle: Text(
                               '${schedule.isNotEmpty ? 'Schedule: $schedule\n' : ''}'
-                              '${date.isNotEmpty ? 'Date: $date' : ''}',
+                              '${date.isNotEmpty ? 'Date: $date\n' : ''}'
+                              'Payment: $paymentStatus'
+                              '${amount != null ? ' • ₹$amount' : ''}',
                             ),
                           ),
                         );
@@ -1029,6 +1058,29 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
   String? _error;
   List<WebTreatmentPaymentItem> _treatmentPayments = [];
   List<Map<String, dynamic>> _payments = [];
+  List<Map<String, dynamic>> _prescriptionPaymentGroups = [];
+
+  List<Map<String, dynamic>> _extractMapList(dynamic body) {
+    dynamic data = body;
+    // API responses vary between a direct list, {data: [...]}, and
+    // Laravel's nested {data: {data: [...]}} pagination envelope.
+    for (var depth = 0; depth < 3 && data is Map; depth++) {
+      final map = Map<String, dynamic>.from(data);
+      if (map['data'] is List) {
+        data = map['data'];
+        break;
+      }
+      if (map['data'] is Map) {
+        data = map['data'];
+        continue;
+      }
+      break;
+    }
+    if (data is List) {
+      return data.whereType<Map>().map(Map<String, dynamic>.from).toList();
+    }
+    return const [];
+  }
 
   @override
   void initState() {
@@ -1065,12 +1117,25 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
       final transFuture = _api
           .post(
             ApiEndpoints.listPaymentTrans,
-            data: {'patient_id': patientId > 0 ? patientId : patientParam},
+            data: {'patient_id': patientParam ?? patientId},
           )
           .then<dynamic>((r) => r.data)
           .catchError((_) => null);
 
-      final results = await Future.wait<dynamic>([transFuture, historyFuture]);
+      final prescriptionFuture = _api
+          .post(
+            ApiEndpoints.patientPrescriptionListMapping,
+            data: {'patient_id': patientParam ?? patientId},
+            options: Options(extra: const {'suppressErrorPage': true}),
+          )
+          .then<dynamic>((r) => r.data)
+          .catchError((_) => null);
+
+      final results = await Future.wait<dynamic>([
+        transFuture,
+        historyFuture,
+        prescriptionFuture,
+      ]);
       final treatmentList = extractTreatmentPayments(results[0]);
 
       final historyBody = results[1];
@@ -1084,9 +1149,12 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
         }
       }
 
+      final rawPrescriptionGroups = _extractMapList(results[2]);
+
       if (mounted) {
         setState(() {
           _treatmentPayments = treatmentList;
+          _prescriptionPaymentGroups = rawPrescriptionGroups;
           _payments = rawList
               .whereType<Map>()
               .map(Map<String, dynamic>.from)
@@ -1115,22 +1183,6 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
 
     return Scaffold(
       drawer: widget.embedded ? null : const RoleBasedDrawer(),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
-          if (patientId <= 0) return;
-          RazorpayPaymentSheet.show(
-            context,
-            patientId: patientId,
-            patientName: name,
-            patientPhone: (selected?['phone'] ?? user?.phone)?.toString(),
-            patientEmail: (selected?['email'] ?? user?.email)?.toString(),
-            hospitalId: hospitalId,
-            onSuccess: _load,
-          );
-        },
-        icon: const Icon(Icons.credit_card_rounded),
-        label: const Text('Pay Online'),
-      ),
       appBar: AppBar(
         leading: widget.embedded
             ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
@@ -1150,6 +1202,7 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
               child: PatientPaymentsContent(
                 treatmentPayments: _treatmentPayments,
                 onlineReceipts: _payments,
+                prescriptionPaymentGroups: _prescriptionPaymentGroups,
                 patientId: patientId,
                 patientName: name,
                 patientPhone: (selected?['phone'] ?? user?.phone)?.toString(),

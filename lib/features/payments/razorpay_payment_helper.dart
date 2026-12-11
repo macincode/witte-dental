@@ -97,6 +97,11 @@ class RazorpayPaymentSheet {
     String? initialDescription,
     int? treatmentId,
     int? appointmentId,
+    int? serviceId,
+    int? paymentTransactionId,
+    List<int>? prescriptionIds,
+    String? prescriptionDate,
+    bool fixedAmount = false,
     VoidCallback? onSuccess,
   }) async {
     final auth = Get.find<AuthController>();
@@ -118,6 +123,11 @@ class RazorpayPaymentSheet {
           initialDescription: initialDescription,
           treatmentId: treatmentId,
           appointmentId: appointmentId,
+          serviceId: serviceId,
+          paymentTransactionId: paymentTransactionId,
+          prescriptionIds: prescriptionIds,
+          prescriptionDate: prescriptionDate,
+          fixedAmount: fixedAmount,
           onSuccess: onSuccess,
         ),
       ),
@@ -136,6 +146,11 @@ class _RazorpayPaymentModal extends StatefulWidget {
     this.initialDescription,
     this.treatmentId,
     this.appointmentId,
+    this.serviceId,
+    this.paymentTransactionId,
+    this.prescriptionIds,
+    this.prescriptionDate,
+    this.fixedAmount = false,
     this.onSuccess,
   });
 
@@ -148,6 +163,11 @@ class _RazorpayPaymentModal extends StatefulWidget {
   final String? initialDescription;
   final int? treatmentId;
   final int? appointmentId;
+  final int? serviceId;
+  final int? paymentTransactionId;
+  final List<int>? prescriptionIds;
+  final String? prescriptionDate;
+  final bool fixedAmount;
   final VoidCallback? onSuccess;
 
   @override
@@ -171,7 +191,9 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
     super.initState();
     _amountCtrl = TextEditingController(
       text: widget.initialAmount != null && widget.initialAmount! > 0
-          ? widget.initialAmount!.toStringAsFixed(0)
+          ? widget.initialAmount == widget.initialAmount!.roundToDouble()
+                ? widget.initialAmount!.toStringAsFixed(0)
+                : widget.initialAmount!.toStringAsFixed(2)
           : '',
     );
     _descCtrl = TextEditingController(
@@ -240,6 +262,13 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
           if (widget.treatmentId != null) 'treatment_id': widget.treatmentId,
           if (widget.appointmentId != null)
             'appointment_id': widget.appointmentId,
+          if (widget.serviceId != null) 'service_id': widget.serviceId,
+          if (widget.paymentTransactionId != null)
+            'payment_transaction_id': widget.paymentTransactionId,
+          if (widget.prescriptionIds?.isNotEmpty == true)
+            'prescription_ids': widget.prescriptionIds,
+          if (widget.prescriptionDate != null)
+            'prescription_date': widget.prescriptionDate,
         },
         options: Options(
           validateStatus: (status) => status != null && status <= 500,
@@ -252,7 +281,7 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
         throw Exception(
           ApiServices.extractErrorMessage(
             body,
-            fallback: 'Unable to start Razorpay checkout.',
+            fallback: 'Unable to start online payment.',
           ),
         );
       }
@@ -272,13 +301,13 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
           .toString()
           .trim();
       if (resolvedKey.isEmpty) {
-        throw Exception('Razorpay key was not provided by the backend.');
+        throw Exception('Online payment is unavailable.');
       }
 
       _pendingPaymentId = int.tryParse('${data['payment_id'] ?? ''}');
       final gatewayOrderId = (order['id'] ?? '').toString();
       if (gatewayOrderId.isEmpty) {
-        throw Exception('Razorpay order ID was not returned by the server.');
+        throw Exception('Unable to start online payment.');
       }
 
       final options = <String, dynamic>{
@@ -305,24 +334,20 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
       };
 
       _razorpay.open(options);
-    } on DioException catch (e) {
+    } on DioException {
       if (mounted) setState(() => _processing = false);
-      final msg = ApiServices.extractErrorMessage(
-        e.response?.data,
-        fallback: e.message ?? 'Payment gateway error occurred.',
-      );
       Get.snackbar(
         'Checkout Failed',
-        msg,
+        'Unable to start online payment. Please try again.',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.red.withValues(alpha: 0.9),
         colorText: Colors.white,
       );
-    } catch (e) {
+    } catch (_) {
       if (mounted) setState(() => _processing = false);
       Get.snackbar(
         'Checkout Failed',
-        e.toString().replaceFirst('Exception: ', ''),
+        'Please try again or contact the clinic.',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.red.withValues(alpha: 0.9),
         colorText: Colors.white,
@@ -363,10 +388,10 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
         backgroundColor: AppTheme.successColor,
         colorText: Colors.white,
       );
-    } catch (e) {
+    } catch (_) {
       Get.snackbar(
         'Verification Error',
-        'Payment received (${response.paymentId}), but verification failed: $e',
+        'Payment was received, but confirmation is pending. Please refresh before trying again.',
         snackPosition: SnackPosition.BOTTOM,
         backgroundColor: Colors.orange,
         colorText: Colors.white,
@@ -376,21 +401,21 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
     }
   }
 
-  void _handlePaymentError(PaymentFailureResponse response) {
+  void _handlePaymentError(PaymentFailureResponse _) {
     if (mounted) setState(() => _processing = false);
     Get.snackbar(
       'Payment Cancelled',
-      response.message ?? 'Transaction failed or dismissed.',
+      'The transaction was cancelled or could not be completed.',
       snackPosition: SnackPosition.BOTTOM,
       backgroundColor: Colors.red.withValues(alpha: 0.9),
       colorText: Colors.white,
     );
   }
 
-  void _handleExternalWallet(ExternalWalletResponse response) {
+  void _handleExternalWallet(ExternalWalletResponse _) {
     Get.snackbar(
-      'External Wallet',
-      'Selected wallet: ${response.walletName ?? 'External Wallet'}',
+      'Payment Method',
+      'Continue with the selected payment method.',
       snackPosition: SnackPosition.BOTTOM,
     );
   }
@@ -404,6 +429,8 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final cfg = _config;
+    final auth = Get.find<AuthController>();
+    final canViewGatewayDetails = auth.isAdmin || auth.isSuperAdmin;
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -441,7 +468,7 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
                     ],
                   ),
                 ),
-                if (cfg != null && cfg.isConfigured)
+                if (canViewGatewayDetails && cfg != null && cfg.isConfigured)
                   HospitalStatusBadge(label: cfg.isLive ? 'LIVE' : 'TEST'),
               ],
             ),
@@ -468,47 +495,61 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
                 ),
               )
             else ...[
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.surfaceContainerHighest.withValues(
-                    alpha: 0.45,
+              if (canViewGatewayDetails)
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
                   ),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.verified_user_outlined,
-                      size: 18,
-                      color: AppTheme.successColor,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.45,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Server Key: ${_maskedKey(cfg.keyId)}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w600,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.verified_user_outlined,
+                        size: 18,
+                        color: AppTheme.successColor,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Server Key: ${_maskedKey(cfg.keyId)}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
-                    ),
-                    Text(
-                      cfg.provider.toUpperCase(),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.primaryColor,
+                      Text(
+                        cfg.provider.toUpperCase(),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.primaryColor,
+                        ),
                       ),
+                    ],
+                  ),
+                )
+              else
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surfaceContainerHighest.withValues(
+                      alpha: 0.45,
                     ),
-                  ],
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Text('Secure online payment is ready.'),
                 ),
-              ),
               const SizedBox(height: 14),
               TextField(
                 controller: _amountCtrl,
+                readOnly: widget.fixedAmount,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
@@ -542,7 +583,7 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
                         )
                       : const Icon(Icons.lock_open_rounded),
                   label: Text(
-                    _processing ? 'Starting Payments...' : 'Pay via Razorpay',
+                    _processing ? 'Starting payment...' : 'Continue to Payment',
                   ),
                 ),
               ),

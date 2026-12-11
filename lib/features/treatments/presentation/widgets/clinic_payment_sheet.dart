@@ -11,8 +11,8 @@ import '../../../payments/razorpay_payment_helper.dart';
 import '../../data/treatment_workflow_service.dart';
 
 /// Modal bottom sheet allowing Admin/Doctor/Admin-Staff to record a clinic
-/// payment (with % or flat discount) OR initiate Razorpay checkout for a due
-/// treatment bill (`store_payment_trans` / `RazorpayPaymentSheet`).
+/// payment (with % or flat discount) OR initiate online checkout for a due
+/// treatment bill (`store_payment_trans` / payment order).
 class ClinicPaymentSheet extends StatefulWidget {
   const ClinicPaymentSheet({
     required this.patientId,
@@ -187,7 +187,7 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
     }
   }
 
-  Future<void> _payViaRazorpay() async {
+  Future<void> _payOnline() async {
     final amt = double.tryParse(_amountCtrl.text.trim()) ?? _currentDue;
     Navigator.of(context).pop(false);
     await RazorpayPaymentSheet.show(
@@ -201,6 +201,7 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
       initialDescription: '${widget.item.title} (${widget.item.typeOrTooth})',
       treatmentId: widget.item.treatmentId,
       appointmentId: widget.item.appointmentId,
+      serviceId: widget.item.serviceId,
       onSuccess: widget.onSuccess,
     );
   }
@@ -333,9 +334,9 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _submitting ? null : _payViaRazorpay,
+                    onPressed: _submitting ? null : _payOnline,
                     icon: const Icon(Icons.credit_card_rounded),
-                    label: const Text('Razorpay'),
+                    label: const Text('Pay Online'),
                   ),
                 ),
               ],

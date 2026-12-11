@@ -62,7 +62,7 @@ const Map<LegalDocumentType, _LegalDocumentData> _legalDocuments = {
         bullets: [
           'Account & Identity Data: full name, email address, phone number, role, branch assignment, employee ID, and encrypted authentication credentials.',
           'Clinical & Operational Records: patient demographics, UHID/global IDs, dental history, treatment plans, prescriptions, medical reports, DICOM radiographs, lab cases, sterilization logs, and billing records.',
-          'Payment Transaction Metadata: order IDs, payment status, and receipts via Razorpay. Full card numbers, CVV, or UPI PINs are never stored on Witte Dental servers.',
+          'Payment Transaction Metadata: order IDs, payment status, and receipts processed by the clinic’s configured payment service. Full card numbers, CVV, or UPI PINs are never stored on Witte Dental servers.',
           'Device & Notification Diagnostics: Firebase Cloud Messaging (FCM) push tokens, app version, and anonymized Crashlytics stability telemetry.',
         ],
       ),
@@ -71,7 +71,7 @@ const Map<LegalDocumentType, _LegalDocumentData> _legalDocuments = {
         body: 'Collected data is used strictly for authorized clinic care and practice administration:',
         bullets: [
           'Managing patient registration, cross-branch UHID lookup, appointments, clinical charting, and digital prescriptions.',
-          'Generating clinic invoices, Razorpay payment verification, inventory tracking, and employee salary payslips.',
+          'Generating clinic invoices, online payment verification, inventory tracking, and employee salary payslips.',
           'Delivering appointment reminders, treatment follow-ups, and operational alerts via push notifications or configured WhatsApp notifications.',
           'Maintaining immutable clinical audit logs and preventing unauthorized access.',
         ],
@@ -97,7 +97,7 @@ const Map<LegalDocumentType, _LegalDocumentData> _legalDocuments = {
       ),
       _LegalSectionData(
         heading: '6. Third-Party Service Providers',
-        body: 'We never sell, rent, or use patient or clinic data for third-party advertising. Trusted sub-processors include Firebase (push notifications & crash diagnostics), Razorpay (PCI-DSS compliant payments), and clinic-configured WhatsApp notification providers.',
+        body: 'We never sell, rent, or use patient or clinic data for third-party advertising. Trusted sub-processors include Firebase (push notifications & crash diagnostics), the clinic’s configured payment processor, and clinic-configured WhatsApp notification providers.',
       ),
       _LegalSectionData(
         heading: '7. Data Retention & User Rights',
@@ -144,7 +144,7 @@ const Map<LegalDocumentType, _LegalDocumentData> _legalDocuments = {
       ),
       _LegalSectionData(
         heading: '5. Payments, Invoices & Subscriptions',
-        body: 'Online patient fee collection integrates with Razorpay subject to the clinic’s merchant configuration and applicable tax/GST rules. Clinic administrators are responsible for verifying settlement statuses, refunds, and statutory tax invoices.',
+        body: 'Online patient fee collection uses the clinic’s configured payment processor and is subject to the clinic’s merchant configuration and applicable tax/GST rules. Clinic administrators are responsible for verifying settlement statuses, refunds, and statutory tax invoices.',
       ),
       _LegalSectionData(
         heading: '6. Acceptable Use & Prohibited Conduct',
@@ -206,7 +206,7 @@ const Map<LegalDocumentType, _LegalDocumentData> _legalDocuments = {
         body: 'Under applicable healthcare record-keeping and financial regulations, clinics may retain statutory records in restricted or anonymized archive form:',
         bullets: [
           'Signed clinical treatment notes, dental prescriptions, diagnostic imaging, and encounter histories.',
-          'Completed financial invoices, Razorpay payment receipts, and tax/GST accounting ledgers.',
+          'Completed financial invoices, online payment receipts, and tax/GST accounting ledgers.',
           'System audit log entries required for clinical compliance verification.',
         ],
       ),

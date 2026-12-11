@@ -476,7 +476,19 @@ class RoleBasedDrawer extends StatelessWidget {
                             child: InkWell(
                               onTap: () {
                                 Navigator.pop(context);
-                                if (!isCurrentRoute) {
+                                if (isCurrentRoute) return;
+                                final isHomeRoute =
+                                    item.route ==
+                                        AppConstants.adminHomeScreen ||
+                                    item.route ==
+                                        AppConstants.superAdminDashboard ||
+                                    item.route ==
+                                        AppConstants.doctorDashboard ||
+                                    item.route == AppConstants.staffDashboard ||
+                                    item.route == AppConstants.patientDashboard;
+                                if (isHomeRoute) {
+                                  Get.offAllNamed(item.route);
+                                } else {
                                   Get.toNamed(item.route);
                                 }
                               },
@@ -814,11 +826,10 @@ class AppLogoDrawerButton extends StatelessWidget {
 
   final VoidCallback? onPressed;
 
-  /// Returns `null` when a route can pop (preserving the Back button on pushed
-  /// sub-screens), or `const AppLogoDrawerButton()` on root/drawer screens.
-  static Widget? auto(BuildContext context, {VoidCallback? onPressed}) {
+  /// Returns `AppLogoDrawerButton` for any drawer-enabled screen across all
+  /// role logins, regardless of navigation stack depth.
+  static Widget auto(BuildContext context, {VoidCallback? onPressed}) {
     if (onPressed != null) return AppLogoDrawerButton(onPressed: onPressed);
-    if (Navigator.of(context).canPop()) return null;
     return const AppLogoDrawerButton();
   }
 

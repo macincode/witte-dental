@@ -149,11 +149,13 @@ class ToothChartWidget extends StatefulWidget {
     this.isPediatric = false,
     this.readOnly = false,
     this.selectedTooth,
+    this.selectedTeeth = const {},
     this.clinicalRecords = const {},
     this.selectedConditionsByTooth = const {},
     this.toothDiagnoses = const [],
     this.mappedTreatmentsByTooth = const {},
     this.onToothSelected,
+    this.onSelectedTeethChanged,
     this.onClinicalRecordChanged,
     this.onToggleToothCondition,
     super.key,
@@ -162,11 +164,13 @@ class ToothChartWidget extends StatefulWidget {
   final bool isPediatric;
   final bool readOnly;
   final String? selectedTooth;
+  final Set<String> selectedTeeth;
   final Map<String, ToothClinicalRecord> clinicalRecords;
   final Map<String, List<DiagnosisOption>> selectedConditionsByTooth;
   final List<DiagnosisOption> toothDiagnoses;
   final Map<String, List<TreatmentMappingEntry>> mappedTreatmentsByTooth;
   final ValueChanged<String>? onToothSelected;
+  final ValueChanged<Set<String>>? onSelectedTeethChanged;
   final void Function(String tooth, ToothClinicalRecord record)?
   onClinicalRecordChanged;
   final void Function(String tooth, DiagnosisOption condition)?
@@ -181,6 +185,7 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
   bool _hasManualModeSelection = false;
   String? _activeTooth;
   String _activeCategory = 'all';
+  final Set<String> _selectedTeeth = {};
 
   @override
   void initState() {
@@ -193,6 +198,7 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
         (widget.mappedTreatmentsByTooth.keys.isNotEmpty
             ? widget.mappedTreatmentsByTooth.keys.first
             : (widget.isPediatric ? '55' : '16'));
+    _selectedTeeth.addAll(widget.selectedTeeth);
   }
 
   @override
@@ -208,13 +214,29 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
         widget.selectedTooth != oldWidget.selectedTooth) {
       _activeTooth = widget.selectedTooth;
     }
+    if (widget.selectedTeeth != oldWidget.selectedTeeth) {
+      _selectedTeeth
+        ..clear()
+        ..addAll(widget.selectedTeeth);
+    }
   }
 
   void _selectTooth(int fdi) {
     HapticFeedback.selectionClick();
     final key = '$fdi';
-    setState(() => _activeTooth = key);
+    setState(() {
+      if (!widget.readOnly && !_selectedTeeth.add(key)) {
+        _selectedTeeth.remove(key);
+      }
+      _activeTooth = key;
+    });
+    widget.onSelectedTeethChanged?.call(Set<String>.from(_selectedTeeth));
     widget.onToothSelected?.call(key);
+  }
+
+  void _focusTooth(String tooth) {
+    setState(() => _activeTooth = tooth);
+    widget.onToothSelected?.call(tooth);
   }
 
   ToothClinicalRecord _recordFor(String tooth) {
@@ -243,6 +265,8 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
         (widget.mappedTreatmentsByTooth[tooth]?.isNotEmpty ?? false) ||
         _recordFor(tooth).hasAnyAnnotation;
   }
+
+  bool _isSelected(String tooth) => _selectedTeeth.contains(tooth);
 
   @override
   Widget build(BuildContext context) {
@@ -296,6 +320,33 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
             ],
           ),
         ),
+        if (!widget.readOnly) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Tap teeth to select multiple. The last tapped tooth is active for details.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          if (_selectedTeeth.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: _selectedTeeth.map((tooth) {
+                return InputChip(
+                  label: Text('Tooth #$tooth'),
+                  selected: tooth == _activeTooth,
+                  onDeleted: () {
+                    setState(() => _selectedTeeth.remove(tooth));
+                    widget.onSelectedTeethChanged?.call(
+                      Set<String>.from(_selectedTeeth),
+                    );
+                  },
+                  onPressed: () => _focusTooth(tooth),
+                );
+              }).toList(),
+            ),
+          ],
+        ],
         const SizedBox(height: 12),
 
         // Arch visualization
@@ -501,6 +552,7 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
     final scheme = Theme.of(context).colorScheme;
     final key = '$fdi';
     final isActive = key == activeTooth;
+    final isSelected = _isSelected(key);
     final highlighted = _isHighlighted(key);
     final record = _recordFor(key);
     final isUpper = ClinicalOdontogramCatalog.isUpperTooth(fdi);
@@ -515,6 +567,8 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
         decoration: BoxDecoration(
           color: isActive
               ? scheme.primary.withValues(alpha: 0.14)
+              : isSelected
+              ? scheme.primary.withValues(alpha: 0.10)
               : highlighted
               ? scheme.secondary.withValues(alpha: 0.10)
               : Colors.transparent,
@@ -522,6 +576,8 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
           border: Border.all(
             color: isActive
                 ? scheme.primary
+                : isSelected
+                ? scheme.primary.withValues(alpha: 0.8)
                 : highlighted
                 ? scheme.primary.withValues(alpha: 0.5)
                 : scheme.outlineVariant.withValues(alpha: 0.5),
@@ -636,6 +692,7 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
     final scheme = Theme.of(context).colorScheme;
     final key = '$fdi';
     final isActive = key == activeTooth;
+    final isSelected = _isSelected(key);
     final highlighted = _isHighlighted(key);
     final count = _badgeCountFor(key);
 
@@ -648,6 +705,8 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
         decoration: BoxDecoration(
           color: isActive
               ? scheme.primary.withValues(alpha: 0.16)
+              : isSelected
+              ? scheme.primary.withValues(alpha: 0.12)
               : highlighted
               ? scheme.secondaryContainer.withValues(alpha: 0.45)
               : scheme.surfaceContainerHighest.withValues(alpha: 0.35),
@@ -655,6 +714,8 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
           border: Border.all(
             color: isActive
                 ? scheme.primary
+                : isSelected
+                ? scheme.primary.withValues(alpha: 0.8)
                 : highlighted
                 ? scheme.secondary
                 : scheme.outlineVariant,
@@ -736,6 +797,7 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
       children: teeth.map((fdi) {
         final key = '$fdi';
         final isActive = key == activeTooth;
+        final isSelected = _isSelected(key);
         final highlighted = _isHighlighted(key);
         final count = _badgeCountFor(key);
         return InkWell(
@@ -747,11 +809,15 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
             decoration: BoxDecoration(
               color: isActive
                   ? scheme.primary
+                  : isSelected
+                  ? scheme.primary.withValues(alpha: 0.18)
                   : highlighted
                   ? scheme.primary.withValues(alpha: 0.14)
                   : scheme.surface,
               border: Border.all(
-                color: isActive ? scheme.primary : scheme.outlineVariant,
+                color: isActive || isSelected
+                    ? scheme.primary
+                    : scheme.outlineVariant,
               ),
             ),
             child: Column(

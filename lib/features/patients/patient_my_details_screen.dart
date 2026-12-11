@@ -47,6 +47,7 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
   List<Map<String, dynamic>> _treatments = [];
   List<Map<String, dynamic>> _appointments = [];
   List<Map<String, dynamic>> _prescriptions = [];
+  List<Map<String, dynamic>> _prescriptionPaymentGroups = [];
   List<WebTreatmentPaymentItem> _treatmentPayments = [];
   List<Map<String, dynamic>> _payments = [];
   List<Map<String, dynamic>> _labCases = [];
@@ -214,6 +215,11 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
 
       _profile = baseProfile;
       final pid = _memberId;
+      final paymentPatientLookup =
+          uhid.isNotEmpty &&
+              RegExp(r'^(UHID|WDC|TMP)', caseSensitive: false).hasMatch(uhid)
+          ? uhid
+          : (pid > 0 ? pid : uhid);
       final hospitalId =
           int.tryParse('${_profile['hospital_id'] ?? ''}') ??
           _auth.activeHospitalId ??
@@ -224,9 +230,7 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
           'patient_id': pid > 0 ? pid : uhid,
         }),
         _safePost(ApiEndpoints.patientPrescriptionListMapping, {
-          'patient_id': uhid.startsWith('UHID')
-              ? uhid
-              : (pid > 0 ? pid : uhid),
+          'patient_id': uhid.startsWith('UHID') ? uhid : (pid > 0 ? pid : uhid),
         }),
         _safeGet(
           ApiEndpoints.patientPaymentHistory.replaceAll('{id}', '$pid'),
@@ -240,13 +244,14 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
           ),
         ),
         _safePost(ApiEndpoints.listPaymentTrans, {
-          'patient_id': pid > 0 ? pid : uhid,
+          'patient_id': paymentPatientLookup,
         }),
       ]);
 
       _appointments = _extractList(detailResults[0]);
 
       final rawPresc = _extractList(detailResults[1]);
+      _prescriptionPaymentGroups = rawPresc;
       final flatPresc = <Map<String, dynamic>>[];
       for (final entry in rawPresc) {
         if (entry['prescription'] is List) {
@@ -273,7 +278,9 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
             (uhid.isNotEmpty && (cid == uhid || creg == uhid));
       }).toList();
 
-      _dicomFiles = _extractList(detailResults[4]);
+      // DicomController returns {status: true, files: [...]}, unlike most of
+      // the patient APIs which wrap their records in `data`.
+      _dicomFiles = _extractList(detailResults[4], 'files');
 
       if (pid > 0) {
         final repRes = await _safePost(ApiEndpoints.getPatientMedicalReport, {
@@ -463,7 +470,10 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                   Tab(text: 'Tooth & Plans (${_treatments.length})'),
                   Tab(text: 'Reports ($_medicalReportsCount)'),
                   Tab(text: 'Prescriptions (${_prescriptions.length})'),
-                  Tab(text: 'Payments (${_payments.length})'),
+                  Tab(
+                    text:
+                        'Payments (${_payments.length + _treatmentPayments.length + _prescriptionPaymentGroups.length})',
+                  ),
                   Tab(
                     text:
                         'DICOM & Labs (${_dicomFiles.length + _labCases.length})',
@@ -760,16 +770,114 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (_, idx) {
         final p = _prescriptions[idx];
+        final paymentRef = p['prescription_payment_id']?.toString();
+        final paymentStatus =
+            (p['status'] ??
+                    (paymentRef != null && paymentRef.isNotEmpty
+                        ? 'Recorded'
+                        : 'Unpaid'))
+                .toString();
+        final totalAmount = p['total_amt']?.toString();
+        final totalPaid = (p['already_paid'] ?? p['paid_amt'])?.toString();
+        final receiptAmount = p['paid_amt']?.toString();
+        final schedule = [
+          if ('${p['morning'] ?? ''}' == '1') 'Morning',
+          if ('${p['afternoon'] ?? ''}' == '1') 'Afternoon',
+          if ('${p['evening'] ?? ''}' == '1') 'Evening',
+          if ('${p['night'] ?? ''}' == '1') 'Night',
+        ].join(', ');
         return Card(
           child: ListTile(
+            onTap: () => HospitalDetailSheet.show(
+              context,
+              title: (p['sub_name'] ?? p['medicine_name'] ?? 'Medicine')
+                  .toString(),
+              subtitle: 'Prescription details',
+              badge: paymentStatus,
+              icon: Icons.medication_rounded,
+              fields: [
+                HospitalDetailField(
+                  label: 'Quantity',
+                  value: (p['quantity'] ?? '-').toString(),
+                  icon: Icons.numbers_rounded,
+                ),
+                HospitalDetailField(
+                  label: 'Dosage Schedule',
+                  value: schedule.isNotEmpty ? schedule : 'As directed',
+                  icon: Icons.schedule_rounded,
+                ),
+                if (p['duration'] != null)
+                  HospitalDetailField(
+                    label: 'Duration',
+                    value: p['duration'].toString(),
+                    icon: Icons.timelapse_rounded,
+                  ),
+                HospitalDetailField(
+                  label: 'Food Instructions',
+                  value: p['after_food'] == true || '${p['after_food']}' == '1'
+                      ? 'After food'
+                      : p['before_food'] == true || '${p['before_food']}' == '1'
+                      ? 'Before food'
+                      : 'Not specified',
+                  icon: Icons.restaurant_outlined,
+                ),
+                HospitalDetailField(
+                  label: 'Prescribed Date',
+                  value: formatAppointmentDate(
+                    p['group_date'] ?? p['created_at'],
+                  ),
+                  icon: Icons.calendar_today_outlined,
+                ),
+                if (totalAmount != null)
+                  HospitalDetailField(
+                    label: 'Prescription Amount',
+                    value: '₹$totalAmount',
+                    icon: Icons.payments_outlined,
+                  ),
+                if (totalPaid != null)
+                  HospitalDetailField(
+                    label: 'Total Paid',
+                    value: '₹$totalPaid',
+                    icon: Icons.check_circle_outline_rounded,
+                  ),
+                if (receiptAmount != null && receiptAmount != totalPaid)
+                  HospitalDetailField(
+                    label: 'This Payment',
+                    value: '₹$receiptAmount',
+                    icon: Icons.receipt_long_outlined,
+                  ),
+                if (p['balance'] != null)
+                  HospitalDetailField(
+                    label: 'Balance Due',
+                    value: '₹${p['balance']}',
+                    icon: Icons.account_balance_wallet_outlined,
+                  ),
+                HospitalDetailField(
+                  label: 'Payment Status',
+                  value: paymentStatus,
+                  icon: Icons.info_outline_rounded,
+                ),
+                if (paymentRef != null && paymentRef.isNotEmpty)
+                  HospitalDetailField(
+                    label: 'Payment Reference',
+                    value: paymentRef,
+                    icon: Icons.tag_rounded,
+                  ),
+              ],
+            ),
             leading: const CircleAvatar(child: Icon(Icons.medication_rounded)),
             title: Text(
               (p['sub_name'] ?? p['medicine_name'] ?? 'Medicine').toString(),
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             subtitle: Text(
-              'Qty: ${p['quantity'] ?? '-'} • ${formatAppointmentDate(p['group_date'] ?? p['created_at'])}',
+              'Qty: ${p['quantity'] ?? '-'} • ${formatAppointmentDate(p['group_date'] ?? p['created_at'])}'
+              '\n$paymentStatus'
+              '${totalAmount != null ? ' • Billed ₹$totalAmount' : ''}'
+              '${totalPaid != null ? ' • Paid ₹$totalPaid' : ''}'
+              '${p['balance'] != null ? ' • Due ₹${p['balance']}' : ''}',
             ),
+            isThreeLine: true,
           ),
         );
       },
@@ -784,6 +892,7 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
     return PatientPaymentsContent(
       treatmentPayments: _treatmentPayments,
       onlineReceipts: _payments,
+      prescriptionPaymentGroups: _prescriptionPaymentGroups,
       patientId: _memberId,
       patientName: _fullName,
       patientPhone: _profile['phone']?.toString(),
@@ -814,6 +923,69 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
             (c) => Card(
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
+                onTap: () => HospitalDetailSheet.show(
+                  context,
+                  title: (c['caseType'] ?? c['labName'] ?? 'Lab Case')
+                      .toString(),
+                  subtitle: (c['caseCode'] ?? c['caseNumber'] ?? 'Lab Case')
+                      .toString(),
+                  badge: (c['status'] ?? c['stage'] ?? 'Pending').toString(),
+                  icon: Icons.biotech_rounded,
+                  fields: [
+                    HospitalDetailField(
+                      label: 'Case Number',
+                      value: (c['caseCode'] ?? c['caseNumber'] ?? '-')
+                          .toString(),
+                      icon: Icons.tag_rounded,
+                    ),
+                    HospitalDetailField(
+                      label: 'Lab',
+                      value: (c['labName'] ?? '-').toString(),
+                      icon: Icons.biotech_outlined,
+                    ),
+                    HospitalDetailField(
+                      label: 'Tooth',
+                      value: (c['toothNumber'] ?? 'General').toString(),
+                      icon: Icons.health_and_safety_outlined,
+                    ),
+                    HospitalDetailField(
+                      label: 'Shade',
+                      value: (c['shade'] ?? '-').toString(),
+                      icon: Icons.palette_outlined,
+                    ),
+                    HospitalDetailField(
+                      label: 'Sent Date',
+                      value: formatAppointmentDate(
+                        c['sentDate'] ?? c['sent_date'],
+                      ),
+                      icon: Icons.outbox_outlined,
+                    ),
+                    HospitalDetailField(
+                      label: 'Due Date',
+                      value: formatAppointmentDate(
+                        c['dueDate'] ?? c['due_date'],
+                      ),
+                      icon: Icons.event_available_outlined,
+                    ),
+                    if (c['doctorName'] != null)
+                      HospitalDetailField(
+                        label: 'Doctor',
+                        value: 'Dr. ${c['doctorName']}',
+                        icon: Icons.person_outline_rounded,
+                      ),
+                    HospitalDetailField(
+                      label: 'Status',
+                      value: (c['status'] ?? c['stage'] ?? 'Pending')
+                          .toString(),
+                      icon: Icons.info_outline_rounded,
+                    ),
+                    HospitalDetailField(
+                      label: 'Notes',
+                      value: (c['notes'] ?? 'No notes').toString(),
+                      icon: Icons.notes_rounded,
+                    ),
+                  ],
+                ),
                 leading: const CircleAvatar(child: Icon(Icons.biotech_rounded)),
                 title: Text(
                   (c['caseType'] ?? c['labName'] ?? 'Lab Case').toString(),

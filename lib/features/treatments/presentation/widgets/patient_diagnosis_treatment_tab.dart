@@ -60,6 +60,7 @@ class _PatientDiagnosisTreatmentTabState
   final Set<int> _selectedGeneralIds = <int>{};
   final Map<String, List<DiagnosisOption>> _selectedToothConditions = {};
   final Map<String, ToothClinicalRecord> _clinicalRecords = {};
+  Set<String> _selectedToothIds = {};
   List<DraftDiagnosisItem> _draftItems = [];
   String _activeTooth = '16';
   bool _showReadOnlyChart = false;
@@ -225,6 +226,7 @@ class _PatientDiagnosisTreatmentTabState
       setState(() {
         _selectedGeneralIds.clear();
         _selectedToothConditions.clear();
+        _selectedToothIds.clear();
         _draftItems = [];
         _stage = 2;
       });
@@ -521,11 +523,23 @@ class _PatientDiagnosisTreatmentTabState
         ToothChartWidget(
           isPediatric: _isPediatric,
           selectedTooth: _activeTooth,
+          selectedTeeth: _selectedToothIds,
           clinicalRecords: _clinicalRecords,
           selectedConditionsByTooth: _selectedToothConditions,
           toothDiagnoses: catalog.toothSpecificDiagnoses,
           mappedTreatmentsByTooth: _mappedByTooth,
           onToothSelected: (t) => setState(() => _activeTooth = t),
+          onSelectedTeethChanged: (teeth) {
+            setState(() {
+              final removed = _selectedToothIds.difference(teeth);
+              _selectedToothIds = Set<String>.from(teeth);
+              for (final tooth in removed) {
+                _selectedToothConditions.remove(tooth);
+                _clinicalRecords.remove(tooth);
+              }
+              _rebuildDraftItemsFromSelection();
+            });
+          },
           onClinicalRecordChanged: (tooth, rec) {
             setState(() {
               _clinicalRecords[tooth] = rec;
@@ -602,7 +616,12 @@ class _PatientDiagnosisTreatmentTabState
             children: [
               const Icon(Icons.account_tree_outlined, size: 42),
               const SizedBox(height: 10),
-              const Text('No diagnoses selected yet.'),
+              Text(
+                _selectedToothIds.isEmpty
+                    ? 'No diagnoses selected yet.'
+                    : 'Selected teeth: ${_selectedToothIds.map((tooth) => '#$tooth').join(', ')}. Choose a diagnosis for the active tooth.',
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 12),
               FilledButton.icon(
                 onPressed: () => setState(() => _stage = 0),
@@ -733,7 +752,11 @@ class _PatientDiagnosisTreatmentTabState
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const HospitalSectionHeader(title: 'Dental Odontogram Overview'),
+              const Expanded(
+                child: HospitalSectionHeader(
+                  title: 'Dental Odontogram Overview',
+                ),
+              ),
               if (_canEdit)
                 TextButton(
                   onPressed: () => setState(() => _showReadOnlyChart = false),
@@ -752,7 +775,9 @@ class _PatientDiagnosisTreatmentTabState
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const HospitalSectionHeader(title: 'Treatment Plan Summary'),
+              const Expanded(
+                child: HospitalSectionHeader(title: 'Treatment Plan Summary'),
+              ),
               TextButton.icon(
                 onPressed: () => setState(() => _showReadOnlyChart = true),
                 icon: const Icon(Icons.biotech_outlined, size: 16),

@@ -541,6 +541,9 @@ class WebTreatmentPaymentItem {
     required this.statusLabel,
     this.appointmentId,
     this.treatmentId,
+    this.serviceId,
+    this.patientId,
+    this.paymentTransactionId,
   });
 
   final String title;
@@ -556,6 +559,9 @@ class WebTreatmentPaymentItem {
   final String statusLabel;
   final int? appointmentId;
   final int? treatmentId;
+  final int? serviceId;
+  final int? patientId;
+  final int? paymentTransactionId;
 }
 
 /// Parses `POST /list_payment_trans` response rows using the exact math of
@@ -588,10 +594,18 @@ List<WebTreatmentPaymentItem> extractTreatmentPayments(dynamic rawBody) {
     final types = <String>[];
     int? appointmentId;
     int? treatmentId;
+    int? serviceId;
+    int? paymentPatientId;
+    int? paymentTransactionId;
 
     for (final svc in services) {
       appointmentId ??= int.tryParse('${svc['appointment_id'] ?? ''}');
       treatmentId ??= int.tryParse('${svc['treatment_id'] ?? ''}');
+      serviceId ??= int.tryParse('${svc['service_id'] ?? ''}');
+      paymentPatientId ??= int.tryParse('${svc['patient_id'] ?? ''}');
+      paymentTransactionId ??= int.tryParse(
+        '${p['payment_transaction_id'] ?? p['payment_id'] ?? ''}',
+      );
 
       final rawPt = svc['patient_treatment'];
       var pt = <String, dynamic>{};
@@ -711,6 +725,9 @@ List<WebTreatmentPaymentItem> extractTreatmentPayments(dynamic rawBody) {
         statusLabel: statusLabel,
         appointmentId: appointmentId,
         treatmentId: treatmentId,
+        serviceId: serviceId,
+        patientId: paymentPatientId ?? int.tryParse('${p['patient_id'] ?? ''}'),
+        paymentTransactionId: paymentTransactionId,
       ),
     );
   }

@@ -60,7 +60,10 @@ class _DoctorEarningsScreenState extends State<DoctorEarningsScreen> {
           setState(() {
             _totalEarning = num.tryParse(totalRaw.toString()) ?? 0;
             _entries = listRaw is List
-                ? listRaw.whereType<Map>().map(Map<String, dynamic>.from).toList()
+                ? listRaw
+                      .whereType<Map>()
+                      .map(Map<String, dynamic>.from)
+                      .toList()
                 : [];
           });
         }
@@ -78,8 +81,10 @@ class _DoctorEarningsScreenState extends State<DoctorEarningsScreen> {
     } catch (e) {
       debugPrint('Failed to fetch doctor earnings: $e');
       if (mounted) {
-        setState(() => _message =
-            'Earnings couldn’t be loaded. Pull down or tap to try again.');
+        setState(
+          () => _message =
+              'Earnings couldn’t be loaded. Pull down or tap to try again.',
+        );
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);

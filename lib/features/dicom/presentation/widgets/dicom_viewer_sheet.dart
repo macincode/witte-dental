@@ -37,6 +37,7 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
   Uint8List? _imageBytes;
   bool _invertColors = false;
   double _brightness = 0;
+  double _contrast = 1;
 
   @override
   void initState() {
@@ -44,7 +45,12 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
     _loadDicomImage();
   }
 
-  String get _fileId => (widget.file['id'] ?? '').toString();
+  String get _fileId =>
+      (widget.file['id'] ??
+              widget.file['file_id'] ??
+              widget.file['dicom_file_id'] ??
+              '')
+          .toString();
 
   String get _displayName =>
       (widget.file['filename'] ??
@@ -167,22 +173,22 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
   }
 
   List<double> _buildColorMatrix() {
-    final inv = _invertColors ? -1.0 : 1.0;
-    final offset = (_invertColors ? 255.0 : 0.0) + (_brightness * 255.0);
+    final scale = (_invertColors ? -1.0 : 1.0) * _contrast;
+    final offset = 127.5 * (1 - scale) + (_brightness * 255.0);
     return <double>[
-      inv,
+      scale,
       0,
       0,
       0,
       offset,
       0,
-      inv,
+      scale,
       0,
       0,
       offset,
       0,
       0,
-      inv,
+      scale,
       0,
       offset,
       0,
@@ -229,6 +235,7 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
               setState(() {
                 _invertColors = false;
                 _brightness = 0;
+                _contrast = 1;
               });
               _loadDicomImage();
             },
@@ -313,6 +320,28 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
                           min: -0.4,
                           max: 0.4,
                           onChanged: (v) => setState(() => _brightness = v),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.tonality_rounded,
+                        color: Colors.white70,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'Contrast',
+                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                      Expanded(
+                        child: Slider(
+                          value: _contrast,
+                          min: 0.5,
+                          max: 2.0,
+                          onChanged: (v) => setState(() => _contrast = v),
                         ),
                       ),
                     ],

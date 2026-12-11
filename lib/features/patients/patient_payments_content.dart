@@ -15,6 +15,7 @@ class PatientPaymentsContent extends StatelessWidget {
   const PatientPaymentsContent({
     required this.treatmentPayments,
     required this.onlineReceipts,
+    this.prescriptionPaymentGroups = const [],
     required this.patientId,
     required this.patientName,
     required this.hospitalId,
@@ -26,6 +27,7 @@ class PatientPaymentsContent extends StatelessWidget {
 
   final List<WebTreatmentPaymentItem> treatmentPayments;
   final List<Map<String, dynamic>> onlineReceipts;
+  final List<Map<String, dynamic>> prescriptionPaymentGroups;
   final int patientId;
   final String patientName;
   final String? patientPhone;
@@ -40,21 +42,104 @@ class PatientPaymentsContent extends StatelessWidget {
     return '₹${value.toStringAsFixed(2)}';
   }
 
+  Map<String, dynamic> _prescriptionSummary(Map<String, dynamic> group) {
+    final rawItems = group['prescription'];
+    final items = rawItems is List
+        ? rawItems.whereType<Map>().map(Map<String, dynamic>.from).toList()
+        : <Map<String, dynamic>>[];
+    final paymentById = <String, Map<String, dynamic>>{};
+    for (final item in items) {
+      final paymentId = item['prescription_payment_id']?.toString();
+      if (paymentId != null && paymentId.isNotEmpty) {
+        paymentById[paymentId] = item;
+      }
+    }
+    final payments = paymentById.values.toList();
+    final firstPayment = payments.isNotEmpty ? payments.first : null;
+    final billed = double.tryParse('${group['sum'] ?? 0}') ?? 0;
+    final paidFromRecords = payments.fold<double>(
+      0,
+      (sum, payment) =>
+          sum + (double.tryParse('${payment['paid_amt'] ?? 0}') ?? 0),
+    );
+    final alreadyPaid = double.tryParse(
+      '${firstPayment?['already_paid'] ?? ''}',
+    );
+    final paid = alreadyPaid != null && alreadyPaid > paidFromRecords
+        ? alreadyPaid
+        : paidFromRecords;
+    final due = (billed - paid).clamp(0, double.infinity).toDouble();
+    final fallbackStatus = paid <= 0.01
+        ? 'Unpaid'
+        : (due <= 0.01 ? 'Paid' : 'Partially paid');
+
+    return {
+      'items': items,
+      'payment': firstPayment,
+      'billed': billed,
+      'paid': paid,
+      'due': due,
+      'status': fallbackStatus,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final totalBilled = treatmentPayments.fold<double>(
+    final visitReceipts = onlineReceipts.where((receipt) {
+      final description = '${receipt['description'] ?? ''}'.toLowerCase();
+      final gatewayResponse = receipt['gateway_response'];
+      final context = gatewayResponse is Map
+          ? gatewayResponse['payment_context']
+          : null;
+      final isPrescription =
+          context is Map && context['type'] == 'prescription';
+      return !isPrescription && !description.startsWith('prescription bill');
+    }).toList();
+    final visitBilled = treatmentPayments.isNotEmpty
+        ? treatmentPayments.fold<double>(
+            0,
+            (sum, item) => sum + item.discountedTotal,
+          )
+        : visitReceipts.fold<double>(
+            0,
+            (sum, item) =>
+                sum +
+                (double.tryParse(
+                      '${item['amount'] ?? item['paid_amt'] ?? 0}',
+                    ) ??
+                    0),
+          );
+    final visitPaid = treatmentPayments.isNotEmpty
+        ? treatmentPayments.fold<double>(
+            0,
+            (sum, item) => sum + item.paidAmount,
+          )
+        : visitReceipts.fold<double>(
+            0,
+            (sum, item) =>
+                sum +
+                (double.tryParse(
+                      '${item['amount'] ?? item['paid_amt'] ?? 0}',
+                    ) ??
+                    0),
+          );
+    final prescriptionBilled = prescriptionPaymentGroups.fold<double>(
       0,
-      (sum, item) => sum + item.discountedTotal,
+      (sum, group) => sum + (_prescriptionSummary(group)['billed'] as double),
     );
-    final totalPaid = treatmentPayments.fold<double>(
+    final prescriptionPaid = prescriptionPaymentGroups.fold<double>(
       0,
-      (sum, item) => sum + item.paidAmount,
+      (sum, group) => sum + (_prescriptionSummary(group)['paid'] as double),
     );
-    final totalDue = treatmentPayments.fold<double>(
-      0,
-      (sum, item) => sum + item.dueAmount,
-    );
+    final totalBilled = visitBilled + prescriptionBilled;
+    final totalPaid = visitPaid + prescriptionPaid;
+    // Reconcile the cumulative balance against the same billed and paid totals
+    // shown above. Per-row balance values can be stale or refer to charges
+    // outside the rows contributing to the cumulative billed amount.
+    final totalDue = (totalBilled - totalPaid)
+        .clamp(0, double.infinity)
+        .toDouble();
     final auth = Get.isRegistered<AuthController>()
         ? Get.find<AuthController>()
         : null;
@@ -62,69 +147,108 @@ class PatientPaymentsContent extends StatelessWidget {
         auth != null && ClinicalAccessPolicy.canManageClinicalTreatment(auth);
     final canInitiatePayment =
         patientId > 0 && ((auth?.isPatient ?? false) || canManageClinicPay);
-
-    if (treatmentPayments.isEmpty && onlineReceipts.isEmpty) {
-      return ListView(
-        padding: const EdgeInsets.all(24),
+    return DefaultTabController(
+      length: 2,
+      child: Column(
         children: [
-          const SizedBox(height: 60),
-          const HospitalEmptyState(
-            icon: Icons.receipt_long_outlined,
-            title: 'No payment or due records found.',
-            subtitle:
-                'Treatment bills and online payment receipts will appear here.',
-          ),
-          if (canInitiatePayment) ...[
-            const SizedBox(height: 20),
-            Center(
-              child: FilledButton.icon(
-                onPressed: () => _openPaySheet(context),
-                icon: const Icon(Icons.credit_card_rounded),
-                label: const Text('Pay Online'),
-              ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Cumulative Payments',
+                  style: Theme.of(context).textTheme.titleSmall
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _SummaryMetricTile(
+                        label: 'Billed',
+                        value: _formatInr(totalBilled),
+                        color: scheme.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _SummaryMetricTile(
+                        label: 'Paid',
+                        value: _formatInr(totalPaid),
+                        color: AppTheme.successColor,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _SummaryMetricTile(
+                        label: 'Due',
+                        value: _formatInr(totalDue),
+                        color: totalDue > 0.01
+                            ? AppTheme.errorColor
+                            : AppTheme.successColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ],
+          ),
+          Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: TabBar(
+              tabs: [
+                Tab(
+                  text:
+                      'Visits (${treatmentPayments.length + visitReceipts.length})',
+                ),
+                Tab(
+                  text: 'Prescriptions (${prescriptionPaymentGroups.length})',
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              children: [
+                _buildVisitsTab(
+                  context,
+                  canInitiatePayment,
+                  canManageClinicPay,
+                  visitReceipts,
+                ),
+                _buildPrescriptionTab(context, canInitiatePayment),
+              ],
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildVisitsTab(
+    BuildContext context,
+    bool canInitiatePayment,
+    bool canManageClinicPay,
+    List<Map<String, dynamic>> visitReceipts,
+  ) {
+    if (treatmentPayments.isEmpty && visitReceipts.isEmpty) {
+      return const Center(
+        child: HospitalEmptyState(
+          icon: Icons.event_note_outlined,
+          title: 'No visit payments found.',
+          subtitle: 'Appointment and treatment payments will appear here.',
+        ),
       );
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 92),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
       children: [
         if (treatmentPayments.isNotEmpty) ...[
-          Row(
-            children: [
-              Expanded(
-                child: _SummaryMetricTile(
-                  label: 'Total Billed',
-                  value: _formatInr(totalBilled),
-                  color: scheme.primary,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _SummaryMetricTile(
-                  label: 'Paid',
-                  value: _formatInr(totalPaid),
-                  color: AppTheme.successColor,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _SummaryMetricTile(
-                  label: 'Due Balance',
-                  value: _formatInr(totalDue),
-                  color: totalDue > 0.01
-                      ? AppTheme.errorColor
-                      : AppTheme.successColor,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
           const HospitalSectionHeader(
-            title: 'Treatment Dues & Billing',
-            subtitle: 'Calculated after clinic discounts and recorded payments',
+            title: 'Appointment & Visit Billing',
+            subtitle: 'Treatment charges, paid amounts, and outstanding dues',
           ),
           const SizedBox(height: 8),
           ...treatmentPayments.map((item) {
@@ -268,14 +392,14 @@ class PatientPaymentsContent extends StatelessWidget {
             );
           }),
         ],
-        if (onlineReceipts.isNotEmpty) ...[
+        if (visitReceipts.isNotEmpty) ...[
           const SizedBox(height: 12),
           const HospitalSectionHeader(
-            title: 'Online Payment Receipts',
-            subtitle: 'Transactions',
+            title: 'Payment Receipts',
+            subtitle: 'Appointment and visit transactions',
           ),
           const SizedBox(height: 8),
-          ...onlineReceipts.map((p) {
+          ...visitReceipts.map((p) {
             final amount = (p['amount'] ?? p['paid_amt'] ?? 0).toString();
             final desc = (p['description'] ?? 'Dental Payment').toString();
             final status = (p['status'] ?? 'paid').toString();
@@ -315,15 +439,161 @@ class PatientPaymentsContent extends StatelessWidget {
     );
   }
 
+  Widget _buildPrescriptionTab(BuildContext context, bool canInitiatePayment) {
+    if (prescriptionPaymentGroups.isEmpty) {
+      return const Center(
+        child: HospitalEmptyState(
+          icon: Icons.medication_outlined,
+          title: 'No prescription payments found.',
+          subtitle: 'Prescription bills and payment records will appear here.',
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+      children: [
+        const HospitalSectionHeader(
+          title: 'Prescription Billing',
+          subtitle: 'Medication charges and recorded payments',
+        ),
+        const SizedBox(height: 8),
+        ...prescriptionPaymentGroups.map((group) {
+          final summary = _prescriptionSummary(group);
+          final items = summary['items'] as List<Map<String, dynamic>>;
+          final payment = summary['payment'] as Map<String, dynamic>?;
+          final billed = summary['billed'] as double;
+          final paid = summary['paid'] as double;
+          final due = summary['due'] as double;
+          final status = summary['status'] as String;
+          final date = (group['date'] ?? '').toString();
+          final billPatientId = items.isNotEmpty
+              ? int.tryParse('${items.first['patient_id'] ?? ''}')
+              : null;
+          final medicines = items
+              .map(
+                (item) =>
+                    '${item['sub_name'] ?? 'Medicine'} × ${item['quantity'] ?? '-'}',
+              )
+              .join(', ');
+          final prescriptionIds = items
+              .map((item) => int.tryParse('${item['id'] ?? ''}'))
+              .whereType<int>()
+              .toSet()
+              .toList();
+
+          return Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.medication_liquid_rounded),
+                  ),
+                  title: Text(
+                    'Prescription${date.isNotEmpty ? ' • ${formatDisplayDate(date)}' : ''}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    '${items.length} item${items.length == 1 ? '' : 's'}'
+                    ' • Paid ${_formatInr(paid)} • Due ${_formatInr(due)}',
+                    maxLines: 2,
+                  ),
+                  trailing: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        _formatInr(billed),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 2),
+                      HospitalStatusBadge(label: status),
+                    ],
+                  ),
+                  onTap: () => HospitalDetailSheet.show(
+                    context,
+                    title: 'Prescription Payment',
+                    subtitle: date.isNotEmpty
+                        ? formatDisplayDate(date)
+                        : 'Prescription bill',
+                    badge: status,
+                    icon: Icons.medication_liquid_rounded,
+                    fields: [
+                      HospitalDetailField(
+                        label: 'Prescriptions',
+                        value: medicines.isNotEmpty ? medicines : 'Medicine',
+                        icon: Icons.medication_outlined,
+                      ),
+                      HospitalDetailField(
+                        label: 'Total Amount',
+                        value: _formatInr(billed),
+                        icon: Icons.receipt_long_outlined,
+                      ),
+                      HospitalDetailField(
+                        label: 'Paid Amount',
+                        value: _formatInr(paid),
+                        icon: Icons.check_circle_outline_rounded,
+                      ),
+                      HospitalDetailField(
+                        label: 'Balance Due',
+                        value: _formatInr(due),
+                        icon: Icons.account_balance_wallet_outlined,
+                      ),
+                      HospitalDetailField(
+                        label: 'Payment Status',
+                        value: status,
+                        icon: Icons.info_outline_rounded,
+                      ),
+                      if (payment?['prescription_payment_id'] != null)
+                        HospitalDetailField(
+                          label: 'Payment Reference',
+                          value: payment!['prescription_payment_id'].toString(),
+                          icon: Icons.tag_rounded,
+                        ),
+                    ],
+                  ),
+                ),
+                if (due > 0.01 &&
+                    canInitiatePayment &&
+                    prescriptionIds.isNotEmpty &&
+                    date.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () => _openPrescriptionPaySheet(
+                          context,
+                          amount: due,
+                          prescriptionIds: prescriptionIds,
+                          prescriptionDate: date,
+                          billPatientId: billPatientId,
+                          description:
+                              'Prescription bill ${formatDisplayDate(date)}',
+                        ),
+                        icon: const Icon(Icons.credit_card_rounded),
+                        label: Text('Pay Prescription Due ${_formatInr(due)}'),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
   Future<void> _handleItemPayAction(
     BuildContext context, {
     required WebTreatmentPaymentItem item,
     required bool canManageClinicPay,
   }) async {
-    if (canManageClinicPay) {
+    if (canManageClinicPay && item.paymentTransactionId == null) {
       final paid = await ClinicPaymentSheet.show(
         context,
-        patientId: patientId,
+        patientId: item.patientId ?? patientId,
         patientName: patientName,
         hospitalId: hospitalId,
         item: item,
@@ -341,8 +611,13 @@ class PatientPaymentsContent extends StatelessWidget {
       context,
       amount: item.dueAmount,
       description: '${item.title} Due Payment',
-      treatmentId: item.treatmentId,
-      appointmentId: item.appointmentId,
+      treatmentId: item.paymentTransactionId == null ? item.treatmentId : null,
+      appointmentId: item.paymentTransactionId == null
+          ? item.appointmentId
+          : null,
+      serviceId: item.paymentTransactionId == null ? item.serviceId : null,
+      paymentTransactionId: item.paymentTransactionId,
+      billPatientId: item.patientId,
     );
   }
 
@@ -352,10 +627,13 @@ class PatientPaymentsContent extends StatelessWidget {
     String? description,
     int? treatmentId,
     int? appointmentId,
+    int? serviceId,
+    int? paymentTransactionId,
+    int? billPatientId,
   }) {
     RazorpayPaymentSheet.show(
       context,
-      patientId: patientId,
+      patientId: billPatientId ?? patientId,
       patientName: patientName,
       patientPhone: patientPhone,
       patientEmail: patientEmail,
@@ -364,6 +642,33 @@ class PatientPaymentsContent extends StatelessWidget {
       initialDescription: description,
       treatmentId: treatmentId,
       appointmentId: appointmentId,
+      serviceId: serviceId,
+      paymentTransactionId: paymentTransactionId,
+      fixedAmount: amount != null,
+      onSuccess: onPaymentSuccess,
+    );
+  }
+
+  void _openPrescriptionPaySheet(
+    BuildContext context, {
+    required double amount,
+    required List<int> prescriptionIds,
+    required String prescriptionDate,
+    int? billPatientId,
+    required String description,
+  }) {
+    RazorpayPaymentSheet.show(
+      context,
+      patientId: billPatientId ?? patientId,
+      patientName: patientName,
+      patientPhone: patientPhone,
+      patientEmail: patientEmail,
+      hospitalId: hospitalId,
+      initialAmount: amount,
+      initialDescription: description,
+      prescriptionIds: prescriptionIds,
+      prescriptionDate: prescriptionDate,
+      fixedAmount: true,
       onSuccess: onPaymentSuccess,
     );
   }

@@ -44,6 +44,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
   List<Map<String, dynamic>> _medicalRecords = [];
   List<Map<String, dynamic>> _appointments = [];
   List<Map<String, dynamic>> _prescriptions = [];
+  List<Map<String, dynamic>> _prescriptionPaymentGroups = [];
   List<WebTreatmentPaymentItem> _treatmentPayments = [];
   List<Map<String, dynamic>> _payments = [];
   List<Map<String, dynamic>> _labCases = [];
@@ -136,6 +137,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
 
       // 3. Prescriptions (handles grouped {date, prescription: [...]} or flat)
       final rawPresc = _extractList(results[2]);
+      _prescriptionPaymentGroups = rawPresc;
       final flatPresc = <Map<String, dynamic>>[];
       for (final entry in rawPresc) {
         if (entry['prescription'] is List) {
@@ -798,6 +800,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
           child: PatientPaymentsContent(
             treatmentPayments: _treatmentPayments,
             onlineReceipts: _payments,
+            prescriptionPaymentGroups: _prescriptionPaymentGroups,
             patientId: _patientId,
             patientName: _fullName,
             patientPhone: _patient['phone']?.toString(),
