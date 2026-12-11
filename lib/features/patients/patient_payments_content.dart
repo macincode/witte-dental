@@ -56,7 +56,19 @@ class PatientPaymentsContent extends StatelessWidget {
     }
     final payments = paymentById.values.toList();
     final firstPayment = payments.isNotEmpty ? payments.first : null;
-    final billed = double.tryParse('${group['sum'] ?? 0}') ?? 0;
+    final billedFromGroup = double.tryParse('${group['sum'] ?? 0}') ?? 0;
+    final billedFromItems = items.fold<double>(0, (sum, item) {
+      final lineTotal = double.tryParse('${item['total_amt'] ?? ''}') ?? 0;
+      if (lineTotal > 0) return sum + lineTotal;
+      final unitPrice = double.tryParse('${item['price'] ?? ''}') ?? 0;
+      final quantity = double.tryParse('${item['quantity'] ?? ''}') ?? 0;
+      return sum + unitPrice * quantity;
+    });
+    // Keep an item-level fallback so an unpaid prescription still contributes
+    // to the cumulative bill when the API group sum is missing or stale.
+    final billed = billedFromGroup > billedFromItems
+        ? billedFromGroup
+        : billedFromItems;
     final paidFromRecords = payments.fold<double>(
       0,
       (sum, payment) =>

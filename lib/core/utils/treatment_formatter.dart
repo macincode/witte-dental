@@ -646,6 +646,20 @@ List<WebTreatmentPaymentItem> extractTreatmentPayments(dynamic rawBody) {
       }
     }
 
+    // Some legacy visit rows have no total in `payment.total`. Recover their
+    // billed amount from the transaction fee or the paid plus remaining balance.
+    if ((_toDoubleValue(p['total']) ?? 0) <= 0) {
+      final consultationFee = _toDoubleValue(p['consultation_fee']) ?? 0;
+      final paidForBill =
+          _toDoubleValue(p['already_paid_amount'] ?? p['paid_amt']) ?? 0;
+      final balanceForBill =
+          _toDoubleValue(p['balance_amount'] ?? p['balance']) ?? 0;
+      final reportedTotal = consultationFee > paidForBill + balanceForBill
+          ? consultationFee
+          : paidForBill + balanceForBill;
+      if (reportedTotal > totalAmount) totalAmount = reportedTotal;
+    }
+
     if (appointmentId == null && p['appointment_id'] != null) {
       final rawAptIds = p['appointment_id'];
       if (rawAptIds is List && rawAptIds.isNotEmpty) {
@@ -668,6 +682,8 @@ List<WebTreatmentPaymentItem> extractTreatmentPayments(dynamic rawBody) {
         .toLowerCase();
     final discountInput = _toDoubleValue(p['discount']) ?? 0;
     final explicitDiscountAmt = _toDoubleValue(p['discount_amt']) ?? 0;
+    final paidAmount =
+        _toDoubleValue(p['already_paid_amount'] ?? p['paid_amt']) ?? 0;
 
     double discountValue = 0;
     if (discountType == 'discount' && discountInput > 0) {
@@ -680,11 +696,15 @@ List<WebTreatmentPaymentItem> extractTreatmentPayments(dynamic rawBody) {
       discountValue = explicitDiscountAmt;
     }
 
-    final discountedTotal = (totalAmount - discountValue) < 0
+    final calculatedDiscountedTotal = (totalAmount - discountValue) < 0
         ? 0.0
         : (totalAmount - discountValue);
-    final paidAmount =
-        _toDoubleValue(p['already_paid_amount'] ?? p['paid_amt']) ?? 0;
+    // Legacy payment rows can carry stale discount metadata even though the
+    // billed amount has already been paid. Do not report a bill below its
+    // collected amount; otherwise the patient sees ₹0 total against ₹2,000 paid.
+    final discountedTotal = calculatedDiscountedTotal < paidAmount
+        ? paidAmount
+        : calculatedDiscountedTotal;
     final rawBalance = _toDoubleValue(p['balance_amount']);
     final dueAmount = discountedTotal > 0
         ? ((discountedTotal - paidAmount) > 0
