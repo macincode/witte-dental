@@ -92,6 +92,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
       child: Scaffold(
         drawer: const RoleBasedDrawer(),
         appBar: AppBar(
+          leading: AppLogoDrawerButton.auto(context),
           title: const Text('Doctors'),
           actions: [
             const HospitalThemeAction(),

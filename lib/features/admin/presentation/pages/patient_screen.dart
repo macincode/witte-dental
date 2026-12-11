@@ -46,13 +46,9 @@ class _PatientScreenState extends State<PatientScreen> {
             ? null
             : AdminBottomNavBar.forCurrentUser(),
         appBar: AppBar(
-          leading: widget.embedded && widget.onOpenDrawer != null
-              ? IconButton(
-                  tooltip: 'Menu',
-                  icon: const Icon(Icons.menu),
-                  onPressed: widget.onOpenDrawer,
-                )
-              : null,
+          leading: widget.embedded
+              ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
+              : AppLogoDrawerButton.auto(context),
           title: const Text('Patients'),
           actions: [
             const HospitalThemeAction(),

@@ -235,6 +235,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       elevation: 0,
       backgroundColor: Theme.of(context).colorScheme.surface,
       iconTheme: IconThemeData(color: Theme.of(context).colorScheme.onSurface),
+      leading: AppLogoDrawerButton.auto(context),
       title: Text(
         'Dashboard',
         style: TextStyle(

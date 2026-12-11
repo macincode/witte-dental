@@ -520,6 +520,7 @@ class _PatientVisitTimelineContentState
         ),
       ),
       appBar: AppBar(
+        leading: AppLogoDrawerButton.auto(context),
         title: const Text('Visit Timeline'),
         actions: [
           const HospitalThemeAction(),

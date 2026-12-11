@@ -102,6 +102,7 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
       child: Scaffold(
         drawer: const RoleBasedDrawer(),
         appBar: AppBar(
+          leading: AppLogoDrawerButton.auto(context),
           title: const Text('Pharmacy'),
           actions: [
             const HospitalThemeAction(),

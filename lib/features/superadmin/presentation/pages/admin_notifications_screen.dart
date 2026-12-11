@@ -124,6 +124,7 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        leading: AppLogoDrawerButton.auto(context),
         title: const Text('Platform Notifications'),
         actions: [
           const HospitalThemeAction(),

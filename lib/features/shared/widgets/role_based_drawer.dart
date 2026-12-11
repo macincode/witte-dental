@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/controllers/theme_controller.dart';
 import '../../../core/navigation/role_based_navigation.dart';
@@ -798,6 +799,61 @@ class _DrawerThemeSelector extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Renders the Witte Dental app logo at the top-left of an AppBar/SliverAppBar
+/// instead of the default hamburger menu icon, while opening the navigation
+/// drawer when tapped.
+class AppLogoDrawerButton extends StatelessWidget {
+  const AppLogoDrawerButton({this.onPressed, super.key});
+
+  final VoidCallback? onPressed;
+
+  /// Returns `null` when a route can pop (preserving the Back button on pushed
+  /// sub-screens), or `const AppLogoDrawerButton()` on root/drawer screens.
+  static Widget? auto(BuildContext context, {VoidCallback? onPressed}) {
+    if (onPressed != null) return AppLogoDrawerButton(onPressed: onPressed);
+    if (Navigator.of(context).canPop()) return null;
+    return const AppLogoDrawerButton();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Open menu',
+      child: Center(
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(11),
+            onTap: onPressed ?? () => Scaffold.maybeOf(context)?.openDrawer(),
+            child: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: Theme.of(context).colorScheme.outlineVariant
+                      .withValues(alpha: 0.65),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.08),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(9),
+                child: Image.asset(AppAssets.logo, fit: BoxFit.cover),
+              ),
+            ),
           ),
         ),
       ),

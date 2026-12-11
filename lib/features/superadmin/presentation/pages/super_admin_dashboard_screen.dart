@@ -272,6 +272,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        leading: AppLogoDrawerButton.auto(context),
         title: const Text('SaaS Platform Control'),
         actions: [
           const HospitalThemeAction(),

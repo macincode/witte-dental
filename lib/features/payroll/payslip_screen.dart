@@ -1300,13 +1300,11 @@ class _PayslipScreenState extends State<PayslipScreen> {
           ? const RoleBasedDrawer()
           : null,
       appBar: AppBar(
-        leading: widget.embedded && widget.onOpenDrawer != null
-            ? IconButton(
-                tooltip: 'Menu',
-                icon: const Icon(Icons.menu),
-                onPressed: widget.onOpenDrawer,
-              )
-            : null,
+        leading: widget.embedded
+            ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
+            : (widget.initialSalaryRecord == null
+                  ? AppLogoDrawerButton.auto(context)
+                  : null),
         title: const Text('Salary Payslip'),
         actions: [
           if (_isAdminOrPayrollManager)

@@ -287,6 +287,7 @@ class _PatientBookAppointmentScreenState
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        leading: AppLogoDrawerButton.auto(context),
         title: const Text('Book Appointment'),
         actions: const [HospitalThemeAction()],
       ),

@@ -89,6 +89,7 @@ class _StaffScreenState extends State<StaffScreen> {
       child: Scaffold(
         drawer: const RoleBasedDrawer(),
         appBar: AppBar(
+          leading: AppLogoDrawerButton.auto(context),
           title: const Text('Staff'),
           actions: [
             const HospitalThemeAction(),

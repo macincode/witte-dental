@@ -412,6 +412,7 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
           : const Color(0xFFF8F9FD),
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        leading: AppLogoDrawerButton.auto(context),
         elevation: 0,
         backgroundColor: cardColor,
         foregroundColor: isDark ? Colors.white : Colors.black87,

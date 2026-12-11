@@ -267,11 +267,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
         elevation: 0,
         backgroundColor: cardColor,
         foregroundColor: isDark ? Colors.white : Colors.black87,
-        leading: IconButton(
-          tooltip: 'Menu',
-          icon: const Icon(Icons.menu),
-          onPressed: _openDrawer,
-        ),
+        leading: AppLogoDrawerButton(onPressed: _openDrawer),
         title: Text(
           'patient_dashboard'.tr,
           style: const TextStyle(fontWeight: FontWeight.bold),

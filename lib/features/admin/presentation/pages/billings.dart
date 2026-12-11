@@ -224,6 +224,7 @@ class _BillingScreenState extends State<BillingScreen> {
         label: const Text('Payments'),
       ),
       appBar: AppBar(
+        leading: AppLogoDrawerButton.auto(context),
         title: const Text('Accounts & Billings'),
         actions: [
           IconButton(

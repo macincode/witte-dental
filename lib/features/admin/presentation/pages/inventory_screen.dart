@@ -123,6 +123,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
       child: Scaffold(
         drawer: const RoleBasedDrawer(),
         appBar: AppBar(
+          leading: AppLogoDrawerButton.auto(context),
           title: const Text('Inventory'),
           actions: [
             const HospitalThemeAction(),

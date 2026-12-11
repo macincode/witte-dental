@@ -1726,13 +1726,9 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
     return Scaffold(
       drawer: widget.embedded ? null : const RoleBasedDrawer(),
       appBar: AppBar(
-        leading: widget.embedded && widget.onOpenDrawer != null
-            ? IconButton(
-                tooltip: 'Menu',
-                icon: const Icon(Icons.menu),
-                onPressed: widget.onOpenDrawer,
-              )
-            : null,
+        leading: widget.embedded
+            ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
+            : AppLogoDrawerButton.auto(context),
         title: Text(_title),
         actions: [
           const HospitalThemeAction(),

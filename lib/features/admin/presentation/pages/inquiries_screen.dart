@@ -147,13 +147,9 @@ class _InquiryScreenState extends State<InquiryScreen> {
       child: Scaffold(
         drawer: widget.embedded ? null : const RoleBasedDrawer(),
         appBar: AppBar(
-          leading: widget.embedded && widget.onOpenDrawer != null
-              ? IconButton(
-                  tooltip: 'Menu',
-                  icon: const Icon(Icons.menu),
-                  onPressed: widget.onOpenDrawer,
-                )
-              : null,
+          leading: widget.embedded
+              ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
+              : AppLogoDrawerButton.auto(context),
           title: const Text('Inquiries'),
           actions: [
             const HospitalThemeAction(),

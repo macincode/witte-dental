@@ -276,6 +276,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
       drawer: const RoleBasedDrawer(),
       bottomNavigationBar: AdminBottomNavBar.forCurrentUser(),
       appBar: AppBar(
+        leading: AppLogoDrawerButton.auto(context),
         title: const Text('Hospital Settings'),
         actions: [
           const HospitalThemeAction(),

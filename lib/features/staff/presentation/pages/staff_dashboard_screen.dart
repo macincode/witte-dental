@@ -279,11 +279,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   }) {
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Menu',
-          icon: const Icon(Icons.menu),
-          onPressed: _openDrawer,
-        ),
+        leading: AppLogoDrawerButton(onPressed: _openDrawer),
         title: const Text('Staff Workspace'),
         actions: [
           const HospitalThemeAction(),

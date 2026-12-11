@@ -179,11 +179,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Menu',
-          icon: const Icon(Icons.menu),
-          onPressed: _openDrawer,
-        ),
+        leading: AppLogoDrawerButton(onPressed: _openDrawer),
         title: Text('doctor_dashboard'.tr),
         actions: [
           const HospitalThemeAction(),

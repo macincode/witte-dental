@@ -168,13 +168,9 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
               ),
             ),
       appBar: AppBar(
-        leading: widget.embedded && widget.onOpenDrawer != null
-            ? IconButton(
-                tooltip: 'Menu',
-                icon: const Icon(Icons.menu),
-                onPressed: widget.onOpenDrawer,
-              )
-            : null,
+        leading: widget.embedded
+            ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
+            : AppLogoDrawerButton.auto(context),
         title: const Text('My Appointments'),
         actions: [
           Tooltip(
@@ -630,13 +626,9 @@ class _PatientPrescriptionsScreenState
     return Scaffold(
       drawer: widget.embedded ? null : const RoleBasedDrawer(),
       appBar: AppBar(
-        leading: widget.embedded && widget.onOpenDrawer != null
-            ? IconButton(
-                tooltip: 'Menu',
-                icon: const Icon(Icons.menu),
-                onPressed: widget.onOpenDrawer,
-              )
-            : null,
+        leading: widget.embedded
+            ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
+            : AppLogoDrawerButton.auto(context),
         title: const Text('My Prescriptions'),
         actions: [
           const HospitalThemeAction(),
@@ -853,6 +845,7 @@ class _PatientHistoryScreenState extends State<PatientHistoryScreen> {
       child: Scaffold(
         drawer: const RoleBasedDrawer(),
         appBar: AppBar(
+          leading: AppLogoDrawerButton.auto(context),
           title: const Text('Medical History & Reports'),
           actions: [
             const HospitalThemeAction(),
@@ -1111,13 +1104,9 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
         label: const Text('Pay Online'),
       ),
       appBar: AppBar(
-        leading: widget.embedded && widget.onOpenDrawer != null
-            ? IconButton(
-                tooltip: 'Menu',
-                icon: const Icon(Icons.menu),
-                onPressed: widget.onOpenDrawer,
-              )
-            : null,
+        leading: widget.embedded
+            ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
+            : AppLogoDrawerButton.auto(context),
         title: const Text('My Payments'),
         actions: [
           const HospitalThemeAction(),
@@ -1154,7 +1143,10 @@ class PatientFamilyScreen extends StatelessWidget {
 
     return Scaffold(
       drawer: const RoleBasedDrawer(),
-      appBar: AppBar(title: const Text('Family Members')),
+      appBar: AppBar(
+        leading: AppLogoDrawerButton.auto(context),
+        title: const Text('Family Members'),
+      ),
       body: Obx(() {
         final members = auth.patientMembers;
         final selectedId = auth.selectedMember?['id'];
@@ -1283,7 +1275,10 @@ class _PatientEnquiryScreenState extends State<PatientEnquiryScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       drawer: const RoleBasedDrawer(),
-      appBar: AppBar(title: const Text('Send Clinic Enquiry')),
+      appBar: AppBar(
+        leading: AppLogoDrawerButton.auto(context),
+        title: const Text('Send Clinic Enquiry'),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
