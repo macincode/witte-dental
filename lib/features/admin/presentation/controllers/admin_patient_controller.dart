@@ -1,5 +1,6 @@
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/features/admin/presentation/repositories/admin_patient_repo.dart';
+import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
 
 class AdminPatientController extends GetxController {
@@ -30,10 +31,22 @@ class AdminPatientController extends GetxController {
     return false;
   }
 
-  Future<List<dynamic>> getPatientListData() async {
+  Future<List<dynamic>> getPatientListData({bool? includeShared}) async {
     try {
       isLoading.value = true;
-      final response = await _adminPatientRepository.getPatientList();
+      var shared = includeShared ?? false;
+      if (includeShared == null && Get.isRegistered<AuthController>()) {
+        final biz = Get.find<AuthController>().currentBusiness;
+        final rawShare =
+            biz?['share_patients_across_branches'] ??
+            (biz?['settings'] is Map
+                ? (biz!['settings'] as Map)['share_patients_across_branches']
+                : null);
+        shared = rawShare == true || rawShare == 1 || '$rawShare' == '1';
+      }
+      final response = await _adminPatientRepository.getPatientList(
+        includeShared: shared,
+      );
       adminPatientList.assignAll(response);
       return response;
     } catch (e) {

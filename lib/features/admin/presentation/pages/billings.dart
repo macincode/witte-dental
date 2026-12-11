@@ -413,7 +413,11 @@ class _BillingScreenState extends State<BillingScreen> {
 
     final paidPatientIds = <int>{};
     final unpaidPatientIds = <int>{};
-    for (final pid in {...patientById.keys, ...paidByPatientId.keys, ...dueByPatientId.keys}) {
+    for (final pid in {
+      ...patientById.keys,
+      ...paidByPatientId.keys,
+      ...dueByPatientId.keys,
+    }) {
       final paid = paidByPatientId[pid] ?? 0;
       final due = dueByPatientId[pid] ?? 0;
       if (due > 0.01 || paid <= 0.01) {
@@ -472,7 +476,9 @@ class _BillingScreenState extends State<BillingScreen> {
     // Add registered patients who have no settled payments yet under Unpaid view
     for (final pt in _patients) {
       final pid = int.tryParse('${pt['id'] ?? ''}') ?? 0;
-      if (pid <= 0 || paidByPatientId.containsKey(pid) || dueByPatientId.containsKey(pid)) {
+      if (pid <= 0 ||
+          paidByPatientId.containsKey(pid) ||
+          dueByPatientId.containsKey(pid)) {
         continue;
       }
       final name =
@@ -485,8 +491,7 @@ class _BillingScreenState extends State<BillingScreen> {
           amountPaid: 0,
           amountDue: 0,
           isPaid: false,
-          subtitle:
-              '${pt['phone'] ?? 'No phone'} • No payments recorded yet',
+          subtitle: '${pt['phone'] ?? 'No phone'} • No payments recorded yet',
           rawPatient: pt,
         ),
       );
@@ -562,7 +567,9 @@ class _BillingScreenState extends State<BillingScreen> {
                 },
                 leading: CircleAvatar(
                   backgroundColor:
-                      (row.isPaid ? AppTheme.successColor : AppTheme.warningColor)
+                      (row.isPaid
+                              ? AppTheme.successColor
+                              : AppTheme.warningColor)
                           .withValues(alpha: 0.14),
                   child: Icon(
                     row.isPaid
@@ -598,9 +605,7 @@ class _BillingScreenState extends State<BillingScreen> {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    HospitalStatusBadge(
-                      label: row.isPaid ? 'Paid' : 'Unpaid',
-                    ),
+                    HospitalStatusBadge(label: row.isPaid ? 'Paid' : 'Unpaid'),
                   ],
                 ),
               ),

@@ -54,10 +54,8 @@ class AuthController extends GetxController {
   int get roleId => currentUser?.roleId ?? 0;
   int? get staffCategoryId => currentUser?.staffCategoryId;
   String get staffCategoryName => currentUser?.staffCategoryName ?? '';
-  int? get effectiveStaffCategoryId => AppConstants.resolveStaffCategoryId(
-    staffCategoryId,
-    staffCategoryName,
-  );
+  int? get effectiveStaffCategoryId =>
+      AppConstants.resolveStaffCategoryId(staffCategoryId, staffCategoryName);
   bool get isOwner => _authResponse.value?.isOwner ?? false;
   bool get isSuperAdmin => roleId == AppConstants.roleIdSuperAdmin;
   bool get isAdmin => roleId == AppConstants.roleIdAdmin;

@@ -577,6 +577,9 @@ class TreatmentWorkflowService {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final selectedDay = DateTime(date.year, date.month, date.day);
+    if (selectedDay.isBefore(today)) {
+      return 'Cannot book an appointment for a past date.';
+    }
     if (selectedDay == today) {
       final slotMinutes = hour * 60 + minute;
       final nowMinutes = now.hour * 60 + now.minute;

@@ -102,6 +102,31 @@ class AdminAppointmentController extends GetxController {
     return false;
   }
 
+  Future<bool> rescheduleAppointmentData(Map<String, dynamic> payload) async {
+    try {
+      final response = await _adminAppointmentRepository.rescheduleAppointment(
+        payload,
+      );
+      if (response['status'] == true) {
+        await getAppointmentListData();
+        Get.snackbar(
+          'Success',
+          (response['message'] ?? 'Appointment rescheduled successfully')
+              .toString(),
+          snackPosition: SnackPosition.BOTTOM,
+        );
+        return true;
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Error',
+        e.toString().replaceFirst('Exception: ', ''),
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
+    return false;
+  }
+
   Future<bool> deleteAppointmentData(int appointmentId) async {
     try {
       final response = await _adminAppointmentRepository.deleteAppointment(

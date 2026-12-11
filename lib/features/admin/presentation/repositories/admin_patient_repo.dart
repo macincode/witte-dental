@@ -26,8 +26,11 @@ class AdminPatientRepository {
     throw Exception('Unexpected response format');
   }
 
-  Future<List<dynamic>> getPatientList() async {
-    final response = await _apiService.get(ApiEndpoints.getPatientList);
+  Future<List<dynamic>> getPatientList({bool includeShared = false}) async {
+    final response = await _apiService.get(
+      ApiEndpoints.getPatientList,
+      queryParameters: includeShared ? const {'include_shared': 1} : null,
+    );
     if (response.data is Map && response.data['data'] is List) {
       return response.data['data'] as List<dynamic>;
     }

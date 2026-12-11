@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -370,6 +371,15 @@ class AppointmentDialogHelper {
             icon: const Icon(Icons.biotech_outlined, size: 18),
             label: const Text('Tooth Chart & Plan'),
           ),
+        if (id > 0 && status.toLowerCase() == 'open')
+          OutlinedButton.icon(
+            onPressed: () {
+              Navigator.of(context).pop();
+              showRescheduleSheet(context, appt, controller);
+            },
+            icon: const Icon(Icons.update_rounded, size: 18),
+            label: const Text('Reschedule'),
+          ),
         if (id > 0 && status.toLowerCase() != 'in progress')
           OutlinedButton.icon(
             onPressed: () {
@@ -392,16 +402,144 @@ class AppointmentDialogHelper {
     );
   }
 
+  static void showRescheduleSheet(
+    BuildContext context,
+    Map<String, dynamic> appt,
+    AdminAppointmentController controller,
+  ) {
+    final id = int.tryParse(appt['id']?.toString() ?? '') ?? 0;
+    if (id <= 0) return;
+
+    var selectedDate =
+        DateTime.tryParse(formatAppointmentDate(appt['appointment_date'])) ??
+        DateTime.now();
+    var selectedTime = const TimeOfDay(hour: 10, minute: 0);
+    var submitting = false;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              4,
+              20,
+              20 + MediaQuery.of(ctx).viewInsets.bottom,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Reschedule Appointment',
+                  style: Theme.of(ctx).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await showDatePicker(
+                            context: ctx,
+                            initialDate: selectedDate,
+                            firstDate: DateTime.now(),
+                            lastDate: DateTime.now().add(
+                              const Duration(days: 365),
+                            ),
+                          );
+                          if (picked != null) {
+                            setModalState(() => selectedDate = picked);
+                          }
+                        },
+                        icon: const Icon(
+                          Icons.calendar_today_rounded,
+                          size: 18,
+                        ),
+                        label: Text(
+                          '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final picked = await showTimePicker(
+                            context: ctx,
+                            initialTime: selectedTime,
+                          );
+                          if (picked != null) {
+                            setModalState(() => selectedTime = picked);
+                          }
+                        },
+                        icon: const Icon(Icons.schedule_rounded, size: 18),
+                        label: Text(selectedTime.format(ctx)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: submitting
+                        ? null
+                        : () async {
+                            setModalState(() => submitting = true);
+                            final dateStr =
+                                '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
+                            final hhmm =
+                                '${selectedTime.hour.toString().padLeft(2, '0')}:${selectedTime.minute.toString().padLeft(2, '0')}';
+                            final hour12 = selectedTime.hourOfPeriod == 0
+                                ? 12
+                                : selectedTime.hourOfPeriod;
+                            final period = selectedTime.period == DayPeriod.am
+                                ? 'am'
+                                : 'pm';
+                            final time12 =
+                                '$hour12:${selectedTime.minute.toString().padLeft(2, '0')} $period';
+
+                            final ok = await controller
+                                .rescheduleAppointmentData({
+                                  'id': id,
+                                  'appointment_id': id,
+                                  'doctor_id': appt['doctor_id'],
+                                  'patient_id': appt['patient_id'],
+                                  'appointment_date': '$dateStr $hhmm:00',
+                                  'appointment_time': time12,
+                                });
+                            if (ok && ctx.mounted) {
+                              Navigator.of(ctx).pop();
+                            } else if (ctx.mounted) {
+                              setModalState(() => submitting = false);
+                            }
+                          },
+                    icon: const Icon(Icons.check_rounded),
+                    label: Text(
+                      submitting ? 'Rescheduling...' : 'Save Reschedule',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   static void showBookingOptions(BuildContext context) {
     final apptController = Get.put(AdminAppointmentController());
     final doctorController = Get.put(AdminDoctorController());
     final patientController = Get.put(AdminPatientController());
-    if (doctorController.adminDoctorList.isEmpty) {
-      doctorController.getDoctorListData();
-    }
-    if (patientController.adminPatientList.isEmpty) {
-      patientController.getPatientListData();
-    }
+    // Always reload for active branch so branch switches never show stale lists
+    unawaited(doctorController.getDoctorListData());
+    unawaited(patientController.getPatientListData());
 
     int? selectedPatientId;
     int? selectedDoctorId;
@@ -473,7 +611,13 @@ class AppointmentDialogHelper {
                   }),
                   const SizedBox(height: 10),
                   Obx(() {
-                    final doctors = doctorController.adminDoctorList;
+                    final doctors = doctorController.adminDoctorList
+                        .where(
+                          (d) =>
+                              d is Map &&
+                              (d['status'] == null || '${d['status']}' == '1'),
+                        )
+                        .toList();
                     return DropdownButtonFormField<int>(
                       isExpanded: true,
                       initialValue: selectedDoctorId,

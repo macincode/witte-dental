@@ -206,7 +206,9 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
     if (!mounted) return;
     setState(() {
       _patients = results[0];
-      _doctors = results[1];
+      _doctors = results[1]
+          .where((d) => d['status'] == null || '${d['status']}' == '1')
+          .toList();
       _staffMembers = results[2];
     });
   }

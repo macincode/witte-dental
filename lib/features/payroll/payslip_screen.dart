@@ -175,9 +175,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
               loadedSlips.add(Map<String, dynamic>.from(item));
             }
           } else if (salRes is Map && salRes['data'] is Map) {
-            loadedSlips.add(
-              Map<String, dynamic>.from(salRes['data'] as Map),
-            );
+            loadedSlips.add(Map<String, dynamic>.from(salRes['data'] as Map));
           }
           if (loadedSlips.isNotEmpty) break;
         }

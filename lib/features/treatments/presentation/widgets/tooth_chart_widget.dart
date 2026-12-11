@@ -178,6 +178,7 @@ class ToothChartWidget extends StatefulWidget {
 
 class _ToothChartWidgetState extends State<ToothChartWidget> {
   late ToothChartViewMode _viewMode;
+  bool _hasManualModeSelection = false;
   String? _activeTooth;
   String _activeCategory = 'all';
 
@@ -197,8 +198,11 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
   @override
   void didUpdateWidget(covariant ToothChartWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.isPediatric && _viewMode == ToothChartViewMode.clinical) {
-      _viewMode = ToothChartViewMode.graphic;
+    if (!_hasManualModeSelection &&
+        widget.isPediatric != oldWidget.isPediatric) {
+      _viewMode = widget.isPediatric
+          ? ToothChartViewMode.graphic
+          : ToothChartViewMode.clinical;
     }
     if (widget.selectedTooth != null &&
         widget.selectedTooth != oldWidget.selectedTooth) {
@@ -247,13 +251,7 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
     final activeInt = int.tryParse(active) ?? 16;
     final activeRecord = _recordFor(active);
 
-    final availableModes = widget.isPediatric
-        ? const [ToothChartViewMode.graphic, ToothChartViewMode.table]
-        : const [
-            ToothChartViewMode.clinical,
-            ToothChartViewMode.graphic,
-            ToothChartViewMode.table,
-          ];
+    const availableModes = ToothChartViewMode.values;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -289,7 +287,10 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
                 selected: {_viewMode},
                 onSelectionChanged: (set) {
                   HapticFeedback.selectionClick();
-                  setState(() => _viewMode = set.first);
+                  setState(() {
+                    _hasManualModeSelection = true;
+                    _viewMode = set.first;
+                  });
                 },
               ),
             ],
