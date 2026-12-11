@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart' show Options;
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -55,24 +56,30 @@ class _DoctorEarningsScreenState extends State<DoctorEarningsScreen> {
         final data = body['data'] as Map;
         final totalRaw = data['total_earning'] ?? 0;
         final listRaw = data['doctor_earning'] ?? [];
-        setState(() {
-          _totalEarning = num.tryParse(totalRaw.toString()) ?? 0;
-          _entries = listRaw is List
-              ? listRaw.whereType<Map>().map(Map<String, dynamic>.from).toList()
-              : [];
-        });
+        if (mounted) {
+          setState(() {
+            _totalEarning = num.tryParse(totalRaw.toString()) ?? 0;
+            _entries = listRaw is List
+                ? listRaw.whereType<Map>().map(Map<String, dynamic>.from).toList()
+                : [];
+          });
+        }
       } else {
-        setState(() {
-          _entries = [];
-          _totalEarning = 0;
-          _message = body is Map && body['message'] != null
-              ? body['message'].toString()
-              : 'No earning records found.';
-        });
+        if (mounted) {
+          setState(() {
+            _entries = [];
+            _totalEarning = 0;
+            _message = body is Map && body['message'] != null
+                ? body['message'].toString()
+                : 'No earning records found.';
+          });
+        }
       }
     } catch (e) {
+      debugPrint('Failed to fetch doctor earnings: $e');
       if (mounted) {
-        setState(() => _message = 'Failed to fetch earnings: $e');
+        setState(() => _message =
+            'Earnings couldn’t be loaded. Pull down or tap to try again.');
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -146,7 +153,22 @@ class _DoctorEarningsScreenState extends State<DoctorEarningsScreen> {
                     Center(
                       child: Padding(
                         padding: const EdgeInsets.only(top: 40),
-                        child: Text(_message ?? 'No earning entries yet.'),
+                        child: Column(
+                          children: [
+                            Text(
+                              _message ?? 'No earning entries yet.',
+                              textAlign: TextAlign.center,
+                            ),
+                            if (_message != null) ...[
+                              const SizedBox(height: 8),
+                              TextButton.icon(
+                                onPressed: _loadEarnings,
+                                icon: const Icon(Icons.refresh_rounded),
+                                label: const Text('Try again'),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     )
                   else

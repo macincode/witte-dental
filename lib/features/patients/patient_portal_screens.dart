@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart' show DioException, DioExceptionType, Options;
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -616,7 +617,11 @@ class _PatientPrescriptionsScreenState
 
       if (mounted) setState(() => _items = flattened);
     } catch (e) {
-      if (mounted) setState(() => _error = 'Failed to load prescriptions: $e');
+      debugPrint('Failed to load patient prescriptions: $e');
+      if (mounted) {
+        setState(() => _error =
+            'Prescriptions couldn’t be loaded. Please try again.');
+      }
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -639,7 +644,29 @@ class _PatientPrescriptionsScreenState
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-          ? Center(child: Text(_error!))
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.cloud_off_rounded,
+                      size: 42,
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(_error!, textAlign: TextAlign.center),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: _load,
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Try again'),
+                    ),
+                  ],
+                ),
+              ),
+            )
           : RefreshIndicator(
               onRefresh: _load,
               child: _items.isEmpty
