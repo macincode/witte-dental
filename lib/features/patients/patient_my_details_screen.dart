@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show Options;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -98,7 +99,11 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
     Map<String, dynamic>? queryParameters,
   }) async {
     try {
-      final res = await _api.get(path, queryParameters: queryParameters);
+      final res = await _api.get(
+        path,
+        queryParameters: queryParameters,
+        options: Options(extra: const {'suppressErrorPage': true}),
+      );
       return res.data;
     } catch (_) {
       return null;
@@ -107,7 +112,11 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
 
   Future<dynamic> _safePost(String path, Map<String, dynamic> data) async {
     try {
-      final res = await _api.post(path, data: data);
+      final res = await _api.post(
+        path,
+        data: data,
+        options: Options(extra: const {'suppressErrorPage': true}),
+      );
       return res.data;
     } catch (_) {
       return null;

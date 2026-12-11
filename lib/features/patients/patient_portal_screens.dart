@@ -591,6 +591,7 @@ class _PatientPrescriptionsScreenState
       final response = await _api.post(
         ApiEndpoints.patientPrescriptionListMapping,
         data: {'patient_id': patientId},
+        options: Options(extra: const {'suppressErrorPage': true}),
       );
       final body = response.data;
       final flattened = <Map<String, dynamic>>[];

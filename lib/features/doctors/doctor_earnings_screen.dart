@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show Options;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -47,6 +48,7 @@ class _DoctorEarningsScreenState extends State<DoctorEarningsScreen> {
       final response = await _api.post(
         ApiEndpoints.doctorEarning,
         data: {'id': user?.id},
+        options: Options(extra: const {'suppressErrorPage': true}),
       );
       final body = response.data;
       if (body is Map && body['status'] == true && body['data'] is Map) {

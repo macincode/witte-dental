@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show Options;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -68,11 +69,12 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                 '')
             .toString()
             .trim();
-    if (uhid.isEmpty) return;
+    if (!uhid.startsWith('UHID')) return;
 
     try {
       final res = await _api.get(
         ApiEndpoints.patientByGlobalId.replaceAll('{id}', uhid),
+        options: Options(extra: const {'suppressErrorPage': true}),
       );
       final body = res.data;
       if (body is Map && body['data'] is Map && mounted) {
