@@ -575,8 +575,21 @@ class AddStaffHelper {
                                     .map(Map<String, dynamic>.from)
                                     .toList()
                               : fallback;
+                          final validCategoryValue =
+                              items.any(
+                                (c) =>
+                                    int.tryParse(c['id'].toString()) ==
+                                    selectedCategoryId,
+                              )
+                              ? selectedCategoryId
+                              : int.tryParse(items.first['id'].toString());
+                          if (validCategoryValue != null &&
+                              validCategoryValue != selectedCategoryId) {
+                            selectedCategoryId = validCategoryValue;
+                          }
                           return DropdownButtonFormField<int>(
-                            initialValue: selectedCategoryId,
+                            isExpanded: true,
+                            initialValue: validCategoryValue,
                             decoration: const InputDecoration(
                               labelText: 'Staff Category *',
                             ),
@@ -585,7 +598,11 @@ class AddStaffHelper {
                                   (c) => DropdownMenuItem<int>(
                                     value:
                                         int.tryParse(c['id'].toString()) ?? 2,
-                                    child: Text(c['name'].toString()),
+                                    child: Text(
+                                      (c['name'] ?? c['category_name'] ?? '')
+                                          .toString(),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
                                 )
                                 .toList(),

@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
+import '../treatments/data/treatment_workflow_service.dart';
 
 class PatientBookAppointmentScreen extends StatefulWidget {
   const PatientBookAppointmentScreen({super.key});
@@ -23,11 +24,14 @@ class _PatientBookAppointmentScreenState
     extends State<PatientBookAppointmentScreen> {
   final ApiServices _api = Get.find<ApiServices>();
   final AuthController _auth = Get.find<AuthController>();
+  final TreatmentWorkflowService _treatmentService = TreatmentWorkflowService();
 
   bool _loadingDoctors = true;
   bool _submitting = false;
 
   List<Map<String, dynamic>> _doctors = [];
+  List<TreatmentMappingEntry> _pendingTreatments = [];
+  TreatmentMappingEntry? _selectedTreatment;
   Map<String, dynamic>? _selectedDoctor;
   Map<String, dynamic>? _doctorSchedule;
 
@@ -56,6 +60,33 @@ class _PatientBookAppointmentScreenState
         int.tryParse('${selMember?['id'] ?? ''}') ?? _auth.currentUser?.id;
 
     _loadDoctors();
+    _loadPendingTreatments();
+  }
+
+  Future<void> _loadPendingTreatments() async {
+    final pid = _selectedPatientMemberId ?? 0;
+    if (pid <= 0) {
+      if (mounted) setState(() => _pendingTreatments = const []);
+      return;
+    }
+    try {
+      final result = await _treatmentService.fetchPatientMappings(
+        patientId: pid,
+        globalPatientId:
+            (_auth.selectedMember?['global_patient_id'] ??
+                    _auth.currentUser?.globalPatientId)
+                ?.toString(),
+      );
+      final waiting = result.entries.where((e) => !e.isBooked).toList();
+      if (mounted) {
+        setState(() {
+          _pendingTreatments = waiting;
+          _selectedTreatment = null;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _pendingTreatments = const []);
+    }
   }
 
   Future<void> _loadDoctors() async {
@@ -199,6 +230,10 @@ class _PatientBookAppointmentScreenState
       );
       final time12h = DateFormat('h:mm a').format(dtFor12h).toLowerCase();
       final uniqueRef = Random().nextInt(900000000) + 100000000;
+      final mapped = _selectedTreatment;
+      final resolvedReason = mapped != null
+          ? '${mapped.problemName}${mapped.methodSummary.isNotEmpty ? ' - ${mapped.methodSummary}' : ''}'
+          : _visitReason;
 
       final res = await _api.post(
         ApiEndpoints.storeAppointment,
@@ -207,9 +242,11 @@ class _PatientBookAppointmentScreenState
           'doctor_id': '${_selectedDoctor!['id']}',
           'appointment_date': '$dateStr $hhmm:00',
           'appointment_time': time12h,
-          'treatment_id': uniqueRef,
-          'service_id': uniqueRef,
-          'treatment_name': _visitReason,
+          'treatment_id': mapped != null ? mapped.treatmentId : uniqueRef,
+          'service_id': mapped != null ? mapped.id : uniqueRef,
+          if (mapped != null && mapped.tooth.isNotEmpty)
+            'tooth_id': mapped.tooth,
+          'treatment_name': resolvedReason,
           'hospital_id': _auth.activeHospitalId ?? 1,
         },
       );
@@ -273,6 +310,7 @@ class _PatientBookAppointmentScreenState
                         const SizedBox(height: 8),
                         if (members.length > 1)
                           DropdownButtonFormField<int>(
+                            isExpanded: true,
                             initialValue: _selectedPatientMemberId,
                             decoration: const InputDecoration(
                               labelText: 'Select Family Member',
@@ -291,11 +329,14 @@ class _PatientBookAppointmentScreenState
                                 value: mid,
                                 child: Text(
                                   uhid.isNotEmpty ? '$name ($uhid)' : name,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               );
                             }).toList(),
-                            onChanged: (v) =>
-                                setState(() => _selectedPatientMemberId = v),
+                            onChanged: (v) {
+                              setState(() => _selectedPatientMemberId = v);
+                              _loadPendingTreatments();
+                            },
                           )
                         else
                           ListTile(
@@ -340,6 +381,7 @@ class _PatientBookAppointmentScreenState
                         ),
                         const SizedBox(height: 12),
                         DropdownButtonFormField<int>(
+                          isExpanded: true,
                           initialValue: int.tryParse(
                             '${_selectedDoctor?['id'] ?? ''}',
                           ),
@@ -378,24 +420,68 @@ class _PatientBookAppointmentScreenState
                           },
                         ),
                         const SizedBox(height: 12),
-                        DropdownButtonFormField<String>(
-                          initialValue: _visitReason,
-                          decoration: const InputDecoration(
-                            labelText: 'Visit Reason',
-                            prefixIcon: Icon(Icons.healing_outlined),
+                        if (_pendingTreatments.isNotEmpty) ...[
+                          DropdownButtonFormField<int?>(
+                            initialValue: _selectedTreatment?.id,
+                            isExpanded: true,
+                            decoration: const InputDecoration(
+                              labelText: 'Planned Treatment (Optional)',
+                              prefixIcon: Icon(
+                                Icons.medical_information_outlined,
+                              ),
+                            ),
+                            items: [
+                              const DropdownMenuItem<int?>(
+                                child: Text('Routine Visit / New Consultation'),
+                              ),
+                              ..._pendingTreatments.map((t) {
+                                final toothTag = t.tooth.isNotEmpty
+                                    ? 'Tooth #${t.tooth} • '
+                                    : '';
+                                return DropdownMenuItem<int?>(
+                                  value: t.id,
+                                  child: Text(
+                                    '$toothTag${t.problemName} (₹${t.totalPrice.round()})',
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                );
+                              }),
+                            ],
+                            onChanged: (mappingId) {
+                              setState(() {
+                                _selectedTreatment = mappingId == null
+                                    ? null
+                                    : _pendingTreatments.firstWhereOrNull(
+                                        (e) => e.id == mappingId,
+                                      );
+                              });
+                            },
                           ),
-                          items: _reasons
-                              .map(
-                                (r) => DropdownMenuItem<String>(
-                                  value: r,
-                                  child: Text(r),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (v) {
-                            if (v != null) setState(() => _visitReason = v);
-                          },
-                        ),
+                          const SizedBox(height: 12),
+                        ],
+                        if (_selectedTreatment == null)
+                          DropdownButtonFormField<String>(
+                            isExpanded: true,
+                            initialValue: _visitReason,
+                            decoration: const InputDecoration(
+                              labelText: 'Visit Reason',
+                              prefixIcon: Icon(Icons.healing_outlined),
+                            ),
+                            items: _reasons
+                                .map(
+                                  (r) => DropdownMenuItem<String>(
+                                    value: r,
+                                    child: Text(
+                                      r,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: (v) {
+                              if (v != null) setState(() => _visitReason = v);
+                            },
+                          ),
                       ],
                     ),
                   ),
@@ -436,6 +522,8 @@ class _PatientBookAppointmentScreenState
                                 label: Text(
                                   DateFormat('dd MMM yyyy')
                                       .format(_selectedDate),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                             ),
@@ -452,7 +540,11 @@ class _PatientBookAppointmentScreenState
                                   }
                                 },
                                 icon: const Icon(Icons.schedule_rounded),
-                                label: Text(_selectedTime.format(context)),
+                                label: Text(
+                                  _selectedTime.format(context),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ),
                           ],

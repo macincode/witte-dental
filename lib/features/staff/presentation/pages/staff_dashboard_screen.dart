@@ -196,7 +196,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
 
       final navItems = RoleBasedNavigation.getNavigationItemsForUser(
         roleId: user?.roleId ?? AppConstants.roleIdStaff,
-        staffCategoryId: user?.staffCategoryId,
+        staffCategoryId: _auth.effectiveStaffCategoryId,
         isOwner: _auth.isOwner,
       ).where((item) => item.route != AppConstants.staffDashboard).toList();
 

@@ -3,13 +3,15 @@ import 'package:get/get.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/services/dio_service.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/treatment_formatter.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../dicom/presentation/widgets/dicom_viewer_sheet.dart';
+import '../../../patients/patient_payments_content.dart';
 import '../../../payments/razorpay_payment_helper.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/medical_reports_section.dart';
+import '../../../treatments/data/treatment_workflow_service.dart';
+import '../../../treatments/presentation/widgets/patient_diagnosis_treatment_tab.dart';
 import '../controllers/admin_patient_controller.dart';
 import 'patient_list_management.dart';
 
@@ -42,6 +44,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
   List<Map<String, dynamic>> _medicalRecords = [];
   List<Map<String, dynamic>> _appointments = [];
   List<Map<String, dynamic>> _prescriptions = [];
+  List<WebTreatmentPaymentItem> _treatmentPayments = [];
   List<Map<String, dynamic>> _payments = [];
   List<Map<String, dynamic>> _labCases = [];
   List<Map<String, dynamic>> _dicomFiles = [];
@@ -51,7 +54,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
   void initState() {
     super.initState();
     _patient = Map<String, dynamic>.from(widget.patient);
-    _tabController = TabController(length: 7, vsync: this);
+    _tabController = TabController(length: 8, vsync: this);
     _loadAllDetails();
   }
 
@@ -149,7 +152,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
       }
       _prescriptions = flatPresc;
 
-      // 4. Payments
+      // 4. Payments + Treatment Dues (web list_payment_trans parity)
       final payRes = results[3];
       var parsedPayments = _extractList(payRes);
       if (parsedPayments.isEmpty) {
@@ -159,6 +162,15 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
         }).toList();
       }
       _payments = parsedPayments;
+
+      if (pid > 0) {
+        final transRes = await _safePost(ApiEndpoints.listPaymentTrans, {
+          'patient_id': pid,
+        });
+        _treatmentPayments = extractTreatmentPayments(transRes);
+      } else {
+        _treatmentPayments = const [];
+      }
 
       // 5. Lab Cases filtered for this patient
       _labCases = _extractList(results[4]).where((c) {
@@ -453,9 +465,13 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                 tabAlignment: TabAlignment.start,
                 tabs: [
                   const Tab(text: 'Overview & AI'),
+                  const Tab(text: 'Treatments'),
                   Tab(text: 'Visits (${_appointments.length})'),
                   Tab(text: 'Prescriptions (${_prescriptions.length})'),
-                  Tab(text: 'Payments (${_payments.length})'),
+                  Tab(
+                    text:
+                        'Payments (${_treatmentPayments.length + _payments.length})',
+                  ),
                   Tab(text: 'Lab Cases (${_labCases.length})'),
                   Tab(text: 'Reports ($_medicalReportsCount)'),
                   Tab(text: 'DICOM (${_dicomFiles.length})'),
@@ -470,6 +486,13 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                 controller: _tabController,
                 children: [
                   _buildOverviewAndMedicalTab(),
+                  PatientDiagnosisTreatmentTab(
+                    patientId: _patientId,
+                    patientName: _fullName,
+                    globalPatientId: _globalId,
+                    patientAge: _resolvedPatientAge(),
+                    onDataChanged: _loadAllDetails,
+                  ),
                   _buildAppointmentsTab(),
                   _buildPrescriptionsTab(),
                   _buildPaymentsTab(),
@@ -727,85 +750,61 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
     );
   }
 
-  Widget _buildPaymentsTab() {
-    final collectButton = SizedBox(
-      width: double.infinity,
-      child: FilledButton.icon(
-        onPressed: _patientId <= 0
-            ? null
-            : () => RazorpayPaymentSheet.show(
-                context,
-                patientId: _patientId,
-                patientName: _fullName,
-                patientPhone: _patient['phone']?.toString(),
-                patientEmail: _patient['email']?.toString(),
-                onSuccess: _loadAllDetails,
-              ),
-        icon: const Icon(Icons.credit_card_rounded),
-        label: const Text('Collect Payments'),
-      ),
-    );
-
-    if (_payments.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            collectButton,
-            const SizedBox(height: 24),
-            const Expanded(
-              child: HospitalEmptyState(
-                icon: Icons.receipt_long_outlined,
-                title: 'No payment transactions yet',
-              ),
-            ),
-          ],
-        ),
-      );
+  int? _resolvedPatientAge() {
+    final direct = int.tryParse('${_patient['age'] ?? ''}'.trim());
+    if (direct != null && direct >= 0) return direct;
+    final dobRaw = (_patient['dob'] ?? _patient['date_of_birth'] ?? '')
+        .toString()
+        .trim();
+    final dob = DateTime.tryParse(dobRaw);
+    if (dob == null) return null;
+    final now = DateTime.now();
+    var age = now.year - dob.year;
+    if (now.month < dob.month ||
+        (now.month == dob.month && now.day < dob.day)) {
+      age--;
     }
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: _payments.length + 1,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (_, idx) {
-        if (idx == 0) return collectButton;
-        final p = _payments[idx - 1];
-        final amt = (p['amount'] ?? p['paid_amt'] ?? p['total_amt'] ?? 0)
-            .toString();
-        final desc = (p['description'] ?? p['payment_mode'] ?? 'Clinic Payment')
-            .toString();
-        final status = (p['status'] ?? 'completed').toString();
-        return Card(
-          child: ListTile(
-            contentPadding: const EdgeInsets.all(14),
-            leading: const CircleAvatar(
-              child: Icon(Icons.receipt_long_rounded),
-            ),
-            title: Text(
-              desc,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(
-              formatAppointmentDate(p['created_at'] ?? p['paid_at']),
-            ),
-            trailing: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  '₹$amt',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.successColor,
-                  ),
+    return age < 0 ? 0 : age;
+  }
+
+  Widget _buildPaymentsTab() {
+    final canManageClinicPay = ClinicalAccessPolicy.canManageClinicalTreatment(
+      _auth,
+    );
+    return Column(
+      children: [
+        if (canManageClinicPay && _patientId > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: () => RazorpayPaymentSheet.show(
+                  context,
+                  patientId: _patientId,
+                  patientName: _fullName,
+                  patientPhone: _patient['phone']?.toString(),
+                  patientEmail: _patient['email']?.toString(),
+                  onSuccess: _loadAllDetails,
                 ),
-                const SizedBox(height: 2),
-                HospitalStatusBadge(label: status),
-              ],
+                icon: const Icon(Icons.credit_card_rounded),
+                label: const Text('Collect Online Payment'),
+              ),
             ),
           ),
-        );
-      },
+        Expanded(
+          child: PatientPaymentsContent(
+            treatmentPayments: _treatmentPayments,
+            onlineReceipts: _payments,
+            patientId: _patientId,
+            patientName: _fullName,
+            patientPhone: _patient['phone']?.toString(),
+            patientEmail: _patient['email']?.toString(),
+            hospitalId: _auth.activeHospitalId ?? 1,
+            onPaymentSuccess: _loadAllDetails,
+          ),
+        ),
+      ],
     );
   }
 

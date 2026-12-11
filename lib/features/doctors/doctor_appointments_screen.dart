@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../core/constants/api_endpoints.dart';
 import '../../core/services/dio_service.dart';
 import '../../core/utils/treatment_formatter.dart';
+import '../admin/presentation/pages/admin_patient_detail_screen.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
@@ -232,6 +233,44 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
                                       ),
                                     ],
                                     actions: [
+                                      if ((appt['patient_id'] ?? '')
+                                          .toString()
+                                          .isNotEmpty)
+                                        FilledButton.tonalIcon(
+                                          onPressed: () {
+                                            Navigator.of(context).pop();
+                                            Get.to(
+                                              () => AdminPatientDetailScreen(
+                                                patient: {
+                                                  'id': appt['patient_id'],
+                                                  'first_name':
+                                                      appt['patient_first_name'] ??
+                                                      '',
+                                                  'surname':
+                                                      appt['patient_surname'] ??
+                                                      '',
+                                                  'name': patient,
+                                                  'phone':
+                                                      appt['patient_phone'] ??
+                                                      appt['phone'] ??
+                                                      '',
+                                                  'global_patient_id':
+                                                      appt['global_patient_id'] ??
+                                                      '',
+                                                  'patient_reg_no':
+                                                      appt['patient_reg_no'] ??
+                                                      '',
+                                                },
+                                              ),
+                                            );
+                                          },
+                                          icon: const Icon(
+                                            Icons.biotech_outlined,
+                                          ),
+                                          label: const Text(
+                                            'Tooth Chart & Plan',
+                                          ),
+                                        ),
                                       OutlinedButton.icon(
                                         onPressed: () {
                                           Navigator.of(context).pop();

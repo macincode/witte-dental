@@ -10,6 +10,7 @@ import '../dicom/presentation/widgets/dicom_viewer_sheet.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/medical_reports_section.dart';
 import '../shared/widgets/role_based_drawer.dart';
+import '../treatments/presentation/widgets/patient_diagnosis_treatment_tab.dart';
 import 'patient_payments_content.dart';
 import 'patient_profile_edit_sheet.dart';
 
@@ -59,9 +60,9 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
       startTab = Get.arguments['tabIndex'] as int;
     }
     _tabController = TabController(
-      length: 6,
+      length: 7,
       vsync: this,
-      initialIndex: startTab.clamp(0, 5),
+      initialIndex: startTab.clamp(0, 6),
     );
     _loadDetails();
   }
@@ -452,6 +453,7 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                 tabs: [
                   const Tab(text: 'Overview & AI'),
                   Tab(text: 'Visits (${_appointments.length})'),
+                  Tab(text: 'Tooth & Plans (${_treatments.length})'),
                   Tab(text: 'Reports ($_medicalReportsCount)'),
                   Tab(text: 'Prescriptions (${_prescriptions.length})'),
                   Tab(text: 'Payments (${_payments.length})'),
@@ -472,6 +474,13 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                 children: [
                   _buildOverviewTab(),
                   _buildVisitsTab(),
+                  PatientDiagnosisTreatmentTab(
+                    patientId: _memberId,
+                    patientName: _fullName,
+                    globalPatientId: _uhid,
+                    patientAge: int.tryParse('${_profile['age'] ?? ''}'),
+                    onDataChanged: _loadDetails,
+                  ),
                   MedicalReportsSection(
                     patientId: _memberId,
                     canDelete: false,

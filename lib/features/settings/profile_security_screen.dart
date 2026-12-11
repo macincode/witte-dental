@@ -550,7 +550,9 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                 ListTile(
                   leading: const Icon(Icons.privacy_tip_outlined),
                   title: const Text('Privacy Policy'),
-                  subtitle: const Text('Data collection, security & patient rights'),
+                  subtitle: const Text(
+                    'Data collection, security & patient rights',
+                  ),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -564,7 +566,9 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                 ListTile(
                   leading: const Icon(Icons.description_outlined),
                   title: const Text('Terms of Service'),
-                  subtitle: const Text('Authorized use, clinical disclaimer & SLA'),
+                  subtitle: const Text(
+                    'Authorized use, clinical disclaimer & SLA',
+                  ),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
@@ -579,7 +583,9 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                 ListTile(
                   leading: const Icon(Icons.policy_outlined),
                   title: const Text('Account & Data Deletion Guide'),
-                  subtitle: const Text('What gets deleted, retention & timelines'),
+                  subtitle: const Text(
+                    'What gets deleted, retention & timelines',
+                  ),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(

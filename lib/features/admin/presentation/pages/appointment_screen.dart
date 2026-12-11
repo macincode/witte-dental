@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
@@ -6,6 +8,7 @@ import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_appointment_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_doctor_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_patient_controller.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/admin_patient_detail_screen.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/shared/widgets/admin_bottom_nav.dart';
@@ -343,6 +346,30 @@ class AppointmentDialogHelper {
           ),
       ],
       actions: [
+        if ((appt['patient_id'] ?? '').toString().isNotEmpty)
+          FilledButton.tonalIcon(
+            onPressed: () {
+              Navigator.of(context).pop();
+              Get.to(
+                () => AdminPatientDetailScreen(
+                  patient: {
+                    'id': appt['patient_id'],
+                    'first_name': appt['patient_first_name'] ?? '',
+                    'surname':
+                        appt['patient_sur_name'] ??
+                        appt['patient_surname'] ??
+                        '',
+                    'name': patientName,
+                    'phone': appt['patient_phone'] ?? appt['phone'] ?? '',
+                    'global_patient_id': appt['global_patient_id'] ?? '',
+                    'patient_reg_no': appt['patient_reg_no'] ?? '',
+                  },
+                ),
+              );
+            },
+            icon: const Icon(Icons.biotech_outlined, size: 18),
+            label: const Text('Tooth Chart & Plan'),
+          ),
         if (id > 0 && status.toLowerCase() != 'in progress')
           OutlinedButton.icon(
             onPressed: () {
@@ -555,20 +582,29 @@ class AppointmentDialogHelper {
                                 return;
                               }
                               setModalState(() => submitting = true);
+                              final uniqueRef =
+                                  Random().nextInt(900000000) + 100000000;
+                              final auth = Get.isRegistered<AuthController>()
+                                  ? Get.find<AuthController>()
+                                  : null;
+                              final dateStr = dateController.text.trim();
+                              final formattedDate = dateStr.contains(' ')
+                                  ? dateStr
+                                  : '$dateStr 10:00:00';
                               final ok = await apptController
                                   .addAppointmentData({
                                     'patient_id': selectedPatientId,
                                     'doctor_id': selectedDoctorId,
-                                    'treatment_id': '0',
-                                    'service_id': '0',
+                                    'treatment_id': '$uniqueRef',
+                                    'service_id': uniqueRef,
+                                    'hospital_id': auth?.activeHospitalId ?? 1,
                                     'treatment_name':
                                         treatmentNameController.text
                                             .trim()
                                             .isNotEmpty
                                         ? treatmentNameController.text.trim()
                                         : 'General Checkup',
-                                    'appointment_date': dateController.text
-                                        .trim(),
+                                    'appointment_date': formattedDate,
                                     'appointment_time': timeController.text
                                         .trim(),
                                     'appointment_status': 'Open',

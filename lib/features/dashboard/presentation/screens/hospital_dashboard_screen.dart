@@ -1546,6 +1546,16 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
     );
   }
 
+  String _formatCurrencyShort(double amount) {
+    if (amount >= 100000) {
+      return '₹${(amount / 100000).toStringAsFixed(1)}L';
+    }
+    if (amount >= 1000) {
+      return '₹${(amount / 1000).toStringAsFixed(1)}k';
+    }
+    return '₹${amount.round()}';
+  }
+
   Widget _buildPaymentCard(
     BuildContext context,
     PaymentStats payment,
@@ -1591,7 +1601,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
               Column(
                 children: [
                   Text(
-                    '₹${(payment.collectedThisMonth / 1000).toStringAsFixed(0)}k',
+                    _formatCurrencyShort(payment.collectedThisMonth),
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       color: Colors.green,
@@ -1606,7 +1616,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
               Column(
                 children: [
                   Text(
-                    '₹${(payment.pendingPayments / 100000).toStringAsFixed(1)}L',
+                    _formatCurrencyShort(payment.pendingPayments),
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
                       color: Colors.red,

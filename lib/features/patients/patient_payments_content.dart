@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/treatment_formatter.dart';
+import '../auth/presentation/controllers/auth_controller.dart';
 import '../payments/razorpay_payment_helper.dart';
 import '../shared/widgets/hospital_ui.dart';
+import '../treatments/data/treatment_workflow_service.dart';
+import '../treatments/presentation/widgets/clinic_payment_sheet.dart';
 
 /// Shared Payment Summary, Clinic Treatment Dues (`/list_payment_trans`),
 /// and Online Payment Receipts view for Patient Portal and Patient Details.
@@ -51,6 +55,13 @@ class PatientPaymentsContent extends StatelessWidget {
       0,
       (sum, item) => sum + item.dueAmount,
     );
+    final auth = Get.isRegistered<AuthController>()
+        ? Get.find<AuthController>()
+        : null;
+    final canManageClinicPay =
+        auth != null && ClinicalAccessPolicy.canManageClinicalTreatment(auth);
+    final canInitiatePayment =
+        patientId > 0 && ((auth?.isPatient ?? false) || canManageClinicPay);
 
     if (treatmentPayments.isEmpty && onlineReceipts.isEmpty) {
       return ListView(
@@ -63,7 +74,7 @@ class PatientPaymentsContent extends StatelessWidget {
             subtitle:
                 'Treatment bills and online payment receipts will appear here.',
           ),
-          if (patientId > 0) ...[
+          if (canInitiatePayment) ...[
             const SizedBox(height: 20),
             Center(
               child: FilledButton.icon(
@@ -162,20 +173,22 @@ class PatientPaymentsContent extends StatelessWidget {
                     ),
                   ],
                   actions: [
-                    if (hasDue && patientId > 0)
+                    if (hasDue && canInitiatePayment)
                       FilledButton.icon(
                         onPressed: () {
                           Navigator.of(context).pop();
-                          _openPaySheet(
+                          _handleItemPayAction(
                             context,
-                            amount: item.dueAmount,
-                            description: '${item.title} Due Payment',
-                            treatmentId: item.treatmentId,
-                            appointmentId: item.appointmentId,
+                            item: item,
+                            canManageClinicPay: canManageClinicPay,
                           );
                         },
                         icon: const Icon(Icons.credit_card_rounded),
-                        label: Text('Pay Due ${_formatInr(item.dueAmount)}'),
+                        label: Text(
+                          canManageClinicPay
+                              ? 'Collect ${_formatInr(item.dueAmount)}'
+                              : 'Pay Due ${_formatInr(item.dueAmount)}',
+                        ),
                       ),
                   ],
                 ),
@@ -235,16 +248,16 @@ class PatientPaymentsContent extends StatelessWidget {
                                   : AppTheme.successColor,
                             ),
                           ),
-                          if (hasDue && patientId > 0)
+                          if (hasDue && canInitiatePayment)
                             FilledButton.tonal(
-                              onPressed: () => _openPaySheet(
+                              onPressed: () => _handleItemPayAction(
                                 context,
-                                amount: item.dueAmount,
-                                description: '${item.title} Due Payment',
-                                treatmentId: item.treatmentId,
-                                appointmentId: item.appointmentId,
+                                item: item,
+                                canManageClinicPay: canManageClinicPay,
                               ),
-                              child: const Text('Pay Due'),
+                              child: Text(
+                                canManageClinicPay ? 'Collect' : 'Pay Due',
+                              ),
                             ),
                         ],
                       ),
@@ -299,6 +312,37 @@ class PatientPaymentsContent extends StatelessWidget {
           }),
         ],
       ],
+    );
+  }
+
+  Future<void> _handleItemPayAction(
+    BuildContext context, {
+    required WebTreatmentPaymentItem item,
+    required bool canManageClinicPay,
+  }) async {
+    if (canManageClinicPay) {
+      final paid = await ClinicPaymentSheet.show(
+        context,
+        patientId: patientId,
+        patientName: patientName,
+        hospitalId: hospitalId,
+        item: item,
+        patientPhone: patientPhone,
+        patientEmail: patientEmail,
+        onSuccess: onPaymentSuccess,
+      );
+      if (paid == true) {
+        onPaymentSuccess();
+      }
+      return;
+    }
+
+    _openPaySheet(
+      context,
+      amount: item.dueAmount,
+      description: '${item.title} Due Payment',
+      treatmentId: item.treatmentId,
+      appointmentId: item.appointmentId,
     );
   }
 

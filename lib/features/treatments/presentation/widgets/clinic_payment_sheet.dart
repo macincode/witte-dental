@@ -1,0 +1,370 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:get/get.dart';
+import 'package:intl/intl.dart';
+
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/treatment_formatter.dart';
+import '../../../payments/razorpay_payment_helper.dart';
+import '../../data/treatment_workflow_service.dart';
+
+/// Modal bottom sheet allowing Admin/Doctor/Admin-Staff to record a clinic
+/// payment (with % or flat discount) OR initiate Razorpay checkout for a due
+/// treatment bill (`store_payment_trans` / `RazorpayPaymentSheet`).
+class ClinicPaymentSheet extends StatefulWidget {
+  const ClinicPaymentSheet({
+    required this.patientId,
+    required this.patientName,
+    required this.hospitalId,
+    required this.item,
+    this.patientPhone,
+    this.patientEmail,
+    this.onSuccess,
+    super.key,
+  });
+
+  final int patientId;
+  final String patientName;
+  final String? patientPhone;
+  final String? patientEmail;
+  final int hospitalId;
+  final WebTreatmentPaymentItem item;
+  final VoidCallback? onSuccess;
+
+  static Future<bool?> show(
+    BuildContext context, {
+    required int patientId,
+    required String patientName,
+    required int hospitalId,
+    required WebTreatmentPaymentItem item,
+    String? patientPhone,
+    String? patientEmail,
+    VoidCallback? onSuccess,
+  }) {
+    return showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => ClinicPaymentSheet(
+        patientId: patientId,
+        patientName: patientName,
+        hospitalId: hospitalId,
+        item: item,
+        patientPhone: patientPhone,
+        patientEmail: patientEmail,
+        onSuccess: onSuccess,
+      ),
+    );
+  }
+
+  @override
+  State<ClinicPaymentSheet> createState() => _ClinicPaymentSheetState();
+}
+
+class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
+  final TreatmentWorkflowService _service = TreatmentWorkflowService();
+  final TextEditingController _amountCtrl = TextEditingController();
+  final TextEditingController _discountCtrl = TextEditingController();
+
+  String _discountType = ''; // '', 'discount', 'flatrate'
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _amountCtrl.text = widget.item.dueAmount > 0
+        ? widget.item.dueAmount.round().toString()
+        : '';
+  }
+
+  @override
+  void dispose() {
+    _amountCtrl.dispose();
+    _discountCtrl.dispose();
+    super.dispose();
+  }
+
+  double get _discountInput => double.tryParse(_discountCtrl.text.trim()) ?? 0;
+
+  double get _effectiveDiscountAmt {
+    if (widget.item.discountAmount > 0 && _discountType.isEmpty) {
+      return widget.item.discountAmount;
+    }
+    final total = widget.item.totalAmount;
+    if (_discountType == 'discount') {
+      return (total * _discountInput.clamp(0, 100) / 100).roundToDouble();
+    }
+    if (_discountType == 'flatrate') {
+      return (_discountInput > total ? total : _discountInput).roundToDouble();
+    }
+    return 0;
+  }
+
+  double get _payableAfterDiscount =>
+      (widget.item.totalAmount - _effectiveDiscountAmt)
+          .clamp(0, double.infinity)
+          .toDouble();
+
+  double get _currentDue => (_payableAfterDiscount - widget.item.paidAmount)
+      .clamp(0, double.infinity)
+      .toDouble();
+
+  String _backendDateString() {
+    // Web uses YYYY-MM-DD (or raw row date); convert DD-MM-YYYY back if needed.
+    final raw = widget.item.dateDisplay;
+    final dmy = RegExp(r'^(\d{2})-(\d{2})-(\d{4})$').firstMatch(raw);
+    if (dmy != null) {
+      return '${dmy.group(3)}-${dmy.group(2)}-${dmy.group(1)}';
+    }
+    if (RegExp(r'^\d{4}-\d{2}-\d{2}').hasMatch(raw)) return raw;
+    return DateFormat('yyyy-MM-dd').format(DateTime.now());
+  }
+
+  Future<void> _submitClinicPayment() async {
+    final amt = double.tryParse(_amountCtrl.text.trim()) ?? 0;
+    if (amt < 0 || (_discountType.isEmpty && amt <= 0)) {
+      Get.snackbar('Invalid Amount', 'Enter a valid payment amount.');
+      return;
+    }
+    if (amt > _currentDue + 0.01) {
+      Get.snackbar(
+        'Amount Too High',
+        'Payment cannot exceed due amount of ₹${_currentDue.round()}.',
+      );
+      return;
+    }
+    if (widget.item.appointmentId == null) {
+      Get.snackbar(
+        'Missing Appointment Reference',
+        'This treatment bill does not have an associated appointment ID.',
+      );
+      return;
+    }
+
+    setState(() => _submitting = true);
+    try {
+      final balance = (_currentDue - amt).clamp(0, double.infinity).toDouble();
+      await _service.recordClinicPayment(
+        patientId: widget.patientId,
+        date: _backendDateString(),
+        appointmentId: widget.item.appointmentId!,
+        paidAmt: amt,
+        balance: balance,
+        alreadyPaid: widget.item.paidAmount,
+        treatmentId: widget.item.treatmentId?.toString(),
+        discountType: _discountType.isNotEmpty ? _discountType : null,
+        discount: _discountCtrl.text.trim().isNotEmpty
+            ? _discountCtrl.text.trim()
+            : null,
+        discountAmt: _effectiveDiscountAmt > 0 ? _effectiveDiscountAmt : null,
+        status: balance <= 0.01 ? 'Completed' : 'Inprogress',
+      );
+      unawaited(HapticFeedback.mediumImpact());
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+      Get.snackbar(
+        'Payment Recorded',
+        '₹${amt.round()} recorded for ${widget.item.title}.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: AppTheme.successColor,
+        colorText: Colors.white,
+      );
+    } catch (e) {
+      if (mounted) {
+        Get.snackbar(
+          'Payment Failed',
+          '$e',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.withValues(alpha: 0.9),
+          colorText: Colors.white,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _payViaRazorpay() async {
+    final amt = double.tryParse(_amountCtrl.text.trim()) ?? _currentDue;
+    Navigator.of(context).pop(false);
+    await RazorpayPaymentSheet.show(
+      context,
+      patientId: widget.patientId,
+      patientName: widget.patientName,
+      patientPhone: widget.patientPhone,
+      patientEmail: widget.patientEmail,
+      hospitalId: widget.hospitalId,
+      initialAmount: amt > 0 ? amt : widget.item.dueAmount,
+      initialDescription: '${widget.item.title} (${widget.item.typeOrTooth})',
+      treatmentId: widget.item.treatmentId,
+      appointmentId: widget.item.appointmentId,
+      onSuccess: widget.onSuccess,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 4, 16, 16 + bottomInset),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Record / Collect Payment',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${widget.item.title} • ${widget.item.typeOrTooth}',
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: scheme.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _MiniStat('Total', '₹${widget.item.totalAmount.round()}'),
+                  _MiniStat('Paid', '₹${widget.item.paidAmount.round()}'),
+                  _MiniStat('Net Payable', '₹${_payableAfterDiscount.round()}'),
+                  _MiniStat(
+                    'Due',
+                    '₹${_currentDue.round()}',
+                    highlight: Colors.red,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (widget.item.paidAmount <= 0) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _discountType,
+                      decoration: const InputDecoration(
+                        labelText: 'Discount Type',
+                        isDense: true,
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: '', child: Text('No Discount')),
+                        DropdownMenuItem(
+                          value: 'discount',
+                          child: Text('Percentage (%)'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'flatrate',
+                          child: Text('Flat (₹)'),
+                        ),
+                      ],
+                      onChanged: (v) {
+                        setState(() {
+                          _discountType = v ?? '';
+                          if (_discountType.isEmpty) _discountCtrl.clear();
+                          _amountCtrl.text = _currentDue.round().toString();
+                        });
+                      },
+                    ),
+                  ),
+                  if (_discountType.isNotEmpty) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextFormField(
+                        controller: _discountCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: _discountType == 'discount'
+                              ? 'Discount %'
+                              : 'Flat Amount (₹)',
+                          isDense: true,
+                        ),
+                        onChanged: (_) => setState(() {
+                          _amountCtrl.text = _currentDue.round().toString();
+                        }),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
+            TextFormField(
+              controller: _amountCtrl,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: 'Payment Amount (₹)',
+                prefixIcon: const Icon(Icons.currency_rupee_rounded),
+                helperText: 'Max payable due: ₹${_currentDue.round()}',
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: _submitting ? null : _submitClinicPayment,
+                    icon: _submitting
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.payments_outlined),
+                    label: const Text('Record Clinic Pay'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _submitting ? null : _payViaRazorpay,
+                    icon: const Icon(Icons.credit_card_rounded),
+                    label: const Text('Razorpay'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniStat extends StatelessWidget {
+  const _MiniStat(this.label, this.value, {this.highlight});
+  final String label;
+  final String value;
+  final Color? highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.labelSmall),
+        Text(
+          value,
+          style: Theme.of(context).textTheme.titleSmall
+              ?.copyWith(fontWeight: FontWeight.w700, color: highlight),
+        ),
+      ],
+    );
+  }
+}

@@ -157,7 +157,7 @@ class AppPages {
     ),
     GetPage(
       name: AppConstants.patientDicomRoute,
-      page: () => const PatientMyDetailsScreen(initialTabIndex: 5),
+      page: () => const PatientMyDetailsScreen(initialTabIndex: 6),
       middlewares: [
         RoleMiddleware(allowedRoleIds: const [AppConstants.roleIdPatient]),
       ],

@@ -1,7 +1,7 @@
 class AppConstants {
   // App Info
   static const String appName = 'WITTE';
-  static const String appVersion = '1.0.0';
+  static const String appVersion = '1.0.1';
 
   // User Roles (matching API role_id values)
   static const int roleIdSuperAdmin = 1;
@@ -143,6 +143,28 @@ class AppConstants {
       return '$label must be exactly $length digits.';
     }
     return null;
+  }
+
+  /// Normalizes a staff category to canonical IDs (1..7) across branches using
+  /// category name fallback when a secondary branch defines custom category IDs.
+  static int? resolveStaffCategoryId(int? categoryId, String? categoryName) {
+    final name = (categoryName ?? '').trim().toLowerCase();
+    if (name.isNotEmpty) {
+      if (name == 'admin' || name.contains('administrator')) {
+        return staffCategoryAdmin;
+      }
+      if (name.contains('clinical') || name.contains('assistant')) {
+        return staffCategoryClinicalAssistant;
+      }
+      if (name.contains('lab')) return staffCategoryLaboratory;
+      if (name.contains('radio')) return staffCategoryRadiology;
+      if (name.contains('pharma')) return staffCategoryPharmacist;
+      if (name.contains('auditor')) return staffCategoryAuditor;
+      if (name.contains('maid') || name.contains('support')) {
+        return staffCategoryMaid;
+      }
+    }
+    return categoryId;
   }
 
   // Healthcare Standards

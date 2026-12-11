@@ -54,12 +54,16 @@ class AuthController extends GetxController {
   int get roleId => currentUser?.roleId ?? 0;
   int? get staffCategoryId => currentUser?.staffCategoryId;
   String get staffCategoryName => currentUser?.staffCategoryName ?? '';
+  int? get effectiveStaffCategoryId => AppConstants.resolveStaffCategoryId(
+    staffCategoryId,
+    staffCategoryName,
+  );
   bool get isOwner => _authResponse.value?.isOwner ?? false;
   bool get isSuperAdmin => roleId == AppConstants.roleIdSuperAdmin;
   bool get isAdmin => roleId == AppConstants.roleIdAdmin;
   bool get isAdminStaff =>
       roleId == AppConstants.roleIdStaff &&
-      staffCategoryId == AppConstants.staffCategoryAdmin;
+      effectiveStaffCategoryId == AppConstants.staffCategoryAdmin;
   bool get isDoctor => roleId == AppConstants.roleIdDoctor;
   bool get isStaff => roleId == AppConstants.roleIdStaff;
   bool get isPatient => roleId == AppConstants.roleIdPatient;
@@ -102,8 +106,8 @@ class AuthController extends GetxController {
     if (roleId == AppConstants.roleIdStaff &&
         staffCategories != null &&
         staffCategories.isNotEmpty) {
-      if (staffCategoryId == null ||
-          !staffCategories.contains(staffCategoryId)) {
+      final resolvedCat = effectiveStaffCategoryId;
+      if (resolvedCat == null || !staffCategories.contains(resolvedCat)) {
         return false;
       }
     }

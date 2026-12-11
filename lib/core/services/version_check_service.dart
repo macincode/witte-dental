@@ -18,7 +18,7 @@ class VersionCheckService extends GetxController {
   final RxBool maintenanceMode = false.obs;
   final RxBool updateAvailable = false.obs;
   final RxString minVersion = '1.0.0'.obs;
-  final RxString latestVersion = '1.0.0'.obs;
+  final RxString latestVersion = '1.0.1'.obs;
   final RxString gateTitle = 'Update Required'.obs;
   final RxString gateMessage =
       'A newer version of Witte Dental PMS is required to continue.'.obs;

@@ -61,7 +61,7 @@ class RoleBasedDrawer extends StatelessWidget {
 
       final navigationItems = RoleBasedNavigation.getNavigationItemsForUser(
         roleId: user.roleId,
-        staffCategoryId: user.staffCategoryId,
+        staffCategoryId: authController.effectiveStaffCategoryId,
         isOwner: authController.isOwner,
       );
       final roleSlug = authController.getRoleFromRoleId(user.roleId);

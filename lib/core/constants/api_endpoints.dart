@@ -171,6 +171,18 @@ class ApiEndpoints {
 
   // Treatment & Mapping
   static const String treatmentPlanMappingList = '/treatment_plan_mapping_list';
+  static const String storeTreatmentPlanMapping =
+      '/store_treatment_plan_mapping';
+  static const String updateTreatmentPlanMapping =
+      '/update_treatment_plan_mapping';
+  static const String deleteTreatmentPlanMapping =
+      '/delete_treatment_plan_mapping';
+  static const String diagnosisList = '/diagnosisList';
+  static const String diagnosisTypeList = '/diagnosistypeList';
+  static const String treatmentPlanList = '/treatmentList';
+  static const String treatmentProcedureList = '/treatmentProcedureList';
+  static const String storePaymentTrans = '/store_payment_trans';
+  static const String updatePaymentTrans = '/update_payment_trans';
 
   // Notifications & Enquiries
   static const String getNotifications = '/get_notificationsList';

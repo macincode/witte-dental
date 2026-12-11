@@ -44,15 +44,13 @@ const Map<LegalDocumentType, _LegalDocumentData> _legalDocuments = {
     title: 'Privacy Policy',
     badge: 'December 2026 • v2.4',
     updated: 'Effective Date: December 10, 2026 • Witte Dental PMS',
-    summary:
-        'Explains how Witte Dental PMS (developed by Macincode Technologies) collects, safeguards, processes, and deletes clinic and patient data across web and mobile.',
+    summary: 'Explains how Witte Dental PMS (developed by Macincode Technologies) collects, safeguards, processes, and deletes clinic and patient data across web and mobile.',
     externalUrl: app_cfg.AppConfig.privacyPolicyUrl,
     icon: Icons.privacy_tip_outlined,
     sections: [
       _LegalSectionData(
         heading: '1. Scope & Data Controller Roles',
-        body:
-            'Witte Dental PMS is a multi-branch dental practice management platform used by clinic administrators, dentists, clinical staff, and registered patients.',
+        body: 'Witte Dental PMS is a multi-branch dental practice management platform used by clinic administrators, dentists, clinical staff, and registered patients.',
         bullets: [
           'Dental Clinic / Hospital Tenant acts as the Data Controller for all patient clinical records, appointments, billing, and employee payroll records.',
           'Macincode Technologies acts as the Platform & Technology Processor on behalf of authorized clinic tenants.',
@@ -60,8 +58,7 @@ const Map<LegalDocumentType, _LegalDocumentData> _legalDocuments = {
       ),
       _LegalSectionData(
         heading: '2. Information We Collect',
-        body:
-            'We collect only the information required to operate dental healthcare workflows, user authentication, and clinic notifications:',
+        body: 'We collect only the information required to operate dental healthcare workflows, user authentication, and clinic notifications:',
         bullets: [
           'Account & Identity Data: full name, email address, phone number, role, branch assignment, employee ID, and encrypted authentication credentials.',
           'Clinical & Operational Records: patient demographics, UHID/global IDs, dental history, treatment plans, prescriptions, medical reports, DICOM radiographs, lab cases, sterilization logs, and billing records.',
@@ -81,8 +78,7 @@ const Map<LegalDocumentType, _LegalDocumentData> _legalDocuments = {
       ),
       _LegalSectionData(
         heading: '4. Security & Privacy Controls',
-        body:
-            'Witte Dental enforces layered protection across transport, device storage, and clinical interfaces:',
+        body: 'Witte Dental enforces layered protection across transport, device storage, and clinical interfaces:',
         bullets: [
           'HTTPS/TLS encryption for all API communication between client apps and servers.',
           'Hardware-backed local token storage using Android Keystore and iOS Keychain.',
@@ -101,18 +97,15 @@ const Map<LegalDocumentType, _LegalDocumentData> _legalDocuments = {
       ),
       _LegalSectionData(
         heading: '6. Third-Party Service Providers',
-        body:
-            'We never sell, rent, or use patient or clinic data for third-party advertising. Trusted sub-processors include Firebase (push notifications & crash diagnostics), Razorpay (PCI-DSS compliant payments), and clinic-configured WhatsApp notification providers.',
+        body: 'We never sell, rent, or use patient or clinic data for third-party advertising. Trusted sub-processors include Firebase (push notifications & crash diagnostics), Razorpay (PCI-DSS compliant payments), and clinic-configured WhatsApp notification providers.',
       ),
       _LegalSectionData(
         heading: '7. Data Retention & User Rights',
-        body:
-            'Account identifiers remain active while your clinic relationship or user account is open. You may request access, correction, or account deletion at any time via Profile & Security or the Account Deletion guide.',
+        body: 'Account identifiers remain active while your clinic relationship or user account is open. You may request access, correction, or account deletion at any time via Profile & Security or the Account Deletion guide.',
       ),
       _LegalSectionData(
         heading: '8. Contact & Grievance Officer',
-        body:
-            'Macincode Technologies • Privacy & Compliance Support: support@witte.macincode.com or info@macincode.com.',
+        body: 'Macincode Technologies • Privacy & Compliance Support: support@witte.macincode.com or info@macincode.com.',
       ),
     ],
   ),
@@ -120,20 +113,17 @@ const Map<LegalDocumentType, _LegalDocumentData> _legalDocuments = {
     title: 'Terms of Service',
     badge: 'December 2026 • v2.4',
     updated: 'Effective Date: December 10, 2026 • Witte Dental PMS',
-    summary:
-        'Governs access and authorized use of the Witte Dental PMS web dashboard and mobile applications by clinics, clinicians, staff, and patients.',
+    summary: 'Governs access and authorized use of the Witte Dental PMS web dashboard and mobile applications by clinics, clinicians, staff, and patients.',
     externalUrl: app_cfg.AppConfig.termsOfServiceUrl,
     icon: Icons.description_outlined,
     sections: [
       _LegalSectionData(
         heading: '1. Acceptance & Eligible Users',
-        body:
-            'By signing in to or using Witte Dental PMS, you agree to these Terms of Service. Access is limited to authorized clinic owners, branch administrators, licensed dental practitioners, clinic staff, and registered patients.',
+        body: 'By signing in to or using Witte Dental PMS, you agree to these Terms of Service. Access is limited to authorized clinic owners, branch administrators, licensed dental practitioners, clinic staff, and registered patients.',
       ),
       _LegalSectionData(
         heading: '2. Account Security & Role Isolation',
-        body:
-            'Users are responsible for safeguarding their login passwords, device PINs, and biometric credentials:',
+        body: 'Users are responsible for safeguarding their login passwords, device PINs, and biometric credentials:',
         bullets: [
           'Accounts are strictly personal; sharing credentials across staff or branches is prohibited.',
           'Administrators must promptly deactivate accounts of separated staff members.',
@@ -142,8 +132,7 @@ const Map<LegalDocumentType, _LegalDocumentData> _legalDocuments = {
       ),
       _LegalSectionData(
         heading: '3. Clinical & Medical Responsibility Disclaimer',
-        body:
-            'Witte Dental PMS is a clinical documentation, scheduling, imaging viewer, and practice administration tool:',
+        body: 'Witte Dental PMS is a clinical documentation, scheduling, imaging viewer, and practice administration tool:',
         bullets: [
           'Software outputs, including optional AI-generated patient summaries, treatment templates, and automated reminders, are assistive only and do not constitute medical advice.',
           'Licensed dentists and healthcare providers remain solely responsible for clinical diagnoses, prescriptions, DICOM image interpretation, sterilization verification, and patient consent.',
@@ -151,13 +140,11 @@ const Map<LegalDocumentType, _LegalDocumentData> _legalDocuments = {
       ),
       _LegalSectionData(
         heading: '4. Multi-Branch Data Ownership',
-        body:
-            'Each subscribing dental organization retains full ownership of its clinic operational data, patient records, inventory logs, and financial records. Cross-branch UHID lookup requires explicit branch permission.',
+        body: 'Each subscribing dental organization retains full ownership of its clinic operational data, patient records, inventory logs, and financial records. Cross-branch UHID lookup requires explicit branch permission.',
       ),
       _LegalSectionData(
         heading: '5. Payments, Invoices & Subscriptions',
-        body:
-            'Online patient fee collection integrates with Razorpay subject to the clinic’s merchant configuration and applicable tax/GST rules. Clinic administrators are responsible for verifying settlement statuses, refunds, and statutory tax invoices.',
+        body: 'Online patient fee collection integrates with Razorpay subject to the clinic’s merchant configuration and applicable tax/GST rules. Clinic administrators are responsible for verifying settlement statuses, refunds, and statutory tax invoices.',
       ),
       _LegalSectionData(
         heading: '6. Acceptable Use & Prohibited Conduct',
@@ -170,13 +157,11 @@ const Map<LegalDocumentType, _LegalDocumentData> _legalDocuments = {
       ),
       _LegalSectionData(
         heading: '7. Updates, Availability & Minimum Versions',
-        body:
-            'To maintain clinical security and regulatory compliance, Witte Dental PMS may enforce mandatory app version updates and issue periodic maintenance releases.',
+        body: 'To maintain clinical security and regulatory compliance, Witte Dental PMS may enforce mandatory app version updates and issue periodic maintenance releases.',
       ),
       _LegalSectionData(
         heading: '8. Termination & Legal Contact',
-        body:
-            'You may discontinue use and delete your account at any time via Profile & Security -> Delete Account or by contacting support@witte.macincode.com.',
+        body: 'You may discontinue use and delete your account at any time via Profile & Security -> Delete Account or by contacting support@witte.macincode.com.',
       ),
     ],
   ),
@@ -184,15 +169,13 @@ const Map<LegalDocumentType, _LegalDocumentData> _legalDocuments = {
     title: 'Account & Data Deletion',
     badge: 'December 2026 • v2.4',
     updated: 'Effective Date: December 10, 2026 • Witte Dental PMS',
-    summary:
-        'Step-by-step instructions for permanently deactivating your Witte Dental PMS account, revoking device tokens, and understanding clinical record retention.',
+    summary: 'Step-by-step instructions for permanently deactivating your Witte Dental PMS account, revoking device tokens, and understanding clinical record retention.',
     externalUrl: app_cfg.AppConfig.accountDeletionUrl,
     icon: Icons.delete_sweep_outlined,
     sections: [
       _LegalSectionData(
         heading: 'Option 1: Immediate In-App Self-Service Deletion',
-        body:
-            'You can delete your own login account directly inside the Witte Dental PMS app:',
+        body: 'You can delete your own login account directly inside the Witte Dental PMS app:',
         bullets: [
           'Sign in to the Witte Dental PMS mobile app.',
           'Open the navigation drawer or Settings and select Profile & Security.',
@@ -202,8 +185,7 @@ const Map<LegalDocumentType, _LegalDocumentData> _legalDocuments = {
       ),
       _LegalSectionData(
         heading: 'Option 2: Email / Support-Assisted Deletion',
-        body:
-            'If you cannot access the app, email support@witte.macincode.com or info@macincode.com from your registered email address or phone number:',
+        body: 'If you cannot access the app, email support@witte.macincode.com or info@macincode.com from your registered email address or phone number:',
         bullets: [
           'Include your Full Name, Registered Email/Phone, Role (Patient/Doctor/Staff/Admin), Clinic/Branch Name, and UHID (if applicable).',
           'Our support team verifies ownership within 48 hours and completes deletion within 7 business days.',
@@ -221,8 +203,7 @@ const Map<LegalDocumentType, _LegalDocumentData> _legalDocuments = {
       ),
       _LegalSectionData(
         heading: 'What Data May Be Retained for Legal Compliance',
-        body:
-            'Under applicable healthcare record-keeping and financial regulations, clinics may retain statutory records in restricted or anonymized archive form:',
+        body: 'Under applicable healthcare record-keeping and financial regulations, clinics may retain statutory records in restricted or anonymized archive form:',
         bullets: [
           'Signed clinical treatment notes, dental prescriptions, diagnostic imaging, and encounter histories.',
           'Completed financial invoices, Razorpay payment receipts, and tax/GST accounting ledgers.',
@@ -231,8 +212,7 @@ const Map<LegalDocumentType, _LegalDocumentData> _legalDocuments = {
       ),
       _LegalSectionData(
         heading: 'Effect of Deletion',
-        body:
-            'Account deletion is permanent for login access. Upcoming portal access is immediately revoked, and re-using the service requires creating a new registration through your dental clinic.',
+        body: 'Account deletion is permanent for login access. Upcoming portal access is immediately revoked, and re-using the service requires creating a new registration through your dental clinic.',
       ),
     ],
   ),

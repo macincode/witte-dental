@@ -4,6 +4,7 @@ import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/admin_patient_detail_screen.dart';
 import 'package:witte_dental_pms/features/payments/razorpay_payment_helper.dart';
 import 'package:witte_dental_pms/features/shared/widgets/admin_bottom_nav.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
@@ -19,11 +20,14 @@ class BillingScreen extends StatefulWidget {
 class _BillingScreenState extends State<BillingScreen> {
   final ApiServices _api = Get.find<ApiServices>();
   int _selectedIndex = 0;
+  String _patientPaymentFilter = 'All'; // All | Paid | Unpaid
   bool _loading = true;
   String _search = '';
 
   List<dynamic> _accountsSummary = [];
   List<dynamic> _payments = [];
+  List<Map<String, dynamic>> _patients = [];
+  Map<String, dynamic> _paymentStats = {};
 
   final List<String> _options = const ['Accounts Summary', 'Patient Payments'];
 
@@ -31,6 +35,15 @@ class _BillingScreenState extends State<BillingScreen> {
   void initState() {
     super.initState();
     _loadData();
+  }
+
+  Future<dynamic> _safeGet(String path) async {
+    try {
+      final res = await _api.get(path);
+      return res.data;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<void> _loadData() async {
@@ -43,12 +56,14 @@ class _BillingScreenState extends State<BillingScreen> {
       ).toIso8601String().split('T').first;
       final toDate = now.toIso8601String().split('T').first;
 
-      final results = await Future.wait([
+      final results = await Future.wait<dynamic>([
         _api.post(
           ApiEndpoints.getAccountsList,
           data: {'from_date': fromDate, 'to_date': toDate},
         ),
         _api.get(ApiEndpoints.paymentList),
+        _safeGet(ApiEndpoints.getPatientList),
+        _safeGet(ApiEndpoints.dashboardHome),
       ]);
 
       if (mounted) {
@@ -61,6 +76,24 @@ class _BillingScreenState extends State<BillingScreen> {
           _payments = (payData is Map && payData['data'] is List)
               ? payData['data']
               : [];
+          final patData = results[2];
+          final rawPatients = patData is Map && patData['data'] is List
+              ? patData['data'] as List
+              : (patData is List ? patData : const []);
+          _patients = rawPatients
+              .whereType<Map>()
+              .map(Map<String, dynamic>.from)
+              .toList();
+          final dashData = results[3];
+          if (dashData is Map &&
+              dashData['data'] is Map &&
+              (dashData['data'] as Map)['payment_stats'] is Map) {
+            _paymentStats = Map<String, dynamic>.from(
+              (dashData['data'] as Map)['payment_stats'] as Map,
+            );
+          } else {
+            _paymentStats = {};
+          }
         });
       }
     } catch (e) {
@@ -353,59 +386,227 @@ class _BillingScreenState extends State<BillingScreen> {
   }
 
   Widget _buildPaymentsList() {
-    final items = _payments.where((p) {
-      final text = p.toString().toLowerCase();
-      return _search.isEmpty || text.contains(_search.toLowerCase());
-    }).toList();
+    // Aggregate payment status per patient across _payments and _patients so
+    // Paid vs Unpaid patient statistics are always accurate and actionable.
+    final paidByPatientId = <int, double>{};
+    final dueByPatientId = <int, double>{};
+    final patientById = <int, Map<String, dynamic>>{};
 
-    if (items.isEmpty) {
-      return const HospitalEmptyState(
-        icon: Icons.receipt_long_outlined,
-        title: 'No payment records found',
+    for (final pt in _patients) {
+      final pid = int.tryParse('${pt['id'] ?? ''}') ?? 0;
+      if (pid > 0) patientById[pid] = pt;
+    }
+
+    for (final raw in _payments) {
+      if (raw is! Map) continue;
+      final p = Map<String, dynamic>.from(raw);
+      final pid = int.tryParse('${p['patient_id'] ?? ''}') ?? 0;
+      final paid = _num(p['paid_amt'] ?? p['amount'] ?? p['already_paid']);
+      final bal = _num(p['balance'] ?? p['balance_amount'] ?? p['due_amount']);
+      if (pid > 0) {
+        paidByPatientId[pid] = (paidByPatientId[pid] ?? 0) + paid;
+        if (bal > 0) {
+          dueByPatientId[pid] = (dueByPatientId[pid] ?? 0) + bal;
+        }
+      }
+    }
+
+    final paidPatientIds = <int>{};
+    final unpaidPatientIds = <int>{};
+    for (final pid in {...patientById.keys, ...paidByPatientId.keys, ...dueByPatientId.keys}) {
+      final paid = paidByPatientId[pid] ?? 0;
+      final due = dueByPatientId[pid] ?? 0;
+      if (due > 0.01 || paid <= 0.01) {
+        unpaidPatientIds.add(pid);
+      } else {
+        paidPatientIds.add(pid);
+      }
+    }
+
+    final collectedTotal = _payments.fold<double>(
+      0,
+      (sum, raw) => sum + _num((raw as Map)['paid_amt'] ?? raw['amount']),
+    );
+    final pendingStatsVal = _num(_paymentStats['pending_payments']);
+    final dueTotal = dueByPatientId.values.fold<double>(0, (s, d) => s + d);
+    final displayCollected = collectedTotal > 0
+        ? collectedTotal
+        : _num(_paymentStats['collected_this_month']);
+    final displayPending = dueTotal > 0 ? dueTotal : pendingStatsVal;
+
+    // Build unified rows: payment records when viewing All / matching filter, plus unpaid patients
+    final rows = <_PatientPaymentRow>[];
+    for (final raw in _payments) {
+      if (raw is! Map) continue;
+      final p = Map<String, dynamic>.from(raw);
+      final pid = int.tryParse('${p['patient_id'] ?? ''}') ?? 0;
+      final paid = _num(p['paid_amt'] ?? p['amount'] ?? p['total_amt']);
+      final due = _num(p['balance'] ?? p['balance_amount'] ?? p['due_amount']);
+      final statusStr = (p['status'] ?? '').toString().toLowerCase();
+      final isUnpaid =
+          due > 0.01 ||
+          paid <= 0.01 ||
+          statusStr.contains('unpaid') ||
+          statusStr.contains('pending') ||
+          statusStr.contains('due');
+      final name =
+          (p['patient_name'] ??
+                  p['first_name'] ??
+                  'Patient #${p['patient_id'] ?? ''}')
+              .toString();
+      rows.add(
+        _PatientPaymentRow(
+          patientId: pid,
+          patientName: name,
+          amountPaid: paid,
+          amountDue: due,
+          isPaid: !isUnpaid,
+          subtitle:
+              'Method: ${p['payment_mode'] ?? p['payment_type'] ?? 'Clinic'} • ${p['created_at'] ?? ''}',
+          rawPayment: p,
+          rawPatient: patientById[pid],
+        ),
       );
     }
 
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-      itemCount: items.length,
-      itemBuilder: (context, idx) {
-        final p = Map<String, dynamic>.from(items[idx] as Map);
-        final patientName =
-            (p['patient_name'] ??
-                    p['first_name'] ??
-                    'Patient #${p['patient_id'] ?? ''}')
-                .toString();
-        return Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: ListTile(
-            onTap: () => _openPaymentDetail(p),
-            leading: CircleAvatar(
-              backgroundColor: Theme.of(context).colorScheme.primary
-                  .withValues(alpha: 0.12),
-              child: Icon(
-                Icons.receipt_long_rounded,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-            title: Text(
-              patientName,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(
-              'Method: ${p['payment_mode'] ?? p['payment_type'] ?? 'N/A'} • ${p['created_at'] ?? ''}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            trailing: Text(
-              '₹${p['paid_amt'] ?? p['amount'] ?? p['total_amt'] ?? 0}',
-              style: const TextStyle(
-                fontWeight: FontWeight.bold,
+    // Add registered patients who have no settled payments yet under Unpaid view
+    for (final pt in _patients) {
+      final pid = int.tryParse('${pt['id'] ?? ''}') ?? 0;
+      if (pid <= 0 || paidByPatientId.containsKey(pid) || dueByPatientId.containsKey(pid)) {
+        continue;
+      }
+      final name =
+          '${pt['first_name'] ?? ''} ${pt['surname'] ?? pt['sur_name'] ?? ''}'
+              .trim();
+      rows.add(
+        _PatientPaymentRow(
+          patientId: pid,
+          patientName: name.isNotEmpty ? name : 'Patient #$pid',
+          amountPaid: 0,
+          amountDue: 0,
+          isPaid: false,
+          subtitle:
+              '${pt['phone'] ?? 'No phone'} • No payments recorded yet',
+          rawPatient: pt,
+        ),
+      );
+    }
+
+    final filtered = rows.where((r) {
+      if (_patientPaymentFilter == 'Paid' && !r.isPaid) return false;
+      if (_patientPaymentFilter == 'Unpaid' && r.isPaid) return false;
+      if (_search.isEmpty) return true;
+      return r.patientName.toLowerCase().contains(_search.toLowerCase()) ||
+          r.subtitle.toLowerCase().contains(_search.toLowerCase());
+    }).toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
+      children: [
+        // Paid vs Unpaid Patient Statistics strip
+        Row(
+          children: [
+            Expanded(
+              child: _FinanceTile(
+                label: 'Paid Patients (${paidPatientIds.length})',
+                value: '₹${displayCollected.toStringAsFixed(0)}',
                 color: AppTheme.successColor,
               ),
             ),
-          ),
-        );
-      },
+            const SizedBox(width: 8),
+            Expanded(
+              child: _FinanceTile(
+                label: 'Unpaid (${unpaidPatientIds.length})',
+                value: '₹${displayPending.toStringAsFixed(0)}',
+                color: AppTheme.warningColor,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          children: ['All', 'Paid', 'Unpaid'].map((filter) {
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilterChip(
+                label: Text(filter, style: const TextStyle(fontSize: 12)),
+                selected: _patientPaymentFilter == filter,
+                onSelected: (_) =>
+                    setState(() => _patientPaymentFilter = filter),
+              ),
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 6),
+        if (filtered.isEmpty)
+          const Padding(
+            padding: EdgeInsets.only(top: 32),
+            child: HospitalEmptyState(
+              icon: Icons.receipt_long_outlined,
+              title: 'No matching patient payment records found',
+            ),
+          )
+        else
+          ...filtered.map((row) {
+            return Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                onTap: () {
+                  if (row.rawPayment != null) {
+                    _openPaymentDetail(row.rawPayment!);
+                  } else if (row.rawPatient != null) {
+                    Get.to(
+                      () => AdminPatientDetailScreen(patient: row.rawPatient!),
+                    );
+                  }
+                },
+                leading: CircleAvatar(
+                  backgroundColor:
+                      (row.isPaid ? AppTheme.successColor : AppTheme.warningColor)
+                          .withValues(alpha: 0.14),
+                  child: Icon(
+                    row.isPaid
+                        ? Icons.check_circle_outline_rounded
+                        : Icons.pending_actions_rounded,
+                    color: row.isPaid
+                        ? AppTheme.successColor
+                        : AppTheme.warningColor,
+                  ),
+                ),
+                title: Text(
+                  row.patientName,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  row.subtitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                trailing: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      row.amountDue > 0.01
+                          ? 'Due ₹${row.amountDue.round()}'
+                          : '₹${row.amountPaid.round()}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: row.isPaid
+                            ? AppTheme.successColor
+                            : AppTheme.warningColor,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    HospitalStatusBadge(
+                      label: row.isPaid ? 'Paid' : 'Unpaid',
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+      ],
     );
   }
 
@@ -512,6 +713,28 @@ class _BillingScreenState extends State<BillingScreen> {
       ),
     );
   }
+}
+
+class _PatientPaymentRow {
+  const _PatientPaymentRow({
+    required this.patientId,
+    required this.patientName,
+    required this.amountPaid,
+    required this.amountDue,
+    required this.isPaid,
+    required this.subtitle,
+    this.rawPayment,
+    this.rawPatient,
+  });
+
+  final int patientId;
+  final String patientName;
+  final double amountPaid;
+  final double amountDue;
+  final bool isPaid;
+  final String subtitle;
+  final Map<String, dynamic>? rawPayment;
+  final Map<String, dynamic>? rawPatient;
 }
 
 class _FinanceTile extends StatelessWidget {

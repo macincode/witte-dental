@@ -49,11 +49,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
   Map<String, dynamic> _userProfile = {};
 
   bool get _isAdminOrPayrollManager =>
-      _auth.roleId == AppConstants.roleIdAdmin ||
-      _auth.roleId == AppConstants.roleIdSuperAdmin ||
-      (_auth.roleId == AppConstants.roleIdStaff &&
-          _auth.currentUser?.staffCategoryId ==
-              AppConstants.staffCategoryAdmin);
+      _auth.isAdmin || _auth.isSuperAdmin || _auth.isAdminStaff;
 
   @override
   void initState() {
@@ -114,6 +110,10 @@ class _PayslipScreenState extends State<PayslipScreen> {
           queryParameters: {'hospital_id': hospitalId},
         ),
         _safeGet('/saas/me'),
+        if (roleId == AppConstants.roleIdDoctor && user != null)
+          _safePost(ApiEndpoints.doctorProfile, {'id': user.id})
+        else if (roleId == AppConstants.roleIdStaff && user != null)
+          _safePost(ApiEndpoints.staffProfile, {'id': user.id}),
       ]);
 
       final bizRaw = baseResults[0];
@@ -134,10 +134,25 @@ class _PayslipScreenState extends State<PayslipScreen> {
                 : Map<String, dynamic>.from(meRaw['data'] as Map))
           : <String, dynamic>{};
 
+      if (baseResults.length > 3 && baseResults[3] is Map) {
+        final profBody = baseResults[3] as Map;
+        final profRaw = profBody['data'];
+        if (profRaw is List && profRaw.isNotEmpty && profRaw.first is Map) {
+          meUser.addAll(Map<String, dynamic>.from(profRaw.first as Map));
+        } else if (profRaw is Map) {
+          meUser.addAll(Map<String, dynamic>.from(profRaw));
+        }
+      }
+
       _userProfile = meUser;
 
-      final employeeNumber = (_userProfile['employee_number'] ?? user?.id ?? '')
-          .toString();
+      final employeeNumber = (_userProfile['employee_number'] ?? '')
+          .toString()
+          .trim();
+      final candidateIds = <String>{
+        if (employeeNumber.isNotEmpty) employeeNumber,
+        if (user != null) '${user.id}',
+      };
 
       final loadedSlips = <Map<String, dynamic>>[];
 
@@ -150,15 +165,40 @@ class _PayslipScreenState extends State<PayslipScreen> {
         final staffType = roleId == AppConstants.roleIdDoctor
             ? 'doctor'
             : 'staff';
-        final salRes = await _safePost(ApiEndpoints.getStaffSalary, {
-          'staff_type': staffType,
-          'staff_id': employeeNumber.isNotEmpty
-              ? employeeNumber
-              : '${user?.id ?? 0}',
-        });
-        if (salRes is Map && salRes['data'] is List) {
-          for (final item in (salRes['data'] as List).whereType<Map>()) {
-            loadedSlips.add(Map<String, dynamic>.from(item));
+        for (final candId in candidateIds) {
+          final salRes = await _safePost(ApiEndpoints.getStaffSalary, {
+            'staff_type': staffType,
+            'staff_id': candId,
+          });
+          if (salRes is Map && salRes['data'] is List) {
+            for (final item in (salRes['data'] as List).whereType<Map>()) {
+              loadedSlips.add(Map<String, dynamic>.from(item));
+            }
+          } else if (salRes is Map && salRes['data'] is Map) {
+            loadedSlips.add(
+              Map<String, dynamic>.from(salRes['data'] as Map),
+            );
+          }
+          if (loadedSlips.isNotEmpty) break;
+        }
+
+        // Fallback to list_salaries filtered strictly to current doctor/staff
+        // when /get_staff_salary is unavailable or employee_number wasn't matched.
+        if (loadedSlips.isEmpty) {
+          final listRes = await _safePost(ApiEndpoints.listSalaries, {
+            'hospital_id': hospitalId,
+          });
+          final normalizedCands = candidateIds
+              .map((e) => e.toLowerCase())
+              .toSet();
+          for (final row in _extractListSalaryRows(listRes)) {
+            if (_slipEmployeeType(row) != staffType) continue;
+            final empId = _slipEmployeeId(row).toLowerCase();
+            final rowUid = '${row['user_id'] ?? ''}'.trim().toLowerCase();
+            if (normalizedCands.contains(empId) ||
+                (rowUid.isNotEmpty && normalizedCands.contains(rowUid))) {
+              loadedSlips.add(row);
+            }
           }
         }
       }
