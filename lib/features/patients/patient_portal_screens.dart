@@ -587,7 +587,7 @@ class _PatientPrescriptionsScreenState
     });
     try {
       final patientId =
-          _resolveNumericMemberId(_auth) ?? _resolveActivePatientParam(_auth);
+          _resolveActivePatientParam(_auth) ?? _resolveNumericMemberId(_auth);
       final response = await _api.post(
         ApiEndpoints.patientPrescriptionListMapping,
         data: {'patient_id': patientId},

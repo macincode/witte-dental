@@ -101,7 +101,9 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
         _safeGet(ApiEndpoints.getMedicalRecords),
         _safeGet(ApiEndpoints.getAppointmentList),
         _safePost(ApiEndpoints.patientPrescriptionListMapping, {
-          'patient_id': pid > 0 ? pid : _globalId,
+          'patient_id': _globalId.startsWith('UHID')
+              ? _globalId
+              : (pid > 0 ? pid : _globalId),
         }),
         _safeGet(
           ApiEndpoints.patientPaymentHistory.replaceAll('{id}', '$pid'),

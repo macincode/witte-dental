@@ -215,7 +215,9 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
           'patient_id': pid > 0 ? pid : uhid,
         }),
         _safePost(ApiEndpoints.patientPrescriptionListMapping, {
-          'patient_id': pid > 0 ? pid : uhid,
+          'patient_id': uhid.startsWith('UHID')
+              ? uhid
+              : (pid > 0 ? pid : uhid),
         }),
         _safeGet(
           ApiEndpoints.patientPaymentHistory.replaceAll('{id}', '$pid'),
