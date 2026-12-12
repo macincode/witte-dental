@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
@@ -9,6 +11,27 @@ import 'package:witte_dental_pms/features/payments/razorpay_payment_helper.dart'
 import 'package:witte_dental_pms/features/shared/widgets/admin_bottom_nav.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
+
+String _paymentModeLabel(Map<String, dynamic> payment) {
+  final mode = (payment['payment_mode'] ?? payment['payment_type'] ?? '')
+      .toString();
+  if (mode.isEmpty || mode == 'not_recorded') return 'Mode not recorded';
+  final channel = (payment['payment_channel'] ?? '').toString();
+  dynamic details = payment['payment_details'];
+  if (details is String) {
+    try {
+      details = jsonDecode(details);
+    } catch (_) {
+      details = null;
+    }
+  }
+  final detailMap = details is Map ? details : const <String, dynamic>{};
+  if (channel == 'online' || mode == 'online') {
+    final method = (detailMap['method'] ?? '').toString();
+    return method.isEmpty ? 'Online' : 'Online · ${method.toUpperCase()}';
+  }
+  return 'Offline · ${mode.replaceAll('_', ' ')}';
+}
 
 class BillingScreen extends StatefulWidget {
   const BillingScreen({super.key});
@@ -185,7 +208,7 @@ class _BillingScreenState extends State<BillingScreen> {
         ),
         HospitalDetailField(
           label: 'Payment Mode',
-          value: (p['payment_mode'] ?? p['payment_type'] ?? 'N/A').toString(),
+          value: _paymentModeLabel(p),
           icon: Icons.credit_card_outlined,
         ),
         HospitalDetailField(
@@ -467,7 +490,7 @@ class _BillingScreenState extends State<BillingScreen> {
           amountDue: due,
           isPaid: !isUnpaid,
           subtitle:
-              'Method: ${p['payment_mode'] ?? p['payment_type'] ?? 'Clinic'} • ${p['created_at'] ?? ''}',
+              'Method: ${_paymentModeLabel(p)} • ${p['created_at'] ?? ''}',
           rawPayment: p,
           rawPatient: patientById[pid],
         ),

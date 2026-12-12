@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -40,6 +42,62 @@ class PatientPaymentsContent extends StatelessWidget {
       return '₹${value.toInt()}';
     }
     return '₹${value.toStringAsFixed(2)}';
+  }
+
+  List<String> _receiptMethodDetails(Map<String, dynamic> payment) {
+    dynamic details =
+        payment['payment_display_details'] ?? payment['payment_details'];
+    if (details is String) {
+      try {
+        details = jsonDecode(details);
+      } catch (_) {
+        details = null;
+      }
+    }
+    final data = details is Map
+        ? Map<String, dynamic>.from(details)
+        : <String, dynamic>{};
+    final mode =
+        (data['mode'] ??
+                payment['payment_mode'] ??
+                payment['payment_method'] ??
+                'not_recorded')
+            .toString();
+    final prettyMode = mode == 'online'
+        ? 'Online'
+        : mode == 'not_recorded'
+        ? 'Mode not recorded'
+        : mode
+              .replaceAll('_', ' ')
+              .split(' ')
+              .map(
+                (part) => part.isEmpty
+                    ? part
+                    : '${part[0].toUpperCase()}${part.substring(1)}',
+              )
+              .join(' ');
+    final result = <String>[prettyMode];
+    final method = (data['method'] ?? '').toString().trim();
+    if (method.isNotEmpty && method.toLowerCase() != mode.toLowerCase()) {
+      result.add(method.toUpperCase());
+    }
+    final card = [data['card_network'], data['card_type']]
+        .where((value) => value != null && value.toString().trim().isNotEmpty)
+        .join(' ');
+    final lastFour = (data['card_last_four'] ?? '').toString().trim();
+    if (card.isNotEmpty || lastFour.isNotEmpty) {
+      result.add(
+        [
+          card,
+          if (lastFour.isNotEmpty) '•••• $lastFour',
+        ].where((value) => value.isNotEmpty).join(' '),
+      );
+    }
+    for (final key in ['upi_vpa', 'bank', 'wallet']) {
+      final value = (data[key] ?? '').toString().trim();
+      if (value.isNotEmpty) result.add(value);
+    }
+    return result;
   }
 
   Map<String, dynamic> _prescriptionSummary(Map<String, dynamic> group) {
@@ -101,9 +159,9 @@ class PatientPaymentsContent extends StatelessWidget {
     final visitReceipts = onlineReceipts.where((receipt) {
       final description = '${receipt['description'] ?? ''}'.toLowerCase();
       final gatewayResponse = receipt['gateway_response'];
-      final context = gatewayResponse is Map
-          ? gatewayResponse['payment_context']
-          : null;
+      final context =
+          receipt['payment_context'] ??
+          (gatewayResponse is Map ? gatewayResponse['payment_context'] : null);
       final isPrescription =
           context is Map && context['type'] == 'prescription';
       return !isPrescription && !description.startsWith('prescription bill');
@@ -419,14 +477,43 @@ class PatientPaymentsContent extends StatelessWidget {
             return Card(
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
+                onTap: () => HospitalDetailSheet.show(
+                  context,
+                  title: desc,
+                  subtitle: date.isNotEmpty ? date : 'Payment receipt',
+                  badge: status,
+                  icon: Icons.receipt_long_rounded,
+                  fields: [
+                    HospitalDetailField(
+                      label: 'Amount',
+                      value: '₹$amount',
+                      icon: Icons.payments_outlined,
+                    ),
+                    HospitalDetailField(
+                      label: 'Payment mode and details',
+                      value: _receiptMethodDetails(p).join(' · '),
+                      icon: Icons.credit_card_outlined,
+                    ),
+                    if ((p['invoice_no'] ?? p['invoice_number']) != null)
+                      HospitalDetailField(
+                        label: 'Receipt reference',
+                        value: '${p['invoice_no'] ?? p['invoice_number']}',
+                        icon: Icons.tag_rounded,
+                      ),
+                  ],
+                ),
                 leading: const CircleAvatar(child: Icon(Icons.receipt_long)),
                 title: Text(
                   desc,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                subtitle: Text(
-                  '${p['payment_method'] ?? 'online'}'
-                  '${date.isNotEmpty ? ' • $date' : ''}',
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${_receiptMethodDetails(p).join(' • ')}${date.isNotEmpty ? ' • $date' : ''}',
+                    ),
+                  ],
                 ),
                 trailing: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -557,6 +644,12 @@ class PatientPaymentsContent extends StatelessWidget {
                         value: status,
                         icon: Icons.info_outline_rounded,
                       ),
+                      if (payment != null)
+                        HospitalDetailField(
+                          label: 'Payment mode and method',
+                          value: _receiptMethodDetails(payment).join(' · '),
+                          icon: Icons.payments_outlined,
+                        ),
                       if (payment?['prescription_payment_id'] != null)
                         HospitalDetailField(
                           label: 'Payment Reference',

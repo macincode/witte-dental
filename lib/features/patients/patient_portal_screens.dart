@@ -698,6 +698,15 @@ class _PatientPrescriptionsScreenState
                                         ? 'Recorded'
                                         : 'Unpaid'))
                                 .toString();
+                        final paymentMode = (item['payment_mode'] ?? '')
+                            .toString();
+                        final paymentChannel = (item['payment_channel'] ?? '')
+                            .toString();
+                        final paymentDetails = item['payment_details'] is Map
+                            ? Map<String, dynamic>.from(
+                                item['payment_details'] as Map,
+                              )
+                            : <String, dynamic>{};
                         final date =
                             (item['group_date'] ?? item['created_at'] ?? '')
                                 .toString();
@@ -748,6 +757,20 @@ class _PatientPrescriptionsScreenState
                                   value: paymentStatus,
                                   icon: Icons.info_outline_rounded,
                                 ),
+                                if (paymentMode.isNotEmpty)
+                                  HospitalDetailField(
+                                    label: 'Payment Mode',
+                                    value:
+                                        '${paymentChannel == 'online' || paymentMode == 'online' ? 'Online' : 'Offline'}${paymentMode == 'online' ? '' : ' · ${paymentMode.replaceAll('_', ' ')}'}',
+                                    icon: Icons.payments_outlined,
+                                  ),
+                                if (paymentDetails['method'] != null)
+                                  HospitalDetailField(
+                                    label: 'Online Method',
+                                    value: '${paymentDetails['method']}'
+                                        .toUpperCase(),
+                                    icon: Icons.credit_card_outlined,
+                                  ),
                                 if (paymentRef != null && paymentRef.isNotEmpty)
                                   HospitalDetailField(
                                     label: 'Payment Reference',
@@ -769,6 +792,7 @@ class _PatientPrescriptionsScreenState
                               '${schedule.isNotEmpty ? 'Schedule: $schedule\n' : ''}'
                               '${date.isNotEmpty ? 'Date: $date\n' : ''}'
                               'Payment: $paymentStatus'
+                              '${paymentMode.isNotEmpty ? ' • ${paymentChannel == 'online' || paymentMode == 'online' ? 'Online' : 'Offline'}${paymentMode == 'online' ? '' : ' · ${paymentMode.replaceAll('_', ' ')}'}' : ''}'
                               '${amount != null ? ' • ₹$amount' : ''}',
                             ),
                           ),

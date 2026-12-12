@@ -70,6 +70,7 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
   final TextEditingController _discountCtrl = TextEditingController();
 
   String _discountType = ''; // '', 'discount', 'flatrate'
+  String _paymentMode = 'cash';
   bool _submitting = false;
 
   @override
@@ -186,6 +187,7 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
         date: _backendDateString(),
         appointmentId: widget.item.appointmentId!,
         paidAmt: amt,
+        paymentMode: amt > 0 ? _paymentMode : null,
         balance: balance,
         alreadyPaid: widget.item.paidAmount,
         treatmentId: widget.item.treatmentId?.toString(),
@@ -443,6 +445,28 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
                   helperText: 'Current due: ₹${_currentDue.round()}',
                 ),
                 onChanged: (_) => setState(() {}),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                value: _paymentMode,
+                decoration: const InputDecoration(
+                  labelText: 'Payment mode',
+                  prefixIcon: Icon(Icons.payments_outlined),
+                ),
+                items: const [
+                  DropdownMenuItem(value: 'cash', child: Text('Cash')),
+                  DropdownMenuItem(value: 'upi', child: Text('UPI')),
+                  DropdownMenuItem(value: 'card', child: Text('Card')),
+                  DropdownMenuItem(
+                    value: 'bank_transfer',
+                    child: Text('Bank transfer'),
+                  ),
+                  DropdownMenuItem(value: 'cheque', child: Text('Cheque')),
+                  DropdownMenuItem(value: 'other', child: Text('Other')),
+                ],
+                onChanged: (value) {
+                  if (value != null) setState(() => _paymentMode = value);
+                },
               ),
               const SizedBox(height: 8),
               Wrap(
