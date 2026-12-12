@@ -273,6 +273,8 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Profile & Security'),
       ),

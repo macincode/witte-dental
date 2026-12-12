@@ -6,7 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/haptic_utils.dart';
 import '../../../core/utils/treatment_formatter.dart';
 
-/// Quick Light / Dark / System theme menu button for any AppBar.
+/// Quick Light / Dark / Pure Dark / System theme menu button for any AppBar.
 class HospitalThemeAction extends StatelessWidget {
   const HospitalThemeAction({super.key});
 
@@ -21,6 +21,7 @@ class HospitalThemeAction extends StatelessWidget {
       final icon = switch (mode) {
         AppThemeMode.light => Icons.light_mode_rounded,
         AppThemeMode.dark => Icons.dark_mode_rounded,
+        AppThemeMode.pureDark => Icons.contrast_rounded,
         AppThemeMode.system => Icons.brightness_auto_rounded,
       };
       return PopupMenuButton<AppThemeMode>(
@@ -43,6 +44,13 @@ class HospitalThemeAction extends StatelessWidget {
             AppThemeMode.dark,
             Icons.dark_mode_rounded,
             'Dark',
+            mode,
+          ),
+          _item(
+            context,
+            AppThemeMode.pureDark,
+            Icons.contrast_rounded,
+            'Pure Dark',
             mode,
           ),
           _item(

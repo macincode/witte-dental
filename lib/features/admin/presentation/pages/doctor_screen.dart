@@ -92,6 +92,8 @@ class _DoctorScreenState extends State<DoctorScreen> {
       child: Scaffold(
         drawer: const RoleBasedDrawer(),
         appBar: AppBar(
+          leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+          titleSpacing: AppLogoDrawerButton.barTitleSpacing,
           leading: AppLogoDrawerButton.auto(context),
           title: const Text('Doctors'),
           actions: [
@@ -110,7 +112,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
         body: RefreshIndicator(
           onRefresh: _load,
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
             children: [
               DashboardCard.buildHeaderCard(
                 context,
@@ -140,7 +142,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
               Obx(() {
                 final list = _doctorController.adminDoctorList;
                 final activeCount = list
@@ -153,14 +155,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    GridView.count(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 14,
-                      mainAxisSpacing: 14,
-                      childAspectRatio: 1.05,
-                      children: [
+                    DashboardCard.buildCountGrid([
                         DashboardCard(
                           title: 'Total Doctors',
                           icon: Icons.medical_services_rounded,
@@ -209,9 +204,8 @@ class _DoctorScreenState extends State<DoctorScreen> {
                             },
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
+                    ]),
+                    const SizedBox(height: 18),
                     HospitalSectionHeader(
                       title: 'Doctors Directory',
                       subtitle: 'Tap any doctor for credentials & contact',

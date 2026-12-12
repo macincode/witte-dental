@@ -157,8 +157,12 @@ class _PatientDashboardState extends State<PatientDashboard> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
-    final borderColor = isDark ? Colors.grey.shade800 : Colors.grey.shade200;
+    final cardColor = isDark
+        ? Theme.of(context).colorScheme.surface
+        : Colors.white;
+    final borderColor = isDark
+        ? Theme.of(context).colorScheme.outlineVariant
+        : Colors.grey.shade200;
     const allDestinations = <NavigationDestination>[
       NavigationDestination(
         icon: Icon(Icons.home_outlined),
@@ -195,7 +199,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: isDark
-          ? const Color(0xFF121212)
+          ? Theme.of(context).scaffoldBackgroundColor
           : const Color(0xFFF8F9FD),
       drawer: const RoleBasedDrawer(),
       floatingActionButton:
@@ -281,12 +285,14 @@ class _PatientDashboardState extends State<PatientDashboard> {
   }) {
     return Scaffold(
       backgroundColor: isDark
-          ? const Color(0xFF121212)
+          ? Theme.of(context).scaffoldBackgroundColor
           : const Color(0xFFF8F9FD),
       appBar: AppBar(
         elevation: 0,
         backgroundColor: cardColor,
         foregroundColor: isDark ? Colors.white : Colors.black87,
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton(onPressed: _openDrawer),
         title: Text(
           'patient_dashboard'.tr,

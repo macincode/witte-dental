@@ -71,6 +71,7 @@ class AdminDashboard extends StatelessWidget {
       padding: const EdgeInsets.all(20),
       decoration:
           themeController.currentThemeMode == AppThemeMode.dark ||
+              themeController.currentThemeMode == AppThemeMode.pureDark ||
               (themeController.currentThemeMode == AppThemeMode.system &&
                   Theme.of(context).brightness == Brightness.dark)
           ? BoxDecoration(

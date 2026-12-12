@@ -169,6 +169,8 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
               ),
             ),
       appBar: AppBar(
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: widget.embedded
             ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
             : AppLogoDrawerButton.auto(context),
@@ -634,6 +636,8 @@ class _PatientPrescriptionsScreenState
     return Scaffold(
       drawer: widget.embedded ? null : const RoleBasedDrawer(),
       appBar: AppBar(
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: widget.embedded
             ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
             : AppLogoDrawerButton.auto(context),
@@ -927,6 +931,8 @@ class _PatientHistoryScreenState extends State<PatientHistoryScreen> {
       child: Scaffold(
         drawer: const RoleBasedDrawer(),
         appBar: AppBar(
+          leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+          titleSpacing: AppLogoDrawerButton.barTitleSpacing,
           leading: AppLogoDrawerButton.auto(context),
           title: const Text('Medical History & Reports'),
           actions: [
@@ -1210,6 +1216,8 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
     return Scaffold(
       drawer: widget.embedded ? null : const RoleBasedDrawer(),
       appBar: AppBar(
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: widget.embedded
             ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
             : AppLogoDrawerButton.auto(context),
@@ -1251,6 +1259,8 @@ class PatientFamilyScreen extends StatelessWidget {
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Family Members'),
       ),
@@ -1383,6 +1393,8 @@ class _PatientEnquiryScreenState extends State<PatientEnquiryScreen> {
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Send Clinic Enquiry'),
       ),

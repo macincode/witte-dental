@@ -26,6 +26,8 @@ class _HospitalBranchesScreenState extends State<HospitalBranchesScreen> {
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Hospital Branches'),
         actions: [

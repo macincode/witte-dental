@@ -674,59 +674,74 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
     Color textColor,
     bool isDark,
   ) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 2,
-          crossAxisSpacing: 6,
-          mainAxisSpacing: 6,
-          childAspectRatio: 1.3,
-          children: [
-            _buildTrendCard(
-              'Total Patients',
-              stats.totalPatients.toString(),
-              stats.trends.patients.direction,
-              Icons.people_alt_rounded,
-              _lightBlue,
-              cardColor,
-              textColor,
-              isDark,
-            ),
-            _buildTrendCard(
-              'Revenue',
-              '₹${stats.monthlyRevenue}', // Format appropriately
-              stats.trends.revenue.direction,
-              Icons.currency_rupee_rounded,
-              const Color(0xFF00C853), // Green for money
-              cardColor,
-              textColor,
-              isDark,
-            ),
-            _buildTrendCard(
-              'Appointments',
-              stats.todayAppointments.toString(),
-              stats.trends.appointments.direction,
-              Icons.calendar_today_rounded,
-              _purple,
-              cardColor,
-              textColor,
-              isDark,
-            ),
-            _buildTrendCard(
-              'Active Staff',
-              stats.activeStaff.toString(),
-              'flat', // Staff usually doesn't have a trend in API yet
-              Icons.medical_services_rounded,
-              _orange,
-              cardColor,
-              textColor,
-              isDark,
-            ),
-          ],
-        );
-      },
+    return Column(
+      children: [
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _buildTrendCard(
+                  'Total Patients',
+                  stats.totalPatients.toString(),
+                  stats.trends.patients.direction,
+                  Icons.people_alt_rounded,
+                  _lightBlue,
+                  cardColor,
+                  textColor,
+                  isDark,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildTrendCard(
+                  'Revenue',
+                  '₹${stats.monthlyRevenue}',
+                  stats.trends.revenue.direction,
+                  Icons.currency_rupee_rounded,
+                  const Color(0xFF00C853),
+                  cardColor,
+                  textColor,
+                  isDark,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _buildTrendCard(
+                  'Appointments',
+                  stats.todayAppointments.toString(),
+                  stats.trends.appointments.direction,
+                  Icons.calendar_today_rounded,
+                  _purple,
+                  cardColor,
+                  textColor,
+                  isDark,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildTrendCard(
+                  'Active Staff',
+                  stats.activeStaff.toString(),
+                  'flat',
+                  Icons.medical_services_rounded,
+                  _orange,
+                  cardColor,
+                  textColor,
+                  isDark,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -749,7 +764,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
         : (trend == 'down' ? Colors.red : Colors.grey);
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: cardColor,
         borderRadius: BorderRadius.circular(20),
@@ -764,7 +779,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -780,26 +795,30 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
               if (trend != 'flat') Icon(trendIcon, color: trendColor, size: 20),
             ],
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                value,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: textColor,
-                ),
+          const SizedBox(height: 12),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: textColor,
               ),
-              Text(
-                title,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: isDark ? Colors.grey[400] : Colors.grey[600],
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              color: isDark ? Colors.grey[400] : Colors.grey[600],
+              fontWeight: FontWeight.w500,
+            ),
           ),
         ],
       ),

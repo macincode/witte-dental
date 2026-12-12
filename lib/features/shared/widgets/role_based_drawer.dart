@@ -765,6 +765,14 @@ class _DrawerThemeSelector extends StatelessWidget {
             ),
             _btn(
               context,
+              AppThemeMode.pureDark,
+              Icons.contrast_rounded,
+              'Pure',
+              current == AppThemeMode.pureDark,
+              themeController,
+            ),
+            _btn(
+              context,
               AppThemeMode.system,
               Icons.brightness_auto_rounded,
               'Auto',
@@ -796,24 +804,27 @@ class _DrawerThemeSelector extends StatelessWidget {
             color: active ? scheme.primary : Colors.transparent,
             borderRadius: BorderRadius.circular(9),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                icon,
-                size: 14,
-                color: active ? scheme.onPrimary : scheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  icon,
+                  size: 13,
                   color: active ? scheme.onPrimary : scheme.onSurfaceVariant,
                 ),
-              ),
-            ],
+                const SizedBox(width: 3),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                    color: active ? scheme.onPrimary : scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -826,6 +837,11 @@ class _DrawerThemeSelector extends StatelessWidget {
 /// drawer when tapped.
 class AppLogoDrawerButton extends StatelessWidget {
   const AppLogoDrawerButton({this.onPressed, super.key});
+
+  /// Tight AppBar/SliverAppBar geometry paired with [AppLogoDrawerButton]
+  /// (`14px` start inset + `34px` logo = `48px`, leaving a `10px` title gap).
+  static const double barLeadingWidth = 48;
+  static const double barTitleSpacing = 10;
 
   final VoidCallback? onPressed;
 
@@ -840,32 +856,36 @@ class AppLogoDrawerButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Tooltip(
       message: 'Open menu',
-      child: Center(
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(11),
-            onTap: onPressed ?? () => Scaffold.maybeOf(context)?.openDrawer(),
-            child: Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.outlineVariant
-                      .withValues(alpha: 0.65),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 14),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(11),
+              onTap: onPressed ?? () => Scaffold.maybeOf(context)?.openDrawer(),
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.outlineVariant
+                        .withValues(alpha: 0.65),
                   ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(9),
-                child: Image.asset(AppAssets.logo, fit: BoxFit.cover),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 6,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: Image.asset(AppAssets.logo, fit: BoxFit.cover),
+                ),
               ),
             ),
           ),

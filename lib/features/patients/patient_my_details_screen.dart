@@ -349,6 +349,8 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
         headerSliverBuilder: (_, __) => [
           SliverAppBar(
             pinned: true,
+            leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+            titleSpacing: AppLogoDrawerButton.barTitleSpacing,
             leading: widget.embedded
                 ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
                 : AppLogoDrawerButton.auto(context),

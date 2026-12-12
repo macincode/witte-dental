@@ -65,7 +65,7 @@ class OfflineSyncService extends GetxController {
     dynamic data,
     Options? options,
   }) {
-    if (options?.extra!['skipOfflineQueue'] == true) return false;
+    if (options?.extra?['skipOfflineQueue'] == true) return false;
     final upper = method.toUpperCase();
     if (upper != 'POST' &&
         upper != 'PUT' &&
@@ -88,6 +88,7 @@ class OfflineSyncService extends GetxController {
       '/patient-payments/',
       '/switch',
       '/app-version',
+      '/device-tokens',
       '/generate_ai_summary',
       '/list_salaries',
       '/accountslist',

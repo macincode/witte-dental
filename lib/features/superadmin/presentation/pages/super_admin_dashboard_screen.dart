@@ -272,6 +272,8 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('SaaS Platform Control'),
         actions: [
@@ -382,33 +384,52 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
-      child: GridView.count(
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: 2.35,
+      child: Column(
         children: [
-          _StatTile(
-            label: 'Total Businesses',
-            value: totalBiz,
-            icon: Icons.apartment_rounded,
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _StatTile(
+                    label: 'Total Businesses',
+                    value: totalBiz,
+                    icon: Icons.apartment_rounded,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _StatTile(
+                    label: 'Active Tenants',
+                    value: activeBiz,
+                    icon: Icons.verified_rounded,
+                  ),
+                ),
+              ],
+            ),
           ),
-          _StatTile(
-            label: 'Active Tenants',
-            value: activeBiz,
-            icon: Icons.verified_rounded,
-          ),
-          _StatTile(
-            label: 'Hospital Branches',
-            value: totalHospitals,
-            icon: Icons.local_hospital_rounded,
-          ),
-          _StatTile(
-            label: 'Platform Users',
-            value: totalUsers,
-            icon: Icons.people_outline_rounded,
+          const SizedBox(height: 8),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _StatTile(
+                    label: 'Hospital Branches',
+                    value: totalHospitals,
+                    icon: Icons.local_hospital_rounded,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _StatTile(
+                    label: 'Platform Users',
+                    value: totalUsers,
+                    icon: Icons.people_outline_rounded,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),

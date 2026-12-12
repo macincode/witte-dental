@@ -102,6 +102,8 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
       child: Scaffold(
         drawer: const RoleBasedDrawer(),
         appBar: AppBar(
+          leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+          titleSpacing: AppLogoDrawerButton.barTitleSpacing,
           leading: AppLogoDrawerButton.auto(context),
           title: const Text('Pharmacy'),
           actions: [
@@ -120,7 +122,7 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
         body: RefreshIndicator(
           onRefresh: _loadData,
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
             children: [
               DashboardCard.buildHeaderCard(
                 context,
@@ -153,21 +155,14 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 40),
                   child: Center(child: CircularProgressIndicator()),
                 )
               else ...[
-                GridView.count(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 14,
-                  mainAxisSpacing: 14,
-                  childAspectRatio: 1.05,
-                  children: [
+                DashboardCard.buildCountGrid([
                     DashboardCard(
                       title: 'Total Medicines',
                       icon: Icons.medication_rounded,
@@ -191,9 +186,8 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
                       onTap: () =>
                           Get.toNamed(AppConstants.pharmacyListManagement),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 24),
+                ]),
+                const SizedBox(height: 18),
                 HospitalSectionHeader(
                   title: 'Pharmacy Formulary',
                   subtitle: 'Tap any medicine to view pricing & edit',

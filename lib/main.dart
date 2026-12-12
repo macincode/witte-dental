@@ -114,7 +114,7 @@ class WitteDentalApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         title: AppConstants.appName,
         theme: AppTheme.lightTheme,
-        darkTheme: AppTheme.darkTheme,
+        darkTheme: themeController.activeDarkTheme,
         themeMode: themeController.themeMode,
         locale: const Locale('en', 'US'),
         fallbackLocale: const Locale('en', 'US'),

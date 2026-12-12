@@ -276,6 +276,8 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
       drawer: const RoleBasedDrawer(),
       bottomNavigationBar: AdminBottomNavBar.forCurrentUser(),
       appBar: AppBar(
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Hospital Settings'),
         actions: [
@@ -450,27 +452,32 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                     const SizedBox(height: 10),
                     Obx(() {
                       final mode = _theme.currentThemeMode;
-                      return SegmentedButton<AppThemeMode>(
-                        segments: const [
-                          ButtonSegment(
-                            value: AppThemeMode.light,
-                            icon: Icon(Icons.light_mode_rounded),
-                            label: Text('Light'),
-                          ),
-                          ButtonSegment(
-                            value: AppThemeMode.dark,
-                            icon: Icon(Icons.dark_mode_rounded),
-                            label: Text('Dark'),
-                          ),
-                          ButtonSegment(
-                            value: AppThemeMode.system,
-                            icon: Icon(Icons.brightness_auto_rounded),
-                            label: Text('System'),
-                          ),
-                        ],
-                        selected: {mode},
-                        onSelectionChanged: (set) =>
-                            _theme.setThemeMode(set.first),
+                      const options = [
+                        (AppThemeMode.light, Icons.light_mode_rounded, 'Light'),
+                        (AppThemeMode.dark, Icons.dark_mode_rounded, 'Dark'),
+                        (
+                          AppThemeMode.pureDark,
+                          Icons.contrast_rounded,
+                          'Pure Dark',
+                        ),
+                        (
+                          AppThemeMode.system,
+                          Icons.brightness_auto_rounded,
+                          'System',
+                        ),
+                      ];
+                      return Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: options.map((opt) {
+                          final selected = mode == opt.$1;
+                          return ChoiceChip(
+                            avatar: Icon(opt.$2, size: 17),
+                            label: Text(opt.$3),
+                            selected: selected,
+                            onSelected: (_) => _theme.setThemeMode(opt.$1),
+                          );
+                        }).toList(),
                       );
                     }),
                   ],

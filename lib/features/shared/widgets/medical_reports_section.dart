@@ -440,6 +440,7 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
             children: [
               AppBar(
                 automaticallyImplyLeading: false,
+                titleSpacing: 16,
                 title: Text(
                   (report['category_name'] ?? 'Medical Report').toString(),
                   style: const TextStyle(fontSize: 16),

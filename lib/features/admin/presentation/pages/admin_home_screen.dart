@@ -115,6 +115,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         return Icons.wb_sunny_rounded;
       case AppThemeMode.dark:
         return Icons.nightlight_round;
+      case AppThemeMode.pureDark:
+        return Icons.contrast_rounded;
       case AppThemeMode.system:
         return Icons.auto_mode_rounded;
     }
@@ -236,6 +238,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       elevation: 0,
       backgroundColor: Theme.of(context).colorScheme.surface,
       iconTheme: IconThemeData(color: Theme.of(context).colorScheme.onSurface),
+      leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+      titleSpacing: AppLogoDrawerButton.barTitleSpacing,
       leading: AppLogoDrawerButton.auto(context),
       title: Text(
         'Dashboard',
@@ -272,6 +276,11 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             AppThemeMode.dark,
             Icons.nightlight_round,
             'Dark',
+          ),
+          _buildPopupMenuItem(
+            AppThemeMode.pureDark,
+            Icons.contrast_rounded,
+            'Pure Dark',
           ),
           _buildPopupMenuItem(
             AppThemeMode.system,
@@ -313,12 +322,16 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '$greeting, ${ownerName ?? 'Admin'}',
-          style: TextStyle(
-            color: Theme.of(context).textTheme.bodySmall?.color,
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
+        Expanded(
+          child: Text(
+            '$greeting, ${ownerName ?? 'Admin'}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: Theme.of(context).textTheme.bodySmall?.color,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ],
@@ -462,11 +475,15 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                       size: 16,
                     ),
                     const SizedBox(width: 6),
-                    Text(
-                      'Owner: ${business.ownerName ?? 'N/A'}',
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 14,
+                    Expanded(
+                      child: Text(
+                        'Owner: ${business.ownerName ?? 'N/A'}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white70,
+                          fontSize: 14,
+                        ),
                       ),
                     ),
                   ],
@@ -595,188 +612,95 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final pay = data.paymentStats;
     return Column(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        fmt.format(data.stats.monthlyRevenue),
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: _primaryBlue,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      const Text(
-                        'Monthly Revenue',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildMetricTile(
+                fmt.format(data.stats.monthlyRevenue),
+                'Monthly Revenue',
+                _primaryBlue,
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${data.stats.monthlyAppointments}',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF10B981),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      const Text(
-                        'Month Visits',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              const SizedBox(width: 8),
+              _buildMetricTile(
+                '${data.stats.monthlyAppointments}',
+                'Month Visits',
+                const Color(0xFF10B981),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${data.delayStats.onTimePercentage}%',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF8B5CF6),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      const Text(
-                        'On-Time Rate',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              const SizedBox(width: 8),
+              _buildMetricTile(
+                '${data.delayStats.onTimePercentage}%',
+                'On-Time Rate',
+                const Color(0xFF8B5CF6),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _formatInrCompact(pay.collectedThisMonth),
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF16A34A),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      const Text(
-                        'Paid (Month)',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildMetricTile(
+                _formatInrCompact(pay.collectedThisMonth),
+                'Paid (Month)',
+                const Color(0xFF16A34A),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        _formatInrCompact(pay.pendingPayments),
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFFD97706),
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      const Text(
-                        'Unpaid / Due',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              const SizedBox(width: 8),
+              _buildMetricTile(
+                _formatInrCompact(pay.pendingPayments),
+                'Unpaid / Due',
+                const Color(0xFFD97706),
               ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${pay.collectionRate.toStringAsFixed(0)}%',
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: _primaryBlue,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      const Text(
-                        'Collection Rate',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              const SizedBox(width: 8),
+              _buildMetricTile(
+                '${pay.collectionRate.toStringAsFixed(0)}%',
+                'Collection Rate',
+                _primaryBlue,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
+    );
+  }
+
+  Widget _buildMetricTile(String value, String label, Color color) {
+    return Expanded(
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 11),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: color,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -796,51 +720,67 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     dynamic stats,
     bool isDark,
   ) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return GridView.count(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 2,
-          crossAxisSpacing: 4,
-          mainAxisSpacing: 4,
-          childAspectRatio: 1.4,
-          children: [
-            _buildStatItem(
-              context,
-              'Hospitals',
-              stats.totalHospitals.toString(),
-              Icons.domain_add_rounded,
-              _lightBlue,
-              isDark,
-            ),
-            _buildStatItem(
-              context,
-              'Patients',
-              stats.totalPatients.toString(),
-              Icons.people_alt_rounded,
-              _primaryBlue,
-              isDark,
-            ),
-            _buildStatItem(
-              context,
-              'Staff',
-              stats.totalStaff.toString(),
-              Icons.badge_rounded,
-              _primaryBlue,
-              isDark,
-            ),
-            _buildStatItem(
-              context,
-              'Today',
-              stats.appointmentsToday.toString(),
-              Icons.calendar_month_rounded,
-              _lightBlue,
-              isDark,
-            ),
-          ],
-        );
-      },
+    return Column(
+      children: [
+        const SizedBox(height: 10),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _buildStatItem(
+                  context,
+                  'Hospitals',
+                  stats.totalHospitals.toString(),
+                  Icons.domain_add_rounded,
+                  _lightBlue,
+                  isDark,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildStatItem(
+                  context,
+                  'Patients',
+                  stats.totalPatients.toString(),
+                  Icons.people_alt_rounded,
+                  _primaryBlue,
+                  isDark,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _buildStatItem(
+                  context,
+                  'Staff',
+                  stats.totalStaff.toString(),
+                  Icons.badge_rounded,
+                  _primaryBlue,
+                  isDark,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildStatItem(
+                  context,
+                  'Today',
+                  stats.appointmentsToday.toString(),
+                  Icons.calendar_month_rounded,
+                  _lightBlue,
+                  isDark,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -865,7 +805,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         }
       },
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(20),
@@ -888,13 +828,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               bottom: -10,
               child: Icon(
                 icon,
-                size: 60,
+                size: 56,
                 color: accentColor.withValues(alpha: 0.1),
               ),
             ),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
                   padding: const EdgeInsets.all(8),
@@ -904,26 +844,30 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   ),
                   child: Icon(icon, color: accentColor, size: 20),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      value,
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Theme.of(context).colorScheme.onSurface,
-                      ),
+                const SizedBox(height: 12),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    value,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(context).colorScheme.onSurface,
                     ),
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ],
             ),

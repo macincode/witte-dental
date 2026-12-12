@@ -496,16 +496,19 @@ class AuthController extends GetxController {
   }
 
   Future<void> logout() async {
+    final authToken = token;
+    final deviceToken = FirebaseService.currentOrSavedDeviceToken;
+    final businessId = activeBusinessId;
+    final hospitalId = activeHospitalId;
+    final authHeaders = <String, dynamic>{
+      if (authToken != null && authToken.isNotEmpty)
+        'Authorization': 'Bearer $authToken',
+      if (businessId != null) 'X-Business-ID': businessId.toString(),
+      if (hospitalId != null) 'X-Hospital-ID': hospitalId.toString(),
+    };
+
     try {
-      _isLoading.value = true;
-      final token = FirebaseService.latestDeviceToken;
-      await FirebaseService.unregisterDeviceToken();
-      await _authRepository.logout(deviceToken: token);
-      await LocalNotificationService.cancelAll();
-      await HiveService.clearAllData();
-    } catch (_) {
-      // Continue local logout
-    } finally {
+      FirebaseService.resetSessionRegistration();
       _authResponse.value = null;
       _adminDashboard.value = null;
       _hospitalDashboard.value = null;
@@ -518,7 +521,29 @@ class AuthController extends GetxController {
       if (Get.isRegistered<SecurityService>()) {
         Get.find<SecurityService>().unlockAfterFreshLogin();
       }
-      unawaited(Get.offAllNamed(AppConstants.loginRoute));
+      await Future.wait([
+        LocalNotificationService.cancelAll().catchError((_) {}),
+        HiveService.clearAllData().catchError((_) {}),
+      ]);
+    } catch (_) {
+      // Continue navigation to login
+    }
+
+    unawaited(Get.offAllNamed(AppConstants.loginRoute));
+
+    if (authHeaders.containsKey('Authorization')) {
+      unawaited(
+        Future.wait([
+          FirebaseService.unregisterDeviceToken(
+            tokenOverride: deviceToken,
+            authHeaders: authHeaders,
+          ),
+          _authRepository.revokeRemoteSession(
+            deviceToken: deviceToken,
+            headers: authHeaders,
+          ),
+        ]),
+      );
     }
   }
 
@@ -535,7 +560,7 @@ class AuthController extends GetxController {
         );
         return false;
       }
-      await FirebaseService.unregisterDeviceToken();
+      await FirebaseService.unregisterDeviceToken(unregisterMessaging: true);
       await LocalNotificationService.cancelAll();
       await HiveService.clearAllData();
       _authResponse.value = null;

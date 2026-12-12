@@ -135,13 +135,23 @@ class AuthApiService {
     return {'status': false};
   }
 
-  Future<void> logout({String? deviceToken}) async {
+  Future<void> logout({
+    String? deviceToken,
+    Map<String, dynamic>? headers,
+  }) async {
     await _apiService.post(
       ApiEndpoints.logout,
       data: {
         if (deviceToken != null && deviceToken.isNotEmpty)
           'device_token': deviceToken,
       },
+      options: Options(
+        headers: headers,
+        validateStatus: (status) => status != null && status <= 499,
+        sendTimeout: const Duration(seconds: 8),
+        receiveTimeout: const Duration(seconds: 8),
+        extra: const {'suppressErrorPage': true, 'skipOfflineQueue': true},
+      ),
     );
   }
 

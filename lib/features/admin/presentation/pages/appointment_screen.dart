@@ -60,6 +60,8 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
             ? null
             : AdminBottomNavBar.forCurrentUser(),
         appBar: AppBar(
+          leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+          titleSpacing: AppLogoDrawerButton.barTitleSpacing,
           leading: widget.embedded
               ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
               : AppLogoDrawerButton.auto(context),
@@ -81,7 +83,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
         body: RefreshIndicator(
           onRefresh: _load,
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
             children: [
               DashboardCard.buildHeaderCard(
                 context,
@@ -112,7 +114,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
               Obx(() {
                 final list = _controller.adminAppointmentList;
                 final today = DateTime.now().toIso8601String().split('T').first;
@@ -146,14 +148,7 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    GridView.count(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 14,
-                      mainAxisSpacing: 14,
-                      childAspectRatio: 1.05,
-                      children: [
+                    DashboardCard.buildCountGrid([
                         DashboardCard(
                           title: 'Total Appointments',
                           icon: Icons.calendar_month_rounded,
@@ -189,9 +184,8 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                             AppConstants.appointmentListManagement,
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
+                    ]),
+                    const SizedBox(height: 18),
                     HospitalSectionHeader(
                       title: 'Recent Appointments',
                       subtitle: 'Tap any appointment to view treatment details',

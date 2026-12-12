@@ -28,10 +28,15 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
     super.initState();
     _filteredPatients.value = _patientController.adminPatientList;
     _patientListWorker = ever(_patientController.adminPatientList, (_) {
-      if (mounted) _filterPatients(_searchController.text);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _filterPatients(_searchController.text);
+      });
     });
-    _patientController.getPatientListData().then((_) {
-      if (mounted) _filterPatients(_searchController.text);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _patientController.getPatientListData().then((_) {
+        if (mounted) _filterPatients(_searchController.text);
+      });
     });
   }
 
@@ -364,24 +369,25 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Container(
-                                        padding: const EdgeInsets.all(18),
+                                        padding: const EdgeInsets.all(16),
                                         decoration: BoxDecoration(
                                           shape: BoxShape.circle,
                                           color: categoryColor.withValues(
                                             alpha: 0.1,
                                           ),
-                                          // borderRadius: BorderRadius.circular(10),
                                         ),
                                         child: Text(
                                           patientName.isNotEmpty
-                                              ? patientName[0]
+                                              ? patientName[0].toUpperCase()
                                               : 'P',
                                           style: TextStyle(
                                             color: categoryColor,
                                             fontWeight: FontWeight.w600,
-                                            fontSize: 18,
+                                            fontSize: 17,
                                           ),
                                         ),
                                       ),
@@ -394,7 +400,11 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                               MainAxisAlignment.center,
                                           children: [
                                             Text(
-                                              patientName,
+                                              patientName.isNotEmpty
+                                                  ? patientName
+                                                  : 'Patient',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
                                               style: Theme.of(context)
                                                   .textTheme
                                                   .titleMedium
@@ -402,96 +412,120 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                                     fontWeight: FontWeight.w600,
                                                   ),
                                             ),
-                                            // const SizedBox(height: 2),
+                                            const SizedBox(height: 2),
                                             Row(
                                               children: [
                                                 Icon(
                                                   Icons.phone,
                                                   size: 14,
-                                                  color: Colors.grey[600],
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
                                                 ),
                                                 const SizedBox(width: 4),
-                                                Text(
-                                                  phone,
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .bodyMedium
-                                                      ?.copyWith(
-                                                        color: Colors.grey[600],
-                                                      ),
+                                                Flexible(
+                                                  child: Text(
+                                                    phone.isNotEmpty
+                                                        ? phone
+                                                        : 'No phone',
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: Theme.of(context)
+                                                        .textTheme
+                                                        .bodyMedium
+                                                        ?.copyWith(
+                                                          color: Theme.of(context)
+                                                              .colorScheme
+                                                              .onSurfaceVariant,
+                                                        ),
+                                                  ),
                                                 ),
                                               ],
                                             ),
-                                            const SizedBox(height: 4),
                                           ],
                                         ),
                                       ),
-                                      Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.end,
-                                        children: [
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                              vertical: 4,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .primary
-                                                  .withValues(alpha: 0.09),
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                            child: Text(
-                                              'Age: $age • $gender',
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .bodySmall
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.bold,
-                                                    fontSize: 10,
-                                                    color: Theme.of(context)
-                                                        .colorScheme
-                                                        .primary,
+                                      const SizedBox(width: 8),
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 120,
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.end,
+                                          children: [
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 4,
                                                   ),
+                                              decoration: BoxDecoration(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary
+                                                    .withValues(alpha: 0.09),
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              child: Text(
+                                                'Age: $age • $gender',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodySmall
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      fontSize: 10,
+                                                      color: Theme.of(context)
+                                                          .colorScheme
+                                                          .primary,
+                                                    ),
+                                              ),
                                             ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 8,
-                                              vertical: 4,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .primary
-                                                  .withValues(alpha: 0.09),
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                            child: Text(
-                                              status,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .bodySmall
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.bold,
-                                                    fontSize: 10,
-                                                    color: Theme.of(context)
-                                                        .colorScheme
-                                                        .primary,
+                                            const SizedBox(height: 4),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 8,
+                                                    vertical: 4,
                                                   ),
+                                              decoration: BoxDecoration(
+                                                color: Theme.of(context)
+                                                    .colorScheme
+                                                    .primary
+                                                    .withValues(alpha: 0.09),
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              child: Text(
+                                                status,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodySmall
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      fontSize: 10,
+                                                      color: Theme.of(context)
+                                                          .colorScheme
+                                                          .primary,
+                                                    ),
+                                              ),
                                             ),
-                                          ),
-                                        ],
+                                          ],
+                                        ),
                                       ),
                                     ],
                                   ),
-                                  const SizedBox(height: 5),
+                                  const SizedBox(height: 10),
                                   Container(
-                                    padding: const EdgeInsets.all(14),
+                                    padding: const EdgeInsets.all(12),
                                     decoration: BoxDecoration(
                                       gradient: LinearGradient(
                                         colors: [
@@ -518,16 +552,6 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                                 .colorScheme
                                                 .primary,
                                             shape: BoxShape.circle,
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .primary
-                                                    .withValues(alpha: 0.3),
-                                                blurRadius: 6,
-                                                offset: const Offset(0, 2),
-                                              ),
-                                            ],
                                           ),
                                           child: const Icon(
                                             Icons.schedule_outlined,
@@ -535,7 +559,7 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                             color: Colors.white,
                                           ),
                                         ),
-                                        const SizedBox(width: 12),
+                                        const SizedBox(width: 10),
                                         Expanded(
                                           child: Column(
                                             crossAxisAlignment:
@@ -549,7 +573,7 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                                     ?.copyWith(
                                                       color: Theme.of(context)
                                                           .colorScheme
-                                                          .onSecondary,
+                                                          .onSurfaceVariant,
                                                       fontSize: 11,
                                                     ),
                                               ),
@@ -557,6 +581,8 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                                 createdAt.isNotEmpty
                                                     ? createdAt.split(' ')[0]
                                                     : 'N/A',
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
                                                 style: Theme.of(context)
                                                     .textTheme
                                                     .bodyMedium
@@ -571,291 +597,284 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                                             ],
                                           ),
                                         ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 4,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .primary,
-                                            borderRadius: BorderRadius.circular(
-                                              10,
+                                        const SizedBox(width: 8),
+                                        Flexible(
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
                                             ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .primary
-                                                    .withValues(alpha: 0.3),
-                                                blurRadius: 4,
-                                                offset: const Offset(0, 2),
-                                              ),
-                                            ],
-                                          ),
-                                          child: Text(
-                                            regNo,
-                                            style: Theme.of(context)
-                                                .textTheme
-                                                .bodySmall
-                                                ?.copyWith(
-                                                  color: Colors.white,
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 11,
-                                                ),
+                                            decoration: BoxDecoration(
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary,
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            child: Text(
+                                              regNo,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: Theme.of(context)
+                                                  .textTheme
+                                                  .bodySmall
+                                                  ?.copyWith(
+                                                    color: Colors.white,
+                                                    fontWeight: FontWeight.w700,
+                                                    fontSize: 11,
+                                                  ),
+                                            ),
                                           ),
                                         ),
                                       ],
                                     ),
                                   ),
                                   const SizedBox(height: 12),
-                                  Row(
-                                    spacing: 5,
+                                  Column(
                                     children: [
-                                      Expanded(
-                                        child: OutlinedButton.icon(
-                                          onPressed: () => _openPatientDetail(
-                                            context,
-                                            Map<String, dynamic>.from(
-                                              patient as Map,
-                                            ),
-                                          ),
-                                          icon: const Icon(
-                                            Icons.visibility_outlined,
-                                            size: 16,
-                                          ),
-                                          label: const Text(
-                                            'View',
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                          style: OutlinedButton.styleFrom(
-                                            padding: const EdgeInsets.symmetric(
-                                              vertical: 12,
-                                            ),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(10),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            gradient: LinearGradient(
-                                              colors: [
-                                                Theme.of(context)
-                                                    .colorScheme
-                                                    .secondary,
-                                                Theme.of(context)
-                                                    .colorScheme
-                                                    .primary,
-                                              ],
-                                              begin: Alignment.bottomLeft,
-                                              end: Alignment.topRight,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              10,
-                                            ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Colors.blue.withValues(
-                                                  alpha: 0.3,
-                                                ),
-                                                blurRadius: 6,
-                                                offset: const Offset(0, 2),
-                                              ),
-                                            ],
-                                          ),
-                                          child: ElevatedButton.icon(
-                                            onPressed: () {
-                                              AddPatientHelper.addPatientSheet(
-                                                context,
-                                                patientData: patient,
-                                              );
-                                            },
-                                            icon: const Icon(
-                                              Icons.edit,
-                                              size: 16,
-                                              color: Colors.white,
-                                            ),
-                                            label: const Text(
-                                              'Edit',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.w600,
-                                              ),
-                                            ),
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor:
-                                                  Colors.transparent,
-                                              shadowColor: Colors.transparent,
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    vertical: 12,
-                                                  ),
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: Padding(
-                                          padding: const EdgeInsets.only(
-                                            right: 6,
-                                          ),
-                                          child: OutlinedButton.icon(
-                                            onPressed: () async {
-                                              final targetId =
-                                                  (globalId.isNotEmpty
-                                                          ? globalId
-                                                          : patientId
-                                                                .toString())
-                                                      .trim();
-                                              if (targetId.isEmpty) return;
-                                              await Get.dialog(
-                                                const Center(
-                                                  child:
-                                                      CircularProgressIndicator(),
-                                                ),
-                                                barrierDismissible: false,
-                                              );
-                                              try {
-                                                final summary =
-                                                    await _patientController
-                                                        .generateAiSummary(
-                                                          targetId,
-                                                        );
-                                                if (Get.isDialogOpen ?? false) {
-                                                  Get.back();
-                                                }
-                                                if (context.mounted) {
-                                                  await showDialog<void>(
-                                                    context: context,
-                                                    builder: (ctx) => AlertDialog(
-                                                      title: Text(
-                                                        'AI Summary: $patientName',
-                                                      ),
-                                                      content:
-                                                          SingleChildScrollView(
-                                                            child:
-                                                                summary
-                                                                    .isNotEmpty
-                                                                ? HospitalFormattedSummary(
-                                                                    rawSummary:
-                                                                        summary,
-                                                                  )
-                                                                : const Text(
-                                                                    'No summary returned.',
-                                                                  ),
-                                                          ),
-                                                      actions: [
-                                                        TextButton(
-                                                          onPressed: () =>
-                                                              Navigator.pop(
-                                                                ctx,
-                                                              ),
-                                                          child: const Text(
-                                                            'Close',
-                                                          ),
-                                                        ),
-                                                      ],
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: OutlinedButton.icon(
+                                              onPressed: () =>
+                                                  _openPatientDetail(
+                                                    context,
+                                                    Map<String, dynamic>.from(
+                                                      patient as Map,
                                                     ),
-                                                  );
-                                                }
-                                              } catch (e) {
-                                                if (Get.isDialogOpen ?? false) {
-                                                  Get.back();
-                                                }
-                                                Get.snackbar(
-                                                  'AI Summary',
-                                                  e.toString().replaceFirst(
-                                                    'Exception: ',
-                                                    '',
                                                   ),
-                                                  snackPosition:
-                                                      SnackPosition.BOTTOM,
-                                                );
-                                              }
-                                            },
-                                            icon: const Icon(
-                                              Icons.auto_awesome,
-                                              size: 16,
-                                            ),
-                                            label: const Text('AI'),
-                                          ),
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            gradient: LinearGradient(
-                                              colors: [
-                                                Theme.of(context)
-                                                    .colorScheme
-                                                    .error
-                                                    .withValues(alpha: 0.4),
-                                                Theme.of(context)
-                                                    .colorScheme
-                                                    .error
-                                                    .withValues(alpha: 0.9),
-                                              ],
-                                              begin: Alignment.topLeft,
-                                              end: Alignment.bottomRight,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              10,
-                                            ),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Colors.red.withValues(
-                                                  alpha: 0.3,
+                                              icon: const Icon(
+                                                Icons.visibility_outlined,
+                                                size: 16,
+                                              ),
+                                              label: const FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Text(
+                                                  'View',
+                                                  maxLines: 1,
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
                                                 ),
-                                                blurRadius: 6,
-                                                offset: const Offset(0, 2),
                                               ),
-                                            ],
+                                              style: OutlinedButton.styleFrom(
+                                                minimumSize: const Size(0, 40),
+                                                tapTargetSize:
+                                                    MaterialTapTargetSize
+                                                        .shrinkWrap,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 8,
+                                                    ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                ),
+                                              ),
+                                            ),
                                           ),
-                                          child: ElevatedButton.icon(
-                                            onPressed: () {
-                                              _patientController
-                                                  .deletePatientData(
-                                                    patient['id'].toString(),
-                                                  );
-                                            },
-                                            icon: const Icon(
-                                              Icons.delete,
-                                              size: 16,
-                                              color: Colors.white,
-                                            ),
-                                            label: const Text(
-                                              'Delete',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontWeight: FontWeight.w600,
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: FilledButton.icon(
+                                              onPressed: () {
+                                                AddPatientHelper.addPatientSheet(
+                                                  context,
+                                                  patientData: patient,
+                                                );
+                                              },
+                                              icon: const Icon(
+                                                Icons.edit_outlined,
+                                                size: 16,
                                               ),
-                                            ),
-                                            style: ElevatedButton.styleFrom(
-                                              backgroundColor:
-                                                  Colors.transparent,
-                                              shadowColor: Colors.transparent,
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    vertical: 12,
+                                              label: const FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Text(
+                                                  'Edit',
+                                                  maxLines: 1,
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.w600,
                                                   ),
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(10),
+                                                ),
+                                              ),
+                                              style: FilledButton.styleFrom(
+                                                minimumSize: const Size(0, 40),
+                                                tapTargetSize:
+                                                    MaterialTapTargetSize
+                                                        .shrinkWrap,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 8,
+                                                    ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                ),
                                               ),
                                             ),
                                           ),
-                                        ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: OutlinedButton.icon(
+                                              onPressed: () async {
+                                                final targetId =
+                                                    (globalId.isNotEmpty
+                                                            ? globalId
+                                                            : patientId
+                                                                  .toString())
+                                                        .trim();
+                                                if (targetId.isEmpty) return;
+                                                await Get.dialog(
+                                                  const Center(
+                                                    child:
+                                                        CircularProgressIndicator(),
+                                                  ),
+                                                  barrierDismissible: false,
+                                                );
+                                                try {
+                                                  final summary =
+                                                      await _patientController
+                                                          .generateAiSummary(
+                                                            targetId,
+                                                          );
+                                                  if (Get.isDialogOpen ??
+                                                      false) {
+                                                    Get.back();
+                                                  }
+                                                  if (context.mounted) {
+                                                    await showDialog<void>(
+                                                      context: context,
+                                                      builder: (ctx) => AlertDialog(
+                                                        title: Text(
+                                                          'AI Summary: $patientName',
+                                                        ),
+                                                        content: SingleChildScrollView(
+                                                          child:
+                                                              summary.isNotEmpty
+                                                              ? HospitalFormattedSummary(
+                                                                  rawSummary:
+                                                                      summary,
+                                                                )
+                                                              : const Text(
+                                                                  'No summary returned.',
+                                                                ),
+                                                        ),
+                                                        actions: [
+                                                          TextButton(
+                                                            onPressed: () =>
+                                                                Navigator.pop(
+                                                                  ctx,
+                                                                ),
+                                                            child: const Text(
+                                                              'Close',
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    );
+                                                  }
+                                                } catch (e) {
+                                                  if (Get.isDialogOpen ??
+                                                      false) {
+                                                    Get.back();
+                                                  }
+                                                  Get.snackbar(
+                                                    'AI Summary',
+                                                    e.toString().replaceFirst(
+                                                      'Exception: ',
+                                                      '',
+                                                    ),
+                                                    snackPosition:
+                                                        SnackPosition.BOTTOM,
+                                                  );
+                                                }
+                                              },
+                                              icon: const Icon(
+                                                Icons.auto_awesome,
+                                                size: 16,
+                                              ),
+                                              label: const FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Text(
+                                                  'AI Summary',
+                                                  maxLines: 1,
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ),
+                                              style: OutlinedButton.styleFrom(
+                                                minimumSize: const Size(0, 40),
+                                                tapTargetSize:
+                                                    MaterialTapTargetSize
+                                                        .shrinkWrap,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 8,
+                                                    ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: OutlinedButton.icon(
+                                              onPressed: () {
+                                                _patientController
+                                                    .deletePatientData(
+                                                      patient['id'].toString(),
+                                                    );
+                                              },
+                                              icon: const Icon(
+                                                Icons.delete_outline,
+                                                size: 16,
+                                              ),
+                                              label: const FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: Text(
+                                                  'Delete',
+                                                  maxLines: 1,
+                                                  style: TextStyle(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ),
+                                              style: OutlinedButton.styleFrom(
+                                                foregroundColor: Theme.of(
+                                                  context,
+                                                ).colorScheme.error,
+                                                side: BorderSide(
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .error
+                                                      .withValues(alpha: 0.5),
+                                                ),
+                                                minimumSize: const Size(0, 40),
+                                                tapTargetSize:
+                                                    MaterialTapTargetSize
+                                                        .shrinkWrap,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 8,
+                                                    ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),

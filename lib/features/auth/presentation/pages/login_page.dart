@@ -151,6 +151,22 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                   PopupMenuItem(
+                    value: AppThemeMode.pureDark,
+                    child: Row(
+                      children: [
+                        const Icon(Icons.contrast_rounded),
+                        const SizedBox(width: 8),
+                        const Text('Pure Dark'),
+                        if (themeController.currentThemeMode ==
+                            AppThemeMode.pureDark)
+                          const Spacer(),
+                        if (themeController.currentThemeMode ==
+                            AppThemeMode.pureDark)
+                          const Icon(Icons.check),
+                      ],
+                    ),
+                  ),
+                  PopupMenuItem(
                     value: AppThemeMode.system,
                     child: Row(
                       children: [
@@ -572,6 +588,8 @@ class _LoginPageState extends State<LoginPage> {
         return Icons.light_mode;
       case AppThemeMode.dark:
         return Icons.dark_mode;
+      case AppThemeMode.pureDark:
+        return Icons.contrast_rounded;
       case AppThemeMode.system:
         return Icons.settings_suggest;
     }

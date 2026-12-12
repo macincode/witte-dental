@@ -46,9 +46,12 @@ class _StafflistManagementState extends State<StafflistManagement> {
         _showCategoryBar = true;
       }
     }
-    _staffController
-      ..getStaffListData()
-      ..loadStaffCategories();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _staffController
+        ..getStaffListData()
+        ..loadStaffCategories();
+    });
   }
 
   @override

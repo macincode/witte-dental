@@ -23,7 +23,9 @@ class _StaffScreenState extends State<StaffScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   Future<void> _load() => Future.wait([
@@ -89,6 +91,8 @@ class _StaffScreenState extends State<StaffScreen> {
       child: Scaffold(
         drawer: const RoleBasedDrawer(),
         appBar: AppBar(
+          leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+          titleSpacing: AppLogoDrawerButton.barTitleSpacing,
           leading: AppLogoDrawerButton.auto(context),
           title: const Text('Staff'),
           actions: [
@@ -107,7 +111,7 @@ class _StaffScreenState extends State<StaffScreen> {
         body: RefreshIndicator(
           onRefresh: _load,
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
             children: [
               DashboardCard.buildHeaderCard(
                 context,
@@ -137,7 +141,7 @@ class _StaffScreenState extends State<StaffScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
               Obx(() {
                 final list = _staffController.adminStaffList;
                 final activeCount = list.where((s) => s['status'] == 1).length;
@@ -148,14 +152,7 @@ class _StaffScreenState extends State<StaffScreen> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    GridView.count(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 14,
-                      mainAxisSpacing: 14,
-                      childAspectRatio: 1.05,
-                      children: [
+                    DashboardCard.buildCountGrid([
                         DashboardCard(
                           title: 'Total Staff',
                           icon: Icons.groups_rounded,
@@ -204,9 +201,8 @@ class _StaffScreenState extends State<StaffScreen> {
                             },
                           ),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
+                    ]),
+                    const SizedBox(height: 18),
                     HospitalSectionHeader(
                       title: 'Staff Roster',
                       subtitle: 'Tap any member to inspect category & contact',

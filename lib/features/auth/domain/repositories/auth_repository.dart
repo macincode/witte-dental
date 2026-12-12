@@ -105,12 +105,19 @@ class AuthRepository {
   Map<String, dynamic>? getSavedSelectedMember() =>
       _hiveService.getSelectedMember();
 
-  Future<void> logout({String? deviceToken}) async {
+  Future<void> revokeRemoteSession({
+    String? deviceToken,
+    Map<String, dynamic>? headers,
+  }) async {
     try {
-      await _apiService.logout(deviceToken: deviceToken);
+      await _apiService.logout(deviceToken: deviceToken, headers: headers);
     } catch (_) {
-      // Continue with local logout even if API call fails
+      // Local session has already been cleared
     }
+  }
+
+  Future<void> logout({String? deviceToken}) async {
+    await revokeRemoteSession(deviceToken: deviceToken);
     await _hiveService.clearAuthBox();
   }
 

@@ -3,24 +3,31 @@ import 'package:get/get.dart';
 
 import '../constants/storage_keys.dart';
 import '../storage/hive_service.dart';
+import '../theme/app_theme.dart';
 
-enum AppThemeMode { light, dark, system }
+enum AppThemeMode { light, dark, pureDark, system }
 
 class ThemeController extends GetxController {
-  final Rx<AppThemeMode> _themeMode = AppThemeMode.system.obs;
+  final Rx<AppThemeMode> _themeMode = AppThemeMode.pureDark.obs;
 
   AppThemeMode get currentThemeMode => _themeMode.value;
+
+  bool get isPureDark => _themeMode.value == AppThemeMode.pureDark;
 
   ThemeMode get themeMode {
     switch (_themeMode.value) {
       case AppThemeMode.light:
         return ThemeMode.light;
       case AppThemeMode.dark:
+      case AppThemeMode.pureDark:
         return ThemeMode.dark;
       case AppThemeMode.system:
         return ThemeMode.system;
     }
   }
+
+  ThemeData get activeDarkTheme =>
+      isPureDark ? AppTheme.pureDarkTheme : AppTheme.darkTheme;
 
   @override
   void onInit() {
@@ -33,7 +40,7 @@ class ThemeController extends GetxController {
     if (savedTheme != null) {
       _themeMode.value = AppThemeMode.values.firstWhere(
         (mode) => mode.name == savedTheme,
-        orElse: () => AppThemeMode.system,
+        orElse: () => AppThemeMode.pureDark,
       );
     }
   }
@@ -50,6 +57,9 @@ class ThemeController extends GetxController {
         setThemeMode(AppThemeMode.dark);
         break;
       case AppThemeMode.dark:
+        setThemeMode(AppThemeMode.pureDark);
+        break;
+      case AppThemeMode.pureDark:
         setThemeMode(AppThemeMode.system);
         break;
       case AppThemeMode.system:

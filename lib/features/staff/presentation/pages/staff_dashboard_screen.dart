@@ -282,6 +282,8 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   }) {
     return Scaffold(
       appBar: AppBar(
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton(onPressed: _openDrawer),
         title: const Text('Staff Workspace'),
         actions: [

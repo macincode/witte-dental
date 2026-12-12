@@ -1300,6 +1300,12 @@ class _PayslipScreenState extends State<PayslipScreen> {
           ? const RoleBasedDrawer()
           : null,
       appBar: AppBar(
+        leadingWidth: widget.embedded || widget.initialSalaryRecord == null
+            ? AppLogoDrawerButton.barLeadingWidth
+            : null,
+        titleSpacing: widget.embedded || widget.initialSalaryRecord == null
+            ? AppLogoDrawerButton.barTitleSpacing
+            : null,
         leading: widget.embedded
             ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
             : (widget.initialSalaryRecord == null

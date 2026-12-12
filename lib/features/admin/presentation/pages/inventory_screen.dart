@@ -123,6 +123,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
       child: Scaffold(
         drawer: const RoleBasedDrawer(),
         appBar: AppBar(
+          leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+          titleSpacing: AppLogoDrawerButton.barTitleSpacing,
           leading: AppLogoDrawerButton.auto(context),
           title: const Text('Inventory'),
           actions: [
@@ -142,7 +144,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
         body: RefreshIndicator(
           onRefresh: _loadData,
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
             children: [
               DashboardCard.buildHeaderCard(
                 context,
@@ -175,21 +177,14 @@ class _InventoryScreenState extends State<InventoryScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 40),
                   child: Center(child: CircularProgressIndicator()),
                 )
               else ...[
-                GridView.count(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 14,
-                  mainAxisSpacing: 14,
-                  childAspectRatio: 1.05,
-                  children: [
+                DashboardCard.buildCountGrid([
                     DashboardCard(
                       title: 'Total Items',
                       icon: Icons.inventory_2_rounded,
@@ -221,9 +216,8 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       onTap: () =>
                           Get.toNamed(AppConstants.inventoryListManagement),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 24),
+                ]),
+                const SizedBox(height: 18),
                 HospitalSectionHeader(
                   title: 'Stock Overview',
                   subtitle: 'Tap an item to view details or update stock',

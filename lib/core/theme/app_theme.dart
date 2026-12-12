@@ -30,6 +30,12 @@ class AppTheme {
   static const Color darkThemePrimaryText = Color(0xFFF8FAFC);
   static const Color darkThemeSecondaryText = Color(0xFF94A3B8);
 
+  // Pure Dark (OLED Pitch Black #000000) Surfaces
+  static const Color pureDarkBackgroundColor = Color(0xFF000000);
+  static const Color pureDarkSurfaceColor = Color(0xFF000000);
+  static const Color pureDarkContainerHigh = Color(0xFF101010);
+  static const Color pureDarkBorderColor = Color(0xFF242424);
+
   static Color statusColor(String status) {
     switch (status.trim().toLowerCase()) {
       case 'completed':
@@ -98,6 +104,7 @@ class AppTheme {
       elevation: 0,
       scrolledUnderElevation: 1,
       centerTitle: false,
+      titleSpacing: 0,
       titleTextStyle: TextStyle(
         color: lightThemePrimaryText,
         fontSize: 19,
@@ -267,204 +274,241 @@ class AppTheme {
     ),
   );
 
-  static ThemeData darkTheme = ThemeData(
-    useMaterial3: true,
-    brightness: Brightness.dark,
-    scaffoldBackgroundColor: darkThemeBackgroundColor,
-    dividerColor: darkThemeBorderColor,
-    colorScheme: const ColorScheme.dark(
-      primary: primaryDarkColor,
-      onPrimary: Colors.white,
-      primaryContainer: Color(0xFF1E3A5F),
-      onPrimaryContainer: Color(0xFFDBEAFE),
-      secondary: secondaryColor,
-      onSecondary: darkThemeSecondaryText,
-      secondaryContainer: Color(0xFF134E4A),
-      onSecondaryContainer: Color(0xFFCCFBF1),
-      tertiary: Color(0xFFA855F7),
-      onTertiary: Colors.white,
-      surface: darkThemeSurfaceColor,
-      onSurface: darkThemePrimaryText,
-      surfaceContainerHighest: darkThemeContainerHigh,
-      onSurfaceVariant: darkThemeSecondaryText,
-      outline: Color(0xFF334155),
-      outlineVariant: darkThemeBorderColor,
-      error: darkErrorColor,
-      onError: Color(0xFF450A0A),
-    ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: darkThemeSurfaceColor,
-      foregroundColor: darkThemePrimaryText,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      scrolledUnderElevation: 1,
-      centerTitle: false,
-      titleTextStyle: TextStyle(
-        color: darkThemePrimaryText,
-        fontSize: 19,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.2,
-      ),
-      iconTheme: IconThemeData(color: darkThemePrimaryText),
-    ),
-    cardTheme: CardThemeData(
-      color: darkThemeSurfaceColor,
-      surfaceTintColor: Colors.transparent,
-      elevation: 0,
-      margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: darkThemeBorderColor, width: 1),
-      ),
-    ),
-    dividerTheme: const DividerThemeData(
-      color: darkThemeBorderColor,
-      thickness: 1,
-      space: 1,
-    ),
-    inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: darkThemeContainerHigh,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: darkThemeBorderColor),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: darkThemeBorderColor),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: primaryDarkColor, width: 1.5),
-      ),
-    ),
-    chipTheme: ChipThemeData(
-      backgroundColor: darkThemeContainerHigh,
-      selectedColor: primaryDarkColor.withValues(alpha: 0.24),
-      side: const BorderSide(color: darkThemeBorderColor),
-      labelStyle: const TextStyle(
-        color: darkThemePrimaryText,
-        fontSize: 13,
-        fontWeight: FontWeight.w500,
-      ),
-      secondaryLabelStyle: const TextStyle(
-        color: Color(0xFF93C5FD),
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-      ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-    ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: darkThemeSurfaceColor,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-    ),
-    dialogTheme: DialogThemeData(
-      backgroundColor: darkThemeSurfaceColor,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-    ),
-    elevatedButtonTheme: ElevatedButtonThemeData(
-      style: ElevatedButton.styleFrom(
-        backgroundColor: primaryDarkColor,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        backgroundColor: primaryDarkColor,
-        foregroundColor: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        foregroundColor: const Color(0xFF93C5FD),
-        side: const BorderSide(color: darkThemeBorderColor),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    ),
-    textTheme: const TextTheme(
-      headlineLarge: TextStyle(
-        color: darkThemePrimaryText,
-        fontSize: 24,
-        fontWeight: FontWeight.w700,
-      ),
-      headlineMedium: TextStyle(
-        color: darkThemePrimaryText,
-        fontSize: 22,
-        fontWeight: FontWeight.w700,
-      ),
-      headlineSmall: TextStyle(
-        color: darkThemePrimaryText,
-        fontSize: 20,
-        fontWeight: FontWeight.w700,
-      ),
-      displayLarge: TextStyle(
-        color: darkThemePrimaryText,
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
-      ),
-      displayMedium: TextStyle(
-        color: darkThemePrimaryText,
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
-      ),
-      displaySmall: TextStyle(
-        color: darkThemeSecondaryText,
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
-      ),
-      titleLarge: TextStyle(
-        color: darkThemePrimaryText,
-        fontSize: 18,
-        fontWeight: FontWeight.w700,
-      ),
-      titleMedium: TextStyle(
-        color: darkThemePrimaryText,
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
-      ),
-      titleSmall: TextStyle(
-        color: darkThemePrimaryText,
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-      ),
-      bodyLarge: TextStyle(
-        color: darkThemePrimaryText,
-        fontSize: 16,
-        fontWeight: FontWeight.w400,
-      ),
-      bodyMedium: TextStyle(
-        color: darkThemePrimaryText,
-        fontSize: 14,
-        fontWeight: FontWeight.w400,
-      ),
-      bodySmall: TextStyle(
-        color: darkThemeSecondaryText,
-        fontSize: 12,
-        fontWeight: FontWeight.w400,
-      ),
-      labelLarge: TextStyle(
-        color: darkThemeSecondaryText,
-        fontSize: 15,
-        fontWeight: FontWeight.w600,
-      ),
-      labelMedium: TextStyle(
-        color: darkThemeSecondaryText,
-        fontSize: 13,
-        fontWeight: FontWeight.w500,
-      ),
-      labelSmall: TextStyle(
-        color: darkThemeSecondaryText,
-        fontSize: 11,
-        fontWeight: FontWeight.w500,
-      ),
-    ),
+  static final ThemeData darkTheme = _buildDarkTheme(
+    background: darkThemeBackgroundColor,
+    surface: darkThemeSurfaceColor,
+    containerHigh: darkThemeContainerHigh,
+    border: darkThemeBorderColor,
   );
+
+  static final ThemeData pureDarkTheme = _buildDarkTheme(
+    background: pureDarkBackgroundColor,
+    surface: pureDarkSurfaceColor,
+    containerHigh: pureDarkContainerHigh,
+    border: pureDarkBorderColor,
+  );
+
+  static ThemeData _buildDarkTheme({
+    required Color background,
+    required Color surface,
+    required Color containerHigh,
+    required Color border,
+  }) {
+    return ThemeData(
+      useMaterial3: true,
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: background,
+      dividerColor: border,
+      colorScheme: ColorScheme.dark(
+        primary: primaryDarkColor,
+        onPrimary: Colors.white,
+        primaryContainer: const Color(0xFF1E3A5F),
+        onPrimaryContainer: const Color(0xFFDBEAFE),
+        secondary: secondaryColor,
+        onSecondary: darkThemeSecondaryText,
+        secondaryContainer: const Color(0xFF134E4A),
+        onSecondaryContainer: const Color(0xFFCCFBF1),
+        tertiary: const Color(0xFFA855F7),
+        onTertiary: Colors.white,
+        surface: surface,
+        onSurface: darkThemePrimaryText,
+        surfaceContainerHighest: containerHigh,
+        onSurfaceVariant: darkThemeSecondaryText,
+        outline: border,
+        outlineVariant: border,
+        error: darkErrorColor,
+        onError: const Color(0xFF450A0A),
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: surface,
+        foregroundColor: darkThemePrimaryText,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 1,
+        centerTitle: false,
+        titleSpacing: 0,
+        titleTextStyle: const TextStyle(
+          color: darkThemePrimaryText,
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.2,
+        ),
+        iconTheme: const IconThemeData(color: darkThemePrimaryText),
+      ),
+      drawerTheme: DrawerThemeData(backgroundColor: surface),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: primaryDarkColor.withValues(alpha: 0.16),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: containerHigh,
+        surfaceTintColor: Colors.transparent,
+      ),
+      cardTheme: CardThemeData(
+        color: surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: border, width: 1),
+        ),
+      ),
+      dividerTheme: DividerThemeData(color: border, thickness: 1, space: 1),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: containerHigh,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 14,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: primaryDarkColor, width: 1.5),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: containerHigh,
+        selectedColor: primaryDarkColor.withValues(alpha: 0.24),
+        side: BorderSide(color: border),
+        labelStyle: const TextStyle(
+          color: darkThemePrimaryText,
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+        ),
+        secondaryLabelStyle: const TextStyle(
+          color: Color(0xFF93C5FD),
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: primaryDarkColor,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: primaryDarkColor,
+          foregroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: const Color(0xFF93C5FD),
+          side: BorderSide(color: border),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+      ),
+      textTheme: const TextTheme(
+        headlineLarge: TextStyle(
+          color: darkThemePrimaryText,
+          fontSize: 24,
+          fontWeight: FontWeight.w700,
+        ),
+        headlineMedium: TextStyle(
+          color: darkThemePrimaryText,
+          fontSize: 22,
+          fontWeight: FontWeight.w700,
+        ),
+        headlineSmall: TextStyle(
+          color: darkThemePrimaryText,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+        ),
+        displayLarge: TextStyle(
+          color: darkThemePrimaryText,
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+        ),
+        displayMedium: TextStyle(
+          color: darkThemePrimaryText,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
+        displaySmall: TextStyle(
+          color: darkThemeSecondaryText,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+        ),
+        titleLarge: TextStyle(
+          color: darkThemePrimaryText,
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+        ),
+        titleMedium: TextStyle(
+          color: darkThemePrimaryText,
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+        ),
+        titleSmall: TextStyle(
+          color: darkThemePrimaryText,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
+        bodyLarge: TextStyle(
+          color: darkThemePrimaryText,
+          fontSize: 16,
+          fontWeight: FontWeight.w400,
+        ),
+        bodyMedium: TextStyle(
+          color: darkThemePrimaryText,
+          fontSize: 14,
+          fontWeight: FontWeight.w400,
+        ),
+        bodySmall: TextStyle(
+          color: darkThemeSecondaryText,
+          fontSize: 12,
+          fontWeight: FontWeight.w400,
+        ),
+        labelLarge: TextStyle(
+          color: darkThemeSecondaryText,
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
+        labelMedium: TextStyle(
+          color: darkThemeSecondaryText,
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+        ),
+        labelSmall: TextStyle(
+          color: darkThemeSecondaryText,
+          fontSize: 11,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
 }

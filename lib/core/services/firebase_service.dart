@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart' show Options;
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -28,6 +29,18 @@ class FirebaseService {
   static StreamSubscription<RemoteMessage>? _foregroundMessageSub;
   static StreamSubscription<RemoteMessage>? _openedAppSub;
   static String? _latestToken;
+  static Future<void>? _inFlightTokenUpload;
+  static String? _inFlightTokenKey;
+  static String? _lastUploadedTokenKey;
+
+  static Options _deviceTokenRequestOptions({Map<String, dynamic>? headers}) =>
+      Options(
+        headers: headers,
+        validateStatus: (status) => status != null && status <= 422,
+        sendTimeout: const Duration(seconds: 8),
+        receiveTimeout: const Duration(seconds: 8),
+        extra: const {'suppressErrorPage': true, 'skipOfflineQueue': true},
+      );
 
   static FirebaseAnalytics get analytics => _analytics!;
   static FirebaseCrashlytics get crashlytics => _crashlytics!;
@@ -35,6 +48,14 @@ class FirebaseService {
   static FirebaseMessaging get messaging => _messaging!;
   static FirebaseRemoteConfig get remoteConfig => _remoteConfig!;
   static String? get latestDeviceToken => _latestToken;
+
+  static String? get currentOrSavedDeviceToken =>
+      _latestToken ?? HiveService.getSetting<String>(StorageKeys.fcmToken);
+
+  /// Clears session upload cache so the next signed-in user registers cleanly.
+  static void resetSessionRegistration() {
+    _lastUploadedTokenKey = null;
+  }
 
   /// Initialize Firebase services without blocking cold launch on permission prompts.
   static Future<void> initialize() async {
@@ -151,48 +172,87 @@ class FirebaseService {
     String token, {
     required String tokenType,
   }) async {
-    try {
-      if (token.isEmpty ||
-          !Get.isRegistered<ApiServices>() ||
-          !Get.isRegistered<AuthController>()) {
+    if (token.isEmpty ||
+        !Get.isRegistered<ApiServices>() ||
+        !Get.isRegistered<AuthController>()) {
+      return;
+    }
+    final auth = Get.find<AuthController>();
+    final authToken = auth.token;
+    if (authToken == null || authToken.isEmpty) return;
+
+    final uploadKey =
+        '${auth.currentUser?.id ?? ''}:$authToken:$tokenType:$token';
+    if (_lastUploadedTokenKey == uploadKey) return;
+
+    if (_inFlightTokenUpload != null) {
+      if (_inFlightTokenKey == uploadKey) {
+        await _inFlightTokenUpload;
         return;
       }
-      final auth = Get.find<AuthController>();
-      if (auth.token == null || auth.token!.isEmpty) return;
-
-      await HiveService.saveSetting(StorageKeys.fcmToken, token);
-      final api = Get.find<ApiServices>();
-      await api.post(
-        ApiEndpoints.deviceTokens,
-        data: {
-          'token': token,
-          'token_type': tokenType,
-          'platform': AppConfig.platformName.toLowerCase(),
-          'device_name': AppConfig.deviceModel,
-          'app_version': AppConfig.fullVersion,
-        },
-      );
-    } catch (e) {
-      dPrint('⚠️ Device token upload skipped: $e');
+      try {
+        await _inFlightTokenUpload;
+      } catch (_) {}
     }
+
+    if (_lastUploadedTokenKey == uploadKey) return;
+
+    _inFlightTokenKey = uploadKey;
+    final uploadFuture = () async {
+      try {
+        final currentAuth = Get.find<AuthController>();
+        if (currentAuth.token == null || currentAuth.token!.isEmpty) return;
+
+        await HiveService.saveSetting(StorageKeys.fcmToken, token);
+        final api = Get.find<ApiServices>();
+        final response = await api.post(
+          ApiEndpoints.deviceTokens,
+          data: {
+            'token': token,
+            'token_type': tokenType,
+            'platform': AppConfig.platformName.toLowerCase(),
+            'device_name': AppConfig.deviceModel,
+            'app_version': AppConfig.fullVersion,
+          },
+          options: _deviceTokenRequestOptions(),
+        );
+        if (response.statusCode != null && response.statusCode! < 300) {
+          _lastUploadedTokenKey = uploadKey;
+        } else {
+          dPrint('⚠️ Device token upload skipped: HTTP ${response.statusCode}');
+        }
+      } catch (e) {
+        dPrint('⚠️ Device token upload skipped: $e');
+      } finally {
+        _inFlightTokenUpload = null;
+        _inFlightTokenKey = null;
+      }
+    }();
+    _inFlightTokenUpload = uploadFuture;
+    await uploadFuture;
   }
 
-  static Future<void> unregisterDeviceToken() async {
+  static Future<void> unregisterDeviceToken({
+    String? tokenOverride,
+    Map<String, dynamic>? authHeaders,
+    bool unregisterMessaging = false,
+  }) async {
     try {
-      final token =
-          _latestToken ?? HiveService.getSetting<String>(StorageKeys.fcmToken);
+      _lastUploadedTokenKey = null;
+      final token = tokenOverride ?? currentOrSavedDeviceToken;
       if (Get.isRegistered<ApiServices>() &&
           token != null &&
           token.isNotEmpty) {
         await Get.find<ApiServices>().delete(
           ApiEndpoints.deviceTokens,
           data: {'token': token},
+          options: _deviceTokenRequestOptions(headers: authHeaders),
         );
       }
-      if (_messaging != null) {
+      if (unregisterMessaging && _messaging != null) {
         await _messaging!.unregister();
+        _latestToken = null;
       }
-      _latestToken = null;
     } catch (e) {
       dPrint('⚠️ Device token unregister skipped: $e');
     }

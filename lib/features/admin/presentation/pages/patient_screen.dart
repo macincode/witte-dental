@@ -30,7 +30,9 @@ class _PatientScreenState extends State<PatientScreen> {
   @override
   void initState() {
     super.initState();
-    _patientController.getPatientListData();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _patientController.getPatientListData();
+    });
   }
 
   void _openPatientDetail(Map<String, dynamic> p) {
@@ -46,6 +48,8 @@ class _PatientScreenState extends State<PatientScreen> {
             ? null
             : AdminBottomNavBar.forCurrentUser(),
         appBar: AppBar(
+          leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+          titleSpacing: AppLogoDrawerButton.barTitleSpacing,
           leading: widget.embedded
               ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
               : AppLogoDrawerButton.auto(context),
@@ -66,7 +70,7 @@ class _PatientScreenState extends State<PatientScreen> {
         body: RefreshIndicator(
           onRefresh: _patientController.getPatientListData,
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
             children: [
               DashboardCard.buildHeaderCard(
                 context,
@@ -97,7 +101,7 @@ class _PatientScreenState extends State<PatientScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
               Obx(() {
                 final list = _patientController.adminPatientList;
                 final maleCount = list
@@ -127,14 +131,7 @@ class _PatientScreenState extends State<PatientScreen> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    GridView.count(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 14,
-                      mainAxisSpacing: 14,
-                      childAspectRatio: 1.05,
-                      children: [
+                    DashboardCard.buildCountGrid([
                         DashboardCard(
                           title: 'Total Patients',
                           icon: Icons.groups_rounded,
@@ -166,9 +163,8 @@ class _PatientScreenState extends State<PatientScreen> {
                           onTap: () =>
                               Get.toNamed(AppConstants.patientListManagement),
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
+                    ]),
+                    const SizedBox(height: 18),
                     HospitalSectionHeader(
                       title: 'Recent Patients',
                       subtitle: 'Tap a patient to inspect demographics & UHID',

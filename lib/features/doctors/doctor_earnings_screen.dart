@@ -98,6 +98,8 @@ class _DoctorEarningsScreenState extends State<DoctorEarningsScreen> {
     return Scaffold(
       drawer: widget.embedded ? null : const RoleBasedDrawer(),
       appBar: AppBar(
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: widget.embedded
             ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
             : AppLogoDrawerButton.auto(context),

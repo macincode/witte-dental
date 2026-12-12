@@ -532,6 +532,8 @@ class _PatientVisitTimelineContentState
         ),
       ),
       appBar: AppBar(
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Visit Timeline'),
         actions: [

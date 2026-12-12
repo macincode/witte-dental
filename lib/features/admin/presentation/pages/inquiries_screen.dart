@@ -147,6 +147,8 @@ class _InquiryScreenState extends State<InquiryScreen> {
       child: Scaffold(
         drawer: widget.embedded ? null : const RoleBasedDrawer(),
         appBar: AppBar(
+          leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+          titleSpacing: AppLogoDrawerButton.barTitleSpacing,
           leading: widget.embedded
               ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
               : AppLogoDrawerButton.auto(context),
@@ -167,7 +169,7 @@ class _InquiryScreenState extends State<InquiryScreen> {
         body: RefreshIndicator(
           onRefresh: _loadData,
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
             children: [
               DashboardCard.buildHeaderCard(
                 context,
@@ -180,21 +182,14 @@ class _InquiryScreenState extends State<InquiryScreen> {
                   label: const Text('Open Full Inquiry Queue'),
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 40),
                   child: Center(child: CircularProgressIndicator()),
                 )
               else ...[
-                GridView.count(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  crossAxisCount: 2,
-                  crossAxisSpacing: 14,
-                  mainAxisSpacing: 14,
-                  childAspectRatio: 1.05,
-                  children: [
+                DashboardCard.buildCountGrid([
                     DashboardCard(
                       title: 'Total Inquiries',
                       icon: Icons.all_inbox_rounded,
@@ -218,9 +213,8 @@ class _InquiryScreenState extends State<InquiryScreen> {
                       onTap: () =>
                           Get.toNamed(AppConstants.inquiryListManagement),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 24),
+                ]),
+                const SizedBox(height: 18),
                 HospitalSectionHeader(
                   title: 'Recent Inquiries',
                   subtitle: 'Tap any inquiry to inspect full details',
