@@ -174,14 +174,15 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
             : AppLogoDrawerButton.auto(context),
         title: const Text('My Appointments'),
         actions: [
-          Tooltip(
-            message: 'Visit Timeline',
-            child: IconButton(
-              icon: const Icon(Icons.timeline_rounded),
-              onPressed: () =>
-                  Get.toNamed(AppConstants.patientVisitTimelineRoute),
+          if (_auth.hasModuleAccess('timeline'))
+            Tooltip(
+              message: 'Visit Timeline',
+              child: IconButton(
+                icon: const Icon(Icons.timeline_rounded),
+                onPressed: () =>
+                    Get.toNamed(AppConstants.patientVisitTimelineRoute),
+              ),
             ),
-          ),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
       ),
@@ -930,14 +931,15 @@ class _PatientHistoryScreenState extends State<PatientHistoryScreen> {
           title: const Text('Medical History & Reports'),
           actions: [
             const HospitalThemeAction(),
-            Tooltip(
-              message: 'Visit Timeline',
-              child: IconButton(
-                icon: const Icon(Icons.timeline_rounded),
-                onPressed: () =>
-                    Get.toNamed(AppConstants.patientVisitTimelineRoute),
+            if (_auth.hasModuleAccess('timeline'))
+              Tooltip(
+                message: 'Visit Timeline',
+                child: IconButton(
+                  icon: const Icon(Icons.timeline_rounded),
+                  onPressed: () =>
+                      Get.toNamed(AppConstants.patientVisitTimelineRoute),
+                ),
               ),
-            ),
             IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
           ],
           bottom: const TabBar(

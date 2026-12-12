@@ -277,15 +277,16 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 ],
               ),
               const SizedBox(height: 18),
-              ClinicalActivityTimeline(
-                mode: ClinicalTimelineMode.doctor,
-                doctorId: user?.id,
-                title: 'Consultation Timeline',
-                subtitle:
-                    'Chronological patient visits with inline status actions',
-                reloadToken: _timelineReloadToken,
-                onAppointmentUpdated: _loadDashboard,
-              ),
+              if (_auth.hasModuleAccess('timeline'))
+                ClinicalActivityTimeline(
+                  mode: ClinicalTimelineMode.doctor,
+                  doctorId: user?.id,
+                  title: 'Consultation Timeline',
+                  subtitle:
+                      'Chronological patient visits with inline status actions',
+                  reloadToken: _timelineReloadToken,
+                  onAppointmentUpdated: _loadDashboard,
+                ),
             ],
           ],
         ),

@@ -586,11 +586,12 @@ class _PatientDashboardState extends State<PatientDashboard> {
               ],
 
               const SizedBox(height: 20),
-              PatientVisitTimelineContent(
-                embedded: true,
-                reloadToken: _timelineReloadToken,
-                onAppointmentBooked: _loadDashboard,
-              ),
+              if (_auth.hasModuleAccess('timeline'))
+                PatientVisitTimelineContent(
+                  embedded: true,
+                  reloadToken: _timelineReloadToken,
+                  onAppointmentBooked: _loadDashboard,
+                ),
             ],
           ),
         );

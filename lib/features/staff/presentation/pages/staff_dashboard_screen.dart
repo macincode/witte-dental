@@ -432,13 +432,14 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               ),
               const SizedBox(height: 16),
             ],
-            ClinicalActivityTimeline(
-              mode: ClinicalTimelineMode.staff,
-              title: 'Clinic Operations Timeline',
-              subtitle: 'Live patient visits, lab cases, sterilization & audit activity',
-              allowAppointments: allowAppointments,
-              reloadToken: _timelineReloadToken,
-            ),
+            if (_auth.hasModuleAccess('timeline'))
+              ClinicalActivityTimeline(
+                mode: ClinicalTimelineMode.staff,
+                title: 'Clinic Operations Timeline',
+                subtitle: 'Live patient visits, lab cases, sterilization & audit activity',
+                allowAppointments: allowAppointments,
+                reloadToken: _timelineReloadToken,
+              ),
           ],
         ),
       ),

@@ -199,13 +199,14 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                           ),
                         ],
                         const SizedBox(height: 22),
-                        ClinicalActivityTimeline(
-                          mode: ClinicalTimelineMode.admin,
-                          title: 'Live Clinic Activity Timeline',
-                          subtitle:
-                              'Recent visits and audit trail for ${_loadedHospitalName ?? 'active branch'}',
-                          reloadToken: _timelineReloadToken,
-                        ),
+                        if (authController.hasModuleAccess('timeline'))
+                          ClinicalActivityTimeline(
+                            mode: ClinicalTimelineMode.admin,
+                            title: 'Live Clinic Activity Timeline',
+                            subtitle:
+                                'Recent visits and audit trail for ${_loadedHospitalName ?? 'active branch'}',
+                            reloadToken: _timelineReloadToken,
+                          ),
                         const SizedBox(height: 24),
                         _buildSectionTitle(context, 'Hospital Branches'),
                         _buildHospitalsList(

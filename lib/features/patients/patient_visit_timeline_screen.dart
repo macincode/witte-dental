@@ -122,6 +122,18 @@ class _PatientVisitTimelineContentState
   }
 
   Future<void> _loadTimeline() async {
+    if (!_auth.hasModuleAccess('timeline')) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _error = 'Timeline access is not enabled for your account.';
+        _rawVisits = [];
+        _prescriptionsByDate = {};
+        _prescriptionsByAppointmentId = {};
+      });
+      return;
+    }
+
     setState(() {
       _isLoading = true;
       _error = null;

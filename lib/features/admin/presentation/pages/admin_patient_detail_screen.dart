@@ -9,7 +9,6 @@ import '../../../dicom/presentation/widgets/dicom_viewer_sheet.dart';
 import '../../../patients/patient_payments_content.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/medical_reports_section.dart';
-import '../../../treatments/data/treatment_workflow_service.dart';
 import '../../../treatments/presentation/widgets/patient_diagnosis_treatment_tab.dart';
 import '../controllers/admin_patient_controller.dart';
 import 'patient_list_management.dart';
