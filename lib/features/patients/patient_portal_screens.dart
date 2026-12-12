@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart' show DioException, DioExceptionType, Options;
-import 'package:flutter/foundation.dart' show debugPrint;
+// import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -21,7 +21,7 @@ dynamic _resolveActivePatientParam(AuthController auth) {
       auth.currentUser?.globalPatientId ??
       auth.currentUser?.patientRegNo;
   if (globalId != null &&
-      RegExp(r'^(UHID|WDC|TMP)', caseSensitive: false).hasMatch(globalId)) {
+      RegExp('^(UHID|WDC|TMP)', caseSensitive: false).hasMatch(globalId)) {
     return globalId;
   }
   return member?['id'] ?? auth.currentUser?.id;

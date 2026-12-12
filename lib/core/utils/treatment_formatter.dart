@@ -544,6 +544,8 @@ class WebTreatmentPaymentItem {
     this.serviceId,
     this.patientId,
     this.paymentTransactionId,
+    this.discountType = '',
+    this.discountInput = 0,
   });
 
   final String title;
@@ -562,6 +564,8 @@ class WebTreatmentPaymentItem {
   final int? serviceId;
   final int? patientId;
   final int? paymentTransactionId;
+  final String discountType;
+  final double discountInput;
 }
 
 /// Parses `POST /list_payment_trans` response rows using the exact math of
@@ -749,6 +753,8 @@ List<WebTreatmentPaymentItem> extractTreatmentPayments(dynamic rawBody) {
         serviceId: serviceId,
         patientId: paymentPatientId ?? int.tryParse('${p['patient_id'] ?? ''}'),
         paymentTransactionId: paymentTransactionId,
+        discountType: discountType,
+        discountInput: discountInput,
       ),
     );
   }

@@ -15,11 +15,11 @@ class PatientPaymentsContent extends StatelessWidget {
   const PatientPaymentsContent({
     required this.treatmentPayments,
     required this.onlineReceipts,
-    this.prescriptionPaymentGroups = const [],
     required this.patientId,
     required this.patientName,
     required this.hospitalId,
     required this.onPaymentSuccess,
+    this.prescriptionPaymentGroups = const [],
     this.patientPhone,
     this.patientEmail,
     super.key,
@@ -602,7 +602,7 @@ class PatientPaymentsContent extends StatelessWidget {
     required WebTreatmentPaymentItem item,
     required bool canManageClinicPay,
   }) async {
-    if (canManageClinicPay && item.paymentTransactionId == null) {
+    if (canManageClinicPay && item.appointmentId != null) {
       final paid = await ClinicPaymentSheet.show(
         context,
         patientId: item.patientId ?? patientId,
@@ -666,8 +666,8 @@ class PatientPaymentsContent extends StatelessWidget {
     required double amount,
     required List<int> prescriptionIds,
     required String prescriptionDate,
-    int? billPatientId,
     required String description,
+    int? billPatientId,
   }) {
     RazorpayPaymentSheet.show(
       context,

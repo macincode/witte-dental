@@ -75,6 +75,14 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
   @override
   void initState() {
     super.initState();
+    _discountType = widget.item.discountType;
+    if (widget.item.discountInput > 0) {
+      _discountCtrl.text = widget.item.discountInput.toStringAsFixed(
+        widget.item.discountInput == widget.item.discountInput.roundToDouble()
+            ? 0
+            : 2,
+      );
+    }
     _amountCtrl.text = widget.item.dueAmount > 0
         ? widget.item.dueAmount.round().toString()
         : '';
@@ -95,10 +103,20 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
     }
     final total = widget.item.totalAmount;
     if (_discountType == 'discount') {
-      return (total * _discountInput.clamp(0, 100) / 100).roundToDouble();
+      final maxAllowed = (total - widget.item.paidAmount)
+          .clamp(0, total)
+          .toDouble();
+      final requested = (total * _discountInput.clamp(0, 100) / 100)
+          .roundToDouble();
+      return requested > maxAllowed ? maxAllowed : requested;
     }
     if (_discountType == 'flatrate') {
-      return (_discountInput > total ? total : _discountInput).roundToDouble();
+      final maxAllowed = (total - widget.item.paidAmount)
+          .clamp(0, total)
+          .toDouble();
+      final requested = (_discountInput > total ? total : _discountInput)
+          .roundToDouble();
+      return requested > maxAllowed ? maxAllowed : requested;
     }
     return 0;
   }
@@ -111,6 +129,8 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
   double get _currentDue => (_payableAfterDiscount - widget.item.paidAmount)
       .clamp(0, double.infinity)
       .toDouble();
+
+  bool get _isSettled => widget.item.dueAmount <= 0.01;
 
   String _backendDateString() {
     // Web uses YYYY-MM-DD (or raw row date); convert DD-MM-YYYY back if needed.
@@ -133,6 +153,20 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
       Get.snackbar(
         'Amount Too High',
         'Payment cannot exceed due amount of ₹${_currentDue.round()}.',
+      );
+      return;
+    }
+    if (_payableAfterDiscount < widget.item.paidAmount - 0.01) {
+      Get.snackbar(
+        'Discount Too High',
+        'The discounted bill cannot be less than the amount already paid.',
+      );
+      return;
+    }
+    if (_isSettled && _discountInput != widget.item.discountInput) {
+      Get.snackbar(
+        'Bill Settled',
+        'Discounts can only be changed before the bill is settled.',
       );
       return;
     }
@@ -187,6 +221,63 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
     }
   }
 
+  Future<void> _saveDiscountOnly() async {
+    if (_isSettled || _discountType.isEmpty) return;
+    if (_payableAfterDiscount < widget.item.paidAmount - 0.01) {
+      Get.snackbar(
+        'Discount Too High',
+        'The discounted bill cannot be less than the amount already paid.',
+      );
+      return;
+    }
+    if (widget.item.appointmentId == null) {
+      Get.snackbar(
+        'Missing Appointment Reference',
+        'This treatment bill does not have an associated appointment ID.',
+      );
+      return;
+    }
+
+    setState(() => _submitting = true);
+    try {
+      await _service.recordClinicPayment(
+        patientId: widget.patientId,
+        date: _backendDateString(),
+        appointmentId: widget.item.appointmentId!,
+        paidAmt: 0,
+        balance: _currentDue,
+        alreadyPaid: widget.item.paidAmount,
+        treatmentId: widget.item.treatmentId?.toString(),
+        serviceId: widget.item.serviceId,
+        discountType: _discountType,
+        discount: _discountCtrl.text.trim(),
+        discountAmt: _effectiveDiscountAmt,
+        status: _currentDue <= 0.01 ? 'Completed' : 'Inprogress',
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+      Get.snackbar(
+        'Discount Saved',
+        'The bill discount has been saved. No payment was collected.',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: AppTheme.successColor,
+        colorText: Colors.white,
+      );
+    } catch (e) {
+      if (mounted) {
+        Get.snackbar(
+          'Discount Not Saved',
+          '$e',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: Colors.red.withValues(alpha: 0.9),
+          colorText: Colors.white,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
   Future<void> _payOnline() async {
     final amt = double.tryParse(_amountCtrl.text.trim()) ?? _currentDue;
     Navigator.of(context).pop(false);
@@ -219,7 +310,7 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Record / Collect Payment',
+              'Payment details',
               style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w700),
             ),
@@ -251,7 +342,24 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
               ),
             ),
             const SizedBox(height: 12),
-            if (widget.item.paidAmount <= 0) ...[
+            if (!_isSettled) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Discount',
+                    style: Theme.of(context).textTheme.titleSmall
+                        ?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  if (widget.item.paidAmount > 0)
+                    Text(
+                      'May be adjusted before settlement',
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
               Row(
                 children: [
                   Expanded(
@@ -301,44 +409,137 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
                   ],
                 ],
               ),
+              if (_discountType.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: OutlinedButton.icon(
+                    onPressed: _submitting ? null : _saveDiscountOnly,
+                    icon: const Icon(Icons.discount_outlined),
+                    label: const Text('Save discount only'),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
             ],
-            TextFormField(
-              controller: _amountCtrl,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: 'Payment Amount (₹)',
-                prefixIcon: const Icon(Icons.currency_rupee_rounded),
-                helperText: 'Max payable due: ₹${_currentDue.round()}',
+            if (_isSettled)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  'This bill is settled. No payment or discount changes are available.',
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              )
+            else ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _amountCtrl,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  labelText: 'Amount to collect (₹)',
+                  prefixIcon: const Icon(Icons.currency_rupee_rounded),
+                  helperText: 'Current due: ₹${_currentDue.round()}',
+                ),
+                onChanged: (_) => setState(() {}),
               ),
-            ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  ActionChip(
+                    label: const Text('25%'),
+                    onPressed: _currentDue <= 0
+                        ? null
+                        : () => setState(
+                            () => _amountCtrl.text = (_currentDue / 4)
+                                .round()
+                                .clamp(1, _currentDue.round())
+                                .toString(),
+                          ),
+                  ),
+                  ActionChip(
+                    label: const Text('50%'),
+                    onPressed: _currentDue <= 0
+                        ? null
+                        : () => setState(
+                            () => _amountCtrl.text = (_currentDue / 2)
+                                .round()
+                                .clamp(1, _currentDue.round())
+                                .toString(),
+                          ),
+                  ),
+                  ActionChip(
+                    label: Text('Full due · ₹${_currentDue.round()}'),
+                    onPressed: _currentDue <= 0
+                        ? null
+                        : () => setState(
+                            () => _amountCtrl.text = _currentDue
+                                .round()
+                                .toString(),
+                          ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                _amountCtrl.text.isEmpty
+                    ? 'Record a partial amount now or collect the full due.'
+                    : 'After this payment, ₹${(_currentDue - (double.tryParse(_amountCtrl.text) ?? 0)).clamp(0, double.infinity).round()} will remain due.',
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: scheme.primaryContainer.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  'Each collection is recorded separately. A partial payment lowers the due; paying the full due settles the bill. Discounts must be saved before settlement and cannot reduce the bill below the amount already paid.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ],
             const SizedBox(height: 16),
             Row(
               children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _submitting ? null : _submitClinicPayment,
-                    icon: _submitting
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.payments_outlined),
-                    label: const Text('Record Clinic Pay'),
+                if (!_isSettled) ...[
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed:
+                          _submitting ||
+                              (_amountCtrl.text.trim().isEmpty &&
+                                  _discountType.isEmpty)
+                          ? null
+                          : _submitClinicPayment,
+                      icon: _submitting
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.payments_outlined),
+                      label: const Text('Record payment'),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _submitting ? null : _payOnline,
-                    icon: const Icon(Icons.credit_card_rounded),
-                    label: const Text('Pay Online'),
-                  ),
-                ),
+                  if (_currentDue > 0.01) const SizedBox(width: 10),
+                  if (_currentDue > 0.01)
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _submitting ? null : _payOnline,
+                        icon: const Icon(Icons.credit_card_rounded),
+                        label: const Text('Pay Online'),
+                      ),
+                    ),
+                ],
               ],
             ),
           ],

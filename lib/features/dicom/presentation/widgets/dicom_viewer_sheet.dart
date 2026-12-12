@@ -340,7 +340,7 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
                         child: Slider(
                           value: _contrast,
                           min: 0.5,
-                          max: 2.0,
+                          max: 2,
                           onChanged: (v) => setState(() => _contrast = v),
                         ),
                       ),

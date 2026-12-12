@@ -217,7 +217,7 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
       final pid = _memberId;
       final paymentPatientLookup =
           uhid.isNotEmpty &&
-              RegExp(r'^(UHID|WDC|TMP)', caseSensitive: false).hasMatch(uhid)
+              RegExp('^(UHID|WDC|TMP)', caseSensitive: false).hasMatch(uhid)
           ? uhid
           : (pid > 0 ? pid : uhid);
       final hospitalId =
