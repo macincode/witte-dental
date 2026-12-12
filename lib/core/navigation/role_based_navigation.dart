@@ -8,21 +8,70 @@ class RoleBasedNavigation {
     required int roleId,
     int? staffCategoryId,
     bool isOwner = false,
+    List<String>? rolePermissions,
+    List<String>? staffPermissions,
+    bool isAdminStaff = false,
   }) {
-    switch (roleId) {
-      case AppConstants.roleIdSuperAdmin:
-        return _getSuperAdminNavigation();
-      case AppConstants.roleIdAdmin:
-        return _getAdminNavigation();
-      case AppConstants.roleIdDoctor:
-        return _getDoctorNavigation();
-      case AppConstants.roleIdStaff:
-        return _getStaffNavigation(staffCategoryId);
-      case AppConstants.roleIdPatient:
-        return _getPatientNavigation();
-      default:
-        return [];
+    final List<NavigationItem> items = switch (roleId) {
+      AppConstants.roleIdSuperAdmin => _getSuperAdminNavigation(),
+      AppConstants.roleIdAdmin => _getAdminNavigation(),
+      AppConstants.roleIdDoctor => _getDoctorNavigation(),
+      AppConstants.roleIdStaff => _getStaffNavigation(),
+      AppConstants.roleIdPatient => _getPatientNavigation(),
+      _ => <NavigationItem>[],
+    };
+
+    if (![
+      AppConstants.roleIdDoctor,
+      AppConstants.roleIdStaff,
+      AppConstants.roleIdPatient,
+    ].contains(roleId)) {
+      return items;
     }
+
+    final clinicPermissions = rolePermissions ?? const <String>[];
+    final categoryPermissions = staffPermissions ?? const <String>[];
+    return items.where((item) {
+      final module = _moduleFor(item.route);
+      if (module == null) return true;
+      if (!clinicPermissions.contains('*') &&
+          !clinicPermissions.contains(module))
+        return false;
+      if (roleId == AppConstants.roleIdStaff &&
+          !isAdminStaff &&
+          !categoryPermissions.contains('*') &&
+          !categoryPermissions.contains(module))
+        return false;
+      return true;
+    }).toList();
+  }
+
+  static String? _moduleFor(String route) {
+    if (route == AppConstants.staffDashboard ||
+        route == AppConstants.adminDashboard ||
+        route == AppConstants.patientDashboard ||
+        route == AppConstants.doctorDashboard)
+      return 'dashboard';
+    if (route == AppConstants.appointmentScreen ||
+        route == AppConstants.patientBookAppointmentRoute)
+      return 'appointments';
+    if (route == AppConstants.inquiryScreen) return 'appointments';
+    if (route == AppConstants.patientScreen ||
+        route == AppConstants.patientFamilyRoute)
+      return 'patients';
+    if (route == AppConstants.doctorScreen) return 'doctors';
+    if (route == AppConstants.staffScreen) return 'staff';
+    if (route == AppConstants.labCasesRoute) return 'lab-cases';
+    if (route == AppConstants.sterilizationLogsRoute) return 'sterilization';
+    if (route == AppConstants.inventoryScreen) return 'inventory';
+    if (route == AppConstants.pharmacyScreen) return 'pharmacy';
+    if (route == AppConstants.billings) return 'accounts';
+    if (route == AppConstants.payslipRoute) return 'accounts';
+    if (route == AppConstants.auditLogsRoute) return 'reports';
+    if (route == AppConstants.businessProfileRoute) return 'settings';
+    if (route == AppConstants.patientHistoryRoute) return 'medical-records';
+    if (route == AppConstants.patientDicomRoute) return 'dicom';
+    return null;
   }
 
   // Legacy helper kept for compatibility
@@ -37,7 +86,7 @@ class RoleBasedNavigation {
       case AppConstants.roleAdmin:
         return _getAdminNavigation();
       case AppConstants.roleStaff:
-        return _getStaffNavigation(null);
+        return _getStaffNavigation();
       default:
         return [];
     }
@@ -178,7 +227,7 @@ class RoleBasedNavigation {
     ];
   }
 
-  static List<NavigationItem> _getStaffNavigation(int? staffCategoryId) {
+  static List<NavigationItem> _getStaffNavigation() {
     final items = <NavigationItem>[
       NavigationItem(
         title: 'dashboard'.tr,
@@ -187,39 +236,29 @@ class RoleBasedNavigation {
       ),
     ];
 
-    bool allow(List<int> categories) =>
-        staffCategoryId != null && categories.contains(staffCategoryId);
-
-    if (allow([1, 2])) {
-      items
-        ..add(
-          NavigationItem(
-            title: 'Inquiries',
-            icon: Icons.all_inbox_rounded,
-            route: AppConstants.inquiryScreen,
-          ),
-        )
-        ..add(
-          NavigationItem(
-            title: 'Appointments',
-            icon: Icons.calendar_today_rounded,
-            route: AppConstants.appointmentScreen,
-          ),
-        );
-    }
-
-    if (allow([1, 2, 3, 4, 5])) {
-      items.add(
+    items
+      ..add(
+        NavigationItem(
+          title: 'Inquiries',
+          icon: Icons.all_inbox_rounded,
+          route: AppConstants.inquiryScreen,
+        ),
+      )
+      ..add(
+        NavigationItem(
+          title: 'Appointments',
+          icon: Icons.calendar_today_rounded,
+          route: AppConstants.appointmentScreen,
+        ),
+      )
+      ..add(
         NavigationItem(
           title: 'Patients',
           icon: Icons.group_rounded,
           route: AppConstants.patientScreen,
         ),
-      );
-    }
-
-    if (allow([1])) {
-      items.addAll([
+      )
+      ..addAll([
         NavigationItem(
           title: 'Doctors',
           icon: Icons.medical_services_rounded,
@@ -230,86 +269,66 @@ class RoleBasedNavigation {
           icon: Icons.badge_rounded,
           route: AppConstants.staffScreen,
         ),
-      ]);
-    }
-
-    if (allow([1, 2, 3])) {
-      items.add(
+      ])
+      ..add(
         NavigationItem(
           title: 'Lab Cases',
           icon: Icons.biotech_rounded,
           route: AppConstants.labCasesRoute,
         ),
-      );
-    }
-
-    if (allow([1, 2, 3, 4])) {
-      items.add(
+      )
+      ..add(
         NavigationItem(
           title: 'Sterilization Logs',
           icon: Icons.cleaning_services_rounded,
           route: AppConstants.sterilizationLogsRoute,
         ),
-      );
-    }
-
-    if (allow([1, 3, 4, 5])) {
-      items.add(
+      )
+      ..add(
         NavigationItem(
           title: 'Inventory',
           icon: Icons.inventory_2_rounded,
           route: AppConstants.inventoryScreen,
         ),
-      );
-    }
-
-    if (allow([1, 5])) {
-      items.add(
+      )
+      ..add(
         NavigationItem(
           title: 'Pharmacy',
           icon: Icons.local_pharmacy_rounded,
           route: AppConstants.pharmacyScreen,
         ),
-      );
-    }
-
-    if (allow([1, 6])) {
-      items.add(
+      )
+      ..add(
         NavigationItem(
           title: 'Accounts & Billing',
           icon: Icons.account_balance_wallet_rounded,
           route: AppConstants.billings,
         ),
-      );
-    }
-
-    if (allow([1])) {
-      items.add(
+      )
+      ..add(
         NavigationItem(
           title: 'Business Profile',
           icon: Icons.business_rounded,
           route: AppConstants.businessProfileRoute,
         ),
-      );
-    }
-
-    items.addAll([
-      NavigationItem(
-        title: 'My Payslip',
-        icon: Icons.receipt_long_rounded,
-        route: AppConstants.payslipRoute,
-      ),
-      NavigationItem(
-        title: 'Audit Logs',
-        icon: Icons.fact_check_rounded,
-        route: AppConstants.auditLogsRoute,
-      ),
-      NavigationItem(
-        title: 'Profile & Password',
-        icon: Icons.manage_accounts_rounded,
-        route: AppConstants.profileSecurityRoute,
-      ),
-    ]);
+      )
+      ..addAll([
+        NavigationItem(
+          title: 'My Payslip',
+          icon: Icons.receipt_long_rounded,
+          route: AppConstants.payslipRoute,
+        ),
+        NavigationItem(
+          title: 'Audit Logs',
+          icon: Icons.fact_check_rounded,
+          route: AppConstants.auditLogsRoute,
+        ),
+        NavigationItem(
+          title: 'Profile & Password',
+          icon: Icons.manage_accounts_rounded,
+          route: AppConstants.profileSecurityRoute,
+        ),
+      ]);
 
     return items;
   }

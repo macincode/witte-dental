@@ -7,7 +7,6 @@ import '../../../../core/utils/treatment_formatter.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../dicom/presentation/widgets/dicom_viewer_sheet.dart';
 import '../../../patients/patient_payments_content.dart';
-import '../../../payments/razorpay_payment_helper.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/medical_reports_section.dart';
 import '../../../treatments/data/treatment_workflow_service.dart';
@@ -772,30 +771,8 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
   }
 
   Widget _buildPaymentsTab() {
-    final canManageClinicPay = ClinicalAccessPolicy.canManageClinicalTreatment(
-      _auth,
-    );
     return Column(
       children: [
-        if (canManageClinicPay && _patientId > 0)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () => RazorpayPaymentSheet.show(
-                  context,
-                  patientId: _patientId,
-                  patientName: _fullName,
-                  patientPhone: _patient['phone']?.toString(),
-                  patientEmail: _patient['email']?.toString(),
-                  onSuccess: _loadAllDetails,
-                ),
-                icon: const Icon(Icons.credit_card_rounded),
-                label: const Text('Collect Online Payment'),
-              ),
-            ),
-          ),
         Expanded(
           child: PatientPaymentsContent(
             treatmentPayments: _treatmentPayments,

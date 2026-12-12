@@ -66,6 +66,18 @@ class AuthController extends GetxController {
   bool get isStaff => roleId == AppConstants.roleIdStaff;
   bool get isPatient => roleId == AppConstants.roleIdPatient;
 
+  bool hasModuleAccess(String module) {
+    if (isSuperAdmin || isAdmin) return true;
+    final user = currentUser;
+    if (user == null) return false;
+    final roleAllowed =
+        user.rolePermissions.contains('*') ||
+        user.rolePermissions.contains(module);
+    if (!roleAllowed) return false;
+    if (!isStaff || isAdminStaff) return true;
+    return user.permissions.contains('*') || user.permissions.contains(module);
+  }
+
   int? get activeBusinessId {
     final bizId = _currentBusiness.value?['id'];
     if (bizId != null) return int.tryParse(bizId.toString());

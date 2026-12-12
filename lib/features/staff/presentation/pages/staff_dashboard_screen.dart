@@ -198,6 +198,9 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         roleId: user?.roleId ?? AppConstants.roleIdStaff,
         staffCategoryId: _auth.effectiveStaffCategoryId,
         isOwner: _auth.isOwner,
+        rolePermissions: user?.rolePermissions,
+        staffPermissions: user?.permissions,
+        isAdminStaff: _auth.isAdminStaff,
       ).where((item) => item.route != AppConstants.staffDashboard).toList();
 
       final tabs = _buildStaffTabs(navItems);

@@ -156,7 +156,7 @@ class PatientPaymentsContent extends StatelessWidget {
         ? Get.find<AuthController>()
         : null;
     final canManageClinicPay =
-        auth != null && ClinicalAccessPolicy.canManageClinicalTreatment(auth);
+        auth != null && ClinicalAccessPolicy.canManageClinicPayments(auth);
     final canInitiatePayment =
         patientId > 0 && ((auth?.isPatient ?? false) || canManageClinicPay);
     return DefaultTabController(

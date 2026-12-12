@@ -64,6 +64,9 @@ class RoleBasedDrawer extends StatelessWidget {
         roleId: user.roleId,
         staffCategoryId: authController.effectiveStaffCategoryId,
         isOwner: authController.isOwner,
+        rolePermissions: user.rolePermissions,
+        staffPermissions: user.permissions,
+        isAdminStaff: authController.isAdminStaff,
       );
       final roleSlug = authController.getRoleFromRoleId(user.roleId);
       final hospitals = authController.availableHospitals;

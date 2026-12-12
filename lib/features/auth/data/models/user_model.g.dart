@@ -28,13 +28,15 @@ class UserAdapter extends TypeAdapter<User> {
       globalPatientId: fields[8] as String?,
       patientRegNo: fields[9] as String?,
       image: fields[10] as String?,
+      rolePermissions: (fields[11] as List?)?.cast<String>() ?? const [],
+      permissions: (fields[12] as List?)?.cast<String>() ?? const [],
     );
   }
 
   @override
   void write(BinaryWriter writer, User obj) {
     writer
-      ..writeByte(11)
+      ..writeByte(13)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -56,7 +58,11 @@ class UserAdapter extends TypeAdapter<User> {
       ..writeByte(9)
       ..write(obj.patientRegNo)
       ..writeByte(10)
-      ..write(obj.image);
+      ..write(obj.image)
+      ..writeByte(11)
+      ..write(obj.rolePermissions)
+      ..writeByte(12)
+      ..write(obj.permissions);
   }
 
   @override

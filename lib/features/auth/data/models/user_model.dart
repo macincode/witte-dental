@@ -16,6 +16,8 @@ class User extends HiveObject {
     this.globalPatientId,
     this.patientRegNo,
     this.image,
+    this.rolePermissions = const [],
+    this.permissions = const [],
   });
 
   factory User.fromJson(Map<String, dynamic> json) {
@@ -42,6 +44,8 @@ class User extends HiveObject {
       globalPatientId: json['global_patient_id']?.toString(),
       patientRegNo: json['patient_reg_no']?.toString(),
       image: json['image']?.toString(),
+      rolePermissions: _toStringList(json['role_permissions']),
+      permissions: _toStringList(json['permissions']),
     );
   }
 
@@ -50,6 +54,10 @@ class User extends HiveObject {
     if (value is int) return value;
     return int.tryParse(value.toString());
   }
+
+  static List<String> _toStringList(dynamic value) => value is List
+      ? value.map((item) => item.toString()).toSet().toList()
+      : const [];
 
   @HiveField(0)
   final int id;
@@ -83,4 +91,10 @@ class User extends HiveObject {
 
   @HiveField(10)
   final String? image;
+
+  @HiveField(11)
+  final List<String> rolePermissions;
+
+  @HiveField(12)
+  final List<String> permissions;
 }

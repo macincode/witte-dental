@@ -22,7 +22,15 @@ class ClinicalAccessPolicy {
         auth.isAdminStaff ||
         (auth.isStaff &&
             auth.staffCategoryName.trim().toLowerCase() == 'admin');
-    return auth.isSuperAdmin || auth.isAdmin || auth.isDoctor || isAdminStaff;
+    return auth.isSuperAdmin ||
+        auth.isAdmin ||
+        ((auth.isDoctor || isAdminStaff) && auth.hasModuleAccess('treatments'));
+  }
+
+  static bool canManageClinicPayments(AuthController auth) {
+    if (auth.isSuperAdmin || auth.isAdmin) return true;
+    final canActAsClinicUser = auth.isDoctor || auth.isStaff;
+    return canActAsClinicUser && auth.hasModuleAccess('accounts');
   }
 
   /// Patients (5) and non-admin clinical staff (2..5) have read-only access

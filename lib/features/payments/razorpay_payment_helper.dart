@@ -40,7 +40,9 @@ class RazorpayGatewayConfig {
         final keyId = (data['key_id'] ?? '').toString().trim();
         if (keyId.isNotEmpty) {
           return RazorpayGatewayConfig(
-            provider: (data['provider'] ?? 'razorpay').toString(),
+            provider: data['checkout_supported'] == true
+                ? 'razorpay'
+                : (data['provider'] ?? 'unsupported').toString(),
             keyId: keyId,
             isLive: data['is_live'] == true || data['is_live'] == 1,
             isConfigured: true,
@@ -231,6 +233,22 @@ class _RazorpayPaymentModalState extends State<_RazorpayPaymentModal> {
   }
 
   Future<void> _startRazorpayCheckout() async {
+    if (_loadingConfig || _config == null || !_config!.isConfigured) {
+      Get.snackbar(
+        'Online payment unavailable',
+        'Online payment is not available right now. Please contact the clinic.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
+    if (_config!.provider.toLowerCase() != 'razorpay') {
+      Get.snackbar(
+        'Online payment unavailable',
+        'Online payment is not supported in this app for the clinic’s current setup. Please contact the clinic.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
     final amount = double.tryParse(_amountCtrl.text.trim());
     final description = _descCtrl.text.trim();
     if (amount == null || amount <= 0) {

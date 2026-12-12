@@ -41,10 +41,24 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   }
 
   void _selectTab(int index) {
+    if (!_canAccessTab(index)) return;
     setState(() {
       _selectedTab = index;
       _visitedTabs.add(index);
     });
+  }
+
+  bool _canAccessTab(int index) {
+    const modules = [
+      'dashboard',
+      'appointments',
+      'patients',
+      'lab-cases',
+      'accounts',
+    ];
+    return index >= 0 &&
+        index < modules.length &&
+        (index == 0 || _auth.hasModuleAccess(modules[index]));
   }
 
   void _openDrawer() {
@@ -103,47 +117,52 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
 
   @override
   Widget build(BuildContext context) {
+    const allDestinations = <NavigationDestination>[
+      NavigationDestination(
+        icon: Icon(Icons.home_outlined),
+        selectedIcon: Icon(Icons.home_rounded, color: _primaryBlue),
+        label: 'Home',
+      ),
+      NavigationDestination(
+        icon: Icon(Icons.calendar_today_outlined),
+        selectedIcon: Icon(Icons.calendar_today_rounded, color: _primaryBlue),
+        label: 'Schedule',
+      ),
+      NavigationDestination(
+        icon: Icon(Icons.groups_outlined),
+        selectedIcon: Icon(Icons.groups_rounded, color: _primaryBlue),
+        label: 'Patients',
+      ),
+      NavigationDestination(
+        icon: Icon(Icons.biotech_outlined),
+        selectedIcon: Icon(Icons.biotech_rounded, color: _primaryBlue),
+        label: 'Lab Cases',
+      ),
+      NavigationDestination(
+        icon: Icon(Icons.monetization_on_outlined),
+        selectedIcon: Icon(Icons.monetization_on_rounded, color: _primaryBlue),
+        label: 'Earnings',
+      ),
+    ];
+    final visibleTabIndexes = List<int>.generate(
+      5,
+      (index) => index,
+    ).where(_canAccessTab).toList();
+    final selectedNavigationIndex = visibleTabIndexes.indexOf(_selectedTab);
+
     return Scaffold(
       key: _scaffoldKey,
       drawer: const RoleBasedDrawer(),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedTab,
-        onDestinationSelected: _selectTab,
+        selectedIndex: selectedNavigationIndex < 0
+            ? 0
+            : selectedNavigationIndex,
+        onDestinationSelected: (index) => _selectTab(visibleTabIndexes[index]),
         indicatorColor: _primaryBlue.withValues(alpha: 0.14),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded, color: _primaryBlue),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_today_outlined),
-            selectedIcon: Icon(
-              Icons.calendar_today_rounded,
-              color: _primaryBlue,
-            ),
-            label: 'Schedule',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.groups_outlined),
-            selectedIcon: Icon(Icons.groups_rounded, color: _primaryBlue),
-            label: 'Patients',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.biotech_outlined),
-            selectedIcon: Icon(Icons.biotech_rounded, color: _primaryBlue),
-            label: 'Lab Cases',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.monetization_on_outlined),
-            selectedIcon: Icon(
-              Icons.monetization_on_rounded,
-              color: _primaryBlue,
-            ),
-            label: 'Earnings',
-          ),
-        ],
+        destinations: visibleTabIndexes
+            .map((index) => allDestinations[index])
+            .toList(),
       ),
       body: IndexedStack(
         index: _selectedTab,

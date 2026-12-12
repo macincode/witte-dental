@@ -40,19 +40,34 @@ class _PatientDashboardState extends State<PatientDashboard> {
     super.initState();
     if (Get.arguments is Map && Get.arguments['tabIndex'] is int) {
       final idx = (Get.arguments['tabIndex'] as int).clamp(0, 4);
-      _selectedTab = idx;
-      _visitedTabs.add(idx);
+      _selectedTab = _canAccessTab(idx) ? idx : 0;
+      _visitedTabs.add(_selectedTab);
     }
     _loadDashboard();
   }
 
   void _selectTab(int index) {
+    if (!_canAccessTab(index)) return;
     if (_selectedTab == index) return;
     HapticUtils.selection();
     setState(() {
       _selectedTab = index;
       _visitedTabs.add(index);
     });
+  }
+
+  bool _canAccessTab(int index) {
+    const modules = [
+      'dashboard',
+      'appointments',
+      'medical-records',
+      'prescriptions',
+      'accounts',
+    ];
+    return index == 0 ||
+        (index >= 0 &&
+            index < modules.length &&
+            _auth.hasModuleAccess(modules[index]));
   }
 
   void _openDrawer() {
@@ -144,6 +159,38 @@ class _PatientDashboardState extends State<PatientDashboard> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
     final borderColor = isDark ? Colors.grey.shade800 : Colors.grey.shade200;
+    const allDestinations = <NavigationDestination>[
+      NavigationDestination(
+        icon: Icon(Icons.home_outlined),
+        selectedIcon: Icon(Icons.home_rounded, color: _primaryBlue),
+        label: 'Home',
+      ),
+      NavigationDestination(
+        icon: Icon(Icons.event_available_outlined),
+        selectedIcon: Icon(Icons.event_available_rounded, color: _primaryBlue),
+        label: 'Visits',
+      ),
+      NavigationDestination(
+        icon: Icon(Icons.assignment_ind_outlined),
+        selectedIcon: Icon(Icons.assignment_ind_rounded, color: _primaryBlue),
+        label: 'Clinical',
+      ),
+      NavigationDestination(
+        icon: Icon(Icons.medication_outlined),
+        selectedIcon: Icon(Icons.medication_rounded, color: _primaryBlue),
+        label: 'Meds',
+      ),
+      NavigationDestination(
+        icon: Icon(Icons.payment_outlined),
+        selectedIcon: Icon(Icons.payment_rounded, color: _primaryBlue),
+        label: 'Payments',
+      ),
+    ];
+    final visibleTabIndexes = List<int>.generate(
+      5,
+      (index) => index,
+    ).where(_canAccessTab).toList();
+    final selectedNavigationIndex = visibleTabIndexes.indexOf(_selectedTab);
 
     return Scaffold(
       key: _scaffoldKey,
@@ -151,7 +198,8 @@ class _PatientDashboardState extends State<PatientDashboard> {
           ? const Color(0xFF121212)
           : const Color(0xFFF8F9FD),
       drawer: const RoleBasedDrawer(),
-      floatingActionButton: _selectedTab == 4
+      floatingActionButton:
+          _selectedTab == 4 || !_auth.hasModuleAccess('appointments')
           ? null
           : FloatingActionButton.extended(
               onPressed: _openBookAppointment,
@@ -165,43 +213,15 @@ class _PatientDashboardState extends State<PatientDashboard> {
               ),
             ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedTab,
-        onDestinationSelected: _selectTab,
+        selectedIndex: selectedNavigationIndex < 0
+            ? 0
+            : selectedNavigationIndex,
+        onDestinationSelected: (index) => _selectTab(visibleTabIndexes[index]),
         indicatorColor: _primaryBlue.withValues(alpha: 0.14),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded, color: _primaryBlue),
-            label: 'Home',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.event_available_outlined),
-            selectedIcon: Icon(
-              Icons.event_available_rounded,
-              color: _primaryBlue,
-            ),
-            label: 'Visits',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.assignment_ind_outlined),
-            selectedIcon: Icon(
-              Icons.assignment_ind_rounded,
-              color: _primaryBlue,
-            ),
-            label: 'Clinical',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.medication_outlined),
-            selectedIcon: Icon(Icons.medication_rounded, color: _primaryBlue),
-            label: 'Meds',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.payment_outlined),
-            selectedIcon: Icon(Icons.payment_rounded, color: _primaryBlue),
-            label: 'Payments',
-          ),
-        ],
+        destinations: visibleTabIndexes
+            .map((index) => allDestinations[index])
+            .toList(),
       ),
       body: Obx(() {
         final profileKey =

@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -229,7 +227,6 @@ class _PatientBookAppointmentScreenState
         _selectedTime.minute,
       );
       final time12h = DateFormat('h:mm a').format(dtFor12h).toLowerCase();
-      final uniqueRef = Random().nextInt(900000000) + 100000000;
       final mapped = _selectedTreatment;
       final resolvedReason = mapped != null
           ? '${mapped.problemName}${mapped.methodSummary.isNotEmpty ? ' - ${mapped.methodSummary}' : ''}'
@@ -242,8 +239,8 @@ class _PatientBookAppointmentScreenState
           'doctor_id': '${_selectedDoctor!['id']}',
           'appointment_date': '$dateStr $hhmm:00',
           'appointment_time': time12h,
-          'treatment_id': mapped != null ? mapped.treatmentId : uniqueRef,
-          'service_id': mapped != null ? mapped.id : uniqueRef,
+          if (mapped != null) 'treatment_id': mapped.treatmentId,
+          if (mapped != null) 'service_id': mapped.id,
           if (mapped != null && mapped.tooth.isNotEmpty)
             'tooth_id': mapped.tooth,
           'treatment_name': resolvedReason,
