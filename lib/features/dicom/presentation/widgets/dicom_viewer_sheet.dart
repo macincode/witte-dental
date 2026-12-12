@@ -96,6 +96,7 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
   }
 
   String? _lastHttpError;
+  bool _accessDenied = false;
 
   Future<void> _loadDicomImage() async {
     if (_fileId.isEmpty && _directUrlFrom(widget.file) == null) {
@@ -107,6 +108,7 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
     }
 
     _lastHttpError = null;
+    _accessDenied = false;
     setState(() {
       _loading = true;
       _error = null;
@@ -136,52 +138,28 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
           _finishWithImage(decoded);
           return;
         }
+        if (_accessDenied) break;
       }
 
       // 3. Fallback: inspect /dicom/file/{id} JSON for URL or embedded base64 payload
-      try {
-        final metaPath = ApiEndpoints.getDicomFileDetails.replaceAll(
-          '{id}',
-          _fileId,
-        );
-        final metaRes = await _api.get(metaPath, options: _jsonOptions);
-        if (metaRes.statusCode != null && metaRes.statusCode! < 300) {
-          final decoded = await _decodeDynamicPayload(metaRes.data);
-          if (decoded != null) {
-            _finishWithImage(decoded);
-            return;
+      if (!_accessDenied) {
+        try {
+          final metaPath = ApiEndpoints.getDicomFileDetails.replaceAll(
+            '{id}',
+            _fileId,
+          );
+          final metaRes = await _api.get(metaPath, options: _jsonOptions);
+          if (metaRes.statusCode != null && metaRes.statusCode! < 300) {
+            final decoded = await _decodeDynamicPayload(metaRes.data);
+            if (decoded != null) {
+              _finishWithImage(decoded);
+              return;
+            }
+          } else {
+            _recordHttpError(metaPath, metaRes.statusCode, metaRes.data);
           }
-        } else {
-          _recordHttpError(metaPath, metaRes.statusCode, metaRes.data);
-        }
-      } catch (e) {
-        dPrint('⚠️ DICOM metadata fetch failed: $e');
-      }
-    }
-
-    // 4. Relative storage path fallback from metadata if endpoints returned 403/404
-    final relPath =
-        (widget.file['file_path'] ??
-                widget.file['stored_path'] ??
-                widget.file['path'] ??
-                '')
-            .toString()
-            .trim();
-    if (relPath.isNotEmpty) {
-      final origin = ApiEndpoints.baseUrl.replaceFirst(RegExp(r'/api/?$'), '');
-      final cleanRel = relPath.replaceFirst(RegExp('^/+'), '');
-      for (final candidateUrl in [
-        if (relPath.startsWith('http://') || relPath.startsWith('https://'))
-          relPath
-        else ...[
-          '$origin/storage/$cleanRel',
-          '$origin/$cleanRel',
-        ],
-      ]) {
-        final decoded = await _fetchAndDecodePath(candidateUrl);
-        if (decoded != null) {
-          _finishWithImage(decoded);
-          return;
+        } catch (e) {
+          dPrint('⚠️ DICOM metadata fetch failed: $e');
         }
       }
     }
@@ -190,7 +168,8 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
       setState(() {
         _loading = false;
         _error =
-            _lastHttpError ?? 'Unable to decode preview image for $_displayName.';
+            _lastHttpError ??
+            'Unable to decode preview image for $_displayName.';
       });
     }
   }
@@ -220,11 +199,12 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
       '⚠️ DICOM fetch $path returned HTTP ${statusCode ?? '?'}${msg.isNotEmpty ? ': $msg' : ''}',
     );
     if (statusCode == 401 || statusCode == 403) {
+      _accessDenied = true;
       _lastHttpError = msg.isNotEmpty
-          ? msg
-          : 'Access denied (HTTP $statusCode). Your clinic role may not permit viewing raw DICOM scans directly.';
+          ? 'Access denied ($statusCode): $msg'
+          : 'Access denied (HTTP $statusCode). Patient login may not be permitted to download this DICOM file on the server.';
     } else if (_lastHttpError == null && msg.isNotEmpty) {
-      _lastHttpError = msg;
+      _lastHttpError = 'HTTP ${statusCode ?? ''}: $msg'.trim();
     }
   }
 
