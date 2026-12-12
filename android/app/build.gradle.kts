@@ -31,6 +31,17 @@ val hasReleaseSigning = keystorePropertiesFile.exists() &&
     rawKeyPassword.isNotEmpty() &&
     rawKeyPassword != "REPLACE_WITH_YOUR_PASSWORD"
 
+gradle.taskGraph.whenReady {
+    val isReleaseBuild = allTasks.any { task ->
+        task.name.contains("Release", ignoreCase = true)
+    }
+    if (isReleaseBuild && !hasReleaseSigning) {
+        throw GradleException(
+            "Release signing is not configured. Add a valid android/key.properties and keystore before creating a production build."
+        )
+    }
+}
+
 android {
     namespace = "com.macincode.wittedental"
     compileSdk = 37
