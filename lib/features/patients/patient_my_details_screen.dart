@@ -280,7 +280,13 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
 
       // DicomController returns {status: true, files: [...]}, unlike most of
       // the patient APIs which wrap their records in `data`.
-      _dicomFiles = _extractList(detailResults[4], 'files');
+      _dicomFiles = _extractDicomList(detailResults[4]);
+      if (_dicomFiles.isEmpty && pid > 0 && uhid.isNotEmpty) {
+        final altDicom = await _safeGet(
+          ApiEndpoints.getPatientDicomFiles.replaceAll('{id}', uhid),
+        );
+        _dicomFiles = _extractDicomList(altDicom);
+      }
 
       if (pid > 0) {
         final repRes = await _safePost(ApiEndpoints.getPatientMedicalReport, {
@@ -518,10 +524,57 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
     );
   }
 
+  List<Map<String, dynamic>> _extractDicomList(dynamic body) {
+    final byFiles = _extractList(body, 'files');
+    if (byFiles.isNotEmpty) return byFiles;
+    final byDicom = _extractList(body, 'dicom_files');
+    if (byDicom.isNotEmpty) return byDicom;
+    return _extractList(body);
+  }
+
   Widget _buildOverviewTab() {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.auto_awesome_rounded,
+                      color: AppTheme.tertiaryColor,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'AI Clinical Summary',
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    FilledButton.tonal(
+                      onPressed: _loadingAi ? null : _generateAiSummary,
+                      child: Text(_loadingAi ? 'Generating...' : 'Generate'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (_aiSummary != null)
+                  HospitalFormattedSummary(rawSummary: _aiSummary!)
+                else
+                  Text(
+                    'Tap Generate to view your structured AI diagnosis & treatment summary.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
         Card(
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -599,44 +652,6 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
           }),
           const SizedBox(height: 14),
         ],
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.auto_awesome_rounded,
-                      color: AppTheme.tertiaryColor,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'AI Clinical Summary',
-                        style: Theme.of(context).textTheme.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    FilledButton.tonal(
-                      onPressed: _loadingAi ? null : _generateAiSummary,
-                      child: Text(_loadingAi ? 'Generating...' : 'Generate'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (_aiSummary != null)
-                  HospitalFormattedSummary(rawSummary: _aiSummary!)
-                else
-                  Text(
-                    'Tap Generate to view your structured AI diagnosis & treatment summary.',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-              ],
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -1012,7 +1027,13 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
             (f) => Card(
               margin: const EdgeInsets.only(bottom: 8),
               child: ListTile(
-                onTap: () => DicomViewerSheet.show(context, f),
+                onTap: () => DicomViewerSheet.show(context, {
+                  if (_profile['hospital_id'] != null)
+                    'hospital_id': _profile['hospital_id'],
+                  if (_profile['business_id'] != null)
+                    'business_id': _profile['business_id'],
+                  ...f,
+                }),
                 leading: const CircleAvatar(
                   child: Icon(Icons.medical_services_rounded),
                 ),

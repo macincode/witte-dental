@@ -185,37 +185,37 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 )
               else ...[
                 DashboardCard.buildCountGrid([
-                    DashboardCard(
-                      title: 'Total Items',
-                      icon: Icons.inventory_2_rounded,
-                      count: '${_items.length}',
-                      onTap: () =>
-                          Get.toNamed(AppConstants.inventoryListManagement),
-                    ),
-                    DashboardCard(
-                      title: 'Low Stock',
-                      icon: Icons.warning_amber_rounded,
-                      count: '$lowStockCount',
-                      accentColor: AppTheme.warningColor,
-                      onTap: () =>
-                          Get.toNamed(AppConstants.inventoryListManagement),
-                    ),
-                    DashboardCard(
-                      title: 'Out of Stock',
-                      icon: Icons.remove_shopping_cart_rounded,
-                      count: '$outOfStockCount',
-                      accentColor: AppTheme.errorColor,
-                      onTap: () =>
-                          Get.toNamed(AppConstants.inventoryListManagement),
-                    ),
-                    DashboardCard(
-                      title: 'Categories',
-                      icon: Icons.category_rounded,
-                      count: '${_categories.length}',
-                      accentColor: AppTheme.tealAccent,
-                      onTap: () =>
-                          Get.toNamed(AppConstants.inventoryListManagement),
-                    ),
+                  DashboardCard(
+                    title: 'Total Items',
+                    icon: Icons.inventory_2_rounded,
+                    count: '${_items.length}',
+                    onTap: () =>
+                        Get.toNamed(AppConstants.inventoryListManagement),
+                  ),
+                  DashboardCard(
+                    title: 'Low Stock',
+                    icon: Icons.warning_amber_rounded,
+                    count: '$lowStockCount',
+                    accentColor: AppTheme.warningColor,
+                    onTap: () =>
+                        Get.toNamed(AppConstants.inventoryListManagement),
+                  ),
+                  DashboardCard(
+                    title: 'Out of Stock',
+                    icon: Icons.remove_shopping_cart_rounded,
+                    count: '$outOfStockCount',
+                    accentColor: AppTheme.errorColor,
+                    onTap: () =>
+                        Get.toNamed(AppConstants.inventoryListManagement),
+                  ),
+                  DashboardCard(
+                    title: 'Categories',
+                    icon: Icons.category_rounded,
+                    count: '${_categories.length}',
+                    accentColor: AppTheme.tealAccent,
+                    onTap: () =>
+                        Get.toNamed(AppConstants.inventoryListManagement),
+                  ),
                 ]),
                 const SizedBox(height: 18),
                 HospitalSectionHeader(

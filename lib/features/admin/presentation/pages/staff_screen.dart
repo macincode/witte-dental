@@ -153,54 +153,54 @@ class _StaffScreenState extends State<StaffScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     DashboardCard.buildCountGrid([
-                        DashboardCard(
-                          title: 'Total Staff',
-                          icon: Icons.groups_rounded,
-                          count: '${list.length}',
-                          onTap: () => Get.toNamed(
-                            AppConstants.staffListManagement,
-                            arguments: const {'title': 'Staff List'},
-                          ),
+                      DashboardCard(
+                        title: 'Total Staff',
+                        icon: Icons.groups_rounded,
+                        count: '${list.length}',
+                        onTap: () => Get.toNamed(
+                          AppConstants.staffListManagement,
+                          arguments: const {'title': 'Staff List'},
                         ),
-                        DashboardCard(
-                          title: 'Active Staff',
-                          icon: Icons.verified_user_rounded,
-                          count: '$activeCount',
-                          accentColor: AppTheme.successColor,
-                          onTap: () => Get.toNamed(
-                            AppConstants.staffListManagement,
-                            arguments: const {
-                              'statusFilter': 1,
-                              'title': 'Active Staff',
-                            },
-                          ),
+                      ),
+                      DashboardCard(
+                        title: 'Active Staff',
+                        icon: Icons.verified_user_rounded,
+                        count: '$activeCount',
+                        accentColor: AppTheme.successColor,
+                        onTap: () => Get.toNamed(
+                          AppConstants.staffListManagement,
+                          arguments: const {
+                            'statusFilter': 1,
+                            'title': 'Active Staff',
+                          },
                         ),
-                        DashboardCard(
-                          title: 'Inactive',
-                          icon: Icons.person_off_rounded,
-                          count: '$inactiveCount',
-                          accentColor: AppTheme.warningColor,
-                          onTap: () => Get.toNamed(
-                            AppConstants.staffListManagement,
-                            arguments: const {
-                              'statusFilter': 0,
-                              'title': 'Inactive Staff',
-                            },
-                          ),
+                      ),
+                      DashboardCard(
+                        title: 'Inactive',
+                        icon: Icons.person_off_rounded,
+                        count: '$inactiveCount',
+                        accentColor: AppTheme.warningColor,
+                        onTap: () => Get.toNamed(
+                          AppConstants.staffListManagement,
+                          arguments: const {
+                            'statusFilter': 0,
+                            'title': 'Inactive Staff',
+                          },
                         ),
-                        DashboardCard(
-                          title: 'Role Categories',
-                          icon: Icons.category_rounded,
-                          count: '$catCount',
-                          accentColor: AppTheme.tealAccent,
-                          onTap: () => Get.toNamed(
-                            AppConstants.staffListManagement,
-                            arguments: const {
-                              'showCategories': true,
-                              'title': 'Staff by Role Category',
-                            },
-                          ),
+                      ),
+                      DashboardCard(
+                        title: 'Role Categories',
+                        icon: Icons.category_rounded,
+                        count: '$catCount',
+                        accentColor: AppTheme.tealAccent,
+                        onTap: () => Get.toNamed(
+                          AppConstants.staffListManagement,
+                          arguments: const {
+                            'showCategories': true,
+                            'title': 'Staff by Role Category',
+                          },
                         ),
+                      ),
                     ]),
                     const SizedBox(height: 18),
                     HospitalSectionHeader(

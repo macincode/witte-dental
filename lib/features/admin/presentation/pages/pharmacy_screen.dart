@@ -163,29 +163,29 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
                 )
               else ...[
                 DashboardCard.buildCountGrid([
-                    DashboardCard(
-                      title: 'Total Medicines',
-                      icon: Icons.medication_rounded,
-                      count: '${_medicines.length}',
-                      onTap: () =>
-                          Get.toNamed(AppConstants.pharmacyListManagement),
-                    ),
-                    DashboardCard(
-                      title: 'Active Stock',
-                      icon: Icons.check_circle_rounded,
-                      count: '$activeCount',
-                      accentColor: AppTheme.successColor,
-                      onTap: () =>
-                          Get.toNamed(AppConstants.pharmacyListManagement),
-                    ),
-                    DashboardCard(
-                      title: 'Categories',
-                      icon: Icons.category_rounded,
-                      count: '${_categories.length}',
-                      accentColor: AppTheme.tealAccent,
-                      onTap: () =>
-                          Get.toNamed(AppConstants.pharmacyListManagement),
-                    ),
+                  DashboardCard(
+                    title: 'Total Medicines',
+                    icon: Icons.medication_rounded,
+                    count: '${_medicines.length}',
+                    onTap: () =>
+                        Get.toNamed(AppConstants.pharmacyListManagement),
+                  ),
+                  DashboardCard(
+                    title: 'Active Stock',
+                    icon: Icons.check_circle_rounded,
+                    count: '$activeCount',
+                    accentColor: AppTheme.successColor,
+                    onTap: () =>
+                        Get.toNamed(AppConstants.pharmacyListManagement),
+                  ),
+                  DashboardCard(
+                    title: 'Categories',
+                    icon: Icons.category_rounded,
+                    count: '${_categories.length}',
+                    accentColor: AppTheme.tealAccent,
+                    onTap: () =>
+                        Get.toNamed(AppConstants.pharmacyListManagement),
+                  ),
                 ]),
                 const SizedBox(height: 18),
                 HospitalSectionHeader(

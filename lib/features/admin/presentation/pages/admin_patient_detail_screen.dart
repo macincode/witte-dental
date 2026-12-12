@@ -190,6 +190,12 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
 
       // 6. DICOM files
       _dicomFiles = _extractList(results[5]);
+      if (_dicomFiles.isEmpty && pid > 0 && _globalId.isNotEmpty) {
+        final altDicom = await _safeGet(
+          ApiEndpoints.getPatientDicomFiles.replaceAll('{id}', _globalId),
+        );
+        _dicomFiles = _extractList(altDicom);
+      }
 
       // 7. Pre-fetch Medical Reports count badge
       if (pid > 0) {
@@ -231,7 +237,11 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
       return body.whereType<Map>().map(Map<String, dynamic>.from).toList();
     }
     if (body is Map) {
-      final data = body['data'] ?? body['files'] ?? body['records'];
+      final data =
+          body['data'] ??
+          body['files'] ??
+          body['dicom_files'] ??
+          body['records'];
       if (data is List) {
         return data.whereType<Map>().map(Map<String, dynamic>.from).toList();
       }

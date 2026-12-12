@@ -132,37 +132,37 @@ class _PatientScreenState extends State<PatientScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     DashboardCard.buildCountGrid([
-                        DashboardCard(
-                          title: 'Total Patients',
-                          icon: Icons.groups_rounded,
-                          count: '${list.length}',
-                          onTap: () =>
-                              Get.toNamed(AppConstants.patientListManagement),
-                        ),
-                        DashboardCard(
-                          title: 'Male Patients',
-                          icon: Icons.male_rounded,
-                          count: '$maleCount',
-                          accentColor: AppTheme.secondaryColor,
-                          onTap: () =>
-                              Get.toNamed(AppConstants.patientListManagement),
-                        ),
-                        DashboardCard(
-                          title: 'Female Patients',
-                          icon: Icons.female_rounded,
-                          count: '$femaleCount',
-                          accentColor: AppTheme.tertiaryColor,
-                          onTap: () =>
-                              Get.toNamed(AppConstants.patientListManagement),
-                        ),
-                        DashboardCard(
-                          title: 'New (30 days)',
-                          icon: Icons.person_add_alt_1_rounded,
-                          count: '$newCount',
-                          accentColor: AppTheme.successColor,
-                          onTap: () =>
-                              Get.toNamed(AppConstants.patientListManagement),
-                        ),
+                      DashboardCard(
+                        title: 'Total Patients',
+                        icon: Icons.groups_rounded,
+                        count: '${list.length}',
+                        onTap: () =>
+                            Get.toNamed(AppConstants.patientListManagement),
+                      ),
+                      DashboardCard(
+                        title: 'Male Patients',
+                        icon: Icons.male_rounded,
+                        count: '$maleCount',
+                        accentColor: AppTheme.secondaryColor,
+                        onTap: () =>
+                            Get.toNamed(AppConstants.patientListManagement),
+                      ),
+                      DashboardCard(
+                        title: 'Female Patients',
+                        icon: Icons.female_rounded,
+                        count: '$femaleCount',
+                        accentColor: AppTheme.tertiaryColor,
+                        onTap: () =>
+                            Get.toNamed(AppConstants.patientListManagement),
+                      ),
+                      DashboardCard(
+                        title: 'New (30 days)',
+                        icon: Icons.person_add_alt_1_rounded,
+                        count: '$newCount',
+                        accentColor: AppTheme.successColor,
+                        onTap: () =>
+                            Get.toNamed(AppConstants.patientListManagement),
+                      ),
                     ]),
                     const SizedBox(height: 18),
                     HospitalSectionHeader(

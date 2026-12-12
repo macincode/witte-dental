@@ -190,29 +190,29 @@ class _InquiryScreenState extends State<InquiryScreen> {
                 )
               else ...[
                 DashboardCard.buildCountGrid([
-                    DashboardCard(
-                      title: 'Total Inquiries',
-                      icon: Icons.all_inbox_rounded,
-                      count: '${_inquiries.length}',
-                      onTap: () =>
-                          Get.toNamed(AppConstants.inquiryListManagement),
-                    ),
-                    DashboardCard(
-                      title: 'Pending Review',
-                      icon: Icons.pending_actions_rounded,
-                      count: '$pendingCount',
-                      accentColor: AppTheme.warningColor,
-                      onTap: () =>
-                          Get.toNamed(AppConstants.inquiryListManagement),
-                    ),
-                    DashboardCard(
-                      title: 'Processed',
-                      icon: Icons.check_circle_rounded,
-                      count: '$processedCount',
-                      accentColor: AppTheme.successColor,
-                      onTap: () =>
-                          Get.toNamed(AppConstants.inquiryListManagement),
-                    ),
+                  DashboardCard(
+                    title: 'Total Inquiries',
+                    icon: Icons.all_inbox_rounded,
+                    count: '${_inquiries.length}',
+                    onTap: () =>
+                        Get.toNamed(AppConstants.inquiryListManagement),
+                  ),
+                  DashboardCard(
+                    title: 'Pending Review',
+                    icon: Icons.pending_actions_rounded,
+                    count: '$pendingCount',
+                    accentColor: AppTheme.warningColor,
+                    onTap: () =>
+                        Get.toNamed(AppConstants.inquiryListManagement),
+                  ),
+                  DashboardCard(
+                    title: 'Processed',
+                    icon: Icons.check_circle_rounded,
+                    count: '$processedCount',
+                    accentColor: AppTheme.successColor,
+                    onTap: () =>
+                        Get.toNamed(AppConstants.inquiryListManagement),
+                  ),
                 ]),
                 const SizedBox(height: 18),
                 HospitalSectionHeader(

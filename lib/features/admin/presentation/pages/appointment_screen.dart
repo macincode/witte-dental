@@ -149,41 +149,37 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     DashboardCard.buildCountGrid([
-                        DashboardCard(
-                          title: 'Total Appointments',
-                          icon: Icons.calendar_month_rounded,
-                          count: '${list.length}',
-                          onTap: () => Get.toNamed(
-                            AppConstants.appointmentListManagement,
-                          ),
-                        ),
-                        DashboardCard(
-                          title: 'Completed',
-                          icon: Icons.check_circle_rounded,
-                          count: '$completedCount',
-                          accentColor: AppTheme.successColor,
-                          onTap: () => Get.toNamed(
-                            AppConstants.appointmentListManagement,
-                          ),
-                        ),
-                        DashboardCard(
-                          title: 'Rescheduled',
-                          icon: Icons.schedule_rounded,
-                          count: '$rescheduledCount',
-                          accentColor: AppTheme.warningColor,
-                          onTap: () => Get.toNamed(
-                            AppConstants.appointmentListManagement,
-                          ),
-                        ),
-                        DashboardCard(
-                          title: "Today's Visits",
-                          icon: Icons.today_rounded,
-                          count: '$todayCount',
-                          accentColor: AppTheme.tealAccent,
-                          onTap: () => Get.toNamed(
-                            AppConstants.appointmentListManagement,
-                          ),
-                        ),
+                      DashboardCard(
+                        title: 'Total Appointments',
+                        icon: Icons.calendar_month_rounded,
+                        count: '${list.length}',
+                        onTap: () =>
+                            Get.toNamed(AppConstants.appointmentListManagement),
+                      ),
+                      DashboardCard(
+                        title: 'Completed',
+                        icon: Icons.check_circle_rounded,
+                        count: '$completedCount',
+                        accentColor: AppTheme.successColor,
+                        onTap: () =>
+                            Get.toNamed(AppConstants.appointmentListManagement),
+                      ),
+                      DashboardCard(
+                        title: 'Rescheduled',
+                        icon: Icons.schedule_rounded,
+                        count: '$rescheduledCount',
+                        accentColor: AppTheme.warningColor,
+                        onTap: () =>
+                            Get.toNamed(AppConstants.appointmentListManagement),
+                      ),
+                      DashboardCard(
+                        title: "Today's Visits",
+                        icon: Icons.today_rounded,
+                        count: '$todayCount',
+                        accentColor: AppTheme.tealAccent,
+                        onTap: () =>
+                            Get.toNamed(AppConstants.appointmentListManagement),
+                      ),
                     ]),
                     const SizedBox(height: 18),
                     HospitalSectionHeader(

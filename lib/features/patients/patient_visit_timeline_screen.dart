@@ -1290,48 +1290,73 @@ class _TimelineVisitCard extends StatelessWidget {
                               ),
                               const SizedBox(height: 10),
                             ],
-                            Row(
-                              children: [
-                                if (info.totalDisplay != '-')
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: scheme.primary.withValues(
-                                        alpha: 0.08,
+                            SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  if (info.totalDisplay != '-')
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
                                       ),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      info.totalDisplay,
-                                      style: TextStyle(
-                                        color: scheme.primary,
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
+                                      decoration: BoxDecoration(
+                                        color: scheme.primary.withValues(
+                                          alpha: 0.08,
+                                        ),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        info.totalDisplay,
+                                        style: TextStyle(
+                                          color: scheme.primary,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
                                     ),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      TextButton.icon(
+                                        style: TextButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 6,
+                                          ),
+                                        ),
+                                        onPressed: onOpenDetails,
+                                        icon: const Icon(
+                                          Icons.open_in_new_rounded,
+                                          size: 16,
+                                        ),
+                                        label: const Text('Details'),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      FilledButton.tonalIcon(
+                                        style: FilledButton.styleFrom(
+                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 6,
+                                          ),
+                                        ),
+                                        onPressed: onBookFollowUp,
+                                        icon: const Icon(
+                                          Icons.event_repeat_rounded,
+                                          size: 16,
+                                        ),
+                                        label: const Text('Follow-up'),
+                                      ),
+                                    ],
                                   ),
-                                const Spacer(),
-                                TextButton.icon(
-                                  onPressed: onOpenDetails,
-                                  icon: const Icon(
-                                    Icons.open_in_new_rounded,
-                                    size: 16,
-                                  ),
-                                  label: const Text('Details'),
-                                ),
-                                const SizedBox(width: 4),
-                                FilledButton.tonalIcon(
-                                  onPressed: onBookFollowUp,
-                                  icon: const Icon(
-                                    Icons.event_repeat_rounded,
-                                    size: 16,
-                                  ),
-                                  label: const Text('Follow-up'),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ],
                         ),

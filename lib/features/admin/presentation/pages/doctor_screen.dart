@@ -156,54 +156,54 @@ class _DoctorScreenState extends State<DoctorScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     DashboardCard.buildCountGrid([
-                        DashboardCard(
-                          title: 'Total Doctors',
-                          icon: Icons.medical_services_rounded,
-                          count: '${list.length}',
-                          onTap: () => Get.toNamed(
-                            AppConstants.doctorListManagement,
-                            arguments: const {'title': 'Doctor List'},
-                          ),
+                      DashboardCard(
+                        title: 'Total Doctors',
+                        icon: Icons.medical_services_rounded,
+                        count: '${list.length}',
+                        onTap: () => Get.toNamed(
+                          AppConstants.doctorListManagement,
+                          arguments: const {'title': 'Doctor List'},
                         ),
-                        DashboardCard(
-                          title: 'Active Doctors',
-                          icon: Icons.verified_user_rounded,
-                          count: '$activeCount',
-                          accentColor: AppTheme.successColor,
-                          onTap: () => Get.toNamed(
-                            AppConstants.doctorListManagement,
-                            arguments: const {
-                              'statusFilter': 1,
-                              'title': 'Active Doctors',
-                            },
-                          ),
+                      ),
+                      DashboardCard(
+                        title: 'Active Doctors',
+                        icon: Icons.verified_user_rounded,
+                        count: '$activeCount',
+                        accentColor: AppTheme.successColor,
+                        onTap: () => Get.toNamed(
+                          AppConstants.doctorListManagement,
+                          arguments: const {
+                            'statusFilter': 1,
+                            'title': 'Active Doctors',
+                          },
                         ),
-                        DashboardCard(
-                          title: 'Inactive',
-                          icon: Icons.person_off_rounded,
-                          count: '$inactiveCount',
-                          accentColor: AppTheme.warningColor,
-                          onTap: () => Get.toNamed(
-                            AppConstants.doctorListManagement,
-                            arguments: const {
-                              'statusFilter': 0,
-                              'title': 'Inactive Doctors',
-                            },
-                          ),
+                      ),
+                      DashboardCard(
+                        title: 'Inactive',
+                        icon: Icons.person_off_rounded,
+                        count: '$inactiveCount',
+                        accentColor: AppTheme.warningColor,
+                        onTap: () => Get.toNamed(
+                          AppConstants.doctorListManagement,
+                          arguments: const {
+                            'statusFilter': 0,
+                            'title': 'Inactive Doctors',
+                          },
                         ),
-                        DashboardCard(
-                          title: 'Departments',
-                          icon: Icons.local_hospital_rounded,
-                          count: '$deptCount',
-                          accentColor: AppTheme.tealAccent,
-                          onTap: () => Get.toNamed(
-                            AppConstants.doctorListManagement,
-                            arguments: const {
-                              'showDepartments': true,
-                              'title': 'Doctors by Department',
-                            },
-                          ),
+                      ),
+                      DashboardCard(
+                        title: 'Departments',
+                        icon: Icons.local_hospital_rounded,
+                        count: '$deptCount',
+                        accentColor: AppTheme.tealAccent,
+                        onTap: () => Get.toNamed(
+                          AppConstants.doctorListManagement,
+                          arguments: const {
+                            'showDepartments': true,
+                            'title': 'Doctors by Department',
+                          },
                         ),
+                      ),
                     ]),
                     const SizedBox(height: 18),
                     HospitalSectionHeader(
