@@ -368,7 +368,40 @@ class AppointmentDialogHelper {
             icon: const Icon(Icons.update_rounded, size: 18),
             label: const Text('Reschedule'),
           ),
-        if (id > 0 && status.toLowerCase() != 'in progress')
+        if (id > 0 &&
+            (appt['service_id'] ?? 0).toString() == '0' &&
+            ['open', 'next'].contains(status.toLowerCase()))
+          OutlinedButton.icon(
+            onPressed: () async {
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  title: const Text('Cancel appointment?'),
+                  content: const Text(
+                    'This will mark the general appointment as cancelled. '
+                    'Appointments with a payment recorded or payment in progress '
+                    'must be resolved first.',
+                  ),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(false),
+                      child: const Text('Keep appointment'),
+                    ),
+                    FilledButton.tonal(
+                      onPressed: () => Navigator.of(dialogContext).pop(true),
+                      child: const Text('Cancel appointment'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed != true) return;
+              if (context.mounted) Navigator.of(context).pop();
+              await controller.updateStatus(id, 'Cancel');
+            },
+            icon: const Icon(Icons.event_busy_rounded, size: 18),
+            label: const Text('Cancel Appointment'),
+          ),
+        if (id > 0 && ['open', 'next'].contains(status.toLowerCase()))
           OutlinedButton.icon(
             onPressed: () {
               Navigator.of(context).pop();
@@ -377,7 +410,8 @@ class AppointmentDialogHelper {
             icon: const Icon(Icons.play_arrow_rounded, size: 18),
             label: const Text('Start Visit'),
           ),
-        if (id > 0 && status.toLowerCase() != 'completed')
+        if (id > 0 &&
+            ['inprogress', 'in progress'].contains(status.toLowerCase()))
           FilledButton.icon(
             onPressed: () {
               Navigator.of(context).pop();
@@ -390,6 +424,32 @@ class AppointmentDialogHelper {
     );
   }
 
+  static TimeOfDay _parseAppointmentTime(dynamic timeStr, dynamic dateStr) {
+    final raw = (timeStr ?? '').toString().trim();
+    final match12 = RegExp(
+      r'^(\d{1,2}):(\d{2})\s*(am|pm)$',
+      caseSensitive: false,
+    ).firstMatch(raw);
+    if (match12 != null) {
+      var h = int.tryParse(match12.group(1) ?? '10') ?? 10;
+      final m = int.tryParse(match12.group(2) ?? '0') ?? 0;
+      final mer = (match12.group(3) ?? 'am').toLowerCase();
+      if (mer == 'pm' && h < 12) h += 12;
+      if (mer == 'am' && h == 12) h = 0;
+      return TimeOfDay(hour: h.clamp(0, 23), minute: m.clamp(0, 59));
+    }
+    final parts = (dateStr ?? '').toString().split(' ');
+    if (parts.length > 1) {
+      final hm = parts[1].split(':');
+      if (hm.length >= 2) {
+        final h = int.tryParse(hm[0]) ?? 10;
+        final m = int.tryParse(hm[1]) ?? 0;
+        return TimeOfDay(hour: h.clamp(0, 23), minute: m.clamp(0, 59));
+      }
+    }
+    return const TimeOfDay(hour: 10, minute: 0);
+  }
+
   static void showRescheduleSheet(
     BuildContext context,
     Map<String, dynamic> appt,
@@ -398,10 +458,24 @@ class AppointmentDialogHelper {
     final id = int.tryParse(appt['id']?.toString() ?? '') ?? 0;
     if (id <= 0) return;
 
-    var selectedDate =
-        DateTime.tryParse(formatAppointmentDate(appt['appointment_date'])) ??
-        DateTime.now();
-    var selectedTime = const TimeOfDay(hour: 10, minute: 0);
+    final doctorController = Get.put(AdminDoctorController());
+    if (doctorController.adminDoctorList.isEmpty) {
+      unawaited(doctorController.getDoctorListData());
+    }
+
+    final parsedDate = DateTime.tryParse(
+      formatAppointmentDate(appt['appointment_date']),
+    );
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    var selectedDate = parsedDate != null && !parsedDate.isBefore(today)
+        ? parsedDate
+        : today;
+    var selectedTime = _parseAppointmentTime(
+      appt['appointment_time'],
+      appt['appointment_date'],
+    );
+    var selectedDoctorId = int.tryParse(appt['doctor_id']?.toString() ?? '');
     var submitting = false;
 
     showModalBottomSheet<void>(
@@ -426,7 +500,44 @@ class AppointmentDialogHelper {
                   style: Theme.of(ctx).textTheme.titleMedium
                       ?.copyWith(fontWeight: FontWeight.w700),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
+                Obx(() {
+                  final doctors = doctorController.adminDoctorList
+                      .where(
+                        (d) =>
+                            d is Map &&
+                            (d['status'] == null || '${d['status']}' == '1'),
+                      )
+                      .toList();
+                  if (doctors.isEmpty) return const SizedBox.shrink();
+                  final validDoc =
+                      doctors.any(
+                        (d) => int.tryParse('${d['id']}') == selectedDoctorId,
+                      )
+                      ? selectedDoctorId
+                      : null;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: DropdownButtonFormField<int>(
+                      isExpanded: true,
+                      initialValue: validDoc,
+                      decoration: const InputDecoration(labelText: 'Doctor *'),
+                      items: doctors.map((d) {
+                        final dId = int.tryParse('${d['id']}') ?? 0;
+                        final dName = formatDoctorName(
+                          d['name'] ??
+                              '${d['first_name'] ?? ''} ${d['surname'] ?? ''}',
+                        );
+                        return DropdownMenuItem<int>(
+                          value: dId,
+                          child: Text(dName, overflow: TextOverflow.ellipsis),
+                        );
+                      }).toList(),
+                      onChanged: (v) =>
+                          setModalState(() => selectedDoctorId = v),
+                    ),
+                  );
+                }),
                 Row(
                   children: [
                     Expanded(
@@ -478,6 +589,14 @@ class AppointmentDialogHelper {
                     onPressed: submitting
                         ? null
                         : () async {
+                            if (selectedDoctorId == null) {
+                              Get.snackbar(
+                                'Validation',
+                                'Please select a doctor',
+                                snackPosition: SnackPosition.BOTTOM,
+                              );
+                              return;
+                            }
                             setModalState(() => submitting = true);
                             final dateStr =
                                 '${selectedDate.year}-${selectedDate.month.toString().padLeft(2, '0')}-${selectedDate.day.toString().padLeft(2, '0')}';
@@ -496,8 +615,10 @@ class AppointmentDialogHelper {
                                 .rescheduleAppointmentData({
                                   'id': id,
                                   'appointment_id': id,
-                                  'doctor_id': appt['doctor_id'],
+                                  'doctor_id': selectedDoctorId,
                                   'patient_id': appt['patient_id'],
+                                  'treatment_id': appt['treatment_id'] ?? '0',
+                                  'service_id': appt['service_id'] ?? 0,
                                   'appointment_date': '$dateStr $hhmm:00',
                                   'appointment_time': time12,
                                 });

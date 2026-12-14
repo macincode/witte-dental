@@ -107,7 +107,10 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                 return const Center(child: CircularProgressIndicator());
               }
               final query = _searchQuery.value.toLowerCase();
-              final statusFilter = _statusFilter.value.toLowerCase();
+              final statusFilter = _statusFilter.value.toLowerCase().replaceAll(
+                ' ',
+                '',
+              );
 
               final items = _controller.adminAppointmentList.where((raw) {
                 final a = Map<String, dynamic>.from(raw as Map);
@@ -124,7 +127,11 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                     .toLowerCase();
                 final status = (a['appointment_status'] ?? '')
                     .toString()
-                    .toLowerCase();
+                    .toLowerCase()
+                    .replaceAll(' ', '');
+                final normalizedStatus = status == 'cancelled'
+                    ? 'cancel'
+                    : status;
 
                 final matchesQ =
                     query.isEmpty ||
@@ -132,8 +139,12 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                     doctorName.contains(query) ||
                     treatment.contains(query) ||
                     apptId.contains(query);
+                final normalizedFilter = statusFilter == 'cancelled'
+                    ? 'cancel'
+                    : statusFilter;
                 final matchesStatus =
-                    statusFilter == 'all' || status == statusFilter;
+                    statusFilter == 'all' ||
+                    normalizedStatus == normalizedFilter;
                 return matchesQ && matchesStatus;
               }).toList();
 
@@ -220,35 +231,90 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                                   PopupMenuButton<String>(
                                     tooltip: 'Update Status',
                                     icon: const Icon(Icons.more_vert, size: 20),
-                                    onSelected: (newStatus) {
+                                    onSelected: (newStatus) async {
                                       HapticUtils.selection();
                                       final id =
                                           int.tryParse(a['id'].toString()) ?? 0;
-                                      if (id > 0) {
-                                        _controller.updateStatus(id, newStatus);
+                                      if (id <= 0) return;
+                                      if (newStatus == 'Reschedule') {
+                                        AppointmentDialogHelper.showRescheduleSheet(
+                                          context,
+                                          a,
+                                          _controller,
+                                        );
+                                        return;
                                       }
+                                      if (newStatus == 'Cancel') {
+                                        final confirmed =
+                                            await showDialog<bool>(
+                                              context: context,
+                                              builder: (dialogContext) =>
+                                                  AlertDialog(
+                                                    title: const Text(
+                                                      'Cancel appointment?',
+                                                    ),
+                                                    content: const Text(
+                                                      'This will mark the general appointment as cancelled. '
+                                                      'Appointments with a payment recorded or payment in progress '
+                                                      'must be resolved first.',
+                                                    ),
+                                                    actions: [
+                                                      TextButton(
+                                                        onPressed: () =>
+                                                            Navigator.of(
+                                                              dialogContext,
+                                                            ).pop(false),
+                                                        child: const Text(
+                                                          'Keep appointment',
+                                                        ),
+                                                      ),
+                                                      FilledButton.tonal(
+                                                        onPressed: () =>
+                                                            Navigator.of(
+                                                              dialogContext,
+                                                            ).pop(true),
+                                                        child: const Text(
+                                                          'Cancel appointment',
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                            );
+                                        if (confirmed != true) return;
+                                      }
+                                      await _controller.updateStatus(
+                                        id,
+                                        newStatus,
+                                      );
                                     },
-                                    itemBuilder: (_) => const [
-                                      PopupMenuItem(
+                                    itemBuilder: (_) => [
+                                      const PopupMenuItem(
                                         value: 'Open',
                                         child: Text('Open'),
                                       ),
-                                      PopupMenuItem(
-                                        value: 'In Progress',
+                                      const PopupMenuItem(
+                                        value: 'Inprogress',
                                         child: Text('In Progress'),
                                       ),
-                                      PopupMenuItem(
+                                      const PopupMenuItem(
                                         value: 'Completed',
                                         child: Text('Completed'),
                                       ),
-                                      PopupMenuItem(
-                                        value: 'Rescheduled',
-                                        child: Text('Rescheduled'),
-                                      ),
-                                      PopupMenuItem(
-                                        value: 'Cancelled',
-                                        child: Text('Cancelled'),
-                                      ),
+                                      if (status.toLowerCase() == 'open')
+                                        const PopupMenuItem(
+                                          value: 'Reschedule',
+                                          child: Text('Reschedule'),
+                                        ),
+                                      if ((a['service_id'] ?? 0).toString() ==
+                                              '0' &&
+                                          [
+                                            'open',
+                                            'next',
+                                          ].contains(status.toLowerCase()))
+                                        const PopupMenuItem(
+                                          value: 'Cancel',
+                                          child: Text('Cancel appointment'),
+                                        ),
                                     ],
                                   ),
                                 ],
