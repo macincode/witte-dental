@@ -1248,12 +1248,27 @@ class _ToothAnatomyPainter extends CustomPainter {
         findings.contains('furcation') ||
         record.depths.any((d) => d >= 4);
 
+    final crownBounds = Rect.fromLTRB(
+      w * 0.16,
+      isUpper ? h * 0.48 : h * 0.12,
+      w * 0.84,
+      isUpper ? h * 0.88 : h * 0.52,
+    );
     final fillPaint = Paint()
       ..color = hasCrown
-          ? const Color(0xFFFDE68A)
+          ? const Color(0xFFFDE047)
           : hasMissing
           ? strokeColor.withValues(alpha: 0.08)
           : surfaceColor;
+    if (!hasCrown && !hasMissing) {
+      fillPaint.shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: isActive
+            ? const [Color(0xFFE0F2FE), Color(0xFFBAE6FD), Color(0xFF7DD3FC)]
+            : const [Color(0xFFFFFFFF), Color(0xFFEEF2F6), Color(0xFFD5DDE7)],
+      ).createShader(crownBounds);
+    }
     final outlinePaint = Paint()
       ..color = strokeColor
       ..style = PaintingStyle.stroke
@@ -1263,6 +1278,21 @@ class _ToothAnatomyPainter extends CustomPainter {
     final crownBottom = isUpper ? h * 0.88 : h * 0.52;
     final rootBase = isUpper ? h * 0.50 : h * 0.50;
     final rootTip = isUpper ? h * 0.08 : h * 0.92;
+    final rootBounds = Rect.fromLTRB(
+      w * 0.16,
+      isUpper ? rootTip : rootBase,
+      w * 0.84,
+      isUpper ? rootBase : rootTip,
+    );
+    final rootFillPaint = Paint()
+      ..style = PaintingStyle.fill
+      ..shader = const LinearGradient(
+        colors: [Color(0xFFD9AA4D), Color(0xFFF5D57A), Color(0xFFC9963B)],
+      ).createShader(rootBounds);
+    final rootOutlinePaint = Paint()
+      ..color = isActive ? strokeColor : const Color(0xFFB8862D)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = isActive ? 1.5 : 1.15;
 
     // Roots
     if (!hasMissing) {
@@ -1290,9 +1320,11 @@ class _ToothAnatomyPainter extends CustomPainter {
               rootTip,
             )
             ..lineTo(w * 0.38, rootBase)
+            ..close()
             ..moveTo(w * 0.42, rootBase)
             ..lineTo(w * 0.50, rootTip * (isUpper ? 0.95 : 1.02))
             ..lineTo(w * 0.58, rootBase)
+            ..close()
             ..moveTo(w * 0.62, rootBase)
             ..lineTo(w * 0.72, rootTip)
             ..quadraticBezierTo(
@@ -1300,23 +1332,29 @@ class _ToothAnatomyPainter extends CustomPainter {
               (rootBase + rootTip) / 2,
               w * 0.76,
               rootBase,
-            );
+            )
+            ..close();
         } else if (morph == 'lower-molar-2root' ||
             morph == 'premolar-bifurcated') {
           rootPath
             ..moveTo(w * 0.26, rootBase)
             ..lineTo(w * 0.34, rootTip)
             ..lineTo(w * 0.48, rootBase)
+            ..close()
             ..moveTo(w * 0.52, rootBase)
             ..lineTo(w * 0.66, rootTip)
-            ..lineTo(w * 0.74, rootBase);
+            ..lineTo(w * 0.74, rootBase)
+            ..close();
         } else {
           rootPath
             ..moveTo(w * 0.32, rootBase)
             ..lineTo(w * 0.50, rootTip)
-            ..lineTo(w * 0.68, rootBase);
+            ..lineTo(w * 0.68, rootBase)
+            ..close();
         }
-        canvas.drawPath(rootPath, outlinePaint);
+        canvas
+          ..drawPath(rootPath, rootFillPaint)
+          ..drawPath(rootPath, rootOutlinePaint);
       }
     }
 

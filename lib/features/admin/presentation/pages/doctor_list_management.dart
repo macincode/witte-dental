@@ -987,6 +987,9 @@ class AddDoctorHelper {
     final qualificationController = TextEditingController(
       text: (doctorData?['qualification'] ?? '').toString(),
     );
+    final consultationFeeController = TextEditingController(
+      text: doctorData?['consultation_fee']?.toString() ?? '',
+    );
     final specialistController = TextEditingController(
       text: (doctorData?['specialist'] ?? '').toString(),
     );
@@ -1197,6 +1200,36 @@ class AddDoctorHelper {
                               ),
                             );
                           }),
+                          _buildFormField(
+                            context,
+                            'General consultation fee (₹)',
+                            isRequired: true,
+                            child: TextField(
+                              controller: consultationFeeController,
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [
+                                FilteringTextInputFormatter.digitsOnly,
+                              ],
+                              style: Theme.of(context).textTheme.displayMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface,
+                                  ),
+                              decoration: _getInputDecoration(
+                                context,
+                                'Enter consultation charge',
+                              ),
+                            ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Text(
+                              'Used for general consultation bookings. Treatment plan charges are billed separately.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
                           _buildFormField(
                             context,
                             'Qualification',
@@ -1588,6 +1621,21 @@ class AddDoctorHelper {
                                               );
                                               return;
                                             }
+                                            final consultationFee =
+                                                int.tryParse(
+                                                  consultationFeeController.text
+                                                      .trim(),
+                                                ) ??
+                                                0;
+                                            if (consultationFee < 1) {
+                                              Get.snackbar(
+                                                'Validation Error',
+                                                'Enter a consultation fee greater than zero.',
+                                                snackPosition:
+                                                    SnackPosition.BOTTOM,
+                                              );
+                                              return;
+                                            }
                                             final aadharErr =
                                                 AppConstants.validateFixedDigits(
                                                   aadharController.text,
@@ -1652,6 +1700,8 @@ class AddDoctorHelper {
                                                     .text
                                                     .trim(),
                                                 'department_id': deptId,
+                                                'consultation_fee':
+                                                    consultationFee,
                                                 'phone': phoneController.text
                                                     .trim(),
                                                 'qualification':
@@ -1719,6 +1769,8 @@ class AddDoctorHelper {
                                                     specialistController.text
                                                         .trim(),
                                                 'department_id': deptId,
+                                                'consultation_fee':
+                                                    consultationFee,
                                                 'email': emailController.text
                                                     .trim(),
                                                 'dob': dobController.text

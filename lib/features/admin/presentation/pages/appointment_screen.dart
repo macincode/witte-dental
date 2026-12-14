@@ -1,9 +1,11 @@
 import 'dart:async';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
+import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
+import 'package:witte_dental_pms/core/services/dio_service.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_appointment_controller.dart';
@@ -523,245 +525,538 @@ class AppointmentDialogHelper {
     final apptController = Get.put(AdminAppointmentController());
     final doctorController = Get.put(AdminDoctorController());
     final patientController = Get.put(AdminPatientController());
+    final auth = Get.isRegistered<AuthController>()
+        ? Get.find<AuthController>()
+        : null;
+    final api = Get.isRegistered<ApiServices>()
+        ? Get.find<ApiServices>()
+        : ApiServices();
+
     // Always reload for active branch so branch switches never show stale lists
     unawaited(doctorController.getDoctorListData());
     unawaited(patientController.getPatientListData());
 
     int? selectedPatientId;
+    Map<String, dynamic>? selectedPatientMap;
     int? selectedDoctorId;
-    final dateController = TextEditingController(
-      text: DateTime.now().toIso8601String().split('T').first,
-    );
-    final timeController = TextEditingController(text: '10:00 AM');
-    final treatmentNameController = TextEditingController(
-      text: 'General Checkup',
-    );
+    Map<String, dynamic>? doctorSchedule;
+    String? scheduleWarning;
+    final patientSearchController = TextEditingController();
+    var patientSearchQuery = '';
+    var selectedDate = DateTime.now();
+    final nextHour = DateTime.now().add(const Duration(hours: 1));
+    var selectedTime = TimeOfDay(hour: nextHour.hour.clamp(9, 19), minute: 0);
+    var selectedAppointmentType = 'Consultation';
+    const appointmentTypes = [
+      'Consultation',
+      'Dental Check-up',
+      'Scaling & Cleaning',
+      'Toothache / Emergency',
+      'Follow-up',
+    ];
     var submitting = false;
+
+    String? validateSlot(
+      DateTime date,
+      TimeOfDay time,
+      Map<String, dynamic>? sched,
+    ) {
+      final now = DateTime.now();
+      final isToday = DateUtils.isSameDay(date, now);
+      final selectedMin = time.hour * 60 + time.minute;
+      final nowMin = now.hour * 60 + now.minute;
+      if (isToday && selectedMin < nowMin) {
+        return 'Please select a future time for today.';
+      }
+      if (sched == null) return null;
+
+      final dateStr = DateFormat('yyyy-MM-dd').format(date);
+      final leaves = sched['leaves'];
+      if (leaves is List) {
+        for (final l in leaves.whereType<Map>()) {
+          if (l['date']?.toString() == dateStr) {
+            return 'Doctor is on leave on $dateStr (${l['reason'] ?? 'Unavailable'}).';
+          }
+        }
+      }
+
+      final dayName = DateFormat('EEEE').format(date);
+      final weekly = sched['schedule'];
+      if (weekly is Map && weekly[dayName] is Map) {
+        final daySched = Map<String, dynamic>.from(weekly[dayName] as Map);
+        if (daySched['isWorking'] == false) {
+          return 'Doctor is not available on ${dayName}s.';
+        }
+        final hhmm =
+            '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+        final start = (daySched['startTime'] ?? '').toString();
+        final end = (daySched['endTime'] ?? '').toString();
+        if (start.isNotEmpty &&
+            end.isNotEmpty &&
+            (hhmm.compareTo(start) < 0 || hhmm.compareTo(end) > 0)) {
+          return 'Doctor hours on $dayName are $start – $end.';
+        }
+        final breaks = daySched['breaks'];
+        if (breaks is List) {
+          for (final brk in breaks.whereType<Map>()) {
+            final bStart = (brk['startTime'] ?? '').toString();
+            final bEnd = (brk['endTime'] ?? '').toString();
+            if (bStart.isNotEmpty &&
+                bEnd.isNotEmpty &&
+                hhmm.compareTo(bStart) >= 0 &&
+                hhmm.compareTo(bEnd) <= 0) {
+              return 'Doctor is on break between $bStart and $bEnd.';
+            }
+          }
+        }
+      }
+      return null;
+    }
 
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Theme.of(ctx).colorScheme.surface,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(24),
-              ),
+        builder: (ctx, setModalState) {
+          Future<void> refreshSchedule(int docId) async {
+            try {
+              final res = await api.get(
+                ApiEndpoints.doctorSchedule.replaceAll('{id}', '$docId'),
+              );
+              final body = res.data;
+              if (!ctx.mounted) return;
+              if (body is Map && body['status'] == true) {
+                final sched = Map<String, dynamic>.from(body);
+                setModalState(() {
+                  doctorSchedule = sched;
+                  scheduleWarning = validateSlot(
+                    selectedDate,
+                    selectedTime,
+                    sched,
+                  );
+                });
+              } else {
+                setModalState(() {
+                  doctorSchedule = null;
+                  scheduleWarning = validateSlot(
+                    selectedDate,
+                    selectedTime,
+                    null,
+                  );
+                });
+              }
+            } catch (_) {
+              if (!ctx.mounted) return;
+              setModalState(() {
+                doctorSchedule = null;
+                scheduleWarning = validateSlot(
+                  selectedDate,
+                  selectedTime,
+                  null,
+                );
+              });
+            }
+          }
+
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(ctx).viewInsets.bottom,
             ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        'Book Appointment',
-                        style: Theme.of(ctx).textTheme.titleLarge,
-                      ),
-                      const Spacer(),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.pop(ctx),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Obx(() {
-                    final patients = patientController.adminPatientList;
-                    return DropdownButtonFormField<int>(
-                      isExpanded: true,
-                      initialValue: selectedPatientId,
-                      decoration: const InputDecoration(labelText: 'Patient *'),
-                      items: patients.map((p) {
-                        final id = int.tryParse(p['id'].toString()) ?? 0;
-                        final name =
-                            (p['name'] ??
-                                    '${p['first_name'] ?? ''} ${p['surname'] ?? ''}')
-                                .toString()
-                                .trim();
-                        return DropdownMenuItem<int>(
-                          value: id,
-                          child: Text('$name (${p['phone'] ?? ''})'),
-                        );
-                      }).toList(),
-                      onChanged: (v) =>
-                          setModalState(() => selectedPatientId = v),
-                    );
-                  }),
-                  const SizedBox(height: 10),
-                  Obx(() {
-                    final doctors = doctorController.adminDoctorList
-                        .where(
-                          (d) =>
-                              d is Map &&
-                              (d['status'] == null || '${d['status']}' == '1'),
-                        )
-                        .toList();
-                    return DropdownButtonFormField<int>(
-                      isExpanded: true,
-                      initialValue: selectedDoctorId,
-                      decoration: const InputDecoration(labelText: 'Doctor *'),
-                      items: doctors.map((d) {
-                        final id = int.tryParse(d['id'].toString()) ?? 0;
-                        final name = formatDoctorName(
-                          d['name'] ??
-                              '${d['first_name'] ?? ''} ${d['surname'] ?? ''}',
-                        );
-                        return DropdownMenuItem<int>(
-                          value: id,
-                          child: Text(name),
-                        );
-                      }).toList(),
-                      onChanged: (v) =>
-                          setModalState(() => selectedDoctorId = v),
-                    );
-                  }),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: treatmentNameController,
-                    decoration: const InputDecoration(
-                      labelText: 'Treatment / Reason',
+            child: Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Theme.of(ctx).colorScheme.surface,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Book Consultation Appointment',
+                              style: Theme.of(ctx).textTheme.titleLarge,
+                            ),
+                            Text(
+                              'Schedule consultation first, then add treatment plan after exam',
+                              style: Theme.of(ctx).textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: dateController,
-                          readOnly: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Date (YYYY-MM-DD)',
-                            suffixIcon: Icon(
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: patientSearchController,
+                      decoration: const InputDecoration(
+                        labelText: 'Search Patient (Name, Mobile, UHID)',
+                        prefixIcon: Icon(Icons.search_rounded, size: 18),
+                      ),
+                      onChanged: (v) =>
+                          setModalState(() => patientSearchQuery = v.trim()),
+                    ),
+                    const SizedBox(height: 10),
+                    Obx(() {
+                      final allPatients = patientController.adminPatientList;
+                      final q = patientSearchQuery.toLowerCase();
+                      final filtered = allPatients.where((raw) {
+                        if (raw is! Map) return false;
+                        if (q.isEmpty) return true;
+                        final name =
+                            (raw['name'] ??
+                                    '${raw['first_name'] ?? ''} ${raw['surname'] ?? ''}')
+                                .toString()
+                                .toLowerCase();
+                        final phone = (raw['phone'] ?? '').toString();
+                        final uhid =
+                            (raw['global_patient_id'] ??
+                                    raw['patient_reg_no'] ??
+                                    '')
+                                .toString()
+                                .toLowerCase();
+                        return name.contains(q) ||
+                            phone.contains(q) ||
+                            uhid.contains(q);
+                      }).toList();
+
+                      final effectiveValue =
+                          filtered.any(
+                            (p) =>
+                                int.tryParse('${(p as Map)['id']}') ==
+                                selectedPatientId,
+                          )
+                          ? selectedPatientId
+                          : null;
+
+                      return DropdownButtonFormField<int>(
+                        isExpanded: true,
+                        initialValue: effectiveValue,
+                        decoration: const InputDecoration(
+                          labelText: 'Patient *',
+                        ),
+                        items: filtered.map((p) {
+                          final map = Map<String, dynamic>.from(p as Map);
+                          final id = int.tryParse('${map['id']}') ?? 0;
+                          final name =
+                              (map['name'] ??
+                                      '${map['first_name'] ?? ''} ${map['surname'] ?? ''}')
+                                  .toString()
+                                  .trim();
+                          final uhid =
+                              (map['global_patient_id'] ??
+                                      map['patient_reg_no'] ??
+                                      '')
+                                  .toString();
+                          final phone = (map['phone'] ?? '').toString();
+                          final meta = [
+                            if (uhid.isNotEmpty) uhid,
+                            if (phone.isNotEmpty) phone,
+                          ].join(' • ');
+                          return DropdownMenuItem<int>(
+                            value: id,
+                            child: Text(
+                              meta.isNotEmpty ? '$name ($meta)' : name,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (v) {
+                          final match = allPatients.firstWhereOrNull(
+                            (p) => p is Map && int.tryParse('${p['id']}') == v,
+                          );
+                          setModalState(() {
+                            selectedPatientId = v;
+                            selectedPatientMap = match is Map
+                                ? Map<String, dynamic>.from(match)
+                                : null;
+                          });
+                        },
+                      );
+                    }),
+                    if (selectedDoctorId != null)
+                      Builder(
+                        builder: (context) {
+                          final doctor = doctorController.adminDoctorList
+                              .firstWhere(
+                                (d) =>
+                                    int.tryParse('${d['id'] ?? 0}') ==
+                                    selectedDoctorId,
+                                orElse: () => null,
+                              );
+                          final fee =
+                              int.tryParse(
+                                '${doctor?['consultation_fee'] ?? 0}',
+                              ) ??
+                              0;
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              fee > 0 ? 'General consultation fee: ₹$fee' : 'Consultation fee not configured for this doctor.',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          );
+                        },
+                      ),
+                    const SizedBox(height: 10),
+                    Obx(() {
+                      final doctors = doctorController.adminDoctorList
+                          .where(
+                            (d) =>
+                                d is Map &&
+                                (d['status'] == null ||
+                                    '${d['status']}' == '1'),
+                          )
+                          .toList();
+                      return DropdownButtonFormField<int>(
+                        isExpanded: true,
+                        initialValue: selectedDoctorId,
+                        decoration: const InputDecoration(
+                          labelText: 'Doctor *',
+                        ),
+                        items: doctors.map((d) {
+                          final id = int.tryParse(d['id'].toString()) ?? 0;
+                          final name = formatDoctorName(
+                            d['name'] ??
+                                '${d['first_name'] ?? ''} ${d['surname'] ?? ''}',
+                          );
+                          return DropdownMenuItem<int>(
+                            value: id,
+                            child: Text(name),
+                          );
+                        }).toList(),
+                        onChanged: (v) {
+                          setModalState(() {
+                            selectedDoctorId = v;
+                            doctorSchedule = null;
+                          });
+                          if (v != null) {
+                            refreshSchedule(v);
+                          }
+                        },
+                      );
+                    }),
+                    const SizedBox(height: 10),
+                    DropdownButtonFormField<String>(
+                      isExpanded: true,
+                      initialValue: selectedAppointmentType,
+                      decoration: const InputDecoration(
+                        labelText: 'Visit Type / Consultation Reason',
+                      ),
+                      items: appointmentTypes
+                          .map(
+                            (t) => DropdownMenuItem<String>(
+                              value: t,
+                              child: Text(t),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) {
+                          setModalState(() => selectedAppointmentType = v);
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final picked = await showDatePicker(
+                                context: ctx,
+                                initialDate: selectedDate,
+                                firstDate: DateTime.now(),
+                                lastDate: DateTime.now().add(
+                                  const Duration(days: 365),
+                                ),
+                              );
+                              if (picked != null && ctx.mounted) {
+                                setModalState(() {
+                                  selectedDate = picked;
+                                  scheduleWarning = validateSlot(
+                                    selectedDate,
+                                    selectedTime,
+                                    doctorSchedule,
+                                  );
+                                });
+                              }
+                            },
+                            icon: const Icon(
                               Icons.calendar_today_rounded,
                               size: 18,
                             ),
+                            label: Text(
+                              DateFormat('dd MMM yyyy').format(selectedDate),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          onTap: () async {
-                            final initial =
-                                DateTime.tryParse(dateController.text.trim()) ??
-                                DateTime.now();
-                            final picked = await showDatePicker(
-                              context: ctx,
-                              initialDate: initial,
-                              firstDate: DateTime.now().subtract(
-                                const Duration(days: 30),
-                              ),
-                              lastDate: DateTime.now().add(
-                                const Duration(days: 365),
-                              ),
-                            );
-                            if (picked != null) {
-                              setModalState(() {
-                                dateController.text =
-                                    '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
-                              });
-                            }
-                          },
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: TextField(
-                          controller: timeController,
-                          readOnly: true,
-                          decoration: const InputDecoration(
-                            labelText: 'Time *',
-                            suffixIcon: Icon(
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            onPressed: () async {
+                              final picked = await showTimePicker(
+                                context: ctx,
+                                initialTime: selectedTime,
+                              );
+                              if (picked != null && ctx.mounted) {
+                                setModalState(() {
+                                  selectedTime = picked;
+                                  scheduleWarning = validateSlot(
+                                    selectedDate,
+                                    selectedTime,
+                                    doctorSchedule,
+                                  );
+                                });
+                              }
+                            },
+                            icon: const Icon(
                               Icons.access_time_rounded,
                               size: 18,
                             ),
+                            label: Text(
+                              selectedTime.format(ctx),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          onTap: () async {
-                            final picked = await showTimePicker(
-                              context: ctx,
-                              initialTime: const TimeOfDay(hour: 10, minute: 0),
-                            );
-                            if (picked != null && ctx.mounted) {
-                              setModalState(() {
-                                timeController.text = picked.format(ctx);
-                              });
-                            }
-                          },
+                        ),
+                      ],
+                    ),
+                    if (scheduleWarning != null) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppTheme.warningColor.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: AppTheme.warningColor.withValues(alpha: 0.5),
+                          ),
+                        ),
+                        child: Text(
+                          scheduleWarning!,
+                          style: const TextStyle(
+                            color: AppTheme.warningColor,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 48,
-                    child: FilledButton(
-                      onPressed: submitting
-                          ? null
-                          : () async {
-                              if (selectedPatientId == null ||
-                                  selectedDoctorId == null) {
-                                Get.snackbar(
-                                  'Validation',
-                                  'Please select both patient and doctor',
-                                  snackPosition: SnackPosition.BOTTOM,
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: FilledButton(
+                        onPressed: submitting || scheduleWarning != null
+                            ? null
+                            : () async {
+                                if (selectedPatientId == null ||
+                                    selectedDoctorId == null) {
+                                  Get.snackbar(
+                                    'Validation',
+                                    'Please select both patient and doctor',
+                                    snackPosition: SnackPosition.BOTTOM,
+                                  );
+                                  return;
+                                }
+                                final warn = validateSlot(
+                                  selectedDate,
+                                  selectedTime,
+                                  doctorSchedule,
                                 );
-                                return;
-                              }
-                              setModalState(() => submitting = true);
-                              final uniqueRef =
-                                  Random().nextInt(900000000) + 100000000;
-                              final auth = Get.isRegistered<AuthController>()
-                                  ? Get.find<AuthController>()
-                                  : null;
-                              final dateStr = dateController.text.trim();
-                              final formattedDate = dateStr.contains(' ')
-                                  ? dateStr
-                                  : '$dateStr 10:00:00';
-                              final ok = await apptController
-                                  .addAppointmentData({
-                                    'patient_id': selectedPatientId,
-                                    'doctor_id': selectedDoctorId,
-                                    'treatment_id': '$uniqueRef',
-                                    'service_id': uniqueRef,
-                                    'hospital_id': auth?.activeHospitalId ?? 1,
-                                    'treatment_name':
-                                        treatmentNameController.text
-                                            .trim()
-                                            .isNotEmpty
-                                        ? treatmentNameController.text.trim()
-                                        : 'General Checkup',
-                                    'appointment_date': formattedDate,
-                                    'appointment_time': timeController.text
-                                        .trim(),
-                                    'appointment_status': 'Open',
-                                  });
-                              if (ok && ctx.mounted) {
-                                Navigator.pop(ctx);
-                              } else if (ctx.mounted) {
-                                setModalState(() => submitting = false);
-                              }
-                            },
-                      child: submitting
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text('Confirm Booking'),
+                                if (warn != null) {
+                                  setModalState(() => scheduleWarning = warn);
+                                  return;
+                                }
+                                setModalState(() => submitting = true);
+                                final dateStr = DateFormat('yyyy-MM-dd')
+                                    .format(selectedDate);
+                                final hhmm =
+                                    '${selectedTime.hour.toString().padLeft(2, '0')}:${selectedTime.minute.toString().padLeft(2, '0')}';
+                                final time12h = DateFormat('h:mm a')
+                                    .format(
+                                      DateTime(
+                                        2000,
+                                        1,
+                                        1,
+                                        selectedTime.hour,
+                                        selectedTime.minute,
+                                      ),
+                                    )
+                                    .toLowerCase();
+
+                                final ok = await apptController
+                                    .addAppointmentData({
+                                      'patient_id': '$selectedPatientId',
+                                      'doctor_id': '$selectedDoctorId',
+                                      'treatment_id': '0',
+                                      'service_id': 0,
+                                      'hospital_id':
+                                          auth?.activeHospitalId ?? 1,
+                                      'treatment_name': selectedAppointmentType,
+                                      'appointment_date': '$dateStr $hhmm:00',
+                                      'appointment_time': time12h,
+                                      'appointment_status': 'Open',
+                                    });
+                                if (ok && ctx.mounted) {
+                                  final bookedPatient = selectedPatientMap;
+                                  Navigator.pop(ctx);
+                                  if (bookedPatient != null) {
+                                    Get.snackbar(
+                                      'Consultation Booked',
+                                      'Open Patient Details to map Diagnosis & Treatment Plan after consultation.',
+                                      snackPosition: SnackPosition.BOTTOM,
+                                      duration: const Duration(seconds: 5),
+                                      mainButton: TextButton(
+                                        onPressed: () {
+                                          Get.closeCurrentSnackbar();
+                                          Get.to(
+                                            () => AdminPatientDetailScreen(
+                                              patient: bookedPatient,
+                                            ),
+                                          );
+                                        },
+                                        child: const Text('Open Patient'),
+                                      ),
+                                    );
+                                  }
+                                } else if (ctx.mounted) {
+                                  setModalState(() => submitting = false);
+                                }
+                              },
+                        child: submitting
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Confirm Consultation Booking'),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

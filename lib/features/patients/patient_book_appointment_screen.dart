@@ -239,8 +239,8 @@ class _PatientBookAppointmentScreenState
           'doctor_id': '${_selectedDoctor!['id']}',
           'appointment_date': '$dateStr $hhmm:00',
           'appointment_time': time12h,
-          if (mapped != null) 'treatment_id': mapped.treatmentId,
-          if (mapped != null) 'service_id': mapped.id,
+          'treatment_id': mapped?.treatmentId ?? '0',
+          'service_id': mapped?.id ?? 0,
           if (mapped != null && mapped.tooth.isNotEmpty)
             'tooth_id': mapped.tooth,
           'treatment_name': resolvedReason,
@@ -280,6 +280,8 @@ class _PatientBookAppointmentScreenState
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final members = _auth.patientMembers;
+    final consultationFee =
+        int.tryParse('${_selectedDoctor?['consultation_fee'] ?? 0}') ?? 0;
 
     return Scaffold(
       drawer: const RoleBasedDrawer(),
@@ -419,6 +421,21 @@ class _PatientBookAppointmentScreenState
                             }
                           },
                         ),
+                        if (_selectedTreatment == null &&
+                            _selectedDoctor != null) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            consultationFee > 0
+                                ? 'General consultation fee: ₹${_selectedDoctor!['consultation_fee']} · Treatment plan charges are billed separately.'
+                                : 'This doctor’s consultation fee is not configured. The clinic must set it before booking.',
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: consultationFee > 0
+                                      ? scheme.onSurfaceVariant
+                                      : scheme.error,
+                                ),
+                          ),
+                        ],
                         const SizedBox(height: 12),
                         if (_pendingTreatments.isNotEmpty) ...[
                           DropdownButtonFormField<int?>(
