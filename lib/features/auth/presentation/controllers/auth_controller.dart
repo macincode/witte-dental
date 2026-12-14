@@ -43,6 +43,10 @@ class AuthController extends GetxController {
     'currency_symbol': '₹',
     'tax_label': 'GST',
     'default_tax_rate': 0,
+    'tax_calculation_mode': 'inclusive',
+    'indian_healthcare_gst_rules': true,
+    'default_pharmacy_gst_rate': 5,
+    'cosmetic_gst_rate': 18,
     'tax_registration_no': '',
     'date_format': 'DD/MM/YYYY',
     'invoice_prefix': 'INV',
@@ -60,6 +64,21 @@ class AuthController extends GetxController {
   String get taxLabel => (_localization.value['tax_label'] ?? 'GST').toString();
   double get defaultTaxRate =>
       double.tryParse('${_localization.value['default_tax_rate'] ?? 0}') ?? 0;
+  String get taxCalculationMode =>
+      (_localization.value['tax_calculation_mode'] ?? 'inclusive').toString() ==
+          'exclusive'
+      ? 'exclusive'
+      : 'inclusive';
+  bool get indianHealthcareGstRules =>
+      _localization.value['indian_healthcare_gst_rules'] != false;
+  double get defaultPharmacyGstRate =>
+      double.tryParse(
+        '${_localization.value['default_pharmacy_gst_rate'] ?? 5}',
+      ) ??
+      5.0;
+  double get cosmeticGstRate =>
+      double.tryParse('${_localization.value['cosmetic_gst_rate'] ?? 18}') ??
+      18.0;
 
   String formatMoney(dynamic value) {
     final numVal = value is num

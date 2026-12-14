@@ -172,10 +172,31 @@ class _PatientEstimatesInsuranceTabState
                           ),
                         ],
                       ),
-                      Text(
-                        '${est['estimate_number']} • Total: ${est['currency_code']} ${est['total_amount']}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      Text(() {
+                        final base =
+                            '${est['estimate_number']} • Total: ${est['currency_code']} ${est['total_amount']}';
+                        final taxAmt =
+                            double.tryParse('${est['tax_amount'] ?? 0}') ?? 0;
+                        final taxMode = (est['tax_mode'] ?? 'inclusive')
+                            .toString();
+                        final modeLabel = taxMode == 'exclusive'
+                            ? 'Excl. GST'
+                            : 'Incl. GST';
+                        if (taxAmt <= 0) {
+                          return '$base • 0% Exempt (SAC 9993) · $modeLabel';
+                        }
+                        final cgst =
+                            double.tryParse(
+                              '${est['cgst_amount'] ?? taxAmt / 2}',
+                            ) ??
+                            (taxAmt / 2);
+                        final sgst =
+                            double.tryParse(
+                              '${est['sgst_amount'] ?? taxAmt - cgst}',
+                            ) ??
+                            (taxAmt - cgst);
+                        return '$base ($modeLabel • CGST ${cgst.toStringAsFixed(2)} + SGST ${sgst.toStringAsFixed(2)})';
+                      }(), style: Theme.of(context).textTheme.bodySmall),
                       const SizedBox(height: 8),
                       Wrap(
                         spacing: 8,

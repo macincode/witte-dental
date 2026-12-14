@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/gst_calculator.dart';
 import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../payments/razorpay_payment_helper.dart';
@@ -544,6 +545,42 @@ class PatientPaymentsContent extends StatelessWidget {
     );
   }
 
+  void _showHospitalGstHelpSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => const Padding(
+        padding: EdgeInsets.fromLTRB(16, 4, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Indian Govt GST Rules for Hospitals',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            SizedBox(height: 10),
+            Text(
+              '• Exempt (0% GST - SAC 9993): Consultations, surgeries, diagnostics, ICU/NICU care, non-ICU rooms <= ₹5,000/day, ambulance, and inpatient-bundled medicines.',
+              style: TextStyle(fontSize: 13),
+            ),
+            SizedBox(height: 6),
+            Text(
+              '• Taxable Healthcare / Pharmacy: Non-ICU rooms > ₹5,000/day attract 5% GST (no ITC); cosmetic/elective procedures attract 18% GST; outpatient pharmacy purchases follow HSN slabs (0%/5%/12%/18%).',
+              style: TextStyle(fontSize: 13),
+            ),
+            SizedBox(height: 6),
+            Text(
+              '• Default Tax Basis: Inclusive GST extracts CGST & SGST from the billed price; Exclusive adds GST on top.',
+              style: TextStyle(fontSize: 13),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildPrescriptionTab(BuildContext context, bool canInitiatePayment) {
     if (prescriptionPaymentGroups.isEmpty) {
       return const Center(
@@ -558,9 +595,20 @@ class PatientPaymentsContent extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
       children: [
-        const HospitalSectionHeader(
-          title: 'Prescription Billing',
-          subtitle: 'Medication charges and recorded payments',
+        Row(
+          children: [
+            const Expanded(
+              child: HospitalSectionHeader(
+                title: 'Prescription Billing',
+                subtitle: 'Medication charges and recorded payments',
+              ),
+            ),
+            IconButton(
+              tooltip: 'Hospital GST Rules',
+              icon: const Icon(Icons.help_outline_rounded, size: 20),
+              onPressed: () => _showHospitalGstHelpSheet(context),
+            ),
+          ],
         ),
         const SizedBox(height: 8),
         ...prescriptionPaymentGroups.map((group) {
@@ -586,6 +634,28 @@ class PatientPaymentsContent extends StatelessWidget {
               .whereType<int>()
               .toSet()
               .toList();
+          final authCtrl = Get.isRegistered<AuthController>()
+              ? Get.find<AuthController>()
+              : null;
+          final rxGst = GstCalculator.aggregate(
+            items: items
+                .map(
+                  (e) => <String, dynamic>{
+                    'name': e['sub_name'] ?? 'Medicine',
+                    'qty': e['quantity'] ?? 1,
+                    'total': e['total_amt'],
+                    'price': e['price'] ?? 0,
+                    'hsn_code': e['hsn_code'],
+                    'gst_rate': e['gst_rate'],
+                  },
+                )
+                .toList(),
+            isPharmacy: true,
+            taxMode: authCtrl?.taxCalculationMode ?? 'inclusive',
+            taxLabel: authCtrl?.taxLabel ?? 'GST',
+            applyIndianRules: authCtrl?.indianHealthcareGstRules ?? true,
+            defaultPharmacyGstRate: authCtrl?.defaultPharmacyGstRate ?? 5.0,
+          );
 
           return Card(
             margin: const EdgeInsets.only(bottom: 8),
@@ -631,10 +701,31 @@ class PatientPaymentsContent extends StatelessWidget {
                         icon: Icons.medication_outlined,
                       ),
                       HospitalDetailField(
-                        label: 'Total Amount',
-                        value: _formatInr(billed),
+                        label:
+                            'Total Amount (${rxGst.taxMode == 'exclusive' ? 'Excl.' : 'Incl.'} ${rxGst.taxLabel})',
+                        value: _formatInr(
+                          rxGst.grandTotal > 0 ? rxGst.grandTotal : billed,
+                        ),
                         icon: Icons.receipt_long_outlined,
                       ),
+                      if (rxGst.taxableBaseTotal > 0)
+                        HospitalDetailField(
+                          label: 'Taxable Base (Excl. ${rxGst.taxLabel})',
+                          value: _formatInr(rxGst.taxableBaseTotal),
+                          icon: Icons.calculate_outlined,
+                        ),
+                      if (rxGst.totalTax > 0) ...[
+                        HospitalDetailField(
+                          label: 'CGST Split',
+                          value: _formatInr(rxGst.totalCgst),
+                          icon: Icons.account_balance_outlined,
+                        ),
+                        HospitalDetailField(
+                          label: 'SGST Split',
+                          value: _formatInr(rxGst.totalSgst),
+                          icon: Icons.account_balance_outlined,
+                        ),
+                      ],
                       HospitalDetailField(
                         label: 'Paid Amount',
                         value: _formatInr(paid),
