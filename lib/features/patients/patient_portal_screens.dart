@@ -754,7 +754,7 @@ class _PatientPrescriptionsScreenState
                                 if (amount != null)
                                   HospitalDetailField(
                                     label: 'Prescription Amount',
-                                    value: '₹$amount',
+                                    value: '${_auth.currencySymbol}$amount',
                                     icon: Icons.payments_outlined,
                                   ),
                                 HospitalDetailField(
@@ -798,7 +798,7 @@ class _PatientPrescriptionsScreenState
                               '${date.isNotEmpty ? 'Date: $date\n' : ''}'
                               'Payment: $paymentStatus'
                               '${paymentMode.isNotEmpty ? ' • ${paymentChannel == 'online' || paymentMode == 'online' ? 'Online' : 'Offline'}${paymentMode == 'online' ? '' : ' · ${paymentMode.replaceAll('_', ' ')}'}' : ''}'
-                              '${amount != null ? ' • ₹$amount' : ''}',
+                              '${amount != null ? ' • ${_auth.currencySymbol}$amount' : ''}',
                             ),
                           ),
                         );

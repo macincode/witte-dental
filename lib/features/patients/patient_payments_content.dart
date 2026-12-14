@@ -37,11 +37,17 @@ class PatientPaymentsContent extends StatelessWidget {
   final int hospitalId;
   final VoidCallback onPaymentSuccess;
 
+  String _currencySymbol() => Get.isRegistered<AuthController>()
+      ? Get.find<AuthController>().currencySymbol
+      : '₹';
+
   String _formatInr(double value) {
+    final sym = _currencySymbol();
+    final spacer = sym.length > 2 && !sym.endsWith(' ') ? ' ' : '';
     if (value == value.roundToDouble()) {
-      return '₹${value.toInt()}';
+      return '$sym$spacer${value.toInt()}';
     }
-    return '₹${value.toStringAsFixed(2)}';
+    return '$sym$spacer${value.toStringAsFixed(2)}';
   }
 
   List<String> _receiptMethodDetails(Map<String, dynamic> payment) {
@@ -486,7 +492,7 @@ class PatientPaymentsContent extends StatelessWidget {
                   fields: [
                     HospitalDetailField(
                       label: 'Amount',
-                      value: '₹$amount',
+                      value: '${_currencySymbol()}$amount',
                       icon: Icons.payments_outlined,
                     ),
                     HospitalDetailField(
@@ -520,7 +526,7 @@ class PatientPaymentsContent extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      '₹$amount',
+                      '${_currencySymbol()}$amount',
                       style: const TextStyle(
                         fontWeight: FontWeight.bold,
                         color: AppTheme.successColor,

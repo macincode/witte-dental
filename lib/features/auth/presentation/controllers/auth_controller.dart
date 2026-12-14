@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart' show Options;
 import 'package:get/get.dart';
+import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
+import 'package:witte_dental_pms/core/services/dio_service.dart';
 import 'package:witte_dental_pms/core/services/firebase_service.dart';
 import 'package:witte_dental_pms/core/services/local_notification_service.dart';
 import 'package:witte_dental_pms/core/services/security_service.dart';
@@ -35,10 +38,41 @@ class AuthController extends GetxController {
   );
   final RxBool _isLoading = false.obs;
   final RxString _errorMessage = ''.obs;
+  final Rx<Map<String, dynamic>> _localization = Rx<Map<String, dynamic>>({
+    'currency_code': 'INR',
+    'currency_symbol': '₹',
+    'tax_label': 'GST',
+    'default_tax_rate': 0,
+    'tax_registration_no': '',
+    'date_format': 'DD/MM/YYYY',
+    'invoice_prefix': 'INV',
+    'rtl_enabled': false,
+  });
 
   User? get currentUser => _authResponse.value?.data;
   Map<String, dynamic>? get currentBusiness => _currentBusiness.value;
   Map<String, dynamic>? get currentHospital => _currentHospital.value;
+  Map<String, dynamic> get localization => _localization.value;
+  String get currencySymbol =>
+      (_localization.value['currency_symbol'] ?? '₹').toString();
+  String get currencyCode =>
+      (_localization.value['currency_code'] ?? 'INR').toString();
+  String get taxLabel => (_localization.value['tax_label'] ?? 'GST').toString();
+  double get defaultTaxRate =>
+      double.tryParse('${_localization.value['default_tax_rate'] ?? 0}') ?? 0;
+
+  String formatMoney(dynamic value) {
+    final numVal = value is num
+        ? value.toDouble()
+        : (double.tryParse('${value ?? 0}') ?? 0);
+    final sym = currencySymbol;
+    final spacer = sym.length > 2 && !sym.endsWith(' ') ? ' ' : '';
+    if (numVal == numVal.roundToDouble()) {
+      return '$sym$spacer${numVal.toInt()}';
+    }
+    return '$sym$spacer${numVal.toStringAsFixed(2)}';
+  }
+
   List<dynamic>? get businesses => _businesses;
   List<dynamic> get patientMembers => _patientMembers;
   Map<String, dynamic>? get selectedMember => _selectedMember.value;
@@ -175,7 +209,29 @@ class AuthController extends GetxController {
           requestPermissionIfNeeded: false,
         ),
       );
+      final cachedLoc = HiveService.getSetting<Map>('branch_localization');
+      if (cachedLoc != null) {
+        _localization.value = Map<String, dynamic>.from(cachedLoc);
+      }
+      unawaited(refreshBranchLocalization());
     }
+  }
+
+  Future<void> refreshBranchLocalization() async {
+    try {
+      if (!Get.isRegistered<ApiServices>()) return;
+      final api = Get.find<ApiServices>();
+      final res = await api.get(
+        ApiEndpoints.localizationSettings,
+        options: Options(extra: const {'suppressErrorPage': true}),
+      );
+      final body = res.data;
+      if (body is Map && body['data'] is Map) {
+        final merged = Map<String, dynamic>.from(body['data'] as Map);
+        _localization.value = merged;
+        await HiveService.saveSetting('branch_localization', merged);
+      }
+    } catch (_) {}
   }
 
   /// Unified login using /api/enhanced/login
@@ -343,6 +399,7 @@ class AuthController extends GetxController {
       membersList: _patientMembers.toList(),
       selectedMember: _selectedMember.value,
     );
+    unawaited(refreshBranchLocalization());
   }
 
   Future<void> selectPatientMember(Map<String, dynamic> member) async {
@@ -364,6 +421,7 @@ class AuthController extends GetxController {
     await _authRepository.saveTenantContext(
       currentHospital: _currentHospital.value,
     );
+    unawaited(refreshBranchLocalization());
     return true;
   }
 

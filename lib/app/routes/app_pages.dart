@@ -25,6 +25,7 @@ import 'package:witte_dental_pms/features/staff/presentation/screens/staff_list_
 import '../../core/constants/app_constants.dart';
 import '../../core/middleware/auth_middleware.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
+import '../../features/clinical_ops/presentation/pages/chairside_queue_screen.dart';
 import '../../features/clinical_ops/presentation/pages/clinical_ops_screen.dart';
 import '../../features/doctors/doctor_appointments_screen.dart';
 import '../../features/doctors/doctor_dashboard.dart';
@@ -665,6 +666,27 @@ class AppPages {
           staffCategories: const [
             AppConstants.staffCategoryAdmin,
             AppConstants.staffCategoryAuditor,
+          ],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.chairsideQueueRoute,
+      page: () => const ChairsideQueueScreen(),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryClinicalAssistant,
+            AppConstants.staffCategoryLaboratory,
+            AppConstants.staffCategoryRadiology,
+            AppConstants.staffCategoryPharmacist,
           ],
         ),
       ],

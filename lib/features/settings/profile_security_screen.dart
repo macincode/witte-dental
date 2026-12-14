@@ -1,6 +1,11 @@
+import 'dart:io';
+
 import 'package:dio/dio.dart' show Options;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_constants.dart';
@@ -14,6 +19,7 @@ import '../auth/presentation/controllers/auth_controller.dart';
 import '../patients/patient_profile_edit_sheet.dart';
 import '../shared/widgets/role_based_drawer.dart';
 import 'legal_document_screen.dart';
+import 'widgets/totp_qr_card.dart';
 
 class ProfileSecurityScreen extends StatefulWidget {
   const ProfileSecurityScreen({super.key});
@@ -35,6 +41,14 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
   bool _pushEnabled = true;
   bool _syncingPush = false;
   Map<String, dynamic> _patientProfile = {};
+  bool _twoFactorEnabled = false;
+  String? _twoFactorSecret;
+  String? _twoFactorOtpauthUri;
+  List<String> _recoveryCodes = [];
+  List<String> _savedRecoveryCodes = [];
+  bool _showSavedRecoveryCodes = false;
+  List<Map<String, dynamic>> _activeSessions = [];
+  final _totpCodeCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -43,6 +57,123 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
         HiveService.getSetting<bool>(StorageKeys.notificationsEnabled) ?? true;
     _security.refreshBiometricCapabilities();
     _loadPatientProfile();
+    _loadSecuritySettings();
+  }
+
+  Future<void> _loadSecuritySettings() async {
+    try {
+      final res = await _api.get(
+        ApiEndpoints.securitySettings,
+        options: Options(extra: const {'suppressErrorPage': true}),
+      );
+      final body = res.data;
+      if (body is Map && body['data'] is Map && mounted) {
+        final d = body['data'] as Map;
+        setState(() {
+          _twoFactorEnabled = d['two_factor_enabled'] == true;
+          _savedRecoveryCodes = ((d['recovery_codes'] as List?) ?? [])
+              .map((e) => e.toString())
+              .toList();
+          _activeSessions = ((d['sessions'] as List?) ?? [])
+              .whereType<Map>()
+              .map(Map<String, dynamic>.from)
+              .toList();
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _setupTwoFactor() async {
+    final res = await _api.post(ApiEndpoints.security2faSetup, data: {});
+    final body = res.data;
+    if (body is Map && body['data'] is Map && mounted) {
+      final d = body['data'] as Map;
+      setState(() {
+        _twoFactorSecret = '${d['secret'] ?? ''}';
+        _twoFactorOtpauthUri = '${d['otpauth_uri'] ?? ''}';
+        _recoveryCodes = ((d['recovery_codes'] as List?) ?? [])
+            .map((e) => e.toString())
+            .toList();
+      });
+    }
+  }
+
+  Future<void> _copyToClipboard(String text, String label) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (mounted) {
+      Get.snackbar(
+        'Copied',
+        '$label copied to clipboard.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
+  }
+
+  Future<void> _downloadOrShareRecoveryCodes(List<String> codes) async {
+    if (codes.isEmpty) return;
+    try {
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/witte-dental-2fa-recovery-codes.txt');
+      final content = [
+        'Witte Dental - Two-Factor Authentication Recovery Codes',
+        'Generated: ${DateTime.now().toIso8601String()}',
+        '',
+        'Store these single-use backup codes securely:',
+        ...codes.asMap().entries.map((e) => '${e.key + 1}. ${e.value}'),
+        '',
+      ].join('\n');
+      await file.writeAsString(content);
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(file.path)],
+          subject: 'Witte Dental 2FA Recovery Codes',
+          text: 'Witte Dental backup recovery codes',
+        ),
+      );
+    } catch (_) {
+      await _copyToClipboard(codes.join('\n'), 'Recovery codes');
+    }
+  }
+
+  Future<void> _verifyTwoFactor() async {
+    final code = _totpCodeCtrl.text.trim();
+    if (code.length != 6) return;
+    final res = await _api.post(
+      ApiEndpoints.security2faVerify,
+      data: {'code': code},
+    );
+    if (res.statusCode != null && res.statusCode! < 300) {
+      setState(() {
+        _twoFactorSecret = null;
+        _twoFactorOtpauthUri = null;
+        _totpCodeCtrl.clear();
+      });
+      await _loadSecuritySettings();
+      Get.snackbar(
+        '2FA Enabled',
+        'Two-factor authentication is now active.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } else {
+      Get.snackbar(
+        'Invalid Code',
+        ApiServices.extractErrorMessage(res.data),
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    }
+  }
+
+  Future<void> _disableTwoFactor() async {
+    await _api.post(ApiEndpoints.security2faDisable, data: {});
+    await _loadSecuritySettings();
+  }
+
+  Future<void> _revokeSession(int tokenId) async {
+    await _api.delete(
+      ApiEndpoints.securityRevokeSession,
+      data: {'token_id': tokenId},
+    );
+    await _loadSecuritySettings();
   }
 
   Future<void> _loadPatientProfile() async {
@@ -97,6 +228,7 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
   void dispose() {
     _passwordCtrl.dispose();
     _confirmCtrl.dispose();
+    _totpCodeCtrl.dispose();
     super.dispose();
   }
 
@@ -548,6 +680,250 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                 ),
               ),
             ),
+          const SizedBox(height: 16),
+
+          // Two-Factor Authentication & Active Sessions
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.security_rounded, size: 20),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'Two-Factor Auth (TOTP) & Active Devices',
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      Chip(
+                        label: Text(
+                          _twoFactorEnabled ? 'ON' : 'OFF',
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (!_twoFactorEnabled && _twoFactorSecret == null)
+                    OutlinedButton.icon(
+                      onPressed: _setupTwoFactor,
+                      icon: const Icon(Icons.key_rounded, size: 16),
+                      label: const Text('Setup Authenticator App (2FA)'),
+                    ),
+                  if (_twoFactorEnabled) ...[
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton(
+                          onPressed: _disableTwoFactor,
+                          child: const Text('Disable 2FA'),
+                        ),
+                        if (_savedRecoveryCodes.isNotEmpty) ...[
+                          OutlinedButton.icon(
+                            onPressed: () => setState(
+                              () => _showSavedRecoveryCodes =
+                                  !_showSavedRecoveryCodes,
+                            ),
+                            icon: Icon(
+                              _showSavedRecoveryCodes
+                                  ? Icons.visibility_off_rounded
+                                  : Icons.visibility_rounded,
+                              size: 16,
+                            ),
+                            label: Text(
+                              _showSavedRecoveryCodes
+                                  ? 'Hide Codes'
+                                  : 'Recovery Codes',
+                            ),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => _copyToClipboard(
+                              _savedRecoveryCodes.join('\n'),
+                              'Recovery codes',
+                            ),
+                            icon: const Icon(Icons.copy_rounded, size: 16),
+                            label: const Text('Copy Codes'),
+                          ),
+                          OutlinedButton.icon(
+                            onPressed: () => _downloadOrShareRecoveryCodes(
+                              _savedRecoveryCodes,
+                            ),
+                            icon: const Icon(Icons.download_rounded, size: 16),
+                            label: const Text('Download (.txt)'),
+                          ),
+                        ],
+                      ],
+                    ),
+                    if (_showSavedRecoveryCodes &&
+                        _savedRecoveryCodes.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: _savedRecoveryCodes
+                            .map(
+                              (c) => Chip(
+                                label: SelectableText(
+                                  c,
+                                  style: const TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 12,
+                                  ),
+                                ),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ],
+                  ],
+                  if (_twoFactorSecret != null) ...[
+                    const SizedBox(height: 8),
+                    if ((_twoFactorOtpauthUri ?? '').isNotEmpty) ...[
+                      const Text(
+                        '1. Scan QR Code in Google Authenticator / Authy:',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Center(
+                        child: TotpQrCodeView(
+                          data: _twoFactorOtpauthUri!,
+                          size: 176,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    Row(
+                      children: [
+                        Expanded(
+                          child: SelectableText(
+                            'Secret Key: $_twoFactorSecret',
+                            style: const TextStyle(
+                              fontFamily: 'monospace',
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Copy Secret Key',
+                          onPressed: () => _copyToClipboard(
+                            _twoFactorSecret ?? '',
+                            'Secret key',
+                          ),
+                          icon: const Icon(Icons.copy_rounded, size: 18),
+                        ),
+                      ],
+                    ),
+                    if (_recoveryCodes.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              '2. Backup Recovery Codes:',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: () => _copyToClipboard(
+                              _recoveryCodes.join('\n'),
+                              'Recovery codes',
+                            ),
+                            icon: const Icon(Icons.copy_rounded, size: 15),
+                            label: const Text('Copy'),
+                          ),
+                          TextButton.icon(
+                            onPressed: () =>
+                                _downloadOrShareRecoveryCodes(_recoveryCodes),
+                            icon: const Icon(Icons.download_rounded, size: 15),
+                            label: const Text('Save'),
+                          ),
+                        ],
+                      ),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: _recoveryCodes
+                            .map(
+                              (c) => Chip(
+                                label: SelectableText(
+                                  c,
+                                  style: const TextStyle(
+                                    fontFamily: 'monospace',
+                                    fontSize: 11,
+                                  ),
+                                ),
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _totpCodeCtrl,
+                            maxLength: 6,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: '6-digit Code',
+                              counterText: '',
+                              border: OutlineInputBorder(),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: _verifyTwoFactor,
+                          child: const Text('Verify'),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (_activeSessions.isNotEmpty) ...[
+                    const Divider(height: 20),
+                    ..._activeSessions.map((s) {
+                      final isCurrent = s['is_current'] == true;
+                      final tid = int.tryParse('${s['id']}') ?? 0;
+                      return ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.devices_rounded, size: 18),
+                        title: Text(
+                          '${s['name'] ?? 'Session'}${isCurrent ? ' (Current)' : ''}',
+                        ),
+                        subtitle: Text(
+                          'Last active: ${s['last_used_at'] ?? s['created_at'] ?? ''}',
+                        ),
+                        trailing: isCurrent || tid == 0
+                            ? null
+                            : TextButton(
+                                onPressed: () => _revokeSession(tid),
+                                child: const Text('Revoke'),
+                              ),
+                      );
+                    }),
+                  ],
+                ],
+              ),
+            ),
+          ),
+
           const SizedBox(height: 16),
 
           // Legal & Account Deletion

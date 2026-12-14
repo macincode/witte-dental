@@ -140,6 +140,11 @@ class RoleBasedNavigation {
         route: AppConstants.appointmentScreen,
       ),
       NavigationItem(
+        title: 'Chairside Queue',
+        icon: Icons.queue_play_next_rounded,
+        route: AppConstants.chairsideQueueRoute,
+      ),
+      NavigationItem(
         title: 'Patients',
         icon: Icons.group_rounded,
         route: AppConstants.patientScreen,
@@ -210,6 +215,11 @@ class RoleBasedNavigation {
         route: AppConstants.doctorDashboard,
       ),
       NavigationItem(
+        title: 'Chairside Queue',
+        icon: Icons.queue_play_next_rounded,
+        route: AppConstants.chairsideQueueRoute,
+      ),
+      NavigationItem(
         title: 'Sterilization Logs',
         icon: Icons.cleaning_services_rounded,
         route: AppConstants.sterilizationLogsRoute,
@@ -248,6 +258,11 @@ class RoleBasedNavigation {
         title: 'Appointments',
         icon: Icons.calendar_today_rounded,
         route: AppConstants.appointmentScreen,
+      ),
+      NavigationItem(
+        title: 'Chairside Queue',
+        icon: Icons.queue_play_next_rounded,
+        route: AppConstants.chairsideQueueRoute,
       ),
       NavigationItem(
         title: 'Patients',

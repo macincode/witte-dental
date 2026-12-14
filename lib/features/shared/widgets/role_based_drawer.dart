@@ -19,6 +19,7 @@ class RoleBasedDrawer extends StatelessWidget {
     }
     if (route == AppConstants.inquiryScreen ||
         route == AppConstants.appointmentScreen ||
+        route == AppConstants.chairsideQueueRoute ||
         route == AppConstants.patientScreen ||
         route == AppConstants.labCasesRoute ||
         route == AppConstants.sterilizationLogsRoute) {

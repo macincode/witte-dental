@@ -225,4 +225,29 @@ class ApiEndpoints {
   // Push Device Tokens & Self-Service Account Deletion
   static const String deviceTokens = '/device-tokens';
   static const String deleteAccount = '/account/delete';
+
+  // Phase 1A & 1B Clinical Safety, Queue, Consents, Notes, Estimates, Insurance/EMI & 2FA
+  static const String roleTimelineHistory = '/timeline_history';
+  static const String patientClinicalAlerts = '/patient_clinical_alerts';
+  static const String storePatientAlert = '/store_patient_alert';
+  static const String resolvePatientAlert = '/resolve_patient_alert';
+  static const String clinicOperatories = '/clinic_operatories';
+  static const String queueBoard = '/queue_board';
+  static const String updateQueueStage = '/update_queue_stage';
+  static const String consentTemplates = '/consent_templates';
+  static const String patientConsents = '/patient_consents';
+  static const String signPatientConsent = '/sign_patient_consent';
+  static const String patientClinicalNotes = '/patient_clinical_notes';
+  static const String signClinicalNote = '/sign_clinical_note';
+  static const String addClinicalNoteAddendum = '/add_clinical_note_addendum';
+  static const String treatmentEstimates = '/treatment_estimates';
+  static const String publicEstimate = '/public/estimate';
+  static const String insuranceEmiOverview = '/insurance_emi_overview';
+  static const String payEmiInstallment = '/pay_emi_installment';
+  static const String localizationSettings = '/localization_settings';
+  static const String securitySettings = '/security_settings';
+  static const String security2faSetup = '/security_2fa_setup';
+  static const String security2faVerify = '/security_2fa_verify';
+  static const String security2faDisable = '/security_2fa_disable';
+  static const String securityRevokeSession = '/security_revoke_session';
 }

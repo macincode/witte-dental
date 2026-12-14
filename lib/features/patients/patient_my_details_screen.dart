@@ -14,6 +14,9 @@ import '../shared/widgets/role_based_drawer.dart';
 import '../treatments/presentation/widgets/patient_diagnosis_treatment_tab.dart';
 import 'patient_payments_content.dart';
 import 'patient_profile_edit_sheet.dart';
+import 'presentation/widgets/patient_consents_notes_tab.dart';
+import 'presentation/widgets/patient_estimates_insurance_tab.dart';
+import 'presentation/widgets/patient_safety_alerts_banner.dart';
 
 /// Full Patient Clinical Record view (equivalent to frontend `/patients/UHID-...`)
 /// supporting both UHID cross-branch lookup and numeric member ID records.
@@ -62,9 +65,9 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
       startTab = Get.arguments['tabIndex'] as int;
     }
     _tabController = TabController(
-      length: 7,
+      length: 9,
       vsync: this,
-      initialIndex: startTab.clamp(0, 6),
+      initialIndex: startTab.clamp(0, 8),
     );
     _loadDetails();
   }
@@ -465,6 +468,14 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
               ),
             ),
           ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: PatientSafetyAlertsBanner(
+                patientId: _memberId > 0 ? _memberId : _uhid,
+              ),
+            ),
+          ),
           SliverPersistentHeader(
             pinned: true,
             delegate: _SliverTabDelegate(
@@ -486,6 +497,8 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                     text:
                         'DICOM & Labs (${_dicomFiles.length + _labCases.length})',
                   ),
+                  const Tab(text: 'Consents & Notes'),
+                  const Tab(text: 'Estimates & EMI'),
                 ],
               ),
               scheme.surface,
@@ -518,6 +531,14 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                   _buildPrescriptionsTab(),
                   _buildPaymentsTab(),
                   _buildDicomAndLabsTab(),
+                  PatientConsentsNotesTab(
+                    patientId: _memberId > 0 ? _memberId : _uhid,
+                    patientName: _fullName,
+                  ),
+                  PatientEstimatesInsuranceTab(
+                    patientId: _memberId > 0 ? _memberId : _uhid,
+                    patientName: _fullName,
+                  ),
                 ],
               ),
       ),
@@ -848,25 +869,29 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                 if (totalAmount != null)
                   HospitalDetailField(
                     label: 'Prescription Amount',
-                    value: '₹$totalAmount',
+                    value:
+                        '${Get.find<AuthController>().currencySymbol}$totalAmount',
                     icon: Icons.payments_outlined,
                   ),
                 if (totalPaid != null)
                   HospitalDetailField(
                     label: 'Total Paid',
-                    value: '₹$totalPaid',
+                    value:
+                        '${Get.find<AuthController>().currencySymbol}$totalPaid',
                     icon: Icons.check_circle_outline_rounded,
                   ),
                 if (receiptAmount != null && receiptAmount != totalPaid)
                   HospitalDetailField(
                     label: 'This Payment',
-                    value: '₹$receiptAmount',
+                    value:
+                        '${Get.find<AuthController>().currencySymbol}$receiptAmount',
                     icon: Icons.receipt_long_outlined,
                   ),
                 if (p['balance'] != null)
                   HospitalDetailField(
                     label: 'Balance Due',
-                    value: '₹${p['balance']}',
+                    value:
+                        '${Get.find<AuthController>().currencySymbol}${p['balance']}',
                     icon: Icons.account_balance_wallet_outlined,
                   ),
                 HospitalDetailField(
@@ -890,9 +915,9 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
             subtitle: Text(
               'Qty: ${p['quantity'] ?? '-'} • ${formatAppointmentDate(p['group_date'] ?? p['created_at'])}'
               '\n$paymentStatus'
-              '${totalAmount != null ? ' • Billed ₹$totalAmount' : ''}'
-              '${totalPaid != null ? ' • Paid ₹$totalPaid' : ''}'
-              '${p['balance'] != null ? ' • Due ₹${p['balance']}' : ''}',
+              '${totalAmount != null ? ' • Billed ${Get.find<AuthController>().currencySymbol}$totalAmount' : ''}'
+              '${totalPaid != null ? ' • Paid ${Get.find<AuthController>().currencySymbol}$totalPaid' : ''}'
+              '${p['balance'] != null ? ' • Due ${Get.find<AuthController>().currencySymbol}${p['balance']}' : ''}',
             ),
             isThreeLine: true,
           ),

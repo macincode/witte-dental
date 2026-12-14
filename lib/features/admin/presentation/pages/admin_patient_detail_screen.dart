@@ -7,6 +7,9 @@ import '../../../../core/utils/treatment_formatter.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../dicom/presentation/widgets/dicom_viewer_sheet.dart';
 import '../../../patients/patient_payments_content.dart';
+import '../../../patients/presentation/widgets/patient_consents_notes_tab.dart';
+import '../../../patients/presentation/widgets/patient_estimates_insurance_tab.dart';
+import '../../../patients/presentation/widgets/patient_safety_alerts_banner.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/medical_reports_section.dart';
 import '../../../treatments/presentation/widgets/patient_diagnosis_treatment_tab.dart';
@@ -53,7 +56,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
   void initState() {
     super.initState();
     _patient = Map<String, dynamic>.from(widget.patient);
-    _tabController = TabController(length: 8, vsync: this);
+    _tabController = TabController(length: 10, vsync: this);
     _loadAllDetails();
   }
 
@@ -464,6 +467,10 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                       ),
                     ),
                   ),
+                  PatientSafetyAlertsBanner(
+                    patientId: _globalId.isNotEmpty ? _globalId : _patientId,
+                    canManage: true,
+                  ),
                 ],
               ),
             ),
@@ -487,6 +494,8 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                   Tab(text: 'Lab Cases (${_labCases.length})'),
                   Tab(text: 'Reports ($_medicalReportsCount)'),
                   Tab(text: 'DICOM (${_dicomFiles.length})'),
+                  const Tab(text: 'Consents & Notes'),
+                  const Tab(text: 'Estimates & EMI'),
                 ],
               ),
             ),
@@ -518,6 +527,17 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                     },
                   ),
                   _buildDicomTab(),
+                  PatientConsentsNotesTab(
+                    patientId: _globalId.isNotEmpty ? _globalId : _patientId,
+                    patientName: _fullName,
+                    canSignNotes: true,
+                  ),
+                  PatientEstimatesInsuranceTab(
+                    patientId: _patientId,
+                    patientName: _fullName,
+                    canManageBilling:
+                        _auth.isAdmin || _auth.isAdminStaff || _auth.isStaff,
+                  ),
                 ],
               ),
       ),

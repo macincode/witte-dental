@@ -441,7 +441,7 @@ class _PatientBookAppointmentScreenState
                                 return DropdownMenuItem<int?>(
                                   value: t.id,
                                   child: Text(
-                                    '$toothTag${t.problemName} (₹${t.totalPrice.round()})',
+                                    '$toothTag${t.problemName} (${_auth.currencySymbol}${t.totalPrice.round()})',
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 );
