@@ -914,9 +914,27 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Probing Depths (mm)',
-                  style: Theme.of(context).textTheme.labelSmall,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Probing Depths (mm)',
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                    const SizedBox(width: 4),
+                    InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => _showPerioHelpSheet(context),
+                      child: Padding(
+                        padding: const EdgeInsets.all(2),
+                        child: Icon(
+                          Icons.help_outline_rounded,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 6),
                 Row(
@@ -1030,6 +1048,42 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
                 .toList(),
           ),
       ],
+    );
+  }
+
+  void _showPerioHelpSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) => const Padding(
+        padding: EdgeInsets.fromLTRB(16, 4, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Perio Chart & Probing Depth Guide',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+            ),
+            SizedBox(height: 10),
+            Text(
+              '• What It Measures: Periodontal pocket depth around each tooth in millimeters (mm) using FDI tooth numbers. Leave unmeasured teeth blank.',
+              style: TextStyle(fontSize: 13),
+            ),
+            SizedBox(height: 6),
+            Text(
+              '• Depth Values (0–15 mm): 1–3 mm (Green) = Healthy gum; 4–5 mm (Amber) = Mild/moderate pocket; 6+ mm (Red) = Deep pocket needing periodontal care.',
+              style: TextStyle(fontSize: 13),
+            ),
+            SizedBox(height: 6),
+            Text(
+              '• Site Codes: MB = Mesio-Buccal (front-outer), B = Mid-Buccal (center-outer), DB = Disto-Buccal (back-outer). Full 6-point web charting also logs DL, L, ML (tongue side), BOP (bleeding), Plaque, Mobility (0–III) & Furcation.',
+              style: TextStyle(fontSize: 13),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
