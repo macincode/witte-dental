@@ -907,31 +907,6 @@ class AppointmentDialogHelper {
                         },
                       );
                     }),
-                    if (selectedDoctorId != null)
-                      Builder(
-                        builder: (context) {
-                          final doctor = doctorController.adminDoctorList
-                              .firstWhere(
-                                (d) =>
-                                    int.tryParse('${d['id'] ?? 0}') ==
-                                    selectedDoctorId,
-                                orElse: () => null,
-                              );
-                          final fee =
-                              int.tryParse(
-                                '${doctor?['consultation_fee'] ?? 0}',
-                              ) ??
-                              0;
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(
-                              fee > 0 ? 'General consultation fee: ₹$fee' : 'Consultation fee not configured for this doctor.',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          );
-                        },
-                      ),
-                    const SizedBox(height: 10),
                     Obx(() {
                       final doctors = doctorController.adminDoctorList
                           .where(
@@ -969,6 +944,36 @@ class AppointmentDialogHelper {
                         },
                       );
                     }),
+                    if (selectedDoctorId != null)
+                      Builder(
+                        builder: (context) {
+                          final doctor = doctorController.adminDoctorList
+                              .firstWhere(
+                                (d) =>
+                                    int.tryParse('${d['id'] ?? 0}') ==
+                                    selectedDoctorId,
+                                orElse: () => null,
+                              );
+                          final fee =
+                              int.tryParse(
+                                '${doctor?['consultation_fee'] ?? 0}',
+                              ) ??
+                              0;
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              fee > 0
+                                  ? 'General consultation fee: ₹$fee'
+                                  : 'Consultation fee not configured for this doctor. Please configure it in Doctors first.',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: fee > 0 ? null : AppTheme.warningColor,
+                                    fontWeight: fee > 0 ? null : FontWeight.w600,
+                                  ),
+                            ),
+                          );
+                        },
+                      ),
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
                       isExpanded: true,

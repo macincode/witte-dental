@@ -84,7 +84,7 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
     final id = appt['id'];
     if (id == null) return;
     try {
-      final response = await _api.post(
+      final response = await _api.put(
         ApiEndpoints.appointmentStatusUpdate,
         data: {'id': id, 'appointment_status': newStatus},
       );
@@ -282,7 +282,7 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
                                       FilledButton.icon(
                                         onPressed: () {
                                           Navigator.of(context).pop();
-                                          _updateStatus(appt, 'completed');
+                                          _updateStatus(appt, 'Completed');
                                         },
                                         icon: const Icon(Icons.check_rounded),
                                         label: const Text('Mark Completed'),
@@ -313,7 +313,7 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
                                         child: Text('Mark In Progress'),
                                       ),
                                       PopupMenuItem(
-                                        value: 'completed',
+                                        value: 'Completed',
                                         child: Text('Mark Completed'),
                                       ),
                                     ],
