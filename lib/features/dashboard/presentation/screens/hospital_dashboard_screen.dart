@@ -188,6 +188,20 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                     const SizedBox(height: 20),
                     _buildSectionHeader(
                       context,
+                      'Enterprise Command & Revenue Mix',
+                      textColor,
+                    ),
+                    const SizedBox(height: 12),
+                    _buildEnterprisePulseSection(
+                      context,
+                      data.enterprisePulse,
+                      cardColor,
+                      textColor,
+                      isDark,
+                    ),
+                    const SizedBox(height: 20),
+                    _buildSectionHeader(
+                      context,
                       'Financial Analytics',
                       textColor,
                     ),
@@ -885,13 +899,19 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: _primaryBlue.withValues(alpha: 0.1),
+                  color:
+                      (chartData.growthPercentage >= 0
+                              ? Colors.green
+                              : Colors.red)
+                          .withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  'Last 6 Months',
+                  '${chartData.growthPercentage >= 0 ? '↑' : '↓'} ${chartData.growthPercentage.abs().toStringAsFixed(1)}% · 6M',
                   style: TextStyle(
-                    color: _primaryBlue,
+                    color: chartData.growthPercentage >= 0
+                        ? Colors.green
+                        : Colors.red,
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                   ),
@@ -1692,7 +1712,9 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
       ),
       child: Column(
         children: peakHours.map((hour) {
-          final percentage = hour.appointments / maxAppointments;
+          final percentage = maxAppointments > 0
+              ? hour.appointments / maxAppointments
+              : 0.0;
           return Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Row(
@@ -1919,6 +1941,288 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildEnterprisePulseSection(
+    BuildContext context,
+    EnterprisePulse pulse,
+    Color cardColor,
+    Color textColor,
+    bool isDark,
+  ) {
+    final revTotal =
+        pulse.clinicRevenueMonth +
+        pulse.pharmacyRevenueMonth +
+        pulse.membershipRevenueMonth +
+        pulse.emiRevenueMonth;
+
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Revenue Streams (This Month)',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: textColor,
+                    ),
+                  ),
+                  Text(
+                    '₹${revTotal.toStringAsFixed(0)}',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: _primaryBlue,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: SizedBox(
+                  height: 10,
+                  child: revTotal <= 0
+                      ? Container(
+                          color: isDark ? Colors.grey[800] : Colors.grey[200],
+                        )
+                      : Row(
+                          children: [
+                            if (pulse.clinicRevenueMonth > 0)
+                              Flexible(
+                                flex: (pulse.clinicRevenueMonth * 10)
+                                    .round()
+                                    .clamp(1, 1000000),
+                                child: Container(color: _primaryBlue),
+                              ),
+                            if (pulse.pharmacyRevenueMonth > 0)
+                              Flexible(
+                                flex: (pulse.pharmacyRevenueMonth * 10)
+                                    .round()
+                                    .clamp(1, 1000000),
+                                child: Container(color: Colors.teal),
+                              ),
+                            if (pulse.membershipRevenueMonth > 0)
+                              Flexible(
+                                flex: (pulse.membershipRevenueMonth * 10)
+                                    .round()
+                                    .clamp(1, 1000000),
+                                child: Container(color: _purple),
+                              ),
+                            if (pulse.emiRevenueMonth > 0)
+                              Flexible(
+                                flex: (pulse.emiRevenueMonth * 10)
+                                    .round()
+                                    .clamp(1, 1000000),
+                                child: Container(color: _orange),
+                              ),
+                          ],
+                        ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 12,
+                runSpacing: 6,
+                children: [
+                  _pulseLegendDot(
+                    'Clinic',
+                    '₹${pulse.clinicRevenueMonth.toStringAsFixed(0)}',
+                    _primaryBlue,
+                    textColor,
+                  ),
+                  _pulseLegendDot(
+                    'Pharmacy',
+                    '₹${pulse.pharmacyRevenueMonth.toStringAsFixed(0)}',
+                    Colors.teal,
+                    textColor,
+                  ),
+                  _pulseLegendDot(
+                    'Memberships',
+                    '₹${pulse.membershipRevenueMonth.toStringAsFixed(0)}',
+                    _purple,
+                    textColor,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        GridView.count(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisCount: 2,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          childAspectRatio: 1.55,
+          children: [
+            _buildEnterpriseTile(
+              title: 'Chairside & Queue',
+              primary:
+                  '${pulse.chairsideWaiting} wait · ${pulse.chairsideSeated} seated',
+              secondary:
+                  'Waitlist ${pulse.waitlistWaiting} · Tele ${pulse.teleToday} today',
+              icon: Icons.chair_alt_rounded,
+              accent: _primaryBlue,
+              cardColor: cardColor,
+              textColor: textColor,
+              isDark: isDark,
+              onTap: () => Get.toNamed(AppConstants.chairsideQueueRoute),
+            ),
+            _buildEnterpriseTile(
+              title: 'Memberships & Cash',
+              primary: '${pulse.activeMemberships} Active Plans',
+              secondary:
+                  'Register ${pulse.cashShiftStatus.toUpperCase()} • ₹${pulse.expectedDrawerCash.toStringAsFixed(0)}',
+              icon: Icons.card_membership_rounded,
+              accent: _purple,
+              cardColor: cardColor,
+              textColor: textColor,
+              isDark: isDark,
+              onTap: () => Get.toNamed(AppConstants.loyaltyWalletRoute),
+            ),
+            _buildEnterpriseTile(
+              title: 'CRM Leads & NPS',
+              primary: '${pulse.crmActiveLeads} Active · NPS ${pulse.npsScore}',
+              secondary:
+                  '${pulse.crmOverdueSla} overdue SLA · ${pulse.npsOpenTickets} tickets',
+              icon: Icons.support_agent_rounded,
+              accent: Colors.teal,
+              cardColor: cardColor,
+              textColor: textColor,
+              isDark: isDark,
+              onTap: () => Get.toNamed(AppConstants.billings),
+            ),
+            _buildEnterpriseTile(
+              title: 'OT & FEFO Alerts',
+              primary:
+                  '${pulse.otToday} OT Today · ${pulse.fefoExpiring30d} Exp',
+              secondary:
+                  'Bio due: ${pulse.biomedicalDueSoon} · Refills: ${pulse.pendingRefills}',
+              icon: Icons.health_and_safety_rounded,
+              accent: _orange,
+              cardColor: cardColor,
+              textColor: textColor,
+              isDark: isDark,
+              onTap: () => Get.toNamed(AppConstants.sterilizationLogsRoute),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _pulseLegendDot(
+    String label,
+    String value,
+    Color dotColor,
+    Color textColor,
+  ) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          '$label: $value',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: textColor,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEnterpriseTile({
+    required String title,
+    required String primary,
+    required String secondary,
+    required IconData icon,
+    required Color accent,
+    required Color cardColor,
+    required Color textColor,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: cardColor,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: isDark ? Colors.grey[400] : Colors.grey[600],
+                    ),
+                  ),
+                ),
+                Icon(icon, size: 16, color: accent),
+              ],
+            ),
+            Text(
+              primary,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: textColor,
+              ),
+            ),
+            Text(
+              secondary,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w500,
+                color: accent,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

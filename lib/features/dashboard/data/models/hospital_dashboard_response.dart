@@ -59,6 +59,7 @@ class HospitalDashboardData {
     required this.paymentStats,
     required this.peakHours,
     required this.delayStats,
+    required this.enterprisePulse,
     required this.meta,
   });
 
@@ -88,6 +89,9 @@ class HospitalDashboardData {
           .map((e) => PeakHour.fromJson(_asMap(e)))
           .toList(),
       delayStats: DelayStats.fromJson(_asMap(json['delay_stats'])),
+      enterprisePulse: EnterprisePulse.fromJson(
+        _asMap(json['enterprise_pulse']),
+      ),
       meta: Meta.fromJson(_asMap(json['meta'])),
     );
   }
@@ -105,6 +109,7 @@ class HospitalDashboardData {
   final PaymentStats paymentStats;
   final List<PeakHour> peakHours;
   final DelayStats delayStats;
+  final EnterprisePulse enterprisePulse;
   final Meta meta;
 }
 
@@ -493,4 +498,97 @@ class Meta {
   final String lastUpdated;
   final int refreshInterval;
   final String timezone;
+}
+
+class EnterprisePulse {
+  EnterprisePulse({
+    required this.clinicRevenueMonth,
+    required this.pharmacyRevenueMonth,
+    required this.membershipRevenueMonth,
+    required this.emiRevenueMonth,
+    required this.activeMemberships,
+    required this.membershipRevenueLifetime,
+    required this.expiringMemberships30d,
+    required this.walletCreditLiability,
+    required this.pendingRefills,
+    required this.chairsideWaiting,
+    required this.chairsideSeated,
+    required this.kioskCheckinsToday,
+    required this.waitlistWaiting,
+    required this.teleToday,
+    required this.postOpRedFlags,
+    required this.referralsPending,
+    required this.crmActiveLeads,
+    required this.crmOverdueSla,
+    required this.npsScore,
+    required this.npsOpenTickets,
+    required this.cashShiftStatus,
+    required this.expectedDrawerCash,
+    required this.otToday,
+    required this.biomedicalDueSoon,
+    required this.fefoExpiring30d,
+  });
+
+  factory EnterprisePulse.fromJson(Map<String, dynamic> json) {
+    final rev = _asMap(json['revenue_mix']);
+    final mem = _asMap(json['membership_summary']);
+    final loy = _asMap(json['loyalty_summary']);
+    final ops = _asMap(json['ops_pulse']);
+    final growth = _asMap(json['growth_cx']);
+    final comp = _asMap(json['compliance_finance']);
+
+    return EnterprisePulse(
+      clinicRevenueMonth: _asDouble(rev['clinic']),
+      pharmacyRevenueMonth: _asDouble(rev['pharmacy']),
+      membershipRevenueMonth: _asDouble(rev['membership']),
+      emiRevenueMonth: _asDouble(rev['emi']),
+      activeMemberships: _asInt(mem['active_memberships']),
+      membershipRevenueLifetime: _asDouble(mem['membership_revenue_lifetime']),
+      expiringMemberships30d: _asInt(mem['expiring_soon_30d']),
+      walletCreditLiability: _asDouble(loy['wallet_credit_liability']),
+      pendingRefills: _asInt(loy['pending_refill_requests']),
+      chairsideWaiting: _asInt(ops['chairside_waiting']),
+      chairsideSeated: _asInt(ops['chairside_in_chair']),
+      kioskCheckinsToday: _asInt(ops['kiosk_checkins_today']),
+      waitlistWaiting: _asInt(ops['waitlist_waiting']),
+      teleToday: _asInt(ops['tele_scheduled_today']),
+      postOpRedFlags: _asInt(ops['post_op_red_flags']),
+      referralsPending: _asInt(ops['referrals_pending']),
+      crmActiveLeads: _asInt(growth['crm_active_leads']),
+      crmOverdueSla: _asInt(growth['crm_overdue_sla']),
+      npsScore: _asInt(growth['nps_score']),
+      npsOpenTickets: _asInt(growth['nps_open_tickets']),
+      cashShiftStatus: (comp['cash_shift_status'] ?? 'unopened').toString(),
+      expectedDrawerCash: _asDouble(comp['expected_drawer_cash']),
+      otToday: _asInt(comp['ot_scheduled_today']),
+      biomedicalDueSoon: _asInt(comp['biomedical_due_soon']),
+      fefoExpiring30d: _asInt(comp['fefo_expiring_30d']),
+    );
+  }
+
+  final double clinicRevenueMonth;
+  final double pharmacyRevenueMonth;
+  final double membershipRevenueMonth;
+  final double emiRevenueMonth;
+  final int activeMemberships;
+  final double membershipRevenueLifetime;
+  final int expiringMemberships30d;
+  final double walletCreditLiability;
+  final int pendingRefills;
+  final int chairsideWaiting;
+  final int chairsideSeated;
+  final int kioskCheckinsToday;
+  final int waitlistWaiting;
+  final int teleToday;
+  final int postOpRedFlags;
+  final int referralsPending;
+  final int crmActiveLeads;
+  final int crmOverdueSla;
+  final int npsScore;
+  final int npsOpenTickets;
+  final String cashShiftStatus;
+  final double expectedDrawerCash;
+  final int otToday;
+  final int biomedicalDueSoon;
+  final int fefoExpiring30d;
 }

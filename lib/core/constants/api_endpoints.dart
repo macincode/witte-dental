@@ -126,6 +126,8 @@ class ApiEndpoints {
 
   // Accounts, Prescriptions & Financial Management
   static const String getAccountsList = '/accountslist';
+  static const String accountsSummaryByRange = '/accounts_summary_by_range';
+  static const String listMembershipAccount = '/list_membership_account';
   static const String storePharmacyAccountEntry = '/store_pharmacy_account';
   static const String storeInventoryAccountEntry = '/store_inventory_account';
   static const String storeLabAccountEntry = '/store_lab_account';

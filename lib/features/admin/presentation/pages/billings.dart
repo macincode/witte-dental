@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
@@ -44,6 +45,7 @@ class _BillingScreenState extends State<BillingScreen> {
   final ApiServices _api = Get.find<ApiServices>();
   int _selectedIndex = 0;
   String _patientPaymentFilter = 'All'; // All | Paid | Unpaid
+  String _rangePreset = 'month'; // day | week | month | all
   bool _loading = true;
   String _search = '';
 
@@ -51,6 +53,7 @@ class _BillingScreenState extends State<BillingScreen> {
   List<dynamic> _payments = [];
   List<Map<String, dynamic>> _patients = [];
   Map<String, dynamic> _paymentStats = {};
+  Map<String, dynamic> _rangeSummary = {};
 
   final List<String> _options = const ['Accounts Summary', 'Patient Payments'];
 
@@ -67,6 +70,38 @@ class _BillingScreenState extends State<BillingScreen> {
     } catch (_) {
       return null;
     }
+  }
+
+  Map<String, dynamic> _rangeRequestPayload() {
+    final now = DateTime.now();
+    String iso(DateTime d) => d.toIso8601String().split('T').first;
+    if (_rangePreset == 'day') {
+      final t = iso(now);
+      return {'start_date': t, 'end_date': t};
+    }
+    if (_rangePreset == 'week') {
+      final monday = now.subtract(Duration(days: now.weekday - 1));
+      return {'start_date': iso(monday), 'end_date': iso(now)};
+    }
+    if (_rangePreset == 'month') {
+      final first = DateTime(now.year, now.month);
+      return {'start_date': iso(first), 'end_date': iso(now)};
+    }
+    return <String, dynamic>{};
+  }
+
+  Future<void> _loadRangeSummaryOnly() async {
+    try {
+      final res = await _api.post(
+        ApiEndpoints.accountsSummaryByRange,
+        data: _rangeRequestPayload(),
+      );
+      if (mounted && res.data is Map && res.data['data'] is Map) {
+        setState(() {
+          _rangeSummary = Map<String, dynamic>.from(res.data['data'] as Map);
+        });
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadData() async {
@@ -87,6 +122,10 @@ class _BillingScreenState extends State<BillingScreen> {
         _api.get(ApiEndpoints.paymentList),
         _safeGet(ApiEndpoints.getPatientList),
         _safeGet(ApiEndpoints.dashboardHome),
+        _api.post(
+          ApiEndpoints.accountsSummaryByRange,
+          data: _rangeRequestPayload(),
+        ),
       ]);
 
       if (mounted) {
@@ -117,6 +156,12 @@ class _BillingScreenState extends State<BillingScreen> {
           } else {
             _paymentStats = {};
           }
+          final rangeRes = results[4].data;
+          if (rangeRes is Map && rangeRes['data'] is Map) {
+            _rangeSummary = Map<String, dynamic>.from(rangeRes['data'] as Map);
+          } else {
+            _rangeSummary = {};
+          }
         });
       }
     } catch (e) {
@@ -129,7 +174,10 @@ class _BillingScreenState extends State<BillingScreen> {
   double _num(dynamic v) => double.tryParse(v?.toString() ?? '0') ?? 0;
 
   double _rowIncome(Map<String, dynamic> item) =>
-      _num(item['patient_clinic_income']) + _num(item['pharmacy_income']);
+      _num(item['patient_clinic_income']) +
+      _num(item['pharmacy_income']) +
+      _num(item['membership_income']) +
+      _num(item['emi_income']);
 
   double _rowExpense(Map<String, dynamic> item) =>
       _num(item['pharmacy_account']) +
@@ -138,7 +186,8 @@ class _BillingScreenState extends State<BillingScreen> {
       _num(item['stationery_accounts']) +
       _num(item['staff_salary']) +
       _num(item['doctor_salary']) +
-      _num(item['consultant_payment']);
+      _num(item['consultant_payment']) +
+      _num(item['credit_note_refunds']);
 
   void _openAccountDetail(Map<String, dynamic> item) {
     final income = _rowIncome(item);
@@ -158,9 +207,9 @@ class _BillingScreenState extends State<BillingScreen> {
           icon: Icons.trending_up_rounded,
         ),
         HospitalDetailField(
-          label: 'Clinic Income / Pharmacy Income',
+          label: 'Clinic / Pharmacy / Memberships',
           value:
-              'Clinic: ₹${item['patient_clinic_income'] ?? 0}  •  Pharmacy: ₹${item['pharmacy_income'] ?? 0}',
+              'Clinic: ₹${item['patient_clinic_income'] ?? 0}  •  Pharmacy: ₹${item['pharmacy_income'] ?? 0}  •  Memberships: ₹${item['membership_income'] ?? 0}',
           icon: Icons.local_hospital_outlined,
         ),
         HospitalDetailField(
@@ -230,11 +279,16 @@ class _BillingScreenState extends State<BillingScreen> {
   Widget build(BuildContext context) {
     double totalIncome = 0;
     double totalExpense = 0;
-    for (final raw in _accountsSummary) {
-      if (raw is Map) {
-        final m = Map<String, dynamic>.from(raw);
-        totalIncome += _rowIncome(m);
-        totalExpense += _rowExpense(m);
+    if (_rangeSummary.isNotEmpty) {
+      totalIncome = _num(_rangeSummary['total_income']);
+      totalExpense = _num(_rangeSummary['total_expense']);
+    } else {
+      for (final raw in _accountsSummary) {
+        if (raw is Map) {
+          final m = Map<String, dynamic>.from(raw);
+          totalIncome += _rowIncome(m);
+          totalExpense += _rowExpense(m);
+        }
       }
     }
 
@@ -266,9 +320,35 @@ class _BillingScreenState extends State<BillingScreen> {
       ),
       body: Column(
         children: [
-          if (!_loading)
+          if (!_loading) ...[
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+              child: Row(
+                children:
+                    const [
+                      ('day', 'Today'),
+                      ('week', 'Week'),
+                      ('month', 'Month'),
+                      ('all', 'All Time'),
+                    ].map((opt) {
+                      final selected = _rangePreset == opt.$1;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(opt.$2),
+                          selected: selected,
+                          onSelected: (_) {
+                            setState(() => _rangePreset = opt.$1);
+                            _loadRangeSummaryOnly();
+                          },
+                        ),
+                      );
+                    }).toList(),
+              ),
+            ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
               child: Row(
                 children: [
                   Expanded(
@@ -298,6 +378,7 @@ class _BillingScreenState extends State<BillingScreen> {
                 ],
               ),
             ),
+          ],
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
@@ -348,11 +429,110 @@ class _BillingScreenState extends State<BillingScreen> {
       );
     }
 
+    final chartRows = items.take(6).toList().reversed.toList();
+    double maxVal = 100;
+    for (final r in chartRows) {
+      final m = Map<String, dynamic>.from(r as Map);
+      final inc = _rowIncome(m);
+      final exp = _rowExpense(m);
+      if (inc > maxVal) maxVal = inc;
+      if (exp > maxVal) maxVal = exp;
+    }
+
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-      itemCount: items.length,
+      itemCount: items.length + (chartRows.isNotEmpty ? 1 : 0),
       itemBuilder: (context, idx) {
-        final item = Map<String, dynamic>.from(items[idx] as Map);
+        if (chartRows.isNotEmpty && idx == 0) {
+          return Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Monthly Income vs Expense',
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const Text(
+                        'Green: Income • Red: Expense',
+                        style: TextStyle(fontSize: 10, color: Colors.grey),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 145,
+                    child: BarChart(
+                      BarChartData(
+                        maxY: maxVal * 1.15,
+                        gridData: const FlGridData(show: false),
+                        borderData: FlBorderData(show: false),
+                        titlesData: FlTitlesData(
+                          topTitles: const AxisTitles(),
+                          rightTitles: const AxisTitles(),
+                          leftTitles: const AxisTitles(),
+                          bottomTitles: AxisTitles(
+                            sideTitles: SideTitles(
+                              showTitles: true,
+                              getTitlesWidget: (val, _) {
+                                final i = val.toInt();
+                                if (i < 0 || i >= chartRows.length) {
+                                  return const SizedBox.shrink();
+                                }
+                                final rawD = (chartRows[i]['date'] ?? '')
+                                    .toString();
+                                return Padding(
+                                  padding: const EdgeInsets.only(top: 6),
+                                  child: Text(
+                                    rawD.length >= 7 ? rawD.substring(2) : rawD,
+                                    style: const TextStyle(fontSize: 10),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                        barGroups: List.generate(chartRows.length, (i) {
+                          final row = Map<String, dynamic>.from(
+                            chartRows[i] as Map,
+                          );
+                          return BarChartGroupData(
+                            x: i,
+                            barsSpace: 4,
+                            barRods: [
+                              BarChartRodData(
+                                toY: _rowIncome(row),
+                                color: AppTheme.successColor,
+                                width: 10,
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                              BarChartRodData(
+                                toY: _rowExpense(row),
+                                color: AppTheme.errorColor,
+                                width: 10,
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ],
+                          );
+                        }),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        final item = Map<String, dynamic>.from(
+          items[idx - (chartRows.isNotEmpty ? 1 : 0)] as Map,
+        );
         final income = _rowIncome(item);
         final expense = _rowExpense(item);
 
@@ -399,7 +579,7 @@ class _BillingScreenState extends State<BillingScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Clinic: ₹${item['patient_clinic_income'] ?? 0} • Pharmacy: ₹${item['pharmacy_income'] ?? 0} • Lab: ₹${item['lab_accounts'] ?? 0}',
+                    'Clinic: ₹${item['patient_clinic_income'] ?? 0} • Pharmacy: ₹${item['pharmacy_income'] ?? 0} • Mem: ₹${item['membership_income'] ?? 0} • Lab: ₹${item['lab_accounts'] ?? 0}',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],

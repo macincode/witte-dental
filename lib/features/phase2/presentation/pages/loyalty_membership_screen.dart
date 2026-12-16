@@ -1073,6 +1073,7 @@ class _EnrollSheet extends StatefulWidget {
 
 class _EnrollSheetState extends State<_EnrollSheet> {
   final _corpCtrl = TextEditingController();
+  String _paymentMode = 'cash';
   int? _selectedPlanId;
   dynamic _selectedPatient;
   var _saving = false;
@@ -1147,6 +1148,23 @@ class _EnrollSheetState extends State<_EnrollSheet> {
             onChanged: (v) => setState(() => _selectedPlanId = v),
           ),
           const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            initialValue: _paymentMode,
+            decoration: const InputDecoration(labelText: 'Payment Mode'),
+            items: const [
+              DropdownMenuItem(value: 'cash', child: Text('Cash')),
+              DropdownMenuItem(value: 'upi', child: Text('UPI')),
+              DropdownMenuItem(value: 'card', child: Text('Card')),
+              DropdownMenuItem(
+                value: 'bank_transfer',
+                child: Text('Bank Transfer'),
+              ),
+            ],
+            onChanged: (v) {
+              if (v != null) setState(() => _paymentMode = v);
+            },
+          ),
+          const SizedBox(height: 10),
           TextField(
             controller: _corpCtrl,
             decoration: const InputDecoration(
@@ -1169,6 +1187,7 @@ class _EnrollSheetState extends State<_EnrollSheet> {
                         data: {
                           'plan_id': _selectedPlanId,
                           'patient_id': _selectedPatient,
+                          'payment_mode': _paymentMode,
                           if (_corpCtrl.text.trim().isNotEmpty)
                             'corporate_code': _corpCtrl.text.trim(),
                         },
