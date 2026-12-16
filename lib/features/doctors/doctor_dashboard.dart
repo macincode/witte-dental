@@ -9,7 +9,7 @@ import '../auth/presentation/controllers/auth_controller.dart';
 import '../clinical_ops/presentation/pages/clinical_ops_screen.dart';
 import '../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
 import '../shared/widgets/clinical_activity_timeline.dart';
-import '../shared/widgets/hospital_ui.dart';
+// import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 import 'doctor_appointments_screen.dart';
 import 'doctor_earnings_screen.dart';

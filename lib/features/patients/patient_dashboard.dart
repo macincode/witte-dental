@@ -8,7 +8,7 @@ import '../../core/utils/haptic_utils.dart';
 import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
-import '../shared/widgets/hospital_ui.dart';
+// import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 import 'patient_my_details_screen.dart';
 import 'patient_portal_screens.dart';

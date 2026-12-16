@@ -3,7 +3,8 @@ import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/services/app_config.dart' as app_cfg;
-import '../shared/widgets/hospital_ui.dart';
+
+// import '../shared/widgets/hospital_ui.dart';
 
 enum LegalDocumentType { privacy, terms, deleteAccount }
 

@@ -469,7 +469,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                         (
                           AppThemeMode.system,
                           Icons.brightness_auto_rounded,
-                          'System',
+                          '',
                         ),
                       ];
                       return Wrap(
@@ -479,7 +479,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                           final selected = mode == opt.$1;
                           return ChoiceChip(
                             avatar: Icon(opt.$2, size: 17),
-                            label: Text(opt.$1.name),
+                            label: const Text(''),
                             selected: selected,
                             onSelected: (_) => _theme.setThemeMode(opt.$1),
                           );

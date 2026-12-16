@@ -13,7 +13,7 @@ import '../../../clinical_ops/presentation/pages/clinical_ops_screen.dart';
 import '../../../payroll/payslip_screen.dart';
 import '../../../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
 import '../../../shared/widgets/clinical_activity_timeline.dart';
-import '../../../shared/widgets/hospital_ui.dart';
+// import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
 
 class StaffDashboardScreen extends StatefulWidget {

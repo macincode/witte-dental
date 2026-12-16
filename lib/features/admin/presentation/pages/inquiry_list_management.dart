@@ -286,8 +286,9 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
                     setState(() {
                       if (val == 'status_all') _statusFilter = 'All';
                       if (val == 'status_waiting') _statusFilter = 'Waiting';
-                      if (val == 'status_processed')
+                      if (val == 'status_processed') {
                         _statusFilter = 'Processed';
+                      }
                       if (val == 'clear') {
                         _statusFilter = 'All';
                         _dateFilter = 'All Time';

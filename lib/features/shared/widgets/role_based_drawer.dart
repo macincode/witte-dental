@@ -104,321 +104,388 @@ class RoleBasedDrawer extends StatelessWidget {
           ),
           child: Column(
             children: [
-              // Modern Clinical Header
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: isDark
-                        ? const [Color(0xFF10203A), Color(0xFF1A3154)]
-                        : const [Color(0xFF145BD9), Color(0xFF0EA5E9)],
+              // Dashboard Hero-matched Clinical Header
+              ClipRect(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: isDark
+                          ? const [
+                              Color(0xFF0F2D6B),
+                              Color(0xFF145BD9),
+                              Color(0xFF0284C7),
+                            ]
+                          : const [Color(0xFF145BD9), Color(0xFF0EA5E9)],
+                    ),
                   ),
-                ),
-                child: SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 46,
-                              height: 46,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.white.withValues(alpha: 0.2),
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.4),
-                                  width: 1.5,
-                                ),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  displayName.isNotEmpty
-                                      ? displayName[0].toUpperCase()
-                                      : 'U',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 19,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    displayName,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    user.email.isNotEmpty
-                                        ? user.email
-                                        : user.phone,
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.82,
-                                      ),
-                                      fontSize: 11.5,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Wrap(
-                                    spacing: 6,
-                                    runSpacing: 4,
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 8,
-                                          vertical: 3,
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        right: -24,
+                        top: -22,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.09),
+                          ),
+                          child: const SizedBox(width: 120, height: 120),
+                        ),
+                      ),
+                      Positioned(
+                        right: -12,
+                        bottom: -18,
+                        child: Icon(
+                          _getRoleIcon(roleSlug),
+                          size: 96,
+                          color: Colors.white.withValues(alpha: 0.08),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: SafeArea(
+                          bottom: false,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 46,
+                                      height: 46,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: Colors.white.withValues(
+                                          alpha: 0.2,
                                         ),
-                                        decoration: BoxDecoration(
+                                        border: Border.all(
                                           color: Colors.white.withValues(
-                                            alpha: 0.18,
+                                            alpha: 0.4,
                                           ),
-                                          borderRadius: BorderRadius.circular(
-                                            20,
-                                          ),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              _getRoleIcon(roleSlug),
-                                              size: 11,
-                                              color: Colors.white,
-                                            ),
-                                            const SizedBox(width: 5),
-                                            Flexible(
-                                              child: Text(
-                                                _getRoleDisplayName(
-                                                  roleSlug,
-                                                  staffCategoryName:
-                                                      authController
-                                                          .staffCategoryName,
-                                                ),
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 10.5,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          ],
+                                          width: 1.5,
                                         ),
                                       ),
-                                      if (patientUhid.isNotEmpty)
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 3,
+                                      child: Center(
+                                        child: Text(
+                                          displayName.isNotEmpty
+                                              ? displayName[0].toUpperCase()
+                                              : 'U',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 19,
+                                            fontWeight: FontWeight.bold,
                                           ),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white.withValues(
-                                              alpha: 0.14,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              20,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            patientUhid,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            displayName,
                                             style: const TextStyle(
                                               color: Colors.white,
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w600,
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w700,
                                             ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
                                           ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            user.email.isNotEmpty
+                                                ? user.email
+                                                : user.phone,
+                                            style: TextStyle(
+                                              color: Colors.white.withValues(
+                                                alpha: 0.82,
+                                              ),
+                                              fontSize: 11.5,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Wrap(
+                                            spacing: 6,
+                                            runSpacing: 4,
+                                            children: [
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 3,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.18),
+                                                  borderRadius:
+                                                      BorderRadius.circular(20),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      _getRoleIcon(roleSlug),
+                                                      size: 11,
+                                                      color: Colors.white,
+                                                    ),
+                                                    const SizedBox(width: 5),
+                                                    Flexible(
+                                                      child: Text(
+                                                        _getRoleDisplayName(
+                                                          roleSlug,
+                                                          staffCategoryName:
+                                                              authController
+                                                                  .staffCategoryName,
+                                                        ),
+                                                        style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 10.5,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              if (patientUhid.isNotEmpty)
+                                                Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 8,
+                                                        vertical: 3,
+                                                      ),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.white
+                                                        .withValues(
+                                                          alpha: 0.14,
+                                                        ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          20,
+                                                        ),
+                                                  ),
+                                                  child: Text(
+                                                    patientUhid,
+                                                    style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 10,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (isPatientView &&
+                                    patientMembers.length > 1) ...[
+                                  const SizedBox(height: 12),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.15,
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.25,
                                         ),
-                                    ],
+                                      ),
+                                    ),
+                                    child: DropdownButtonHideUnderline(
+                                      child: DropdownButton<dynamic>(
+                                        isExpanded: true,
+                                        isDense: true,
+                                        dropdownColor: isDark
+                                            ? const Color(0xFF1A3154)
+                                            : const Color(0xFF145BD9),
+                                        iconEnabledColor: Colors.white,
+                                        value: selectedMember?['id'],
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                        items: patientMembers.whereType<Map>().map((
+                                          m,
+                                        ) {
+                                          final memberName =
+                                              '${m['first_name'] ?? ''} ${m['surname'] ?? ''}'
+                                                  .trim();
+                                          return DropdownMenuItem<dynamic>(
+                                            value: m['id'],
+                                            child: Row(
+                                              children: [
+                                                const Icon(
+                                                  Icons.family_restroom_rounded,
+                                                  size: 14,
+                                                  color: Colors.white,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Expanded(
+                                                  child: Text(
+                                                    memberName.isNotEmpty
+                                                        ? memberName
+                                                        : 'Family Profile',
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        }).toList(),
+                                        onChanged: (memberId) async {
+                                          final target = patientMembers
+                                              .whereType<
+                                                Map<dynamic, dynamic>
+                                              >()
+                                              .cast<Map<dynamic, dynamic>?>()
+                                              .firstWhere(
+                                                (m) => m?['id'] == memberId,
+                                                orElse: () => null,
+                                              );
+                                          if (target != null) {
+                                            await authController
+                                                .selectPatientMember(
+                                                  Map<String, dynamic>.from(
+                                                    target,
+                                                  ),
+                                                );
+                                            if (context.mounted) {
+                                              Navigator.pop(context);
+                                            }
+                                            unawaited(
+                                              Get.offAllNamed(
+                                                AppConstants.patientDashboard,
+                                              ),
+                                            );
+                                          }
+                                        },
+                                      ),
+                                    ),
                                   ),
                                 ],
-                              ),
+                                if (!authController.isSuperAdmin &&
+                                    hospitals.length > 1 &&
+                                    activeHospital != null) ...[
+                                  const SizedBox(height: 12),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.15,
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.25,
+                                        ),
+                                      ),
+                                    ),
+                                    child: DropdownButtonHideUnderline(
+                                      child: DropdownButton<int>(
+                                        isExpanded: true,
+                                        isDense: true,
+                                        dropdownColor: isDark
+                                            ? const Color(0xFF1A3154)
+                                            : const Color(0xFF145BD9),
+                                        iconEnabledColor: Colors.white,
+                                        value: int.tryParse(
+                                          activeHospital['id']?.toString() ??
+                                              '',
+                                        ),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                        items: hospitals.map((h) {
+                                          final id =
+                                              int.tryParse(
+                                                h['id']?.toString() ?? '',
+                                              ) ??
+                                              0;
+                                          return DropdownMenuItem<int>(
+                                            value: id,
+                                            child: Row(
+                                              children: [
+                                                const Icon(
+                                                  Icons.local_hospital_rounded,
+                                                  size: 14,
+                                                  color: Colors.white,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Expanded(
+                                                  child: Text(
+                                                    (h['name'] ?? 'Branch')
+                                                        .toString(),
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        }).toList(),
+                                        onChanged: (selectedId) async {
+                                          if (selectedId == null) return;
+                                          final target = hospitals
+                                              .firstWhereOrNull(
+                                                (h) =>
+                                                    int.tryParse(
+                                                      h['id']?.toString() ?? '',
+                                                    ) ==
+                                                    selectedId,
+                                              );
+                                          if (target != null) {
+                                            await authController.switchHospital(
+                                              target,
+                                            );
+                                            if (context.mounted) {
+                                              Navigator.pop(context);
+                                            }
+                                            unawaited(
+                                              Get.offAllNamed(
+                                                authController
+                                                    .getDashboardRouteForCurrentUser(),
+                                              ),
+                                            );
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
-                          ],
+                          ),
                         ),
-                        if (isPatientView && patientMembers.length > 1) ...[
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.25),
-                              ),
-                            ),
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<dynamic>(
-                                isExpanded: true,
-                                isDense: true,
-                                dropdownColor: isDark
-                                    ? const Color(0xFF1A3154)
-                                    : const Color(0xFF145BD9),
-                                iconEnabledColor: Colors.white,
-                                value: selectedMember?['id'],
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                items: patientMembers.whereType<Map>().map((m) {
-                                  final memberName =
-                                      '${m['first_name'] ?? ''} ${m['surname'] ?? ''}'
-                                          .trim();
-                                  return DropdownMenuItem<dynamic>(
-                                    value: m['id'],
-                                    child: Row(
-                                      children: [
-                                        const Icon(
-                                          Icons.family_restroom_rounded,
-                                          size: 14,
-                                          color: Colors.white,
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Expanded(
-                                          child: Text(
-                                            memberName.isNotEmpty
-                                                ? memberName
-                                                : 'Family Profile',
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                }).toList(),
-                                onChanged: (memberId) async {
-                                  final target = patientMembers
-                                      .whereType<Map<dynamic, dynamic>>()
-                                      .cast<Map<dynamic, dynamic>?>()
-                                      .firstWhere(
-                                        (m) => m?['id'] == memberId,
-                                        orElse: () => null,
-                                      );
-                                  if (target != null) {
-                                    await authController.selectPatientMember(
-                                      Map<String, dynamic>.from(target),
-                                    );
-                                    if (context.mounted) {
-                                      Navigator.pop(context);
-                                    }
-                                    unawaited(
-                                      Get.offAllNamed(
-                                        AppConstants.patientDashboard,
-                                      ),
-                                    );
-                                  }
-                                },
-                              ),
-                            ),
-                          ),
-                        ],
-                        if (!authController.isSuperAdmin &&
-                            hospitals.length > 1 &&
-                            activeHospital != null) ...[
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.25),
-                              ),
-                            ),
-                            child: DropdownButtonHideUnderline(
-                              child: DropdownButton<int>(
-                                isExpanded: true,
-                                isDense: true,
-                                dropdownColor: isDark
-                                    ? const Color(0xFF1A3154)
-                                    : const Color(0xFF145BD9),
-                                iconEnabledColor: Colors.white,
-                                value: int.tryParse(
-                                  activeHospital['id']?.toString() ?? '',
-                                ),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                items: hospitals.map((h) {
-                                  final id =
-                                      int.tryParse(h['id']?.toString() ?? '') ??
-                                      0;
-                                  return DropdownMenuItem<int>(
-                                    value: id,
-                                    child: Row(
-                                      children: [
-                                        const Icon(
-                                          Icons.local_hospital_rounded,
-                                          size: 14,
-                                          color: Colors.white,
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Expanded(
-                                          child: Text(
-                                            (h['name'] ?? 'Branch').toString(),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                }).toList(),
-                                onChanged: (selectedId) async {
-                                  if (selectedId == null) return;
-                                  final target = hospitals.firstWhereOrNull(
-                                    (h) =>
-                                        int.tryParse(
-                                          h['id']?.toString() ?? '',
-                                        ) ==
-                                        selectedId,
-                                  );
-                                  if (target != null) {
-                                    await authController.switchHospital(target);
-                                    if (context.mounted) {
-                                      Navigator.pop(context);
-                                    }
-                                    unawaited(
-                                      Get.offAllNamed(
-                                        authController
-                                            .getDashboardRouteForCurrentUser(),
-                                      ),
-                                    );
-                                  }
-                                },
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),

@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/services/dio_service.dart';
-import '../../../shared/widgets/hospital_ui.dart';
+// import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
 
 class ChairsideQueueScreen extends StatefulWidget {
