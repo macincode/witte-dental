@@ -463,13 +463,9 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                     Obx(() {
                       final mode = _theme.currentThemeMode;
                       const options = [
-                        (AppThemeMode.light, Icons.light_mode_rounded, 'Light'),
-                        (AppThemeMode.dark, Icons.dark_mode_rounded, 'Dark'),
-                        (
-                          AppThemeMode.pureDark,
-                          Icons.contrast_rounded,
-                          'Pure Dark',
-                        ),
+                        (AppThemeMode.light, Icons.light_mode_rounded, ''),
+                        (AppThemeMode.dark, Icons.dark_mode_rounded, ''),
+                        (AppThemeMode.pureDark, Icons.contrast_rounded, ''),
                         (
                           AppThemeMode.system,
                           Icons.brightness_auto_rounded,
@@ -483,7 +479,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                           final selected = mode == opt.$1;
                           return ChoiceChip(
                             avatar: Icon(opt.$2, size: 17),
-                            label: Text(opt.$3),
+                            label: Text(opt.$1.name),
                             selected: selected,
                             onSelected: (_) => _theme.setThemeMode(opt.$1),
                           );

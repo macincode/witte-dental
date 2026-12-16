@@ -613,21 +613,13 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                         final theme = Get.find<ThemeController>();
                         final mode = theme.currentThemeMode;
                         const options = [
-                          (
-                            AppThemeMode.light,
-                            Icons.light_mode_rounded,
-                            'Light',
-                          ),
-                          (AppThemeMode.dark, Icons.dark_mode_rounded, 'Dark'),
-                          (
-                            AppThemeMode.pureDark,
-                            Icons.contrast_rounded,
-                            'Pure Dark',
-                          ),
+                          (AppThemeMode.light, Icons.light_mode_rounded, ''),
+                          (AppThemeMode.dark, Icons.dark_mode_rounded, ''),
+                          (AppThemeMode.pureDark, Icons.contrast_rounded, ''),
                           (
                             AppThemeMode.system,
                             Icons.brightness_auto_rounded,
-                            'System',
+                            '',
                           ),
                         ];
                         return Wrap(
@@ -635,7 +627,7 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                           runSpacing: 8,
                           children: options.map((opt) {
                             return ChoiceChip(
-                              avatar: Icon(opt.$2, size: 17),
+                              avatar: Icon(opt.$2, size: 18),
                               label: Text(opt.$3),
                               selected: mode == opt.$1,
                               onSelected: (_) => theme.setThemeMode(opt.$1),
@@ -646,10 +638,16 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                     ],
                   ),
                 ),
+                const Divider(height: 1),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                  padding: const EdgeInsets.only(
+                    bottom: 12,
+                    right: 16,
+                    left: 16,
+                    top: 12,
+                  ),
                   child: Align(
-                    alignment: Alignment.centerRight,
+                    alignment: Alignment.bottomLeft,
                     child: OutlinedButton.icon(
                       onPressed: _sendTestLocalNotification,
                       icon: const Icon(
