@@ -1,8 +1,12 @@
+import 'dart:async' show unawaited;
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import '../../core/constants/api_endpoints.dart';
+import '../../core/services/dio_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/gst_calculator.dart';
 import '../../core/utils/treatment_formatter.dart';
@@ -322,7 +326,11 @@ class PatientPaymentsContent extends StatelessWidget {
                   canManageClinicPay,
                   clinicHistoryReceipts,
                 ),
-                _buildPrescriptionTab(context, canInitiatePayment),
+                _buildPrescriptionTab(
+                  context,
+                  canInitiatePayment,
+                  canManageClinicPay,
+                ),
               ],
             ),
           ),
@@ -609,7 +617,11 @@ class PatientPaymentsContent extends StatelessWidget {
     );
   }
 
-  Widget _buildPrescriptionTab(BuildContext context, bool canInitiatePayment) {
+  Widget _buildPrescriptionTab(
+    BuildContext context,
+    bool canInitiatePayment,
+    bool canManageClinicPay,
+  ) {
     if (prescriptionPaymentGroups.isEmpty) {
       return const Center(
         child: HospitalEmptyState(
@@ -799,6 +811,7 @@ class PatientPaymentsContent extends StatelessWidget {
                           prescriptionIds: prescriptionIds,
                           prescriptionDate: date,
                           billPatientId: billPatientId,
+                          canManageClinicPay: canManageClinicPay,
                           description:
                               'Prescription bill ${formatDisplayDate(date)}',
                         ),
@@ -886,7 +899,27 @@ class PatientPaymentsContent extends StatelessWidget {
     required String prescriptionDate,
     required String description,
     int? billPatientId,
+    bool canManageClinicPay = false,
   }) {
+    if (canManageClinicPay) {
+      unawaited(
+        _ClinicPrescriptionPaymentSheet.show(
+          context,
+          patientId: billPatientId ?? patientId,
+          patientName: patientName,
+          patientPhone: patientPhone,
+          patientEmail: patientEmail,
+          hospitalId: hospitalId,
+          dueAmount: amount,
+          prescriptionIds: prescriptionIds,
+          prescriptionDate: prescriptionDate,
+          description: description,
+          onSuccess: onPaymentSuccess,
+        ),
+      );
+      return;
+    }
+
     RazorpayPaymentSheet.show(
       context,
       patientId: billPatientId ?? patientId,
@@ -941,6 +974,297 @@ class _SummaryMetricTile extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ClinicPrescriptionPaymentSheet extends StatefulWidget {
+  const _ClinicPrescriptionPaymentSheet({
+    required this.patientId,
+    required this.patientName,
+    required this.hospitalId,
+    required this.dueAmount,
+    required this.prescriptionIds,
+    required this.prescriptionDate,
+    required this.description,
+    required this.onSuccess,
+    this.patientPhone,
+    this.patientEmail,
+  });
+
+  final int patientId;
+  final String patientName;
+  final String? patientPhone;
+  final String? patientEmail;
+  final int hospitalId;
+  final double dueAmount;
+  final List<int> prescriptionIds;
+  final String prescriptionDate;
+  final String description;
+  final VoidCallback onSuccess;
+
+  static Future<void> show(
+    BuildContext context, {
+    required int patientId,
+    required String patientName,
+    required int hospitalId,
+    required double dueAmount,
+    required List<int> prescriptionIds,
+    required String prescriptionDate,
+    required String description,
+    required VoidCallback onSuccess,
+    String? patientPhone,
+    String? patientEmail,
+  }) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (_) => _ClinicPrescriptionPaymentSheet(
+        patientId: patientId,
+        patientName: patientName,
+        hospitalId: hospitalId,
+        dueAmount: dueAmount,
+        prescriptionIds: prescriptionIds,
+        prescriptionDate: prescriptionDate,
+        description: description,
+        onSuccess: onSuccess,
+        patientPhone: patientPhone,
+        patientEmail: patientEmail,
+      ),
+    );
+  }
+
+  @override
+  State<_ClinicPrescriptionPaymentSheet> createState() =>
+      _ClinicPrescriptionPaymentSheetState();
+}
+
+class _ClinicPrescriptionPaymentSheetState
+    extends State<_ClinicPrescriptionPaymentSheet> {
+  final ApiServices _api = Get.find<ApiServices>();
+  final TextEditingController _amountCtrl = TextEditingController();
+  final TextEditingController _walletCtrl = TextEditingController();
+
+  String _mode = 'cash';
+  bool _useWallet = false;
+  bool _submitting = false;
+  double _walletBalance = 0;
+  int? _membershipId;
+
+  @override
+  void initState() {
+    super.initState();
+    _amountCtrl.text = widget.dueAmount.toStringAsFixed(
+      widget.dueAmount == widget.dueAmount.roundToDouble() ? 0 : 2,
+    );
+    unawaited(_loadBenefits());
+  }
+
+  Future<void> _loadBenefits() async {
+    try {
+      final res = await _api.get(
+        '${ApiEndpoints.checkoutPatientBenefits}/${widget.patientId}',
+      );
+      if (!mounted) return;
+      if (res.data is Map && res.data['data'] is Map) {
+        final d = res.data['data'] as Map;
+        final w = d['wallet'] is Map ? d['wallet'] as Map : null;
+        final m = d['membership'] is Map ? d['membership'] as Map : null;
+        setState(() {
+          _walletBalance = double.tryParse('${w?['cash_balance'] ?? 0}') ?? 0.0;
+          _membershipId = int.tryParse('${m?['id'] ?? ''}');
+        });
+      }
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _amountCtrl.dispose();
+    _walletCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submitClinicRxPayment() async {
+    final amt = double.tryParse(_amountCtrl.text.trim()) ?? 0;
+    if (amt <= 0 || amt > widget.dueAmount + 0.01) {
+      Get.snackbar('Invalid Amount', 'Enter a valid amount up to the due.');
+      return;
+    }
+    final reqWallet = _useWallet
+        ? (double.tryParse(_walletCtrl.text.trim()) ?? 0)
+              .clamp(0, amt < _walletBalance ? amt : _walletBalance)
+              .toDouble()
+        : 0.0;
+
+    setState(() => _submitting = true);
+    try {
+      final res = await _api.post(
+        ApiEndpoints.storePrescriptionPay,
+        data: {
+          'hospital_id': widget.hospitalId,
+          'patient_id': widget.patientId,
+          'date': widget.prescriptionDate,
+          'prescription_id': widget.prescriptionIds,
+          'paid_amt': amt,
+          'payment_mode': _mode,
+          if (reqWallet > 0) 'wallet_credit_used': reqWallet,
+          if (_membershipId != null && _membershipId! > 0)
+            'apply_membership_id': _membershipId,
+        },
+      );
+      if (res.data is Map && res.data['status'] == true) {
+        unawaited(HapticFeedback.mediumImpact());
+        if (!mounted) return;
+        Navigator.pop(context);
+        widget.onSuccess();
+        Get.snackbar(
+          'Prescription Paid',
+          'Recorded ₹${amt.round()} via ${_mode.toUpperCase()}.',
+          snackPosition: SnackPosition.BOTTOM,
+          backgroundColor: AppTheme.successColor,
+          colorText: Colors.white,
+        );
+      } else {
+        Get.snackbar(
+          'Payment Error',
+          res.data is Map
+              ? ApiServices.extractErrorMessage(res.data)
+              : 'Unable to record prescription payment.',
+          snackPosition: SnackPosition.BOTTOM,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        4,
+        16,
+        MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Collect Prescription Payment',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            Text(
+              '${widget.description} • Due ₹${widget.dueAmount.toStringAsFixed(2)}',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _amountCtrl,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Amount to Collect (₹)',
+              ),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              initialValue: _mode,
+              decoration: const InputDecoration(labelText: 'Payment Mode'),
+              items: const [
+                DropdownMenuItem(value: 'cash', child: Text('Cash')),
+                DropdownMenuItem(value: 'upi', child: Text('UPI')),
+                DropdownMenuItem(value: 'card', child: Text('Card')),
+                DropdownMenuItem(
+                  value: 'bank_transfer',
+                  child: Text('Bank Transfer'),
+                ),
+                DropdownMenuItem(value: 'cheque', child: Text('Cheque')),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => _mode = v);
+              },
+            ),
+            if (_walletBalance > 0) ...[
+              const SizedBox(height: 10),
+              CheckboxListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                value: _useWallet,
+                title: Text(
+                  'Use Wallet Credit (₹${_walletBalance.round()} avail)',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                onChanged: (v) {
+                  setState(() {
+                    _useWallet = v ?? false;
+                    if (_useWallet) {
+                      final amt =
+                          double.tryParse(_amountCtrl.text.trim()) ??
+                          widget.dueAmount;
+                      _walletCtrl.text =
+                          (_walletBalance < amt ? _walletBalance : amt)
+                              .floor()
+                              .toString();
+                    } else {
+                      _walletCtrl.clear();
+                    }
+                  });
+                },
+              ),
+              if (_useWallet)
+                TextField(
+                  controller: _walletCtrl,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'Wallet Credit to Deduct (₹)',
+                    isDense: true,
+                  ),
+                ),
+            ],
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: _submitting ? null : _submitClinicRxPayment,
+              child: Text(_submitting ? 'Recording…' : 'Record Clinic Payment'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _submitting
+                  ? null
+                  : () {
+                      Navigator.pop(context);
+                      RazorpayPaymentSheet.show(
+                        context,
+                        patientId: widget.patientId,
+                        patientName: widget.patientName,
+                        patientPhone: widget.patientPhone,
+                        patientEmail: widget.patientEmail,
+                        hospitalId: widget.hospitalId,
+                        initialAmount: widget.dueAmount,
+                        initialDescription: widget.description,
+                        prescriptionIds: widget.prescriptionIds,
+                        prescriptionDate: widget.prescriptionDate,
+                        fixedAmount: true,
+                        onSuccess: widget.onSuccess,
+                      );
+                    },
+              icon: const Icon(Icons.credit_card_rounded, size: 18),
+              label: const Text('Pay Online (Razorpay)'),
+            ),
+          ],
+        ),
       ),
     );
   }

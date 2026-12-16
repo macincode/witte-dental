@@ -183,6 +183,7 @@ class ApiEndpoints {
   static const String treatmentProcedureList = '/treatmentProcedureList';
   static const String storePaymentTrans = '/store_payment_trans';
   static const String updatePaymentTrans = '/update_payment_trans';
+  static const String storePrescriptionPay = '/store_prescription_Payments';
 
   // Notifications & Enquiries
   static const String getNotifications = '/get_notificationsList';

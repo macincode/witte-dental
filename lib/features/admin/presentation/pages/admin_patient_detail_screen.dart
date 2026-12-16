@@ -597,10 +597,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                     canManageBilling:
                         _auth.isAdmin || _auth.isAdminStaff || _auth.isStaff,
                   ),
-                  SpecialtyVitalsScreen(
-                    patientId: _patientId,
-                    embedded: true,
-                  ),
+                  SpecialtyVitalsScreen(patientId: _patientId, embedded: true),
                 ],
               ),
       ),
