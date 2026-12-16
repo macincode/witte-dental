@@ -7,6 +7,7 @@ import '../../core/services/dio_service.dart';
 import '../../core/utils/haptic_utils.dart';
 import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
+import '../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 import 'patient_my_details_screen.dart';
@@ -202,10 +203,14 @@ class _PatientDashboardState extends State<PatientDashboard> {
           ? Theme.of(context).scaffoldBackgroundColor
           : const Color(0xFFF8F9FD),
       drawer: const RoleBasedDrawer(),
-      floatingActionButton:
-          _selectedTab == 4 || !_auth.hasModuleAccess('appointments')
-          ? null
-          : FloatingActionButton.extended(
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          const FloatingCopilotFab(compact: true),
+          if (_selectedTab != 4 && _auth.hasModuleAccess('appointments')) ...[
+            const SizedBox(height: 10),
+            FloatingActionButton.extended(
               onPressed: _openBookAppointment,
               backgroundColor: _primaryBlue,
               foregroundColor: Colors.white,
@@ -216,6 +221,9 @@ class _PatientDashboardState extends State<PatientDashboard> {
                 style: TextStyle(fontWeight: FontWeight.w600),
               ),
             ),
+          ],
+        ],
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedNavigationIndex < 0
             ? 0

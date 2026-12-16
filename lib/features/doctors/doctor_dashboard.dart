@@ -7,6 +7,7 @@ import '../../core/services/dio_service.dart';
 import '../admin/presentation/pages/patient_screen.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../clinical_ops/presentation/pages/clinical_ops_screen.dart';
+import '../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
 import '../shared/widgets/clinical_activity_timeline.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
@@ -153,6 +154,10 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     return Scaffold(
       key: _scaffoldKey,
       drawer: const RoleBasedDrawer(),
+      floatingActionButton: const Padding(
+        padding: EdgeInsets.only(bottom: 84),
+        child: FloatingCopilotFab(compact: true),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedNavigationIndex < 0
             ? 0
@@ -164,30 +169,43 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             .map((index) => allDestinations[index])
             .toList(),
       ),
-      body: IndexedStack(
-        index: _selectedTab,
+      body: Column(
         children: [
-          _buildHomeTab(context),
-          if (_visitedTabs.contains(1))
-            DoctorAppointmentsScreen(embedded: true, onOpenDrawer: _openDrawer)
-          else
-            const SizedBox.shrink(),
-          if (_visitedTabs.contains(2))
-            PatientScreen(embedded: true, onOpenDrawer: _openDrawer)
-          else
-            const SizedBox.shrink(),
-          if (_visitedTabs.contains(3))
-            ClinicalOpsScreen(
-              module: 'lab_cases',
-              embedded: true,
-              onOpenDrawer: _openDrawer,
-            )
-          else
-            const SizedBox.shrink(),
-          if (_visitedTabs.contains(4))
-            DoctorEarningsScreen(embedded: true, onOpenDrawer: _openDrawer)
-          else
-            const SizedBox.shrink(),
+          Expanded(
+            child: IndexedStack(
+              index: _selectedTab,
+              children: [
+                _buildHomeTab(context),
+                if (_visitedTabs.contains(1))
+                  DoctorAppointmentsScreen(
+                    embedded: true,
+                    onOpenDrawer: _openDrawer,
+                  )
+                else
+                  const SizedBox.shrink(),
+                if (_visitedTabs.contains(2))
+                  PatientScreen(embedded: true, onOpenDrawer: _openDrawer)
+                else
+                  const SizedBox.shrink(),
+                if (_visitedTabs.contains(3))
+                  ClinicalOpsScreen(
+                    module: 'lab_cases',
+                    embedded: true,
+                    onOpenDrawer: _openDrawer,
+                  )
+                else
+                  const SizedBox.shrink(),
+                if (_visitedTabs.contains(4))
+                  DoctorEarningsScreen(
+                    embedded: true,
+                    onOpenDrawer: _openDrawer,
+                  )
+                else
+                  const SizedBox.shrink(),
+              ],
+            ),
+          ),
+          const WitteScannerBottomDockBar(),
         ],
       ),
     );

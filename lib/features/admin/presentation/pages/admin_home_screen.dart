@@ -13,6 +13,7 @@ import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_con
 import 'package:witte_dental_pms/features/dashboard/data/models/hospital_dashboard_response.dart';
 import 'package:witte_dental_pms/features/dashboard/presentation/screens/hospital_dashboard_screen.dart';
 import 'package:witte_dental_pms/features/dashboard/presentation/widgets/appointment_calendar_card.dart';
+import 'package:witte_dental_pms/features/phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
 import 'package:witte_dental_pms/features/shared/widgets/admin_bottom_nav.dart';
 import 'package:witte_dental_pms/features/shared/widgets/clinical_activity_timeline.dart';
 import 'package:witte_dental_pms/features/shared/widgets/network_aware_widget.dart';
@@ -150,92 +151,103 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         child: Scaffold(
           backgroundColor: backgroundColor,
           drawer: const RoleBasedDrawer(),
+          floatingActionButton: const Padding(
+            padding: EdgeInsets.only(bottom: 84),
+            child: FloatingCopilotFab(compact: true),
+          ),
           bottomNavigationBar: AdminBottomNavBar.forCurrentUser(),
-          body: Obx(() {
-            if (authController.isLoading) {
-              return Center(
-                child: CircularProgressIndicator(color: _primaryBlue),
-              );
-            }
+          body: Column(
+            children: [
+              Expanded(
+                child: Obx(() {
+                  if (authController.isLoading) {
+                    return Center(
+                      child: CircularProgressIndicator(color: _primaryBlue),
+                    );
+                  }
 
-            if (authController.errorMessage.isNotEmpty) {
-              return _buildErrorState(context);
-            }
+                  if (authController.errorMessage.isNotEmpty) {
+                    return _buildErrorState(context);
+                  }
 
-            final adminDashboard = authController.adminDashboard;
-            if (adminDashboard == null) {
-              return _buildEmptyState(context);
-            }
+                  final adminDashboard = authController.adminDashboard;
+                  if (adminDashboard == null) {
+                    return _buildEmptyState(context);
+                  }
 
-            return RefreshIndicator(
-              onRefresh: () async {
-                await authController.loadAdminDashboard();
-                await _loadActiveBranchOverview();
-              },
-              color: _primaryBlue,
-              child: CustomScrollView(
-                physics: const BouncingScrollPhysics(),
-                slivers: [
-                  _buildSliverAppBar(context, isDark),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-                    sliver: SliverList(
-                      delegate: SliverChildListDelegate([
-                        _buildGreetingHeader(
-                          context,
-                          adminDashboard.data.business.ownerName,
-                        ),
-                        const SizedBox(height: 12),
-                        _buildBusinessHero(
-                          context,
-                          adminDashboard.data.business,
-                        ),
-                        const SizedBox(height: 16),
-                        _buildSectionTitle(context, 'Analytics Overview'),
-                        _buildModernStatsGrid(
-                          context,
-                          adminDashboard.data.stats,
-                          isDark,
-                        ),
-                        if (_branchHomeData != null ||
-                            _loadingCalendarStats) ...[
-                          const SizedBox(height: 16),
-                          _buildBranchSnapshotHeader(context),
-                          const SizedBox(height: 10),
-                          if (_branchHomeData != null)
-                            _buildBranchQuickMetrics(_branchHomeData!),
-                          const SizedBox(height: 12),
-                          AppointmentCalendarCard(
-                            appointmentsByDate: _appointmentsByDate,
-                            isLoading: _loadingCalendarStats,
-                            onMonthChanged: (m) =>
-                                _loadActiveBranchOverview(month: m),
+                  return RefreshIndicator(
+                    onRefresh: () async {
+                      await authController.loadAdminDashboard();
+                      await _loadActiveBranchOverview();
+                    },
+                    color: _primaryBlue,
+                    child: CustomScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      slivers: [
+                        _buildSliverAppBar(context, isDark),
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                          sliver: SliverList(
+                            delegate: SliverChildListDelegate([
+                              _buildGreetingHeader(
+                                context,
+                                adminDashboard.data.business.ownerName,
+                              ),
+                              const SizedBox(height: 12),
+                              _buildBusinessHero(
+                                context,
+                                adminDashboard.data.business,
+                              ),
+                              const SizedBox(height: 16),
+                              _buildSectionTitle(context, 'Analytics Overview'),
+                              _buildModernStatsGrid(
+                                context,
+                                adminDashboard.data.stats,
+                                isDark,
+                              ),
+                              if (_branchHomeData != null ||
+                                  _loadingCalendarStats) ...[
+                                const SizedBox(height: 16),
+                                _buildBranchSnapshotHeader(context),
+                                const SizedBox(height: 10),
+                                if (_branchHomeData != null)
+                                  _buildBranchQuickMetrics(_branchHomeData!),
+                                const SizedBox(height: 12),
+                                AppointmentCalendarCard(
+                                  appointmentsByDate: _appointmentsByDate,
+                                  isLoading: _loadingCalendarStats,
+                                  onMonthChanged: (m) =>
+                                      _loadActiveBranchOverview(month: m),
+                                ),
+                              ],
+                              const SizedBox(height: 22),
+                              if (authController.hasModuleAccess('timeline'))
+                                ClinicalActivityTimeline(
+                                  mode: ClinicalTimelineMode.admin,
+                                  title: 'Live Clinic Activity Timeline',
+                                  subtitle:
+                                      'Recent visits and audit trail for ${_loadedHospitalName ?? 'active branch'}',
+                                  reloadToken: _timelineReloadToken,
+                                ),
+                              const SizedBox(height: 24),
+                              _buildSectionTitle(context, 'Hospital Branches'),
+                              _buildHospitalsList(
+                                context,
+                                adminDashboard.data.hospitals,
+                                isDark,
+                              ),
+                              const SizedBox(height: 40),
+                            ]),
                           ),
-                        ],
-                        const SizedBox(height: 22),
-                        if (authController.hasModuleAccess('timeline'))
-                          ClinicalActivityTimeline(
-                            mode: ClinicalTimelineMode.admin,
-                            title: 'Live Clinic Activity Timeline',
-                            subtitle:
-                                'Recent visits and audit trail for ${_loadedHospitalName ?? 'active branch'}',
-                            reloadToken: _timelineReloadToken,
-                          ),
-                        const SizedBox(height: 24),
-                        _buildSectionTitle(context, 'Hospital Branches'),
-                        _buildHospitalsList(
-                          context,
-                          adminDashboard.data.hospitals,
-                          isDark,
                         ),
-                        const SizedBox(height: 40), // Bottom padding
-                      ]),
+                      ],
                     ),
-                  ),
-                ],
+                  );
+                }),
               ),
-            );
-          }),
+              const WitteScannerBottomDockBar(),
+            ],
+          ),
         ),
       ),
     );

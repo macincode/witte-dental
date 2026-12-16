@@ -4,11 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
-import '../../../../core/constants/app_constants.dart';
 import '../../../../core/services/dio_service.dart';
 import '../../../../core/utils/haptic_utils.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
+import '../widgets/witte_copilot_scanner_widgets.dart';
 
 class WitteScannerScreen extends StatefulWidget {
   const WitteScannerScreen({super.key});
@@ -20,20 +20,26 @@ class WitteScannerScreen extends StatefulWidget {
 class _WitteScannerScreenState extends State<WitteScannerScreen> {
   final ApiServices _api = Get.find<ApiServices>();
   final AuthController _auth = Get.find<AuthController>();
+  final TextEditingController _queryCtrl = TextEditingController();
 
   static const List<Map<String, String>> _scopes = [
-    {'id': 'all', 'label': 'All'},
-    {'id': 'revenue', 'label': 'Revenue'},
-    {'id': 'crm', 'label': 'CRM'},
-    {'id': 'clinical', 'label': 'Clinical'},
-    {'id': 'inventory', 'label': 'Inventory'},
-    {'id': 'compliance', 'label': 'Compliance'},
+    {'id': 'all', 'label': 'All Scopes'},
+    {'id': 'revenue', 'label': 'Revenue & Dues'},
+    {'id': 'crm', 'label': 'CRM & Waitlist'},
+    {'id': 'clinical', 'label': 'Clinical & Labs'},
+    {'id': 'inventory', 'label': 'FEFO & Biomed'},
+    {'id': 'compliance', 'label': 'Compliance QA'},
   ];
 
   bool _loading = true;
   bool _acting = false;
   String _scope = 'all';
+  String _priority = 'all';
+  String _sortBy = 'score';
   int _days = 30;
+  int _minScore = 0;
+  int _minAmount = 0;
+  bool _actionableOnly = false;
   String _currency = '₹';
   Map<String, dynamic> _summary = {};
   List<Map<String, dynamic>> _items = [];
@@ -43,6 +49,14 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
   @override
   void initState() {
     super.initState();
+    final args = Get.arguments;
+    if (args is Map) {
+      if (args['q'] != null) _queryCtrl.text = args['q'].toString();
+      if (args['scope'] != null) _scope = args['scope'].toString();
+      if (args['days'] is int) _days = args['days'] as int;
+      if (args['min_score'] is int) _minScore = args['min_score'] as int;
+      if (args['min_amount'] is int) _minAmount = args['min_amount'] as int;
+    }
     _hospitalWorker = ever(_auth.hospitalSwitchVersion, (_) {
       if (mounted) unawaited(_runScan());
     });
@@ -52,6 +66,7 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
   @override
   void dispose() {
     _hospitalWorker?.dispose();
+    _queryCtrl.dispose();
     super.dispose();
   }
 
@@ -60,7 +75,16 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
     try {
       final res = await _api.get(
         ApiEndpoints.scannerScan,
-        queryParameters: {'scope': _scope, 'days': _days},
+        queryParameters: {
+          'q': _queryCtrl.text.trim(),
+          'scope': _scope,
+          'priority': _priority,
+          'days': _days,
+          'min_score': _minScore,
+          'min_amount': _minAmount,
+          'sort_by': _sortBy,
+          'actionable_only': _actionableOnly.toString(),
+        },
       );
       if (res.data is Map && res.data['status'] == true) {
         final d = res.data as Map;
@@ -140,16 +164,20 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
-        title: const Text(
-          'Witte Scanner',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        title: const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Enterprise Witte Scanner',
+              style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
+            ),
+            Text(
+              'Zero-AI Local Engine · Query Tokens & Batch Triage',
+              style: TextStyle(fontSize: 10.5),
+            ),
+          ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'AI Clinical Co-Pilot',
-            icon: const Icon(Icons.auto_awesome_rounded),
-            onPressed: () => Get.toNamed(AppConstants.witteCopilotRoute),
-          ),
           IconButton(
             tooltip: 'Re-Scan',
             icon: const Icon(Icons.refresh_rounded),
@@ -157,16 +185,20 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
           ),
         ],
       ),
+      floatingActionButton: const Padding(
+        padding: EdgeInsets.only(bottom: 104),
+        child: FloatingCopilotFab(compact: true),
+      ),
       body: Column(
         children: [
           // KPI Summary Header
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
             child: Row(
               children: [
                 _KpiTile(
-                  label: 'Findings',
+                  label: 'Signals',
                   value: '${_summary['total_findings'] ?? 0}',
                   color: scheme.primary,
                 ),
@@ -178,7 +210,7 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
                 ),
                 const SizedBox(width: 8),
                 _KpiTile(
-                  label: 'Value at Risk',
+                  label: 'At-Risk Value',
                   value:
                       '$_currency${((_summary['value_at_risk'] ?? 0) as num).toStringAsFixed(0)}',
                   color: Colors.teal.shade700,
@@ -187,70 +219,46 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
             ),
           ),
 
-          // Scope filter chips + timeframe selector
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: _scopes.map((sc) {
-                        final id = sc['id']!;
-                        final selected = _scope == id;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: FilterChip(
-                            label: Text(
-                              sc['label']!,
-                              style: const TextStyle(fontSize: 12),
-                            ),
-                            selected: selected,
-                            onSelected: (_) {
-                              setState(() => _scope = id);
-                              unawaited(_runScan());
-                            },
-                          ),
-                        );
-                      }).toList(),
+          if (_selectedIds.isNotEmpty)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(14, 2, 14, 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.teal.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${_selectedIds.length} actionable finding(s) selected',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.teal.shade700,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                DropdownButton<int>(
-                  value: _days,
-                  underline: const SizedBox.shrink(),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 7,
-                      child: Text('7d', style: TextStyle(fontSize: 12)),
-                    ),
-                    DropdownMenuItem(
-                      value: 30,
-                      child: Text('30d', style: TextStyle(fontSize: 12)),
-                    ),
-                    DropdownMenuItem(
-                      value: 90,
-                      child: Text('90d', style: TextStyle(fontSize: 12)),
-                    ),
-                    DropdownMenuItem(
-                      value: 365,
-                      child: Text('365d', style: TextStyle(fontSize: 12)),
-                    ),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) {
-                      setState(() => _days = v);
-                      unawaited(_runScan());
-                    }
-                  },
-                ),
-              ],
+                  FilledButton(
+                    onPressed: _acting
+                        ? null
+                        : () => unawaited(
+                            _executeActions(
+                              actionable
+                                  .where(
+                                    (i) => _selectedIds.contains(
+                                      i['scan_id']?.toString(),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          ),
+                    child: Text(_acting ? 'Running...' : 'Execute All'),
+                  ),
+                ],
+              ),
             ),
-          ),
-
-          const SizedBox(height: 4),
 
           Expanded(
             child: _loading
@@ -258,14 +266,14 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
                 : _items.isEmpty
                 ? Center(
                     child: Text(
-                      'Clean scan! No risks in $_scope scope (${_days}d).',
+                      'Clean scan! No risks matched ($_scope, ${_days}d).',
                       style: TextStyle(color: scheme.onSurfaceVariant),
                     ),
                   )
                 : RefreshIndicator(
                     onRefresh: _runScan,
                     child: ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(14, 8, 14, 80),
+                      padding: const EdgeInsets.fromLTRB(14, 6, 14, 20),
                       itemCount: _items.length,
                       separatorBuilder: (_, __) => const SizedBox(height: 8),
                       itemBuilder: (_, idx) {
@@ -386,27 +394,303 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
                     ),
                   ),
           ),
+
+          // Full-Length Bottom Scanner Search & Multi-Parameter Bar
+          SafeArea(
+            top: false,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+              decoration: BoxDecoration(
+                color: scheme.surface,
+                border: Border(top: BorderSide(color: scheme.outlineVariant)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 10,
+                    offset: const Offset(0, -3),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        DropdownButton<String>(
+                          isDense: true,
+                          value: _scope,
+                          underline: const SizedBox.shrink(),
+                          items: _scopes
+                              .map(
+                                (s) => DropdownMenuItem(
+                                  value: s['id'],
+                                  child: Text(
+                                    s['label']!,
+                                    style: const TextStyle(fontSize: 11.5),
+                                  ),
+                                ),
+                              )
+                              .toList(),
+                          onChanged: (v) {
+                            if (v != null) {
+                              setState(() => _scope = v);
+                              unawaited(_runScan());
+                            }
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        DropdownButton<String>(
+                          isDense: true,
+                          value: _priority,
+                          underline: const SizedBox.shrink(),
+                          items: const [
+                            DropdownMenuItem(
+                              value: 'all',
+                              child: Text(
+                                'Priority: All',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 'critical',
+                              child: Text(
+                                'Critical',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 'high',
+                              child: Text(
+                                'High',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 'medium',
+                              child: Text(
+                                'Medium',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) {
+                              setState(() => _priority = v);
+                              unawaited(_runScan());
+                            }
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        DropdownButton<int>(
+                          isDense: true,
+                          value: _minScore,
+                          underline: const SizedBox.shrink(),
+                          items: const [
+                            DropdownMenuItem(
+                              value: 0,
+                              child: Text(
+                                'Score ≥ 0',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 65,
+                              child: Text(
+                                'Score ≥ 65',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 85,
+                              child: Text(
+                                'Score ≥ 85',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) {
+                              setState(() => _minScore = v);
+                              unawaited(_runScan());
+                            }
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        DropdownButton<int>(
+                          isDense: true,
+                          value: _minAmount,
+                          underline: const SizedBox.shrink(),
+                          items: [
+                            DropdownMenuItem(
+                              value: 0,
+                              child: Text(
+                                'Any $_currency',
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 1000,
+                              child: Text(
+                                '≥ ${_currency}1k',
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 5000,
+                              child: Text(
+                                '≥ ${_currency}5k',
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 10000,
+                              child: Text(
+                                '≥ ${_currency}10k',
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) {
+                              setState(() => _minAmount = v);
+                              unawaited(_runScan());
+                            }
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        DropdownButton<int>(
+                          isDense: true,
+                          value: _days,
+                          underline: const SizedBox.shrink(),
+                          items: const [
+                            DropdownMenuItem(
+                              value: 7,
+                              child: Text(
+                                '7d',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 30,
+                              child: Text(
+                                '30d',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 90,
+                              child: Text(
+                                '90d',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 365,
+                              child: Text(
+                                '1y',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) {
+                              setState(() => _days = v);
+                              unawaited(_runScan());
+                            }
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        DropdownButton<String>(
+                          isDense: true,
+                          value: _sortBy,
+                          underline: const SizedBox.shrink(),
+                          items: const [
+                            DropdownMenuItem(
+                              value: 'score',
+                              child: Text(
+                                'Sort: Score',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 'value',
+                              child: Text(
+                                'Sort: Value',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            DropdownMenuItem(
+                              value: 'recent',
+                              child: Text(
+                                'Sort: Recent',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) {
+                              setState(() => _sortBy = v);
+                              unawaited(_runScan());
+                            }
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        FilterChip(
+                          visualDensity: VisualDensity.compact,
+                          label: const Text(
+                            '1-Click Only',
+                            style: TextStyle(fontSize: 11),
+                          ),
+                          selected: _actionableOnly,
+                          onSelected: (v) {
+                            setState(() => _actionableOnly = v);
+                            unawaited(_runScan());
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _queryCtrl,
+                          textInputAction: TextInputAction.search,
+                          onSubmitted: (_) => unawaited(_runScan()),
+                          style: const TextStyle(fontSize: 12.5),
+                          decoration: InputDecoration(
+                            hintText: 'Scan query or tokens ("unpaid >5000", "critical", "UHID-...", "expiry")',
+                            isDense: true,
+                            prefixIcon: const Icon(
+                              Icons.search_rounded,
+                              size: 18,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton.icon(
+                        onPressed: _loading
+                            ? null
+                            : () => unawaited(_runScan()),
+                        icon: const Icon(Icons.radar_rounded, size: 16),
+                        label: const Text('Scan'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
-      floatingActionButton: _selectedIds.isNotEmpty
-          ? FloatingActionButton.extended(
-              onPressed: _acting
-                  ? null
-                  : () => unawaited(
-                      _executeActions(
-                        actionable
-                            .where(
-                              (i) => _selectedIds.contains(
-                                i['scan_id']?.toString(),
-                              ),
-                            )
-                            .toList(),
-                      ),
-                    ),
-              icon: const Icon(Icons.bolt_rounded),
-              label: Text('Execute ${_selectedIds.length}'),
-            )
-          : null,
     );
   }
 }

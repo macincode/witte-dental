@@ -1,0 +1,244 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../../../../core/constants/app_constants.dart';
+
+class FloatingCopilotFab extends StatelessWidget {
+  const FloatingCopilotFab({this.compact = false, super.key});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    if (compact) {
+      return FloatingActionButton.small(
+        heroTag: 'witte_copilot_fab_compact',
+        tooltip: 'AI Clinical Co-Pilot',
+        backgroundColor: const Color(0xFF4F46E5),
+        foregroundColor: Colors.white,
+        onPressed: () => Get.toNamed(AppConstants.witteCopilotRoute),
+        child: const Icon(Icons.auto_awesome_rounded, size: 20),
+      );
+    }
+
+    return FloatingActionButton.extended(
+      heroTag: 'witte_copilot_fab',
+      backgroundColor: const Color(0xFF4F46E5),
+      foregroundColor: Colors.white,
+      elevation: 5,
+      onPressed: () => Get.toNamed(AppConstants.witteCopilotRoute),
+      icon: const Icon(Icons.auto_awesome_rounded, size: 19),
+      label: const Text(
+        'Co-Pilot',
+        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+      ),
+    );
+  }
+}
+
+class WitteScannerBottomDockBar extends StatefulWidget {
+  const WitteScannerBottomDockBar({super.key});
+
+  @override
+  State<WitteScannerBottomDockBar> createState() =>
+      _WitteScannerBottomDockBarState();
+}
+
+class _WitteScannerBottomDockBarState extends State<WitteScannerBottomDockBar> {
+  final TextEditingController _queryCtrl = TextEditingController();
+  String _scope = 'all';
+  int _days = 30;
+  int _minScore = 0;
+
+  @override
+  void dispose() {
+    _queryCtrl.dispose();
+    super.dispose();
+  }
+
+  void _openScanner() {
+    Get.toNamed(
+      AppConstants.witteScannerRoute,
+      arguments: {
+        'q': _queryCtrl.text.trim(),
+        'scope': _scope,
+        'days': _days,
+        'min_score': _minScore,
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : Colors.white,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, -3),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.radar_rounded,
+                size: 17,
+                color: Color(0xFF2563EB),
+              ),
+              const SizedBox(width: 6),
+              const Text(
+                'Witte Scanner',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: SizedBox(
+                  height: 36,
+                  child: TextField(
+                    controller: _queryCtrl,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => _openScanner(),
+                    style: const TextStyle(fontSize: 12),
+                    decoration: InputDecoration(
+                      hintText: 'Scan UHID, unpaid >5000, critical, expiry...',
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      prefixIcon: const Icon(Icons.search_rounded, size: 16),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              FilledButton(
+                onPressed: _openScanner,
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  minimumSize: const Size(0, 36),
+                ),
+                child: const Text(
+                  'Scan',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _MiniSelect<String>(
+                  value: _scope,
+                  items: const [
+                    DropdownMenuItem(value: 'all', child: Text('All Scopes')),
+                    DropdownMenuItem(value: 'revenue', child: Text('Revenue')),
+                    DropdownMenuItem(value: 'crm', child: Text('CRM')),
+                    DropdownMenuItem(
+                      value: 'clinical',
+                      child: Text('Clinical'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'inventory',
+                      child: Text('FEFO/Inv'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'compliance',
+                      child: Text('Compliance'),
+                    ),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setState(() => _scope = v);
+                  },
+                ),
+                const SizedBox(width: 6),
+                _MiniSelect<int>(
+                  value: _days,
+                  items: const [
+                    DropdownMenuItem(value: 7, child: Text('7d')),
+                    DropdownMenuItem(value: 30, child: Text('30d')),
+                    DropdownMenuItem(value: 90, child: Text('90d')),
+                    DropdownMenuItem(value: 365, child: Text('1y')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setState(() => _days = v);
+                  },
+                ),
+                const SizedBox(width: 6),
+                _MiniSelect<int>(
+                  value: _minScore,
+                  items: const [
+                    DropdownMenuItem(value: 0, child: Text('Score ≥ 0')),
+                    DropdownMenuItem(value: 70, child: Text('Score ≥ 70')),
+                    DropdownMenuItem(value: 85, child: Text('Critical ≥ 85')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setState(() => _minScore = v);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MiniSelect<T> extends StatelessWidget {
+  const _MiniSelect({
+    required this.value,
+    required this.items,
+    required this.onChanged,
+  });
+
+  final T value;
+  final List<DropdownMenuItem<T>> items;
+  final ValueChanged<T?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<T>(
+          isDense: true,
+          value: value,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+            color: scheme.onSurface,
+          ),
+          items: items,
+          onChanged: onChanged,
+        ),
+      ),
+    );
+  }
+}

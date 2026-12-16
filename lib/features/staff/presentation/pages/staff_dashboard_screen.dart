@@ -11,6 +11,7 @@ import '../../../admin/presentation/pages/patient_screen.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../clinical_ops/presentation/pages/clinical_ops_screen.dart';
 import '../../../payroll/payslip_screen.dart';
+import '../../../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
 import '../../../shared/widgets/clinical_activity_timeline.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
@@ -214,6 +215,10 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       return Scaffold(
         key: _scaffoldKey,
         drawer: const RoleBasedDrawer(),
+        floatingActionButton: const Padding(
+          padding: EdgeInsets.only(bottom: 84),
+          child: FloatingCopilotFab(compact: true),
+        ),
         bottomNavigationBar: tabs.length >= 2
             ? NavigationBar(
                 selectedIndex: safeTabIndex,
@@ -248,25 +253,32 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                     .toList(),
               )
             : null,
-        body: IndexedStack(
-          index: safeTabIndex,
-          children: List.generate(tabs.length, (index) {
-            if (index == 0) {
-              return _buildHomeTab(
-                context,
-                colorScheme: colorScheme,
-                userName: user?.name ?? 'Team Member',
-                categoryName: categoryName,
-                hospitalName: hospitalName,
-                allowAppointments: allowAppointments,
-              );
-            }
-            if (!_visitedTabs.contains(index)) {
-              return const SizedBox.shrink();
-            }
-            return _buildEmbeddedPageForRoute(tabs[index].route) ??
-                const SizedBox.shrink();
-          }),
+        body: Column(
+          children: [
+            Expanded(
+              child: IndexedStack(
+                index: safeTabIndex,
+                children: List.generate(tabs.length, (index) {
+                  if (index == 0) {
+                    return _buildHomeTab(
+                      context,
+                      colorScheme: colorScheme,
+                      userName: user?.name ?? 'Team Member',
+                      categoryName: categoryName,
+                      hospitalName: hospitalName,
+                      allowAppointments: allowAppointments,
+                    );
+                  }
+                  if (!_visitedTabs.contains(index)) {
+                    return const SizedBox.shrink();
+                  }
+                  return _buildEmbeddedPageForRoute(tabs[index].route) ??
+                      const SizedBox.shrink();
+                }),
+              ),
+            ),
+            const WitteScannerBottomDockBar(),
+          ],
         ),
       );
     });
