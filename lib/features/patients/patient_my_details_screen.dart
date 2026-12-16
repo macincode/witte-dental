@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../core/constants/api_endpoints.dart';
+import '../../core/constants/app_constants.dart';
 import '../../core/services/dio_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../dicom/presentation/widgets/dicom_viewer_sheet.dart';
+import '../phase2/presentation/widgets/lab_case_attachments_sheet.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/medical_reports_section.dart';
 import '../shared/widgets/role_based_drawer.dart';
@@ -805,10 +807,20 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
     }
     return ListView.separated(
       padding: const EdgeInsets.all(16),
-      itemCount: _prescriptions.length,
+      itemCount: _prescriptions.length + 1,
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (_, idx) {
-        final p = _prescriptions[idx];
+        if (idx == 0) {
+          return Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.tonalIcon(
+              onPressed: () => Get.toNamed(AppConstants.loyaltyWalletRoute),
+              icon: const Icon(Icons.autorenew_rounded, size: 16),
+              label: const Text('Request Refill / Loyalty Wallet'),
+            ),
+          );
+        }
+        final p = _prescriptions[idx - 1];
         final paymentRef = p['prescription_payment_id']?.toString();
         final paymentStatus =
             (p['status'] ??
@@ -1034,8 +1046,23 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                   (c['caseType'] ?? c['labName'] ?? 'Lab Case').toString(),
                 ),
                 subtitle: Text((c['notes'] ?? c['createdAt'] ?? '').toString()),
-                trailing: HospitalStatusBadge(
-                  label: (c['status'] ?? c['stage'] ?? 'Pending').toString(),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.view_in_ar_rounded),
+                      tooltip: '3D Scans & Timeline',
+                      onPressed: () => LabCaseAttachmentsSheet.showAttachments(
+                        context,
+                        labCase: c,
+                        readOnly: true,
+                      ),
+                    ),
+                    HospitalStatusBadge(
+                      label: (c['status'] ?? c['stage'] ?? 'Pending')
+                          .toString(),
+                    ),
+                  ],
                 ),
               ),
             ),

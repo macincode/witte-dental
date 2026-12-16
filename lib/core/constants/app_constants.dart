@@ -68,6 +68,13 @@ class AppConstants {
   static const String sterilizationLogsRoute = '/clinical-ops/sterilization';
   static const String auditLogsRoute = '/clinical-ops/audit-logs';
 
+  // Phase 2 Enterprise Routes
+  static const String hqCommandRoute = '/hq-command';
+  static const String referralsRoute = '/referrals';
+  static const String supplyChainRoute = '/supply-chain';
+  static const String membershipsRoute = '/memberships';
+  static const String loyaltyWalletRoute = '/loyalty-wallet';
+
   // Admin / Operations Routes
   static const String adminHomeScreen = '/admin';
   static const String adminDashboard = '/admin_dashboard';

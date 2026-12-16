@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/constants/app_constants.dart';
 import '../../../../core/services/dio_service.dart';
 import '../../../../core/utils/treatment_formatter.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
@@ -14,6 +15,7 @@ import '../../../patients/patient_payments_content.dart';
 import '../../../patients/presentation/widgets/patient_consents_notes_tab.dart';
 import '../../../patients/presentation/widgets/patient_estimates_insurance_tab.dart';
 import '../../../patients/presentation/widgets/patient_safety_alerts_banner.dart';
+import '../../../phase2/presentation/widgets/lab_case_attachments_sheet.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/medical_reports_section.dart';
 import '../../../treatments/presentation/widgets/patient_diagnosis_treatment_tab.dart';
@@ -448,6 +450,35 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                               label:
                                   '${_patient['age'] ?? '-'} yrs • ${_patient['gender'] ?? '-'}',
                             ),
+                            ActionChip(
+                              avatar: const Icon(
+                                Icons.swap_horiz_rounded,
+                                size: 16,
+                                color: Colors.white,
+                              ),
+                              backgroundColor: Colors.white.withValues(
+                                alpha: 0.18,
+                              ),
+                              side: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.35),
+                              ),
+                              label: const Text(
+                                'Refer to Branch',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              onPressed: () => Get.toNamed(
+                                AppConstants.referralsRoute,
+                                arguments: {
+                                  'patientId': _patientId > 0
+                                      ? _patientId
+                                      : _globalId,
+                                },
+                              ),
+                            ),
                           ],
                         ),
                       ],
@@ -871,7 +902,20 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             subtitle: Text((c['notes'] ?? c['createdAt'] ?? '').toString()),
-            trailing: HospitalStatusBadge(label: status),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.view_in_ar_rounded),
+                  tooltip: '3D Scans & Timeline',
+                  onPressed: () => LabCaseAttachmentsSheet.showAttachments(
+                    context,
+                    labCase: c,
+                  ),
+                ),
+                HospitalStatusBadge(label: status),
+              ],
+            ),
           ),
         );
       },

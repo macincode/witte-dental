@@ -14,13 +14,15 @@ class RoleBasedDrawer extends StatelessWidget {
 
   String _sectionTitleForAdminRoute(String route) {
     if (route == AppConstants.adminHomeScreen ||
-        route == AppConstants.adminDashboard) {
+        route == AppConstants.adminDashboard ||
+        route == AppConstants.hqCommandRoute) {
       return 'OVERVIEW';
     }
     if (route == AppConstants.inquiryScreen ||
         route == AppConstants.appointmentScreen ||
         route == AppConstants.chairsideQueueRoute ||
         route == AppConstants.patientScreen ||
+        route == AppConstants.referralsRoute ||
         route == AppConstants.labCasesRoute ||
         route == AppConstants.sterilizationLogsRoute) {
       return 'CLINICAL & CARE';
@@ -28,6 +30,7 @@ class RoleBasedDrawer extends StatelessWidget {
     if (route == AppConstants.doctorScreen ||
         route == AppConstants.staffScreen ||
         route == AppConstants.inventoryScreen ||
+        route == AppConstants.supplyChainRoute ||
         route == AppConstants.pharmacyScreen) {
       return 'OPERATIONS & TEAM';
     }
@@ -45,8 +48,10 @@ class RoleBasedDrawer extends StatelessWidget {
       return 'RECORDS & DIAGNOSTICS';
     }
     if (route == AppConstants.patientFamilyRoute ||
+        route == AppConstants.membershipsRoute ||
+        route == AppConstants.loyaltyWalletRoute ||
         route == AppConstants.patientEnquiryRoute) {
-      return 'FAMILY & SUPPORT';
+      return 'FAMILY & BENEFITS';
     }
     return 'ACCOUNT & SECURITY';
   }

@@ -5,6 +5,7 @@ import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_doctor_controller.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:witte_dental_pms/features/phase2/presentation/widgets/doctor_credentials_sheet.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 
 class DoctorlistManagement extends StatefulWidget {
@@ -107,6 +108,18 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
         ),
       ],
       actions: [
+        OutlinedButton.icon(
+          onPressed: () {
+            Navigator.of(context).pop();
+            DoctorCredentialsSheet.show(
+              context,
+              doctor: doctor,
+              onUpdated: _doctorController.getDoctorListData,
+            );
+          },
+          icon: const Icon(Icons.verified_user_outlined, size: 18),
+          label: const Text('Credentials'),
+        ),
         FilledButton.icon(
           onPressed: () {
             Navigator.of(context).pop();

@@ -201,6 +201,16 @@ class _PatientBookAppointmentScreenState
       );
       return;
     }
+    if (_selectedDoctor!['bookable'] == false) {
+      Get.snackbar(
+        'Credential Lock',
+        '${_selectedDoctor!['lock_reason'] ?? 'Selected doctor cannot accept bookings right now.'}',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: AppTheme.errorColor,
+        colorText: Colors.white,
+      );
+      return;
+    }
 
     final scheduleError = _validateSchedule();
     if (scheduleError != null) {
@@ -398,13 +408,20 @@ class _PatientBookAppointmentScreenState
                                     .toString();
                             final dept = (d['department_name'] ?? '')
                                 .toString();
+                            final locked = d['bookable'] == false;
                             return DropdownMenuItem<int>(
                               value: id,
+                              enabled: !locked,
                               child: Text(
-                                dept.isNotEmpty
-                                    ? 'Dr. $name ($dept)'
-                                    : 'Dr. $name',
+                                '${dept.isNotEmpty ? 'Dr. $name ($dept)' : 'Dr. $name'}${locked ? ' — [Locked]' : ''}',
                                 overflow: TextOverflow.ellipsis,
+                                style: locked
+                                    ? TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .error,
+                                      )
+                                    : null,
                               ),
                             );
                           }).toList(),

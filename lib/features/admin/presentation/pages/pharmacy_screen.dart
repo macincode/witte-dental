@@ -6,6 +6,7 @@ import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/pharmacy_list_management.dart';
 import 'package:witte_dental_pms/features/pharmacy/data/api/pharmacy_api_service.dart';
+import 'package:witte_dental_pms/features/phase2/presentation/pages/loyalty_membership_screen.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
 
@@ -151,6 +152,19 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
                           Get.toNamed(AppConstants.pharmacyListManagement),
                       icon: const Icon(Icons.list_rounded, size: 18),
                       label: const Text('View All'),
+                    ),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      onPressed: () => Get.to(
+                        () => const LoyaltyMembershipScreen(initialTab: 2),
+                      ),
+                      icon: const Icon(Icons.autorenew_rounded, size: 18),
+                      label: const Text('Refill Queue'),
                     ),
                   ],
                 ),

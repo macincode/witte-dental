@@ -9,6 +9,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/services/dio_service.dart';
 import '../../../../core/utils/haptic_utils.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../phase2/presentation/widgets/lab_case_attachments_sheet.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
 
@@ -631,6 +632,19 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
       fields: fields,
       notes: (item['notes'] ?? item['details'] ?? '').toString(),
       actions: [
+        if (isLab)
+          FilledButton.tonalIcon(
+            onPressed: () {
+              Navigator.of(context).pop();
+              LabCaseAttachmentsSheet.showAttachments(
+                context,
+                labCase: item,
+                readOnly: !_canMutate,
+              );
+            },
+            icon: const Icon(Icons.view_in_ar_rounded, size: 18),
+            label: const Text('3D Scans (.STL)'),
+          ),
         if (_canMutate) ...[
           FilledButton.icon(
             onPressed: () {
@@ -1734,6 +1748,12 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
         title: Text(_title),
         actions: [
           const HospitalThemeAction(),
+          if (widget.module == 'lab_cases')
+            IconButton(
+              icon: const Icon(Icons.link_rounded),
+              tooltip: 'External Lab Partners & Portals',
+              onPressed: () => LabCaseAttachmentsSheet.showPartners(context),
+            ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadRecords,

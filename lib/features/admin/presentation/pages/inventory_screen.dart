@@ -174,6 +174,18 @@ class _InventoryScreenState extends State<InventoryScreen> {
                       icon: const Icon(Icons.list_rounded, size: 18),
                       label: const Text('View All'),
                     ),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: BorderSide(
+                          color: Colors.white.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      onPressed: () =>
+                          Get.toNamed(AppConstants.supplyChainRoute),
+                      icon: const Icon(Icons.local_shipping_rounded, size: 18),
+                      label: const Text('FEFO & Transfers'),
+                    ),
                   ],
                 ),
               ),

@@ -26,12 +26,15 @@ class RoleBasedNavigation {
       AppConstants.roleIdStaff,
       AppConstants.roleIdPatient,
     ].contains(roleId)) {
-      return items;
+      return items.where((item) => !item.ownerOnly || isOwner).toList();
     }
 
     final clinicPermissions = rolePermissions ?? const <String>[];
     final categoryPermissions = staffPermissions ?? const <String>[];
     return items.where((item) {
+      if (item.ownerOnly && !isOwner) {
+        return false;
+      }
       final module = _moduleFor(item.route);
       if (module == null) return true;
       if (!clinicPermissions.contains('*') &&
@@ -76,6 +79,11 @@ class RoleBasedNavigation {
     if (route == AppConstants.businessProfileRoute) return 'settings';
     if (route == AppConstants.patientHistoryRoute) return 'medical-records';
     if (route == AppConstants.patientDicomRoute) return 'dicom';
+    if (route == AppConstants.hqCommandRoute) return 'hq-analytics';
+    if (route == AppConstants.referralsRoute) return 'referrals';
+    if (route == AppConstants.supplyChainRoute) return 'warehouses';
+    if (route == AppConstants.membershipsRoute) return 'memberships';
+    if (route == AppConstants.loyaltyWalletRoute) return 'loyalty';
     return null;
   }
 
@@ -130,6 +138,17 @@ class RoleBasedNavigation {
         route: AppConstants.adminHomeScreen,
       ),
       NavigationItem(
+        title: 'HQ Command',
+        icon: Icons.hub_rounded,
+        route: AppConstants.hqCommandRoute,
+        ownerOnly: true,
+      ),
+      NavigationItem(
+        title: 'Inter-Branch Referrals',
+        icon: Icons.swap_horiz_rounded,
+        route: AppConstants.referralsRoute,
+      ),
+      NavigationItem(
         title: 'Inquiries',
         icon: Icons.all_inbox_rounded,
         route: AppConstants.inquiryScreen,
@@ -180,9 +199,24 @@ class RoleBasedNavigation {
         route: AppConstants.inventoryScreen,
       ),
       NavigationItem(
+        title: 'Supply Chain & FEFO',
+        icon: Icons.local_shipping_rounded,
+        route: AppConstants.supplyChainRoute,
+      ),
+      NavigationItem(
         title: 'Pharmacy',
         icon: Icons.local_pharmacy_rounded,
         route: AppConstants.pharmacyScreen,
+      ),
+      NavigationItem(
+        title: 'Memberships & Plans',
+        icon: Icons.card_membership_rounded,
+        route: AppConstants.membershipsRoute,
+      ),
+      NavigationItem(
+        title: 'Loyalty & Refills',
+        icon: Icons.loyalty_rounded,
+        route: AppConstants.loyaltyWalletRoute,
       ),
       NavigationItem(
         title: 'Accounts & Billing',
@@ -228,6 +262,11 @@ class RoleBasedNavigation {
         title: 'Inquiries',
         icon: Icons.all_inbox_rounded,
         route: AppConstants.inquiryScreen,
+      ),
+      NavigationItem(
+        title: 'Inter-Branch Referrals',
+        icon: Icons.swap_horiz_rounded,
+        route: AppConstants.referralsRoute,
       ),
       NavigationItem(
         title: 'My Payslip',
@@ -285,6 +324,11 @@ class RoleBasedNavigation {
         route: AppConstants.labCasesRoute,
       ),
       NavigationItem(
+        title: 'Inter-Branch Referrals',
+        icon: Icons.swap_horiz_rounded,
+        route: AppConstants.referralsRoute,
+      ),
+      NavigationItem(
         title: 'Sterilization Logs',
         icon: Icons.cleaning_services_rounded,
         route: AppConstants.sterilizationLogsRoute,
@@ -295,9 +339,24 @@ class RoleBasedNavigation {
         route: AppConstants.inventoryScreen,
       ),
       NavigationItem(
+        title: 'Supply Chain & FEFO',
+        icon: Icons.local_shipping_rounded,
+        route: AppConstants.supplyChainRoute,
+      ),
+      NavigationItem(
         title: 'Pharmacy',
         icon: Icons.local_pharmacy_rounded,
         route: AppConstants.pharmacyScreen,
+      ),
+      NavigationItem(
+        title: 'Memberships & Plans',
+        icon: Icons.card_membership_rounded,
+        route: AppConstants.membershipsRoute,
+      ),
+      NavigationItem(
+        title: 'Loyalty & Refills',
+        icon: Icons.loyalty_rounded,
+        route: AppConstants.loyaltyWalletRoute,
       ),
       NavigationItem(
         title: 'Accounts & Billing',
@@ -360,6 +419,16 @@ class RoleBasedNavigation {
         route: AppConstants.patientFamilyRoute,
       ),
       NavigationItem(
+        title: 'Memberships',
+        icon: Icons.card_membership_rounded,
+        route: AppConstants.membershipsRoute,
+      ),
+      NavigationItem(
+        title: 'Loyalty & Refills',
+        icon: Icons.loyalty_rounded,
+        route: AppConstants.loyaltyWalletRoute,
+      ),
+      NavigationItem(
         title: 'Clinic Enquiry',
         icon: Icons.support_agent_rounded,
         route: AppConstants.patientEnquiryRoute,
@@ -378,8 +447,10 @@ class NavigationItem {
     required this.title,
     required this.icon,
     required this.route,
+    this.ownerOnly = false,
   });
   final String title;
   final IconData icon;
   final String route;
+  final bool ownerOnly;
 }

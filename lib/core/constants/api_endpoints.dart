@@ -250,4 +250,27 @@ class ApiEndpoints {
   static const String security2faVerify = '/security_2fa_verify';
   static const String security2faDisable = '/security_2fa_disable';
   static const String securityRevokeSession = '/security_revoke_session';
+
+  // Phase 2 Enterprise Dental Chain (CH-01, CH-02, CH-05, CH-06, CH-07, CH-09, CH-10)
+  static const String referralsMeta = '/referrals/meta';
+  static const String referrals = '/referrals';
+  static const String doctorCredentials = '/doctors/credentials';
+  static const String hqCommandOverview = '/hq-command/overview';
+  static const String supplyChainOverview = '/supply-chain/overview';
+  static const String supplyChainWarehouses = '/supply-chain/warehouses';
+  static const String supplyChainBatches = '/supply-chain/batches';
+  static const String supplyChainDispense =
+      '/supply-chain/batches/dispense-fefo';
+  static const String supplyChainRequisitions = '/supply-chain/requisitions';
+  static const String labPartners = '/lab-portal/partners';
+  static const String labCasesAttachments = '/lab-portal/cases';
+  static const String labPortalAttachments = '/lab-portal/attachments';
+  static const String membershipPlans = '/membership-plans';
+  static const String memberships = '/memberships';
+  static const String membershipsAll = '/memberships/all';
+  static const String membershipsAssign = '/memberships/assign';
+  static const String membershipsStats = '/memberships/stats';
+  static const String loyaltyWallet = '/loyalty/wallet';
+  static const String loyaltyAdjust = '/loyalty/transactions';
+  static const String refills = '/refills';
 }

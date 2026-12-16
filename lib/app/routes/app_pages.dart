@@ -37,6 +37,10 @@ import '../../features/patients/patient_my_details_screen.dart';
 import '../../features/patients/patient_portal_screens.dart';
 import '../../features/patients/patient_visit_timeline_screen.dart';
 import '../../features/payroll/payslip_screen.dart';
+import '../../features/phase2/presentation/pages/hq_command_screen.dart';
+import '../../features/phase2/presentation/pages/loyalty_membership_screen.dart';
+import '../../features/phase2/presentation/pages/referrals_screen.dart';
+import '../../features/phase2/presentation/pages/supply_chain_screen.dart';
 import '../../features/settings/app_icon_settings_page.dart';
 import '../../features/settings/business_profile_screen.dart';
 import '../../features/settings/profile_security_screen.dart';
@@ -687,6 +691,86 @@ class AppPages {
             AppConstants.staffCategoryLaboratory,
             AppConstants.staffCategoryRadiology,
             AppConstants.staffCategoryPharmacist,
+          ],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.hqCommandRoute,
+      page: () => const HqCommandScreen(),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [AppConstants.staffCategoryAdmin],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.referralsRoute,
+      page: () => const ReferralsScreen(),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryClinicalAssistant,
+          ],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.supplyChainRoute,
+      page: () => const SupplyChainScreen(),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryLaboratory,
+            AppConstants.staffCategoryRadiology,
+            AppConstants.staffCategoryPharmacist,
+          ],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.membershipsRoute,
+      page: () => const LoyaltyMembershipScreen(),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+            AppConstants.roleIdPatient,
+          ],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.loyaltyWalletRoute,
+      page: () => const LoyaltyMembershipScreen(initialTab: 1),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdStaff,
+            AppConstants.roleIdPatient,
           ],
         ),
       ],
