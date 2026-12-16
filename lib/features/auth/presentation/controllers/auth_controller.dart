@@ -38,6 +38,7 @@ class AuthController extends GetxController {
   );
   final RxBool _isLoading = false.obs;
   final RxString _errorMessage = ''.obs;
+  final RxInt hospitalSwitchVersion = 0.obs;
   final Rx<Map<String, dynamic>> _localization = Rx<Map<String, dynamic>>({
     'currency_code': 'INR',
     'currency_symbol': '₹',
@@ -431,16 +432,48 @@ class AuthController extends GetxController {
   Future<bool> switchHospital(Map<String, dynamic> hospital) async {
     final hospId = int.tryParse(hospital['id']?.toString() ?? '');
     if (hospId == null) return false;
+    Map<String, dynamic>? switchedHospitalData;
     try {
-      await _authRepository.switchHospital(hospId);
-    } catch (_) {
-      // Update local context even if backend switch endpoint only uses headers
+      final res = await _authRepository.switchHospital(hospId);
+      final ok =
+          res['success'] == true ||
+          res['status'] == true ||
+          (res['data'] is Map && (res['data'] as Map)['hospital'] is Map);
+      if (!ok || res['error'] != null) {
+        final msg = ApiServices.extractErrorMessage(res);
+        Get.snackbar(
+          'Branch Switch Denied',
+          msg.isNotEmpty ? msg : 'You do not have access to this branch.',
+          snackPosition: SnackPosition.BOTTOM,
+        );
+        return false;
+      }
+      final data = res['data'];
+      if (data is Map && data['hospital'] is Map) {
+        switchedHospitalData = Map<String, dynamic>.from(
+          data['hospital'] as Map,
+        );
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Branch Switch Denied',
+        'Unable to switch branch: $e',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return false;
     }
-    _currentHospital.value = Map<String, dynamic>.from(hospital);
+
+    _currentHospital.value = {
+      ...Map<String, dynamic>.from(hospital),
+      ...?switchedHospitalData,
+    };
+    _hospitalDashboard.value = null;
     await _authRepository.saveTenantContext(
       currentHospital: _currentHospital.value,
     );
+    hospitalSwitchVersion.value++;
     unawaited(refreshBranchLocalization());
+    unawaited(loadAdminDashboard());
     return true;
   }
 

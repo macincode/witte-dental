@@ -191,6 +191,7 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
         balance: balance,
         alreadyPaid: widget.item.paidAmount,
         treatmentId: widget.item.treatmentId?.toString(),
+        serviceId: widget.item.serviceId,
         discountType: _discountType.isNotEmpty ? _discountType : null,
         discount: _discountCtrl.text.trim().isNotEmpty
             ? _discountCtrl.text.trim()

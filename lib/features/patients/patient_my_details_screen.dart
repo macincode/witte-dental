@@ -248,6 +248,7 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
         ),
         _safePost(ApiEndpoints.listPaymentTrans, {
           'patient_id': paymentPatientLookup,
+          'hospital_id': hospitalId,
         }),
       ]);
 

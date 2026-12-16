@@ -36,6 +36,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   int? _loadedHospitalId;
   String? _loadedHospitalName;
   int _timelineReloadToken = 0;
+  Worker? _hospitalSwitchWorker;
 
   // Brand Colors
   final Color _primaryBlue = const Color(0xFF145BD9);
@@ -45,10 +46,21 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   void initState() {
     super.initState();
     Get.put(AdminDashboardController(Get.find()));
+    _hospitalSwitchWorker = ever(authController.hospitalSwitchVersion, (_) {
+      if (mounted) {
+        _loadActiveBranchOverview();
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await authController.loadAdminDashboard();
       await _loadActiveBranchOverview();
     });
+  }
+
+  @override
+  void dispose() {
+    _hospitalSwitchWorker?.dispose();
+    super.dispose();
   }
 
   Future<void> _loadActiveBranchOverview({String? month}) async {
@@ -953,13 +965,20 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     'is_main': isMain,
                   };
                 }
-                await authController.switchHospital(hospitalMap);
+                final switched = await authController.switchHospital(
+                  hospitalMap,
+                );
+                if (!switched) return;
                 await Get.to(
                   () => HospitalDashboardScreen(
                     hospitalId: hospitalId,
                     hospitalName: hospitalName,
                   ),
                 );
+                if (mounted) {
+                  await authController.loadAdminDashboard();
+                  await _loadActiveBranchOverview();
+                }
               },
               child: Padding(
                 padding: const EdgeInsets.all(16),

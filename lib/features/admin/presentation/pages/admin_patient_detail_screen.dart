@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -5,6 +8,7 @@ import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/services/dio_service.dart';
 import '../../../../core/utils/treatment_formatter.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../dicom/data/api/dicom_api_service.dart';
 import '../../../dicom/presentation/widgets/dicom_viewer_sheet.dart';
 import '../../../patients/patient_payments_content.dart';
 import '../../../patients/presentation/widgets/patient_consents_notes_tab.dart';
@@ -38,6 +42,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
   late Map<String, dynamic> _patient;
 
   bool _loading = true;
+  bool _uploadingDicom = false;
   bool _generatingAi = false;
   String? _aiSummary;
   String? _aiError;
@@ -99,6 +104,20 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
     final hospitalId = _auth.activeHospitalId ?? 1;
 
     try {
+      final needsProfileHydration =
+          pid > 0 &&
+          ((_patient['dob'] ?? '').toString().trim().isEmpty ||
+              (_patient['gender'] ?? '').toString().trim().isEmpty);
+      if (needsProfileHydration) {
+        final patListRes = await _safeGet(ApiEndpoints.getPatientList);
+        final matchedPat = _extractList(
+          patListRes,
+        ).firstWhereOrNull((row) => int.tryParse('${row['id'] ?? ''}') == pid);
+        if (matchedPat != null && mounted) {
+          _patient = {..._patient, ...matchedPat};
+        }
+      }
+
       final results = await Future.wait([
         _safeGet(ApiEndpoints.getMedicalRecords),
         _safeGet(ApiEndpoints.getAppointmentList),
@@ -163,14 +182,21 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
       if (parsedPayments.isEmpty) {
         final fallbackPay = await _safeGet(ApiEndpoints.paymentList);
         parsedPayments = _extractList(fallbackPay).where((p) {
-          return pid > 0 && p['patient_id']?.toString() == '$pid';
+          final source = '${p['source'] ?? ''}'.toLowerCase();
+          final pPid = p['patient_id']?.toString() ?? '';
+          final matchesPatient =
+              (pid > 0 && pPid == '$pid') ||
+              (_globalId.isNotEmpty && pPid == _globalId);
+          return source == 'online' && matchesPatient;
         }).toList();
       }
       _payments = parsedPayments;
 
-      if (pid > 0) {
+      final lookupPatientId = pid > 0 ? pid : _globalId;
+      if ('$lookupPatientId'.isNotEmpty) {
         final transRes = await _safePost(ApiEndpoints.listPaymentTrans, {
-          'patient_id': pid,
+          'patient_id': lookupPatientId,
+          'hospital_id': hospitalId,
         });
         _treatmentPayments = extractTreatmentPayments(transRes);
       } else {
@@ -852,40 +878,155 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
     );
   }
 
-  Widget _buildDicomTab() {
-    if (_dicomFiles.isEmpty) {
-      return const HospitalEmptyState(
-        icon: Icons.image_search_outlined,
-        title: 'No DICOM / Radiographic scans uploaded',
+  Future<void> _pickAndUploadDicom() async {
+    final targetId = _patientId > 0
+        ? _patientId
+        : (_globalId.isNotEmpty ? _globalId : _patient['id']);
+    if (targetId == null || '$targetId'.isEmpty) {
+      Get.snackbar('Patient Missing', 'Unable to resolve patient identifier.');
+      return;
+    }
+
+    final pickedFiles = await FilePicker.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const [
+        'dcm',
+        'dicom',
+        'dic',
+        'png',
+        'jpg',
+        'jpeg',
+        'webp',
+      ],
+    );
+    if (pickedFiles.isEmpty) return;
+
+    setState(() => _uploadingDicom = true);
+    final dicomApi = DicomApiService(_api);
+    var uploadedCount = 0;
+    String? lastError;
+
+    for (final picked in pickedFiles) {
+      final path = picked.path;
+      if (path == null || path.isEmpty) continue;
+      final file = File(path);
+      if (!file.existsSync()) continue;
+      try {
+        final res = await dicomApi.uploadDicomFile(
+          file,
+          targetId,
+          'Mobile DICOM Upload',
+        );
+        if (res['status'] == false) {
+          lastError = '${res['message'] ?? 'Upload failed'}';
+        } else {
+          uploadedCount++;
+        }
+      } catch (e) {
+        lastError = e.toString();
+      }
+    }
+
+    if (mounted) {
+      setState(() => _uploadingDicom = false);
+    }
+
+    if (uploadedCount > 0) {
+      Get.snackbar(
+        'DICOM Uploaded',
+        '$uploadedCount scan(s) uploaded successfully.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      await _loadAllDetails();
+    } else if (lastError != null) {
+      Get.snackbar(
+        'Upload Failed',
+        lastError,
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.withValues(alpha: 0.9),
+        colorText: Colors.white,
       );
     }
-    return ListView.separated(
-      padding: const EdgeInsets.all(16),
-      itemCount: _dicomFiles.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (_, idx) {
-        final f = _dicomFiles[idx];
-        final title =
-            (f['filename'] ??
-                    f['file_name'] ??
-                    f['study_description'] ??
-                    'DICOM Study')
-                .toString();
-        return Card(
-          child: ListTile(
-            onTap: () => DicomViewerSheet.show(context, f),
-            leading: const CircleAvatar(child: Icon(Icons.medical_services)),
-            title: Text(
-              title,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+  }
+
+  Widget _buildDicomTab() {
+    final uploadBar = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: FilledButton.icon(
+              onPressed: _uploadingDicom ? null : _pickAndUploadDicom,
+              icon: _uploadingDicom
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.upload_file_rounded),
+              label: Text(
+                _uploadingDicom
+                    ? 'Uploading Scan...'
+                    : 'Upload DICOM / X-Ray Scan',
+              ),
             ),
-            subtitle: Text(
-              '${f['modality'] ?? 'Dental'} • ${formatAppointmentDate(f['study_date'] ?? f['created_at'])}',
-            ),
-            trailing: const Icon(Icons.visibility_rounded),
           ),
-        );
-      },
+        ],
+      ),
+    );
+
+    if (_dicomFiles.isEmpty) {
+      return Column(
+        children: [
+          uploadBar,
+          const Expanded(
+            child: HospitalEmptyState(
+              icon: Icons.image_search_outlined,
+              title: 'No DICOM / Radiographic scans uploaded',
+            ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        uploadBar,
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            itemCount: _dicomFiles.length,
+            separatorBuilder: (_, __) => const SizedBox(height: 10),
+            itemBuilder: (_, idx) {
+              final f = _dicomFiles[idx];
+              final title =
+                  (f['filename'] ??
+                          f['file_name'] ??
+                          f['study_description'] ??
+                          'DICOM Study')
+                      .toString();
+              return Card(
+                child: ListTile(
+                  onTap: () => DicomViewerSheet.show(context, f),
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.medical_services),
+                  ),
+                  title: Text(
+                    title,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  subtitle: Text(
+                    '${f['modality'] ?? 'Dental'} • ${formatAppointmentDate(f['study_date'] ?? f['created_at'])}',
+                  ),
+                  trailing: const Icon(Icons.visibility_rounded),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }

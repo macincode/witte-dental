@@ -124,7 +124,7 @@ class _HospitalBranchesScreenState extends State<HospitalBranchesScreen> {
                             child: ListTile(
                               contentPadding: const EdgeInsets.all(14),
                               onTap: () async {
-                                await _auth.switchHospital(
+                                final switched = await _auth.switchHospital(
                                   h is Map
                                       ? Map<String, dynamic>.from(h)
                                       : {
@@ -134,6 +134,7 @@ class _HospitalBranchesScreenState extends State<HospitalBranchesScreen> {
                                           'is_main': isMain,
                                         },
                                 );
+                                if (!switched) return;
                                 await Get.to(
                                   () => HospitalDashboardScreen(
                                     hospitalId: id,

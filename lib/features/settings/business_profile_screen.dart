@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/constants/api_endpoints.dart';
 import '../../core/services/dio_service.dart';
+import '../auth/presentation/controllers/auth_controller.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 
@@ -55,15 +56,25 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
   String _subscriptionPlan = '';
   String _subscriptionStatus = '';
   int _branchCount = 0;
+  Worker? _hospitalSwitchWorker;
 
   @override
   void initState() {
     super.initState();
+    if (Get.isRegistered<AuthController>()) {
+      _hospitalSwitchWorker = ever(
+        Get.find<AuthController>().hospitalSwitchVersion,
+        (_) {
+          if (mounted) _loadProfile();
+        },
+      );
+    }
     _loadProfile();
   }
 
   @override
   void dispose() {
+    _hospitalSwitchWorker?.dispose();
     _nameCtrl.dispose();
     _ownerNameCtrl.dispose();
     _emailCtrl.dispose();
@@ -229,27 +240,29 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
       _lngCtrl.text = _firstNonEmpty(data, ['longitude', 'lng', 'lon']);
     }
 
-    // Parse tax details (handles structured Map or JSON string)
-    final taxMap = _decodeMap(data['tax_details']);
+    // Parse tax details (handles tax_details or taxIds as structured Map or JSON string)
+    final taxMap = _decodeMap(data['tax_details'] ?? data['taxIds']);
     if (taxMap != null) {
       _taxWasMap = true;
       _originalTaxMap = taxMap;
       _gstCtrl.text = _firstNonEmpty(taxMap, [
         'gst',
         'gstin',
+        'GSTIN',
         'gst_number',
         'tax_id',
       ]);
       _panCtrl.text = _firstNonEmpty(taxMap, [
         'pan',
+        'PAN',
         'pan_number',
         'registration_number',
       ]);
     } else {
       _taxWasMap = false;
       _originalTaxMap = <String, dynamic>{};
-      _gstCtrl.text = _firstNonEmpty(data, ['gst', 'gstin', 'tax_id']);
-      _panCtrl.text = _firstNonEmpty(data, ['pan', 'pan_number']);
+      _gstCtrl.text = _firstNonEmpty(data, ['gst', 'gstin', 'GSTIN', 'tax_id']);
+      _panCtrl.text = _firstNonEmpty(data, ['pan', 'PAN', 'pan_number']);
     }
   }
 
@@ -361,6 +374,7 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
           taxPayload[panKey] = pan;
         }
         payload['tax_details'] = taxPayload;
+        payload['taxIds'] = taxPayload;
       }
 
       final response = await _api.put(

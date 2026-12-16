@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_doctor_controller.dart';
+import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 
 class DoctorlistManagement extends StatefulWidget {
@@ -26,6 +27,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
   bool _showDepartmentBar = false;
   String _screenTitle = 'Doctor List';
   late final Worker _doctorListWorker;
+  Worker? _hospitalSwitchWorker;
 
   @override
   void initState() {
@@ -45,13 +47,23 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
     _doctorListWorker = ever(_doctorController.adminDoctorList, (_) {
       if (mounted) _filterDoctors(_searchController.text);
     });
+    if (Get.isRegistered<AuthController>()) {
+      _hospitalSwitchWorker = ever(
+        Get.find<AuthController>().hospitalSwitchVersion,
+        (_) {
+          if (!mounted) return;
+          _doctorController.loadDepartments();
+          _doctorController.getDoctorListData().then((_) {
+            if (mounted) _filterDoctors(_searchController.text);
+          });
+        },
+      );
+    }
     _doctorController.loadDepartments();
     _filterDoctors(_searchController.text);
-    if (_doctorController.adminDoctorList.isEmpty) {
-      _doctorController.getDoctorListData().then((_) {
-        if (mounted) _filterDoctors(_searchController.text);
-      });
-    }
+    _doctorController.getDoctorListData().then((_) {
+      if (mounted) _filterDoctors(_searchController.text);
+    });
   }
 
   void _openDoctorDetail(BuildContext context, Map<String, dynamic> doctor) {
@@ -198,6 +210,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
 
   @override
   void dispose() {
+    _hospitalSwitchWorker?.dispose();
     _doctorListWorker.dispose();
     _searchController.dispose();
     super.dispose();

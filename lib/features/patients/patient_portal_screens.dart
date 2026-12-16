@@ -1149,7 +1149,10 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
       final transFuture = _api
           .post(
             ApiEndpoints.listPaymentTrans,
-            data: {'patient_id': patientParam ?? patientId},
+            data: {
+              'patient_id': patientParam ?? patientId,
+              'hospital_id': hospitalId,
+            },
           )
           .then<dynamic>((r) => r.data)
           .catchError((_) => null);

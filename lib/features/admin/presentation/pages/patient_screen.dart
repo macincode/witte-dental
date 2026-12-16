@@ -144,16 +144,26 @@ class _PatientScreenState extends State<PatientScreen> {
                         icon: Icons.male_rounded,
                         count: '$maleCount',
                         accentColor: AppTheme.secondaryColor,
-                        onTap: () =>
-                            Get.toNamed(AppConstants.patientListManagement),
+                        onTap: () => Get.toNamed(
+                          AppConstants.patientListManagement,
+                          arguments: {
+                            'genderFilter': 'male',
+                            'title': 'Male Patients',
+                          },
+                        ),
                       ),
                       DashboardCard(
                         title: 'Female Patients',
                         icon: Icons.female_rounded,
                         count: '$femaleCount',
                         accentColor: AppTheme.tertiaryColor,
-                        onTap: () =>
-                            Get.toNamed(AppConstants.patientListManagement),
+                        onTap: () => Get.toNamed(
+                          AppConstants.patientListManagement,
+                          arguments: {
+                            'genderFilter': 'female',
+                            'title': 'Female Patients',
+                          },
+                        ),
                       ),
                       DashboardCard(
                         title: 'New (30 days)',

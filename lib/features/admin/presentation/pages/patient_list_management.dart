@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_patient_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/admin_patient_detail_screen.dart';
+import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 
 class PatientlistManagement extends StatefulWidget {
@@ -22,16 +23,36 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
   String? _selectedFilter;
   String? _selectedFilterValue;
   late final Worker _patientListWorker;
+  Worker? _hospitalSwitchWorker;
 
   @override
   void initState() {
     super.initState();
-    _filteredPatients.value = _patientController.adminPatientList;
+    final args = Get.arguments;
+    if (args is Map && args['genderFilter'] != null) {
+      final rawGender = args['genderFilter'].toString().trim();
+      if (rawGender.isNotEmpty) {
+        _selectedFilter = 'gender';
+        _selectedFilterValue = rawGender;
+      }
+    }
+    _filterPatients(_searchController.text);
     _patientListWorker = ever(_patientController.adminPatientList, (_) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _filterPatients(_searchController.text);
       });
     });
+    if (Get.isRegistered<AuthController>()) {
+      _hospitalSwitchWorker = ever(
+        Get.find<AuthController>().hospitalSwitchVersion,
+        (_) {
+          if (!mounted) return;
+          _patientController.getPatientListData().then((_) {
+            if (mounted) _filterPatients(_searchController.text);
+          });
+        },
+      );
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       _patientController.getPatientListData().then((_) {
@@ -48,8 +69,12 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
     var patients = _patientController.adminPatientList.toList();
 
     if (_selectedFilter != null && _selectedFilterValue != null) {
+      final expected = _selectedFilterValue!.trim().toLowerCase();
       patients = patients.where((patient) {
-        return (patient as Map)[_selectedFilter] == _selectedFilterValue;
+        final actual = '${(patient as Map)[_selectedFilter] ?? ''}'
+            .trim()
+            .toLowerCase();
+        return actual == expected;
       }).toList();
     }
 
@@ -129,6 +154,7 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
 
   @override
   void dispose() {
+    _hospitalSwitchWorker?.dispose();
     _patientListWorker.dispose();
     _searchController.dispose();
     super.dispose();
@@ -1351,6 +1377,9 @@ class AddPatientHelper {
                                             setModalState(
                                               () => submitting = true,
                                             );
+                                            final parsedAge = int.tryParse(
+                                              ageController.text.trim(),
+                                            );
                                             final updatedData =
                                                 <String, dynamic>{
                                                   if (patientData != null)
@@ -1365,14 +1394,13 @@ class AddPatientHelper {
                                                       .trim(),
                                                   'email': emailController.text
                                                       .trim(),
-                                                  'dob': dobController.text
-                                                      .trim(),
-                                                  'age':
-                                                      int.tryParse(
-                                                        ageController.text
-                                                            .trim(),
-                                                      ) ??
-                                                      ageController.text.trim(),
+                                                  if (dobController.text
+                                                      .trim()
+                                                      .isNotEmpty)
+                                                    'dob': dobController.text
+                                                        .trim(),
+                                                  if (parsedAge != null)
+                                                    'age': parsedAge,
                                                   'gender': selectedGender,
                                                   'patient_reg_no':
                                                       regNoController.text

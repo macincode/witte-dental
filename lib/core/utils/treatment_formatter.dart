@@ -546,6 +546,8 @@ class WebTreatmentPaymentItem {
     this.paymentTransactionId,
     this.discountType = '',
     this.discountInput = 0,
+    this.sortDateIso = '',
+    this.paymentHistory = const [],
   });
 
   final String title;
@@ -566,6 +568,8 @@ class WebTreatmentPaymentItem {
   final int? paymentTransactionId;
   final String discountType;
   final double discountInput;
+  final String sortDateIso;
+  final List<Map<String, dynamic>> paymentHistory;
 }
 
 /// Parses `POST /list_payment_trans` response rows using the exact math of
@@ -616,11 +620,22 @@ List<WebTreatmentPaymentItem> extractTreatmentPayments(dynamic rawBody) {
       var pt = <String, dynamic>{};
       if (rawPt is Map) {
         pt = Map<String, dynamic>.from(rawPt);
-      } else if (rawPt is String && rawPt.trim().startsWith('{')) {
-        try {
-          final decoded = jsonDecode(rawPt);
-          if (decoded is Map) pt = Map<String, dynamic>.from(decoded);
-        } catch (_) {}
+      } else if (rawPt is List && rawPt.isNotEmpty && rawPt.first is Map) {
+        pt = Map<String, dynamic>.from(rawPt.first as Map);
+      } else if (rawPt is String) {
+        final trimmedPt = rawPt.trim();
+        if (trimmedPt.startsWith('{') || trimmedPt.startsWith('[')) {
+          try {
+            final decoded = jsonDecode(trimmedPt);
+            if (decoded is Map) {
+              pt = Map<String, dynamic>.from(decoded);
+            } else if (decoded is List &&
+                decoded.isNotEmpty &&
+                decoded.first is Map) {
+              pt = Map<String, dynamic>.from(decoded.first as Map);
+            }
+          } catch (_) {}
+        }
       }
 
       final type = (pt['type'] ?? '').toString().trim();
@@ -725,14 +740,35 @@ List<WebTreatmentPaymentItem> extractTreatmentPayments(dynamic rawBody) {
               .join(', ')
         : '';
 
-    final dateDisplay = formatDisplayDate(
-      row['date'] ?? p['date'] ?? p['updated_at'],
-    );
+    final rawDateIso = (row['date'] ?? p['date'] ?? p['updated_at'] ?? '')
+        .toString()
+        .trim();
+    final dateDisplay = formatDisplayDate(rawDateIso);
     final String statusLabel;
     if (dueAmount > 0.01) {
       statusLabel = paidAmount > 0 ? 'Partial' : 'Due';
     } else {
       statusLabel = 'Paid';
+    }
+    final rawHistory = p['payment_history'] is List
+        ? (p['payment_history'] as List)
+              .whereType<Map>()
+              .map(Map<String, dynamic>.from)
+              .where((h) => (_toDoubleValue(h['paid_amt']) ?? 0) > 0)
+              .toList()
+        : <Map<String, dynamic>>[];
+    if (rawHistory.isEmpty && paidAmount > 0) {
+      rawHistory.add({
+        if (paymentTransactionId != null) 'id': paymentTransactionId,
+        if (p['invoice'] != null) 'invoice': p['invoice'],
+        'date': p['date'] ?? rawDateIso,
+        'paid_amt': paidAmount,
+        'payment_mode': p['payment_mode'] ?? 'clinic',
+        'payment_channel': p['payment_channel'] ?? 'offline',
+        'balance': dueAmount,
+        'status': statusLabel,
+        'created_at': p['payment_created_at'] ?? rawDateIso,
+      });
     }
 
     results.add(
@@ -755,11 +791,18 @@ List<WebTreatmentPaymentItem> extractTreatmentPayments(dynamic rawBody) {
         paymentTransactionId: paymentTransactionId,
         discountType: discountType,
         discountInput: discountInput,
+        sortDateIso: rawDateIso,
+        paymentHistory: rawHistory,
       ),
     );
   }
 
-  // Sort most recent first (matching web's response.data.reverse())
-  results.sort((a, b) => b.dateDisplay.compareTo(a.dateDisplay));
+  // Sort most recent first chronologically by ISO date (matching web's order).
+  results.sort((a, b) {
+    final da = DateTime.tryParse(a.sortDateIso);
+    final db = DateTime.tryParse(b.sortDateIso);
+    if (da != null && db != null) return db.compareTo(da);
+    return b.sortDateIso.compareTo(a.sortDateIso);
+  });
   return results;
 }

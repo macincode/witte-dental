@@ -179,18 +179,24 @@ class _PayslipScreenState extends State<PayslipScreen> {
           }
           if (loadedSlips.isNotEmpty) break;
         }
+      }
 
-        // Fallback to list_salaries filtered strictly to current doctor/staff
-        // when /get_staff_salary is unavailable or employee_number wasn't matched.
-        if (loadedSlips.isEmpty) {
-          final listRes = await _safePost(ApiEndpoints.listSalaries, {
-            'hospital_id': hospitalId,
-          });
+      // Admin or payroll manager can also browse all branch payslips via list_salaries
+      if (_isAdminOrPayrollManager) {
+        final listRes = await _safePost(ApiEndpoints.listSalaries, {
+          'hospital_id': hospitalId,
+        });
+        if (_auth.isAdmin || _auth.isSuperAdmin || _auth.isAdminStaff) {
+          loadedSlips.addAll(_extractListSalaryRows(listRes));
+        } else {
           final normalizedCands = candidateIds
               .map((e) => e.toLowerCase())
               .toSet();
+          final myType = roleId == AppConstants.roleIdDoctor
+              ? 'doctor'
+              : 'staff';
           for (final row in _extractListSalaryRows(listRes)) {
-            if (_slipEmployeeType(row) != staffType) continue;
+            if (_slipEmployeeType(row) != myType) continue;
             final empId = _slipEmployeeId(row).toLowerCase();
             final rowUid = '${row['user_id'] ?? ''}'.trim().toLowerCase();
             if (normalizedCands.contains(empId) ||
@@ -199,14 +205,6 @@ class _PayslipScreenState extends State<PayslipScreen> {
             }
           }
         }
-      }
-
-      // Admin or payroll manager can also browse all branch payslips via list_salaries
-      if (_isAdminOrPayrollManager) {
-        final listRes = await _safePost(ApiEndpoints.listSalaries, {
-          'hospital_id': hospitalId,
-        });
-        loadedSlips.addAll(_extractListSalaryRows(listRes));
       }
 
       // Deduplicate by primary key if argMap overlapped

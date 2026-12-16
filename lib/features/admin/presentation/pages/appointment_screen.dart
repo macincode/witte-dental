@@ -962,13 +962,15 @@ class AppointmentDialogHelper {
                           return Padding(
                             padding: const EdgeInsets.only(top: 6),
                             child: Text(
-                              fee > 0
-                                  ? 'General consultation fee: ₹$fee'
-                                  : 'Consultation fee not configured for this doctor. Please configure it in Doctors first.',
+                              fee > 0 ? 'General consultation fee: ₹$fee' : 'Consultation fee not configured for this doctor. Please configure it in Doctors first.',
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
-                                    color: fee > 0 ? null : AppTheme.warningColor,
-                                    fontWeight: fee > 0 ? null : FontWeight.w600,
+                                    color: fee > 0
+                                        ? null
+                                        : AppTheme.warningColor,
+                                    fontWeight: fee > 0
+                                        ? null
+                                        : FontWeight.w600,
                                   ),
                             ),
                           );

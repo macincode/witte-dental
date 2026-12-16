@@ -41,11 +41,21 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
   String _razorpayKeyId = '';
   bool _razorpayLive = false;
   String _razorpaySource = 'backend_env';
+  Worker? _hospitalSwitchWorker;
 
   @override
   void initState() {
     super.initState();
+    _hospitalSwitchWorker = ever(_auth.hospitalSwitchVersion, (_) {
+      if (mounted) _loadHospitalSettings();
+    });
     _loadHospitalSettings();
+  }
+
+  @override
+  void dispose() {
+    _hospitalSwitchWorker?.dispose();
+    super.dispose();
   }
 
   int get _hospitalId => _auth.activeHospitalId ?? 1;

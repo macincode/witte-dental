@@ -8,33 +8,51 @@ class DicomApiService {
   DicomApiService(this._apiService);
   final ApiServices _apiService;
 
-  Future<void> uploadDicomFile(
+  Future<Map<String, dynamic>> uploadDicomFile(
     File dicomFile,
-    int patientId,
-    String studyDescription,
-  ) async {
+    dynamic patientId,
+    String studyDescription, {
+    String modality = 'OT',
+    String? studyDate,
+  }) async {
+    final filename = dicomFile.path.split(Platform.pathSeparator).last;
     final formData = FormData.fromMap({
-      'dicom_file': await MultipartFile.fromFile(dicomFile.path),
+      'dicom_file': await MultipartFile.fromFile(
+        dicomFile.path,
+        filename: filename.isNotEmpty ? filename : 'scan.dcm',
+      ),
       'patient_id': patientId,
       'study_description': studyDescription,
+      'modality': modality,
+      'study_date':
+          studyDate ?? DateTime.now().toIso8601String().split('T').first,
     });
 
-    await _apiService.post(ApiEndpoints.uploadDicomFile, data: formData);
+    final res = await _apiService.post(
+      ApiEndpoints.uploadDicomFile,
+      data: formData,
+    );
+    if (res.data is Map) {
+      return Map<String, dynamic>.from(res.data as Map);
+    }
+    return const {'status': true};
   }
 
-  Future<void> getPatientDicomFiles(int patientId) async {
-    await _apiService.get(
+  Future<dynamic> getPatientDicomFiles(dynamic patientId) async {
+    final res = await _apiService.get(
       ApiEndpoints.getPatientDicomFiles.replaceFirst(
         '{id}',
         patientId.toString(),
       ),
     );
+    return res.data;
   }
 
-  Future<void> getDicomFileDetails(int fileId) async {
-    await _apiService.get(
+  Future<dynamic> getDicomFileDetails(int fileId) async {
+    final res = await _apiService.get(
       ApiEndpoints.getDicomFileDetails.replaceFirst('{id}', fileId.toString()),
     );
+    return res.data;
   }
 
   Future<void> saveDicomAnnotations(Map<String, dynamic> annotationData) async {

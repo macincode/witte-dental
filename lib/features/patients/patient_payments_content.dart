@@ -164,6 +164,10 @@ class PatientPaymentsContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final visitReceipts = onlineReceipts.where((receipt) {
+      final source = '${receipt['source'] ?? ''}'.toLowerCase();
+      if (source == 'clinic' || source == 'pharmacy') {
+        return false;
+      }
       final description = '${receipt['description'] ?? ''}'.toLowerCase();
       final gatewayResponse = receipt['gateway_response'];
       final context =
@@ -173,20 +177,44 @@ class PatientPaymentsContent extends StatelessWidget {
           context is Map && context['type'] == 'prescription';
       return !isPrescription && !description.startsWith('prescription bill');
     }).toList();
-    final visitBilled = treatmentPayments.isNotEmpty
-        ? treatmentPayments.fold<double>(
-            0,
-            (sum, item) => sum + item.discountedTotal,
-          )
-        : visitReceipts.fold<double>(
-            0,
-            (sum, item) =>
-                sum +
-                (double.tryParse(
-                      '${item['amount'] ?? item['paid_amt'] ?? 0}',
-                    ) ??
-                    0),
-          );
+
+    final clinicHistoryReceipts = <Map<String, dynamic>>[];
+    final seenHistoryKeys = <String>{};
+    for (final item in treatmentPayments) {
+      for (final h in item.paymentHistory) {
+        final invoice = '${h['invoice'] ?? ''}'.trim();
+        final id = '${h['id'] ?? ''}'.trim();
+        final key = invoice.isNotEmpty ? invoice : 'tx-$id';
+        if (seenHistoryKeys.add(key)) {
+          clinicHistoryReceipts.add({
+            ...h,
+            'description': item.title,
+            'amount': h['paid_amt'],
+            'paid_at': h['created_at'] ?? h['date'],
+            'invoice_no': invoice.isNotEmpty ? invoice : null,
+            'payment_method': h['payment_mode'] ?? 'clinic',
+            'status': h['status'] ?? 'paid',
+          });
+        }
+      }
+    }
+    for (final r in visitReceipts) {
+      final inv = '${r['invoice_no'] ?? r['invoice_number'] ?? ''}'.trim();
+      final id = '${r['id'] ?? ''}'.trim();
+      final onlineKey = id.isNotEmpty ? 'ONLINE-VISIT-$id' : '';
+      final payKey = id.isNotEmpty ? 'ONLINE-PAY-$id' : '';
+      if (seenHistoryKeys.contains(inv) ||
+          (onlineKey.isNotEmpty && seenHistoryKeys.contains(onlineKey)) ||
+          (payKey.isNotEmpty && seenHistoryKeys.contains(payKey))) {
+        continue;
+      }
+      clinicHistoryReceipts.add(r);
+    }
+
+    final visitBilled = treatmentPayments.fold<double>(
+      0,
+      (sum, item) => sum + item.discountedTotal,
+    );
     final visitPaid = treatmentPayments.isNotEmpty
         ? treatmentPayments.fold<double>(
             0,
@@ -292,7 +320,7 @@ class PatientPaymentsContent extends StatelessWidget {
                   context,
                   canInitiatePayment,
                   canManageClinicPay,
-                  visitReceipts,
+                  clinicHistoryReceipts,
                 ),
                 _buildPrescriptionTab(context, canInitiatePayment),
               ],
@@ -307,9 +335,9 @@ class PatientPaymentsContent extends StatelessWidget {
     BuildContext context,
     bool canInitiatePayment,
     bool canManageClinicPay,
-    List<Map<String, dynamic>> visitReceipts,
+    List<Map<String, dynamic>> clinicHistoryReceipts,
   ) {
-    if (treatmentPayments.isEmpty && visitReceipts.isEmpty) {
+    if (treatmentPayments.isEmpty && clinicHistoryReceipts.isEmpty) {
       return const Center(
         child: HospitalEmptyState(
           icon: Icons.event_note_outlined,
@@ -469,14 +497,14 @@ class PatientPaymentsContent extends StatelessWidget {
             );
           }),
         ],
-        if (visitReceipts.isNotEmpty) ...[
+        if (clinicHistoryReceipts.isNotEmpty) ...[
           const SizedBox(height: 12),
           const HospitalSectionHeader(
-            title: 'Payment Receipts',
-            subtitle: 'Appointment and visit transactions',
+            title: 'Payment Receipts & History',
+            subtitle: 'Clinic & online visit transactions',
           ),
           const SizedBox(height: 8),
-          ...visitReceipts.map((p) {
+          ...clinicHistoryReceipts.map((p) {
             final amount = (p['amount'] ?? p['paid_amt'] ?? 0).toString();
             final desc = (p['description'] ?? 'Dental Payment').toString();
             final status = (p['status'] ?? 'paid').toString();
