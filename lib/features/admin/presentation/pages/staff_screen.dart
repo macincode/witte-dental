@@ -96,7 +96,6 @@ class _StaffScreenState extends State<StaffScreen> {
           leading: AppLogoDrawerButton.auto(context),
           title: const Text('Staff'),
           actions: [
-            const HospitalThemeAction(),
             IconButton(
               icon: const Icon(Icons.list_alt_rounded),
               tooltip: 'Full Staff Directory',

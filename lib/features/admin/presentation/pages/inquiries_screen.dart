@@ -154,7 +154,6 @@ class _InquiryScreenState extends State<InquiryScreen> {
               : AppLogoDrawerButton.auto(context),
           title: const Text('Inquiries'),
           actions: [
-            const HospitalThemeAction(),
             IconButton(
               icon: const Icon(Icons.list_alt_rounded),
               tooltip: 'Full Inquiry List',
@@ -194,24 +193,30 @@ class _InquiryScreenState extends State<InquiryScreen> {
                     title: 'Total Inquiries',
                     icon: Icons.all_inbox_rounded,
                     count: '${_inquiries.length}',
-                    onTap: () =>
-                        Get.toNamed(AppConstants.inquiryListManagement),
+                    onTap: () => Get.toNamed(
+                      AppConstants.inquiryListManagement,
+                      arguments: const {'statusFilter': 'All'},
+                    ),
                   ),
                   DashboardCard(
                     title: 'Pending Review',
                     icon: Icons.pending_actions_rounded,
                     count: '$pendingCount',
                     accentColor: AppTheme.warningColor,
-                    onTap: () =>
-                        Get.toNamed(AppConstants.inquiryListManagement),
+                    onTap: () => Get.toNamed(
+                      AppConstants.inquiryListManagement,
+                      arguments: const {'statusFilter': 'Waiting'},
+                    ),
                   ),
                   DashboardCard(
                     title: 'Processed',
                     icon: Icons.check_circle_rounded,
                     count: '$processedCount',
                     accentColor: AppTheme.successColor,
-                    onTap: () =>
-                        Get.toNamed(AppConstants.inquiryListManagement),
+                    onTap: () => Get.toNamed(
+                      AppConstants.inquiryListManagement,
+                      arguments: const {'statusFilter': 'Processed'},
+                    ),
                   ),
                 ]),
                 const SizedBox(height: 18),

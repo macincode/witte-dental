@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 
+import 'package:dio/dio.dart' show Options;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -72,39 +73,69 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
 
   Future<void> _runScan() async {
     setState(() => _loading = true);
+    String? errorMsg;
+    var succeeded = false;
+
+    final queryParams = <String, dynamic>{
+      'q': _queryCtrl.text.trim(),
+      'scope': _scope,
+      'priority': _priority,
+      'days': _days,
+      'min_score': _minScore,
+      'min_amount': _minAmount,
+      'sort_by': _sortBy,
+      'actionable_only': _actionableOnly.toString(),
+    };
+    final scanOptions = Options(
+      validateStatus: (s) => s != null && s <= 499,
+      receiveTimeout: const Duration(seconds: 60),
+      extra: const {'suppressErrorPage': true, 'retryOnConnectionReset': true},
+    );
+
     try {
-      final res = await _api.get(
-        ApiEndpoints.scannerScan,
-        queryParameters: {
-          'q': _queryCtrl.text.trim(),
-          'scope': _scope,
-          'priority': _priority,
-          'days': _days,
-          'min_score': _minScore,
-          'min_amount': _minAmount,
-          'sort_by': _sortBy,
-          'actionable_only': _actionableOnly.toString(),
-        },
-      );
-      if (res.data is Map && res.data['status'] == true) {
-        final d = res.data as Map;
-        if (d['meta'] is Map) {
-          _currency = ((d['meta'] as Map)['currency_symbol'] ?? '₹').toString();
+      for (var attempt = 0; attempt < 2; attempt++) {
+        try {
+          final res = await _api.get(
+            ApiEndpoints.scannerScan,
+            queryParameters: queryParams,
+            options: scanOptions,
+          );
+          if ((res.statusCode ?? 500) < 300 &&
+              res.data is Map &&
+              res.data['status'] == true) {
+            final d = res.data as Map;
+            if (d['meta'] is Map) {
+              _currency = ((d['meta'] as Map)['currency_symbol'] ?? '₹')
+                  .toString();
+            }
+            if (d['summary'] is Map) {
+              _summary = Map<String, dynamic>.from(d['summary'] as Map);
+            }
+            _items = ((d['items'] as List?) ?? const [])
+                .whereType<Map>()
+                .map(Map<String, dynamic>.from)
+                .toList();
+            _selectedIds.clear();
+            succeeded = true;
+            break;
+          }
+          errorMsg = ApiServices.extractErrorMessage(
+            res.data,
+            fallback: 'Could not complete branch scan.',
+          );
+        } catch (e) {
+          errorMsg = e.toString().replaceFirst('Exception: ', '');
         }
-        if (d['summary'] is Map) {
-          _summary = Map<String, dynamic>.from(d['summary'] as Map);
+        if (attempt == 0) {
+          await Future<void>.delayed(const Duration(milliseconds: 350));
         }
-        _items = ((d['items'] as List?) ?? const [])
-            .whereType<Map>()
-            .map(Map<String, dynamic>.from)
-            .toList();
-        _selectedIds.clear();
       }
-    } catch (_) {
-      if (mounted) {
+      if (!succeeded && mounted) {
         Get.snackbar(
           'Witte Scanner',
-          'Could not complete branch scan.',
+          errorMsg?.isNotEmpty == true
+              ? errorMsg!
+              : 'Could not complete branch scan.',
           snackPosition: SnackPosition.BOTTOM,
         );
       }
@@ -121,6 +152,10 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
       final res = await _api.post(
         ApiEndpoints.scannerAct,
         data: {'items': targets},
+        options: Options(
+          validateStatus: (s) => s != null && s <= 499,
+          extra: const {'suppressErrorPage': true, 'skipOfflineQueue': true},
+        ),
       );
       final msg =
           (res.data is Map ? res.data['message'] : null)?.toString() ??

@@ -21,6 +21,7 @@ class StorageKeys {
   static const String idleTimeoutMinutes = 'idle_timeout_minutes';
   static const String notificationsEnabled = 'notifications_enabled';
   static const String fcmToken = 'fcm_token';
+  static const String witteScannerDockEnabled = 'witte_scanner_dock_enabled';
 
   // Cache Keys
   static const String doctorsList = 'doctors_list';

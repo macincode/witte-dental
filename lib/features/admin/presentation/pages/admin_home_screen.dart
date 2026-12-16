@@ -1,11 +1,11 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:dio/dio.dart' show Options;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
-import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_dashboard_controller.dart';
 import 'package:witte_dental_pms/features/auth/data/models/hospital_model.dart';
@@ -27,7 +27,6 @@ class AdminHomeScreen extends StatefulWidget {
 }
 
 class _AdminHomeScreenState extends State<AdminHomeScreen> {
-  final themeController = Get.find<ThemeController>();
   final authController = Get.find<AuthController>();
   DateTime? _lastBackPressed;
 
@@ -96,6 +95,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       try {
         final aptRes = await Get.find<ApiServices>().get(
           ApiEndpoints.getAppointmentList,
+          options: Options(
+            validateStatus: (s) => s != null && s <= 499,
+            extra: const {
+              'suppressErrorPage': true,
+              'retryOnConnectionReset': true,
+            },
+          ),
         );
         final body = aptRes.data;
         if (body is Map && body['data'] is List) {
@@ -122,19 +128,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     }
   }
 
-  IconData _getThemeIcon(AppThemeMode mode) {
-    switch (mode) {
-      case AppThemeMode.light:
-        return Icons.wb_sunny_rounded;
-      case AppThemeMode.dark:
-        return Icons.nightlight_round;
-      case AppThemeMode.pureDark:
-        return Icons.contrast_rounded;
-      case AppThemeMode.system:
-        return Icons.auto_mode_rounded;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -151,9 +144,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         child: Scaffold(
           backgroundColor: backgroundColor,
           drawer: const RoleBasedDrawer(),
-          floatingActionButton: const Padding(
-            padding: EdgeInsets.only(bottom: 84),
-            child: FloatingCopilotFab(compact: true),
+          floatingActionButton: const FloatingCopilotFab(
+            compact: true,
+            dockAware: true,
           ),
           bottomNavigationBar: AdminBottomNavBar.forCurrentUser(),
           body: Column(
@@ -210,8 +203,15 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                 const SizedBox(height: 16),
                                 _buildBranchSnapshotHeader(context),
                                 const SizedBox(height: 10),
-                                if (_branchHomeData != null)
+                                if (_branchHomeData != null) ...[
                                   _buildBranchQuickMetrics(_branchHomeData!),
+                                  const SizedBox(height: 12),
+                                  _buildWebInsightsSection(
+                                    context,
+                                    _branchHomeData!,
+                                    isDark,
+                                  ),
+                                ],
                                 const SizedBox(height: 12),
                                 AppointmentCalendarCard(
                                   appointmentsByDate: _appointmentsByDate,
@@ -273,7 +273,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         ),
       ),
       actions: [
-        _buildThemeAction(),
         IconButton(
           onPressed: () => _showLogoutDialog(context),
           icon: const Icon(Icons.logout_rounded),
@@ -281,59 +280,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         ),
         const SizedBox(width: 8),
       ],
-    );
-  }
-
-  Widget _buildThemeAction() {
-    return Obx(
-      () => PopupMenuButton<AppThemeMode>(
-        icon: Icon(_getThemeIcon(themeController.currentThemeMode)),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        onSelected: themeController.setThemeMode,
-        itemBuilder: (context) => [
-          _buildPopupMenuItem(
-            AppThemeMode.light,
-            Icons.wb_sunny_rounded,
-            'Light',
-          ),
-          _buildPopupMenuItem(
-            AppThemeMode.dark,
-            Icons.nightlight_round,
-            'Dark',
-          ),
-          _buildPopupMenuItem(
-            AppThemeMode.pureDark,
-            Icons.contrast_rounded,
-            'Pure Dark',
-          ),
-          _buildPopupMenuItem(
-            AppThemeMode.system,
-            Icons.auto_mode_rounded,
-            'System',
-          ),
-        ],
-      ),
-    );
-  }
-
-  PopupMenuItem<AppThemeMode> _buildPopupMenuItem(
-    AppThemeMode mode,
-    IconData icon,
-    String text,
-  ) {
-    return PopupMenuItem(
-      value: mode,
-      child: Row(
-        children: [
-          Icon(icon, size: 20),
-          const SizedBox(width: 12),
-          Text(text),
-          if (themeController.currentThemeMode == mode) ...[
-            const Spacer(),
-            Icon(Icons.check, color: _primaryBlue, size: 18),
-          ],
-        ],
-      ),
     );
   }
 
@@ -823,16 +769,19 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         } else if (title == 'Staff') {
           Get.toNamed(AppConstants.staffListManagement);
         } else if (title == 'Today') {
-          Get.toNamed(AppConstants.appointmentListManagement);
+          Get.toNamed(
+            AppConstants.appointmentListManagement,
+            arguments: const {'statusFilter': 'Today'},
+          );
         } else if (title == 'Hospitals') {
           Get.toNamed(AppConstants.hospitalsListRoute);
         }
       },
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(11),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: Theme.of(context).colorScheme.outlineVariant,
           ),
@@ -852,7 +801,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               bottom: -10,
               child: Icon(
                 icon,
-                size: 56,
+                size: 50,
                 color: accentColor.withValues(alpha: 0.1),
               ),
             ),
@@ -861,14 +810,14 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  padding: const EdgeInsets.all(8),
+                  padding: const EdgeInsets.all(7),
                   decoration: BoxDecoration(
                     color: accentColor.withValues(alpha: 0.1),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(icon, color: accentColor, size: 20),
+                  child: Icon(icon, color: accentColor, size: 18),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
@@ -876,7 +825,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     value,
                     maxLines: 1,
                     style: TextStyle(
-                      fontSize: 22,
+                      fontSize: 19,
                       fontWeight: FontWeight.bold,
                       color: Theme.of(context).colorScheme.onSurface,
                     ),
@@ -888,7 +837,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 11.5,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w500,
                   ),
@@ -1287,6 +1236,372 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     );
   }
 
+  Widget _buildWebInsightsSection(
+    BuildContext context,
+    HospitalDashboardData data,
+    bool isDark,
+  ) {
+    final pulse = data.enterprisePulse;
+    final retention = data.patientRetention;
+    final scheme = Theme.of(context).colorScheme;
+    final revTotal =
+        pulse.clinicRevenueMonth +
+        pulse.pharmacyRevenueMonth +
+        pulse.membershipRevenueMonth +
+        pulse.emiRevenueMonth;
+
+    final canAccounts = authController.hasModuleAccess('accounts');
+    final canMemberships =
+        authController.hasModuleAccess('memberships') ||
+        authController.hasModuleAccess('loyalty');
+    final canQueue = authController.hasModuleAccess('appointments');
+    final canPatients = authController.hasModuleAccess('patients');
+    final canSupply =
+        authController.hasModuleAccess('warehouses') ||
+        authController.hasModuleAccess('sterilization');
+
+    final insightTiles = <Widget>[
+      if (canMemberships)
+        _buildInsightTile(
+          context,
+          title: 'Memberships & Wallet',
+          primary: '${pulse.activeMemberships} Active Plans',
+          secondary:
+              '${pulse.expiringMemberships30d} exp • ${_formatInrCompact(pulse.walletCreditLiability)} wallet',
+          icon: Icons.card_membership_rounded,
+          accent: const Color(0xFF8B5CF6),
+          onTap: () => Get.toNamed(AppConstants.membershipsRoute),
+        ),
+      if (canQueue)
+        _buildInsightTile(
+          context,
+          title: 'Chairside & Tele-Care',
+          primary:
+              '${pulse.chairsideWaiting} wait · ${pulse.chairsideSeated} seated',
+          secondary:
+              'Waitlist ${pulse.waitlistWaiting} • Tele ${pulse.teleToday} today',
+          icon: Icons.chair_alt_rounded,
+          accent: _primaryBlue,
+          onTap: () => Get.toNamed(AppConstants.chairsideQueueRoute),
+        ),
+      if (canPatients)
+        _buildInsightTile(
+          context,
+          title: 'Patient Retention',
+          primary: '${retention.retentionRate.toStringAsFixed(0)}% Retained',
+          secondary:
+              '${retention.newPatientsThisMonth} New • ${retention.returningPatients} Returning',
+          icon: Icons.groups_rounded,
+          accent: const Color(0xFF10B981),
+          onTap: () => Get.toNamed(AppConstants.patientListManagement),
+        ),
+      if (canSupply)
+        _buildInsightTile(
+          context,
+          title: 'Supply, OT & Cash',
+          primary: '${pulse.fefoExpiring30d} FEFO · ${pulse.otToday} OT',
+          secondary:
+              'Bio: ${pulse.biomedicalDueSoon} • Drawer ${pulse.cashShiftStatus.toUpperCase()}',
+          icon: Icons.inventory_2_rounded,
+          accent: const Color(0xFFD97706),
+          onTap: () => Get.toNamed(AppConstants.supplyChainRoute),
+        ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (canAccounts && revTotal > 0) ...[
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Revenue Stream Mix',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        _formatInrCompact(revTotal),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: _primaryBlue,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(5),
+                    child: SizedBox(
+                      height: 8,
+                      child: Row(
+                        children: [
+                          if (pulse.clinicRevenueMonth > 0)
+                            Flexible(
+                              flex: (pulse.clinicRevenueMonth * 10)
+                                  .round()
+                                  .clamp(1, 1000000),
+                              child: ColoredBox(color: _primaryBlue),
+                            ),
+                          if (pulse.pharmacyRevenueMonth > 0)
+                            Flexible(
+                              flex: (pulse.pharmacyRevenueMonth * 10)
+                                  .round()
+                                  .clamp(1, 1000000),
+                              child: const ColoredBox(color: Color(0xFF14B8A6)),
+                            ),
+                          if (pulse.membershipRevenueMonth > 0)
+                            Flexible(
+                              flex: (pulse.membershipRevenueMonth * 10)
+                                  .round()
+                                  .clamp(1, 1000000),
+                              child: const ColoredBox(color: Color(0xFF8B5CF6)),
+                            ),
+                          if (pulse.emiRevenueMonth > 0)
+                            Flexible(
+                              flex: (pulse.emiRevenueMonth * 10).round().clamp(
+                                1,
+                                1000000,
+                              ),
+                              child: const ColoredBox(color: Color(0xFFF59E0B)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    children: [
+                      _mixLegend(
+                        'Clinic',
+                        _formatInrCompact(pulse.clinicRevenueMonth),
+                        _primaryBlue,
+                      ),
+                      _mixLegend(
+                        'Pharmacy',
+                        _formatInrCompact(pulse.pharmacyRevenueMonth),
+                        const Color(0xFF14B8A6),
+                      ),
+                      _mixLegend(
+                        'Memberships',
+                        _formatInrCompact(pulse.membershipRevenueMonth),
+                        const Color(0xFF8B5CF6),
+                      ),
+                      if (pulse.emiRevenueMonth > 0)
+                        _mixLegend(
+                          'EMI',
+                          _formatInrCompact(pulse.emiRevenueMonth),
+                          const Color(0xFFF59E0B),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        if (insightTiles.isNotEmpty)
+          GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: 2,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            childAspectRatio: 1.65,
+            children: insightTiles,
+          ),
+        if (pulse.postOpRedFlags > 0 && canQueue) ...[
+          const SizedBox(height: 10),
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => Get.toNamed(AppConstants.teleDentistryRoute),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: scheme.error.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: scheme.error.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    size: 18,
+                    color: scheme.error,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '${pulse.postOpRedFlags} Post-Op Red Flag(s) require tele-care review',
+                      style: TextStyle(
+                        color: scheme.error,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: scheme.error,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        if (data.topTreatments.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Top Treatments',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ...data.topTreatments
+                      .take(3)
+                      .map(
+                        (t) => Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 3),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  t.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '${t.count}x • ${_formatInrCompact(t.revenue)}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: _primaryBlue,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _mixLegend(String label, String value, Color color) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          child: const SizedBox(width: 7, height: 7),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          '$label $value',
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildInsightTile(
+    BuildContext context, {
+    required String title,
+    required String primary,
+    required String secondary,
+    required IconData icon,
+    required Color accent,
+    required VoidCallback onTap,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(icon, size: 15, color: accent),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  primary,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                secondary,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _showLogoutDialog(BuildContext context) {
     showDialog(
       context: context,
@@ -1296,9 +1611,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             borderRadius: BorderRadius.circular(20),
           ),
           title: const Text('Logout'),
-          content: const Text(
-            'Are you sure you want to exit your business session?',
-          ),
+          content: const Text('Are you sure you want to Logout?'),
           actionsPadding: const EdgeInsets.symmetric(
             horizontal: 16,
             vertical: 16,

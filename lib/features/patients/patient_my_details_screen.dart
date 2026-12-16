@@ -368,7 +368,6 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                 : AppLogoDrawerButton.auto(context),
             title: const Text('My Clinical Record'),
             actions: [
-              const HospitalThemeAction(),
               IconButton(
                 tooltip: 'Refresh',
                 icon: const Icon(Icons.refresh_rounded),

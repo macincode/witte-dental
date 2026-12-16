@@ -14,10 +14,7 @@ class AppIconSettingsPage extends StatelessWidget {
 
     return NetworkAwareWidget(
       child: Scaffold(
-        appBar: ThemeAwareAppBar(
-          title: 'app_icon_settings'.tr,
-          showThemeToggle: false,
-        ),
+        appBar: ThemeAwareAppBar(title: 'app_icon_settings'.tr),
         body: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(

@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 
+import 'package:dio/dio.dart' show Options;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -49,28 +50,52 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
     super.dispose();
   }
 
+  static final Options _silentGetOptions = Options(
+    validateStatus: (s) => s != null && s <= 499,
+    receiveTimeout: const Duration(seconds: 30),
+    extra: const {'suppressErrorPage': true, 'retryOnConnectionReset': true},
+  );
+
+  Future<dynamic> _safeGetWithRetry(String path) async {
+    for (var attempt = 0; attempt < 2; attempt++) {
+      try {
+        final res = await _api.get(path, options: _silentGetOptions);
+        final status = res.statusCode ?? 500;
+        if (status < 300 && res.data != null) {
+          return res.data;
+        }
+      } catch (_) {
+        // Retry once cleanly below
+      }
+      if (attempt == 0) {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      }
+    }
+    return null;
+  }
+
   Future<void> _bootstrap() async {
     setState(() => _loadingMeta = true);
     try {
-      final results = await Future.wait([
-        _api.get(ApiEndpoints.copilotCommands),
-        _api.get(ApiEndpoints.copilotSessions),
+      // Load commands and sessions independently so a cold-start 500 on one
+      // never discards the other's data or pops ErrorPage.
+      final results = await Future.wait<dynamic>([
+        _safeGetWithRetry(ApiEndpoints.copilotCommands),
+        _safeGetWithRetry(ApiEndpoints.copilotSessions),
       ]);
-      final cmdRes = results[0];
-      final sessRes = results[1];
-      if (cmdRes.data is Map && cmdRes.data['status'] == true) {
-        _commands = ((cmdRes.data['commands'] as List?) ?? const [])
+      final cmdData = results[0];
+      final sessData = results[1];
+      if (cmdData is Map && cmdData['status'] == true) {
+        _commands = ((cmdData['commands'] as List?) ?? const [])
             .whereType<Map>()
             .map(Map<String, dynamic>.from)
             .toList();
-        if (cmdRes.data['ai_config'] is Map) {
-          _aiConfig = Map<String, dynamic>.from(
-            cmdRes.data['ai_config'] as Map,
-          );
+        if (cmdData['ai_config'] is Map) {
+          _aiConfig = Map<String, dynamic>.from(cmdData['ai_config'] as Map);
         }
       }
-      if (sessRes.data is Map && sessRes.data['data'] is List) {
-        _sessions = ((sessRes.data['data'] as List?) ?? const [])
+      if (sessData is Map && sessData['data'] is List) {
+        _sessions = ((sessData['data'] as List?) ?? const [])
             .whereType<Map>()
             .map(Map<String, dynamic>.from)
             .toList();
@@ -104,6 +129,10 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
           'query': text,
           if (_activeSessionId != null) 'session_id': _activeSessionId,
         },
+        options: Options(
+          validateStatus: (s) => s != null && s <= 499,
+          extra: const {'suppressErrorPage': true, 'skipOfflineQueue': true},
+        ),
       );
       if (res.data is Map && res.data['status'] == true) {
         final d = res.data as Map;
@@ -144,33 +173,31 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
   }
 
   Future<void> _refreshSessions() async {
-    try {
-      final res = await _api.get(ApiEndpoints.copilotSessions);
-      if (res.data is Map && res.data['data'] is List && mounted) {
-        setState(() {
-          _sessions = ((res.data['data'] as List?) ?? const [])
-              .whereType<Map>()
-              .map(Map<String, dynamic>.from)
-              .toList();
-        });
-      }
-    } catch (_) {}
+    final data = await _safeGetWithRetry(ApiEndpoints.copilotSessions);
+    if (data is Map && data['data'] is List && mounted) {
+      setState(() {
+        _sessions = ((data['data'] as List?) ?? const [])
+            .whereType<Map>()
+            .map(Map<String, dynamic>.from)
+            .toList();
+      });
+    }
   }
 
   Future<void> _loadSession(int sessionId) async {
-    try {
-      final res = await _api.get('${ApiEndpoints.copilotSessions}/$sessionId');
-      if (res.data is Map && res.data['status'] == true && mounted) {
-        setState(() {
-          _activeSessionId = sessionId;
-          _messages = ((res.data['messages'] as List?) ?? const [])
-              .whereType<Map>()
-              .map(Map<String, dynamic>.from)
-              .toList();
-        });
-        _scrollToBottom();
-      }
-    } catch (_) {}
+    final data = await _safeGetWithRetry(
+      '${ApiEndpoints.copilotSessions}/$sessionId',
+    );
+    if (data is Map && data['status'] == true && mounted) {
+      setState(() {
+        _activeSessionId = sessionId;
+        _messages = ((data['messages'] as List?) ?? const [])
+            .whereType<Map>()
+            .map(Map<String, dynamic>.from)
+            .toList();
+      });
+      _scrollToBottom();
+    }
   }
 
   void _scrollToBottom() {

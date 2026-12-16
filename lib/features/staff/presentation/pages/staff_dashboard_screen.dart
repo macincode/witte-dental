@@ -215,9 +215,9 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       return Scaffold(
         key: _scaffoldKey,
         drawer: const RoleBasedDrawer(),
-        floatingActionButton: const Padding(
-          padding: EdgeInsets.only(bottom: 84),
-          child: FloatingCopilotFab(compact: true),
+        floatingActionButton: const FloatingCopilotFab(
+          compact: true,
+          dockAware: true,
         ),
         bottomNavigationBar: tabs.length >= 2
             ? NavigationBar(
@@ -299,7 +299,6 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         leading: AppLogoDrawerButton(onPressed: _openDrawer),
         title: const Text('Staff Workspace'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh),

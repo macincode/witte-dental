@@ -55,7 +55,6 @@ class _PatientScreenState extends State<PatientScreen> {
               : AppLogoDrawerButton.auto(context),
           title: const Text('Patients'),
           actions: [
-            const HospitalThemeAction(),
             IconButton(
               icon: const Icon(Icons.list_alt_rounded),
               tooltip: 'Full Patient Directory',

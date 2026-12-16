@@ -134,7 +134,22 @@ class WitteDentalApp extends StatelessWidget {
             return _buildErrorWidget(errorDetails);
           };
 
-          return SecurityGateWidget(child: child ?? const SizedBox.shrink());
+          final mq = MediaQuery.of(context);
+          final shortestSide = mq.size.shortestSide;
+          // Compensate Android "Standard" display width (~360dp) so cards and
+          // typography match the crisp proportions of "Small" display mode (~412dp).
+          final densityComp = shortestSide > 0 && shortestSide < 395
+              ? (shortestSide / 414).clamp(0.84, 1.0)
+              : 1.0;
+          final effectiveScale = (mq.textScaler.scale(1) * densityComp).clamp(
+            0.80,
+            1.12,
+          );
+
+          return MediaQuery(
+            data: mq.copyWith(textScaler: TextScaler.linear(effectiveScale)),
+            child: SecurityGateWidget(child: child ?? const SizedBox.shrink()),
+          );
         },
 
         // Navigation observer for analytics

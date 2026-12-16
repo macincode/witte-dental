@@ -129,9 +129,11 @@ class _FlyingRosterScreenState extends State<FlyingRosterScreen>
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
+        leading: AppLogoDrawerButton.auto(context),
         title: const Text('Flying Roster & Attendance'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadData,

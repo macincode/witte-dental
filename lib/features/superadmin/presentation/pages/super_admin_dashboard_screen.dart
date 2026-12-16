@@ -277,7 +277,6 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('SaaS Platform Control'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             tooltip: 'Audit Logs',
             icon: const Icon(Icons.fact_check_outlined),

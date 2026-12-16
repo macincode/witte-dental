@@ -154,9 +154,9 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     return Scaffold(
       key: _scaffoldKey,
       drawer: const RoleBasedDrawer(),
-      floatingActionButton: const Padding(
-        padding: EdgeInsets.only(bottom: 84),
-        child: FloatingCopilotFab(compact: true),
+      floatingActionButton: const FloatingCopilotFab(
+        compact: true,
+        dockAware: true,
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedNavigationIndex < 0
@@ -221,7 +221,6 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         leading: AppLogoDrawerButton(onPressed: _openDrawer),
         title: Text('doctor_dashboard'.tr),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _loadDashboard,

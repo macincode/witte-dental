@@ -643,7 +643,6 @@ class _PatientPrescriptionsScreenState
             : AppLogoDrawerButton.auto(context),
         title: const Text('My Prescriptions'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
       ),
@@ -936,7 +935,6 @@ class _PatientHistoryScreenState extends State<PatientHistoryScreen> {
           leading: AppLogoDrawerButton.auto(context),
           title: const Text('Medical History & Reports'),
           actions: [
-            const HospitalThemeAction(),
             if (_auth.hasModuleAccess('timeline'))
               Tooltip(
                 message: 'Visit Timeline',
@@ -1226,7 +1224,6 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
             : AppLogoDrawerButton.auto(context),
         title: const Text('My Payments'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(icon: const Icon(Icons.refresh), onPressed: _load),
         ],
       ),

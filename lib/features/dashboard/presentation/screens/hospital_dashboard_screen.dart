@@ -380,7 +380,6 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
         ),
       ),
       actions: [
-        const HospitalThemeAction(),
         IconButton(
           tooltip: 'Calendar & Schedule',
           icon: Icon(Icons.calendar_month_outlined, color: _primaryBlue),

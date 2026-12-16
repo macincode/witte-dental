@@ -264,7 +264,6 @@ class _LegalDocumentScreenState extends State<LegalDocumentScreen> {
       appBar: AppBar(
         title: Text(doc.title),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             tooltip: 'Open in Browser',
             icon: const Icon(Icons.open_in_new_rounded),

@@ -300,7 +300,6 @@ class _PatientBookAppointmentScreenState
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Book Appointment'),
-        actions: const [HospitalThemeAction()],
       ),
       body: _loadingDoctors
           ? const Center(child: CircularProgressIndicator())

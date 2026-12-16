@@ -69,7 +69,6 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
               : AppLogoDrawerButton.auto(context),
           title: const Text('Appointments'),
           actions: [
-            const HospitalThemeAction(),
             IconButton(
               icon: const Icon(Icons.list_alt_rounded),
               tooltip: 'Full Appointment List',
@@ -155,32 +154,40 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                         title: 'Total Appointments',
                         icon: Icons.calendar_month_rounded,
                         count: '${list.length}',
-                        onTap: () =>
-                            Get.toNamed(AppConstants.appointmentListManagement),
+                        onTap: () => Get.toNamed(
+                          AppConstants.appointmentListManagement,
+                          arguments: const {'statusFilter': 'All'},
+                        ),
                       ),
                       DashboardCard(
                         title: 'Completed',
                         icon: Icons.check_circle_rounded,
                         count: '$completedCount',
                         accentColor: AppTheme.successColor,
-                        onTap: () =>
-                            Get.toNamed(AppConstants.appointmentListManagement),
+                        onTap: () => Get.toNamed(
+                          AppConstants.appointmentListManagement,
+                          arguments: const {'statusFilter': 'Completed'},
+                        ),
                       ),
                       DashboardCard(
                         title: 'Rescheduled',
                         icon: Icons.schedule_rounded,
                         count: '$rescheduledCount',
                         accentColor: AppTheme.warningColor,
-                        onTap: () =>
-                            Get.toNamed(AppConstants.appointmentListManagement),
+                        onTap: () => Get.toNamed(
+                          AppConstants.appointmentListManagement,
+                          arguments: const {'statusFilter': 'Rescheduled'},
+                        ),
                       ),
                       DashboardCard(
                         title: "Today's Visits",
                         icon: Icons.today_rounded,
                         count: '$todayCount',
                         accentColor: AppTheme.tealAccent,
-                        onTap: () =>
-                            Get.toNamed(AppConstants.appointmentListManagement),
+                        onTap: () => Get.toNamed(
+                          AppConstants.appointmentListManagement,
+                          arguments: const {'statusFilter': 'Today'},
+                        ),
                       ),
                     ]),
                     const SizedBox(height: 18),

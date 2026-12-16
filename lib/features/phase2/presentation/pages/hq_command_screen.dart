@@ -136,7 +136,6 @@ class _HqCommandScreenState extends State<HqCommandScreen> {
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('HQ Command Center'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.date_range_rounded),
             tooltip: 'Filter Date Range',

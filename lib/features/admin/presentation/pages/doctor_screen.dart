@@ -97,7 +97,6 @@ class _DoctorScreenState extends State<DoctorScreen> {
           leading: AppLogoDrawerButton.auto(context),
           title: const Text('Doctors'),
           actions: [
-            const HospitalThemeAction(),
             IconButton(
               icon: const Icon(Icons.list_alt_rounded),
               tooltip: 'Full Doctor Directory',

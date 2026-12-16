@@ -1,100 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
-import '../../../core/controllers/theme_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/haptic_utils.dart';
 import '../../../core/utils/treatment_formatter.dart';
 
-/// Quick Light / Dark / Pure Dark / System theme menu button for any AppBar.
+/// Theme switching now lives exclusively in Settings; kept as a zero-size
+/// widget so existing AppBar action slots stay clean without theme clutter.
 class HospitalThemeAction extends StatelessWidget {
   const HospitalThemeAction({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    if (!Get.isRegistered<ThemeController>()) {
-      return const SizedBox.shrink();
-    }
-    final themeController = Get.find<ThemeController>();
-    return Obx(() {
-      final mode = themeController.currentThemeMode;
-      final icon = switch (mode) {
-        AppThemeMode.light => Icons.light_mode_rounded,
-        AppThemeMode.dark => Icons.dark_mode_rounded,
-        AppThemeMode.pureDark => Icons.contrast_rounded,
-        AppThemeMode.system => Icons.brightness_auto_rounded,
-      };
-      return PopupMenuButton<AppThemeMode>(
-        tooltip: 'Switch Theme',
-        icon: Icon(icon),
-        onSelected: (mode) {
-          HapticUtils.selection();
-          themeController.setThemeMode(mode);
-        },
-        itemBuilder: (_) => [
-          _item(
-            context,
-            AppThemeMode.light,
-            Icons.light_mode_rounded,
-            'Light',
-            mode,
-          ),
-          _item(
-            context,
-            AppThemeMode.dark,
-            Icons.dark_mode_rounded,
-            'Dark',
-            mode,
-          ),
-          _item(
-            context,
-            AppThemeMode.pureDark,
-            Icons.contrast_rounded,
-            'Pure Dark',
-            mode,
-          ),
-          _item(
-            context,
-            AppThemeMode.system,
-            Icons.brightness_auto_rounded,
-            'System',
-            mode,
-          ),
-        ],
-      );
-    });
-  }
-
-  PopupMenuItem<AppThemeMode> _item(
-    BuildContext context,
-    AppThemeMode value,
-    IconData icon,
-    String label,
-    AppThemeMode current,
-  ) {
-    final active = value == current;
-    final primary = Theme.of(context).colorScheme.primary;
-    return PopupMenuItem<AppThemeMode>(
-      value: value,
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: active ? primary : null),
-          const SizedBox(width: 10),
-          Text(
-            label,
-            style: TextStyle(
-              fontWeight: active ? FontWeight.w600 : FontWeight.normal,
-              color: active ? primary : null,
-            ),
-          ),
-          if (active) ...[
-            const Spacer(),
-            Icon(Icons.check_rounded, size: 18, color: primary),
-          ],
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }
 
 /// Color-coded clinical status pill badge adaptable to Light & Dark surfaces.

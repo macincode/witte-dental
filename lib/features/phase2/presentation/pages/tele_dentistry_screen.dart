@@ -86,9 +86,33 @@ class _TeleDentistryScreenState extends State<TeleDentistryScreen>
   }
 
   Future<void> _launchRoom(String url) async {
-    final uri = Uri.tryParse(url);
-    if (uri != null && await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null) {
+      await Clipboard.setData(ClipboardData(text: url));
+      Get.snackbar(
+        'Room Link Copied',
+        url,
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
+
+    try {
+      final opened = await launchUrl(
+        uri,
+        mode: LaunchMode.inAppBrowserView,
+        browserConfiguration: const BrowserConfiguration(showTitle: true),
+      );
+      if (opened) return;
+    } catch (_) {}
+
+    try {
+      final openedWebView = await launchUrl(uri, mode: LaunchMode.inAppWebView);
+      if (openedWebView) return;
+    } catch (_) {}
+
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
     } else {
       await Clipboard.setData(ClipboardData(text: url));
       Get.snackbar(
@@ -129,9 +153,11 @@ class _TeleDentistryScreenState extends State<TeleDentistryScreen>
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
+        leading: AppLogoDrawerButton.auto(context),
         title: const Text('Tele-Dentistry & Journeys'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadData,

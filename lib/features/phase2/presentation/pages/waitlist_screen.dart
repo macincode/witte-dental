@@ -110,9 +110,11 @@ class _WaitlistScreenState extends State<WaitlistScreen> {
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
+        leading: AppLogoDrawerButton.auto(context),
         title: const Text('Standby Waitlist'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadData,

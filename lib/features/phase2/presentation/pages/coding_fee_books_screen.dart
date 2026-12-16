@@ -118,9 +118,11 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
+        leading: AppLogoDrawerButton.auto(context),
         title: const Text('Coding & Fee Books'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadOverview,

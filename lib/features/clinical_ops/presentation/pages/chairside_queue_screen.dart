@@ -113,7 +113,6 @@ class _ChairsideQueueScreenState extends State<ChairsideQueueScreen> {
             : AppLogoDrawerButton.auto(context),
         title: const Text('Chairside Queue'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.calendar_today_rounded),
             onPressed: () async {

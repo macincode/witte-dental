@@ -441,7 +441,6 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh_rounded),

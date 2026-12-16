@@ -9,6 +9,7 @@ import '../../../../core/services/local_notification_service.dart';
 import '../../../../core/services/security_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
 import '../../../shared/widgets/admin_bottom_nav.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
@@ -291,7 +292,6 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Hospital Settings'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadHospitalSettings,
@@ -491,6 +491,24 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                       );
                     }),
                   ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 10),
+            Card(
+              child: Obx(
+                () => SwitchListTile(
+                  secondary: _LeadingIcon(
+                    icon: Icons.radar_rounded,
+                    color: scheme.primary,
+                  ),
+                  title: const Text('Witte Scanner Bottom Bar'),
+                  subtitle: const Text(
+                    'Show quick branch scanner dock on dashboard bottom',
+                  ),
+                  value: WitteScannerPrefs.isDockEnabled,
+                  onChanged: WitteScannerPrefs.setDockEnabled,
                 ),
               ),
             ),

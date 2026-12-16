@@ -1,36 +1,84 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/constants/storage_keys.dart';
+import '../../../../core/storage/hive_service.dart';
+
+/// Persisted preference controlling whether the Witte Scanner bottom dock bar
+/// is rendered on Admin, Doctor, and Staff dashboards.
+class WitteScannerPrefs {
+  WitteScannerPrefs._();
+
+  static RxBool? _enabledRx;
+
+  static RxBool get enabledRx {
+    if (_enabledRx != null) return _enabledRx!;
+    var initial = true;
+    try {
+      initial =
+          HiveService.getSetting<bool>(StorageKeys.witteScannerDockEnabled) ??
+          true;
+    } catch (_) {}
+    _enabledRx = initial.obs;
+    return _enabledRx!;
+  }
+
+  static bool get isDockEnabled => enabledRx.value;
+
+  static void setDockEnabled(bool enabled) {
+    enabledRx.value = enabled;
+    try {
+      unawaited(
+        HiveService.saveSetting(StorageKeys.witteScannerDockEnabled, enabled),
+      );
+    } catch (_) {}
+  }
+}
 
 class FloatingCopilotFab extends StatelessWidget {
-  const FloatingCopilotFab({this.compact = false, super.key});
+  const FloatingCopilotFab({
+    this.compact = false,
+    this.dockAware = false,
+    super.key,
+  });
 
   final bool compact;
+  final bool dockAware;
 
   @override
   Widget build(BuildContext context) {
-    if (compact) {
-      return FloatingActionButton.small(
-        heroTag: 'witte_copilot_fab_compact',
-        tooltip: 'AI Clinical Co-Pilot',
-        backgroundColor: const Color(0xFF4F46E5),
-        foregroundColor: Colors.white,
-        onPressed: () => Get.toNamed(AppConstants.witteCopilotRoute),
-        child: const Icon(Icons.auto_awesome_rounded, size: 20),
-      );
-    }
+    final fab = compact
+        ? FloatingActionButton.small(
+            heroTag: 'witte_copilot_fab_compact',
+            tooltip: 'AI Clinical Co-Pilot',
+            backgroundColor: const Color(0xFF4F46E5),
+            foregroundColor: Colors.white,
+            onPressed: () => Get.toNamed(AppConstants.witteCopilotRoute),
+            child: const Icon(Icons.auto_awesome_rounded, size: 20),
+          )
+        : FloatingActionButton.extended(
+            heroTag: 'witte_copilot_fab',
+            backgroundColor: const Color(0xFF4F46E5),
+            foregroundColor: Colors.white,
+            elevation: 5,
+            onPressed: () => Get.toNamed(AppConstants.witteCopilotRoute),
+            icon: const Icon(Icons.auto_awesome_rounded, size: 19),
+            label: const Text(
+              'Co-Pilot',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            ),
+          );
 
-    return FloatingActionButton.extended(
-      heroTag: 'witte_copilot_fab',
-      backgroundColor: const Color(0xFF4F46E5),
-      foregroundColor: Colors.white,
-      elevation: 5,
-      onPressed: () => Get.toNamed(AppConstants.witteCopilotRoute),
-      icon: const Icon(Icons.auto_awesome_rounded, size: 19),
-      label: const Text(
-        'Co-Pilot',
-        style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+    if (!dockAware) return fab;
+    return Obx(
+      () => Padding(
+        padding: EdgeInsets.only(
+          bottom: WitteScannerPrefs.isDockEnabled ? 84 : 0,
+        ),
+        child: fab,
       ),
     );
   }
@@ -71,137 +119,145 @@ class _WitteScannerBottomDockBarState extends State<WitteScannerBottomDockBar> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F172A) : Colors.white,
-        border: Border(top: BorderSide(color: scheme.outlineVariant)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 10,
-            offset: const Offset(0, -3),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.radar_rounded,
-                size: 17,
-                color: Color(0xFF2563EB),
-              ),
-              const SizedBox(width: 6),
-              const Text(
-                'Witte Scanner',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: SizedBox(
-                  height: 36,
-                  child: TextField(
-                    controller: _queryCtrl,
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (_) => _openScanner(),
-                    style: const TextStyle(fontSize: 12),
-                    decoration: InputDecoration(
-                      hintText: 'Scan UHID, unpaid >5000, critical, expiry...',
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      prefixIcon: const Icon(Icons.search_rounded, size: 16),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              FilledButton(
-                onPressed: _openScanner,
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  minimumSize: const Size(0, 36),
-                ),
-                child: const Text(
-                  'Scan',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
+    return Obx(() {
+      if (!WitteScannerPrefs.isDockEnabled) {
+        return const SizedBox.shrink();
+      }
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          border: Border(top: BorderSide(color: scheme.outlineVariant)),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.06),
+              blurRadius: 10,
+              offset: const Offset(0, -3),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
               children: [
-                _MiniSelect<String>(
-                  value: _scope,
-                  items: const [
-                    DropdownMenuItem(value: 'all', child: Text('All Scopes')),
-                    DropdownMenuItem(value: 'revenue', child: Text('Revenue')),
-                    DropdownMenuItem(value: 'crm', child: Text('CRM')),
-                    DropdownMenuItem(
-                      value: 'clinical',
-                      child: Text('Clinical'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'inventory',
-                      child: Text('FEFO/Inv'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'compliance',
-                      child: Text('Compliance'),
-                    ),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setState(() => _scope = v);
-                  },
+                const Icon(
+                  Icons.radar_rounded,
+                  size: 17,
+                  color: Color(0xFF2563EB),
                 ),
                 const SizedBox(width: 6),
-                _MiniSelect<int>(
-                  value: _days,
-                  items: const [
-                    DropdownMenuItem(value: 7, child: Text('7d')),
-                    DropdownMenuItem(value: 30, child: Text('30d')),
-                    DropdownMenuItem(value: 90, child: Text('90d')),
-                    DropdownMenuItem(value: 365, child: Text('1y')),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setState(() => _days = v);
-                  },
+                const Text(
+                  'Witte Scanner',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: SizedBox(
+                    height: 36,
+                    child: TextField(
+                      controller: _queryCtrl,
+                      textInputAction: TextInputAction.search,
+                      onSubmitted: (_) => _openScanner(),
+                      style: const TextStyle(fontSize: 12),
+                      decoration: InputDecoration(
+                        hintText:
+                            'Scan UHID, unpaid >5000, critical, expiry...',
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        prefixIcon: const Icon(Icons.search_rounded, size: 16),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 6),
-                _MiniSelect<int>(
-                  value: _minScore,
-                  items: const [
-                    DropdownMenuItem(value: 0, child: Text('Score ≥ 0')),
-                    DropdownMenuItem(value: 70, child: Text('Score ≥ 70')),
-                    DropdownMenuItem(value: 85, child: Text('Critical ≥ 85')),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setState(() => _minScore = v);
-                  },
+                FilledButton(
+                  onPressed: _openScanner,
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    minimumSize: const Size(0, 36),
+                  ),
+                  child: const Text(
+                    'Scan',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
                 ),
               ],
             ),
-          ),
-        ],
-      ),
-    );
+            const SizedBox(height: 6),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _MiniSelect<String>(
+                    value: _scope,
+                    items: const [
+                      DropdownMenuItem(value: 'all', child: Text('All Scopes')),
+                      DropdownMenuItem(
+                        value: 'revenue',
+                        child: Text('Revenue'),
+                      ),
+                      DropdownMenuItem(value: 'crm', child: Text('CRM')),
+                      DropdownMenuItem(
+                        value: 'clinical',
+                        child: Text('Clinical'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'inventory',
+                        child: Text('FEFO/Inv'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'compliance',
+                        child: Text('Compliance'),
+                      ),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _scope = v);
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  _MiniSelect<int>(
+                    value: _days,
+                    items: const [
+                      DropdownMenuItem(value: 7, child: Text('7d')),
+                      DropdownMenuItem(value: 30, child: Text('30d')),
+                      DropdownMenuItem(value: 90, child: Text('90d')),
+                      DropdownMenuItem(value: 365, child: Text('1y')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _days = v);
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                  _MiniSelect<int>(
+                    value: _minScore,
+                    items: const [
+                      DropdownMenuItem(value: 0, child: Text('Score ≥ 0')),
+                      DropdownMenuItem(value: 70, child: Text('Score ≥ 70')),
+                      DropdownMenuItem(value: 85, child: Text('Critical ≥ 85')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _minScore = v);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    });
   }
 }
 

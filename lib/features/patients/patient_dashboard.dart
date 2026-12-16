@@ -307,7 +307,6 @@ class _PatientDashboardState extends State<PatientDashboard> {
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             tooltip: 'Refresh',
             icon: const Icon(Icons.refresh_rounded),

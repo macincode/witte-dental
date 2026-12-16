@@ -125,7 +125,6 @@ class _InventorylistManagementState extends State<InventorylistManagement> {
       appBar: AppBar(
         title: const Text('Inventory List'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadData,

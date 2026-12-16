@@ -322,7 +322,6 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
       appBar: AppBar(
         title: const Text('Patient Profile'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             tooltip: 'Edit Patient',
             icon: const Icon(Icons.edit_outlined),

@@ -128,7 +128,6 @@ class _InventoryScreenState extends State<InventoryScreen> {
           leading: AppLogoDrawerButton.auto(context),
           title: const Text('Inventory'),
           actions: [
-            const HospitalThemeAction(),
             IconButton(
               icon: const Icon(Icons.list_alt_rounded),
               tooltip: 'Full Inventory List',

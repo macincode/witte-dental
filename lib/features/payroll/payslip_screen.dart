@@ -1317,7 +1317,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
               onPressed: _openGeneratePayslipSheet,
               icon: const Icon(Icons.add_card_rounded),
             ),
-          const HospitalThemeAction(),
+
           if (active != null)
             IconButton(
               tooltip: 'Download Payslip PDF',

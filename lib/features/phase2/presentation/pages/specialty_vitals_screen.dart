@@ -220,9 +220,17 @@ class _SpecialtyVitalsScreenState extends State<SpecialtyVitalsScreen>
     return Scaffold(
       drawer: widget.patientId == null ? const RoleBasedDrawer() : null,
       appBar: AppBar(
+        leadingWidth: widget.patientId == null
+            ? AppLogoDrawerButton.barLeadingWidth
+            : null,
+        titleSpacing: widget.patientId == null
+            ? AppLogoDrawerButton.barTitleSpacing
+            : null,
+        leading: widget.patientId == null
+            ? AppLogoDrawerButton.auto(context)
+            : null,
         title: const Text('Vitals & Specialty Sheets'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadData,

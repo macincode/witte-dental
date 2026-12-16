@@ -192,7 +192,6 @@ class _ReferralsScreenState extends State<ReferralsScreen> {
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Inter-Branch Referrals'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadAll,

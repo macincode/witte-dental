@@ -108,7 +108,6 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
           leading: AppLogoDrawerButton.auto(context),
           title: const Text('Pharmacy'),
           actions: [
-            const HospitalThemeAction(),
             IconButton(
               icon: const Icon(Icons.list_alt_rounded),
               tooltip: 'Full Medicines List',

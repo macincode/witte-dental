@@ -5,7 +5,6 @@ import 'package:get/get.dart';
 
 import '../../../core/constants/app_assets.dart';
 import '../../../core/constants/app_constants.dart';
-import '../../../core/controllers/theme_controller.dart';
 import '../../../core/navigation/role_based_navigation.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
 
@@ -593,52 +592,48 @@ class RoleBasedDrawer extends StatelessWidget {
                 ),
               ),
 
-              // Footer Appearance + Settings + Logout
-              Container(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-                decoration: BoxDecoration(
-                  border: Border(top: BorderSide(color: scheme.outlineVariant)),
-                ),
-                child: Column(
-                  children: [
-                    if (Get.isRegistered<ThemeController>())
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: 10),
-                        child: _DrawerThemeSelector(),
-                      ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _buildBottomAction(
-                            context,
-                            icon: Icons.settings_outlined,
-                            title: 'settings'.tr,
-                            onTap: () {
-                              Navigator.pop(context);
-                              Get.toNamed(
-                                isAdminView
-                                    ? AppConstants.adminSettingsRoute
-                                    : AppConstants.profileSecurityRoute,
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _buildBottomAction(
-                            context,
-                            icon: Icons.logout_outlined,
-                            title: 'logout'.tr,
-                            isDestructive: true,
-                            onTap: () {
-                              Navigator.pop(context);
-                              authController.logout();
-                            },
-                          ),
-                        ),
-                      ],
+              // Footer Settings + Logout (respects Android 3-button nav bar insets)
+              SafeArea(
+                top: false,
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      top: BorderSide(color: scheme.outlineVariant),
                     ),
-                  ],
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _buildBottomAction(
+                          context,
+                          icon: Icons.settings_outlined,
+                          title: 'settings'.tr,
+                          onTap: () {
+                            Navigator.pop(context);
+                            Get.toNamed(
+                              isAdminView
+                                  ? AppConstants.adminSettingsRoute
+                                  : AppConstants.profileSecurityRoute,
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _buildBottomAction(
+                          context,
+                          icon: Icons.logout_outlined,
+                          title: 'logout'.tr,
+                          isDestructive: true,
+                          onTap: () {
+                            Navigator.pop(context);
+                            authController.logout();
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -731,110 +726,6 @@ class RoleBasedDrawer extends StatelessWidget {
       default:
         return 'User';
     }
-  }
-}
-
-class _DrawerThemeSelector extends StatelessWidget {
-  const _DrawerThemeSelector();
-
-  @override
-  Widget build(BuildContext context) {
-    final themeController = Get.find<ThemeController>();
-    final scheme = Theme.of(context).colorScheme;
-
-    return Obx(() {
-      final current = themeController.currentThemeMode;
-      return Container(
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHighest.withValues(alpha: 0.65),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: scheme.outlineVariant),
-        ),
-        child: Row(
-          children: [
-            _btn(
-              context,
-              AppThemeMode.light,
-              Icons.light_mode_rounded,
-              'Light',
-              current == AppThemeMode.light,
-              themeController,
-            ),
-            _btn(
-              context,
-              AppThemeMode.dark,
-              Icons.dark_mode_rounded,
-              'Dark',
-              current == AppThemeMode.dark,
-              themeController,
-            ),
-            _btn(
-              context,
-              AppThemeMode.pureDark,
-              Icons.contrast_rounded,
-              'Pure',
-              current == AppThemeMode.pureDark,
-              themeController,
-            ),
-            _btn(
-              context,
-              AppThemeMode.system,
-              Icons.brightness_auto_rounded,
-              'Auto',
-              current == AppThemeMode.system,
-              themeController,
-            ),
-          ],
-        ),
-      );
-    });
-  }
-
-  Widget _btn(
-    BuildContext context,
-    AppThemeMode mode,
-    IconData icon,
-    String label,
-    bool active,
-    ThemeController controller,
-  ) {
-    final scheme = Theme.of(context).colorScheme;
-    return Expanded(
-      child: InkWell(
-        onTap: () => controller.setThemeMode(mode),
-        borderRadius: BorderRadius.circular(9),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: BoxDecoration(
-            color: active ? scheme.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(9),
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  icon,
-                  size: 13,
-                  color: active ? scheme.onPrimary : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 3),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
-                    color: active ? scheme.onPrimary : scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

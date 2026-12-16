@@ -92,7 +92,6 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
       appBar: AppBar(
         title: const Text('All Medicines List'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadData,

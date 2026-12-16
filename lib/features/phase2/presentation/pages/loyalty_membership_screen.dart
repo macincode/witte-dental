@@ -10,6 +10,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/haptic_utils.dart';
 import '../../../admin/presentation/pages/details_card.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../payments/razorpay_payment_helper.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
 
@@ -33,6 +34,10 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
   final ApiServices _api = Get.find<ApiServices>();
   final AuthController _auth = Get.find<AuthController>();
   late TabController _tabController;
+  final PageController _planPageController = PageController(
+    viewportFraction: 0.90,
+  );
+  int _activePlanPage = 0;
 
   bool _loading = true;
   dynamic _selectedAdminPatientId;
@@ -70,6 +75,7 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
   void dispose() {
     _hospitalWorker?.dispose();
     _tabController.dispose();
+    _planPageController.dispose();
     _redeemCtrl.dispose();
     super.dispose();
   }
@@ -179,7 +185,7 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
     if (saved == true && mounted) unawaited(_loadAll());
   }
 
-  Future<void> _openEnrollSheet() async {
+  Future<void> _openEnrollSheet({int? preselectedPlanId}) async {
     if (_plans.isEmpty) {
       Get.snackbar('No Plans', 'Create a membership plan first.');
       return;
@@ -194,9 +200,92 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
         plans: _plans,
         patients: _patients,
         fixedPatientId: _effectivePatientId,
+        initialPlanId: preselectedPlanId,
       ),
     );
     if (saved == true && mounted) unawaited(_loadAll());
+  }
+
+  Future<void> _subscribeAndPayForPlan(Map<String, dynamic> plan) async {
+    final planId = int.tryParse('${plan['id'] ?? ''}');
+    final rawPid = _effectivePatientId;
+    final patientId = rawPid is int ? rawPid : int.tryParse('${rawPid ?? ''}');
+    if (planId == null || patientId == null || patientId <= 0) {
+      Get.snackbar(
+        'Unavailable',
+        'Unable to resolve patient profile for membership checkout.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
+
+    final price = double.tryParse('${plan['price'] ?? 0}') ?? 0;
+    final planName = (plan['name'] ?? 'Membership Plan').toString();
+
+    Future<void> completeEnrollment(String mode) async {
+      try {
+        final res = await _api.post(
+          ApiEndpoints.membershipsAssign,
+          data: {
+            'plan_id': planId,
+            'membership_plan_id': planId,
+            'patient_id': patientId,
+            'payment_mode': mode,
+            'payment_status': 'paid',
+          },
+        );
+        if (res.data is Map && res.data['status'] == true) {
+          HapticUtils.medium();
+          Get.snackbar(
+            'Membership Activated',
+            'You are now subscribed to $planName!',
+            snackPosition: SnackPosition.BOTTOM,
+          );
+          if (mounted) unawaited(_loadAll());
+        } else {
+          Get.snackbar(
+            'Activation Note',
+            '${(res.data is Map ? res.data['message'] : null) ?? 'Payment recorded; please refresh or contact clinic support.'}',
+            snackPosition: SnackPosition.BOTTOM,
+          );
+        }
+      } catch (_) {
+        Get.snackbar(
+          'Activation Note',
+          'Payment received; pull to refresh to sync membership.',
+          snackPosition: SnackPosition.BOTTOM,
+        );
+      }
+    }
+
+    if (price <= 0) {
+      await completeEnrollment('free');
+      return;
+    }
+
+    final patientName =
+        (_auth.selectedMember?['name'] ??
+                '${_auth.selectedMember?['first_name'] ?? ''} ${_auth.selectedMember?['surname'] ?? ''}')
+            .toString()
+            .trim();
+    final resolvedName = patientName.isNotEmpty
+        ? patientName
+        : (_auth.currentUser?.name ?? 'Patient');
+    final patientPhone =
+        (_auth.selectedMember?['phone'] ?? _auth.currentUser?.phone ?? '')
+            .toString();
+
+    await RazorpayPaymentSheet.show(
+      context,
+      patientId: patientId,
+      patientName: resolvedName,
+      patientPhone: patientPhone.isNotEmpty ? patientPhone : null,
+      hospitalId: _auth.activeHospitalId,
+      initialAmount: price,
+      initialDescription: 'Membership Plan: $planName',
+      fixedAmount: true,
+      onSuccess: () => unawaited(completeEnrollment('razorpay')),
+    );
   }
 
   Future<void> _useBenefit(int membershipId, String service) async {
@@ -324,7 +413,6 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Memberships, Loyalty & Refills'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadAll,
@@ -341,24 +429,29 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () {
+      floatingActionButton: AnimatedBuilder(
+        animation: _tabController,
+        builder: (_, __) {
           if (_tabController.index == 0) {
-            if (_plans.isEmpty && _canManagePlans) {
-              _openCreatePlanSheet();
-            } else {
-              _openEnrollSheet();
-            }
-          } else {
-            _openRefillSheet();
+            if (!_canManagePlans) return const SizedBox.shrink();
+            return FloatingActionButton.extended(
+              onPressed: () {
+                if (_plans.isEmpty) {
+                  _openCreatePlanSheet();
+                } else {
+                  _openEnrollSheet();
+                }
+              },
+              icon: const Icon(Icons.add_rounded),
+              label: Text(_plans.isEmpty ? 'New Plan' : 'Enroll Patient'),
+            );
           }
+          return FloatingActionButton.extended(
+            onPressed: _openRefillSheet,
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Request Refill'),
+          );
         },
-        icon: const Icon(Icons.add_rounded),
-        label: AnimatedBuilder(
-          animation: _tabController,
-          builder: (_, __) =>
-              Text(_tabController.index == 0 ? 'Enroll' : 'Request Refill'),
-        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -432,6 +525,34 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
                               ],
                             ),
                           const SizedBox(height: 12),
+                          if (_plans.isNotEmpty) ...[
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Membership Plans (${_plans.length})',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                                Text(
+                                  'Swipe plans →',
+                                  style: Theme.of(context).textTheme.labelSmall
+                                      ?.copyWith(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            _buildColorfulPlanCarousel(sym),
+                            const SizedBox(height: 16),
+                          ],
                           Text(
                             'Active Enrollments (${_memberships.length})',
                             style: Theme.of(context).textTheme.titleSmall
@@ -549,38 +670,6 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
                                 ),
                               );
                             }),
-                          const SizedBox(height: 14),
-                          Text(
-                            'Available Plan Catalog (${_plans.length})',
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 8),
-                          ..._plans.map(
-                            (p) => Card(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              child: ListTile(
-                                leading: const CircleAvatar(
-                                  child: Icon(Icons.card_membership_rounded),
-                                ),
-                                title: Text(
-                                  (p['name'] ?? 'Plan').toString(),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  '${(p['plan_type'] ?? 'preventive').toString().toUpperCase()} • ${p['discount_pct'] ?? 0}% savings • Max ${p['max_members'] ?? 1} members',
-                                ),
-                                trailing: Text(
-                                  '$sym${p['price'] ?? 0}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
                         ],
                       ),
 
@@ -881,6 +970,309 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
             ),
     );
   }
+
+  Widget _buildColorfulPlanCarousel(String sym) {
+    const gradients = <List<Color>>[
+      [Color(0xFF1E3A8A), Color(0xFF2563EB), Color(0xFF06B6D4)],
+      [Color(0xFF5B21B6), Color(0xFF7C3AED), Color(0xFFEC4899)],
+      [Color(0xFF0F766E), Color(0xFF059669), Color(0xFF10B981)],
+      [Color(0xFF9A3412), Color(0xFFEA580C), Color(0xFFF59E0B)],
+      [Color(0xFF831843), Color(0xFFBE185D), Color(0xFFF43F5E)],
+    ];
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: 268,
+          child: PageView.builder(
+            controller: _planPageController,
+            itemCount: _plans.length,
+            onPageChanged: (idx) => setState(() => _activePlanPage = idx),
+            itemBuilder: (context, index) {
+              final plan = _plans[index];
+              final colors = gradients[index % gradients.length];
+              final name = (plan['name'] ?? 'Dental Care Plan').toString();
+              final type = (plan['plan_type'] ?? 'preventive')
+                  .toString()
+                  .toUpperCase();
+              final price = '${plan['price'] ?? 0}';
+              final discount = '${plan['discount_pct'] ?? 0}';
+              final maxMembers = '${plan['max_members'] ?? 1}';
+              final validityMonths = '${plan['validity_months'] ?? 12}';
+              final rawServices = plan['included_services'];
+              final serviceLabels = <String>[];
+              if (rawServices is List) {
+                for (final item in rawServices.take(3)) {
+                  if (item is Map) {
+                    final sName = (item['name'] ?? item['title'] ?? '')
+                        .toString()
+                        .trim();
+                    final quota = item['quota'] ?? item['qty'] ?? 1;
+                    if (sName.isNotEmpty) {
+                      serviceLabels.add('$sName (${quota}x)');
+                    }
+                  } else if (item != null &&
+                      item.toString().trim().isNotEmpty) {
+                    serviceLabels.add(item.toString().trim());
+                  }
+                }
+              }
+
+              final planId = int.tryParse('${plan['id'] ?? ''}');
+              final isPatient = _auth.isPatient;
+
+              return Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: colors,
+                    ),
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: [
+                      BoxShadow(
+                        color: colors.first.withValues(alpha: 0.28),
+                        blurRadius: 14,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        right: -24,
+                        top: -24,
+                        child: Container(
+                          width: 110,
+                          height: 110,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.1),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        left: -18,
+                        bottom: -30,
+                        child: Container(
+                          width: 90,
+                          height: 90,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.08),
+                          ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.22),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    type,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.5,
+                                    ),
+                                  ),
+                                ),
+                                const Spacer(),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.22),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    '$discount% OFF',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.15,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      '$sym$price',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                    Text(
+                                      '$validityMonths mo • $maxMembers mbrs',
+                                      style: TextStyle(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.85,
+                                        ),
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 10),
+                            if (serviceLabels.isNotEmpty)
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 5,
+                                children: serviceLabels
+                                    .map(
+                                      (label) => Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.18,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          label,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                    .toList(),
+                              )
+                            else
+                              Text(
+                                'Includes preventive dental care & member savings up to $discount%.',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            const Spacer(),
+                            SizedBox(
+                              width: double.infinity,
+                              child: FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: colors.first,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 11,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                onPressed: () {
+                                  if (isPatient) {
+                                    _subscribeAndPayForPlan(plan);
+                                  } else {
+                                    _openEnrollSheet(preselectedPlanId: planId);
+                                  }
+                                },
+                                icon: Icon(
+                                  isPatient
+                                      ? Icons.payments_rounded
+                                      : Icons.person_add_alt_1_rounded,
+                                  size: 17,
+                                ),
+                                label: Text(
+                                  isPatient
+                                      ? 'Subscribe & Pay $sym$price'
+                                      : 'Enroll Patient • $sym$price',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+        if (_plans.length > 1) ...[
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(_plans.length, (i) {
+              final active = i == _activePlanPage;
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                width: active ? 18 : 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: active
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.outlineVariant
+                            .withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              );
+            }),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 class _CreatePlanSheet extends StatefulWidget {
@@ -1059,6 +1451,7 @@ class _EnrollSheet extends StatefulWidget {
     required this.plans,
     required this.patients,
     this.fixedPatientId,
+    this.initialPlanId,
   });
 
   final ApiServices api;
@@ -1066,6 +1459,7 @@ class _EnrollSheet extends StatefulWidget {
   final List<Map<String, dynamic>> plans;
   final List<Map<String, dynamic>> patients;
   final dynamic fixedPatientId;
+  final int? initialPlanId;
 
   @override
   State<_EnrollSheet> createState() => _EnrollSheetState();
@@ -1081,7 +1475,8 @@ class _EnrollSheetState extends State<_EnrollSheet> {
   @override
   void initState() {
     super.initState();
-    _selectedPlanId = int.tryParse('${widget.plans.first['id']}');
+    _selectedPlanId =
+        widget.initialPlanId ?? int.tryParse('${widget.plans.first['id']}');
     _selectedPatient =
         widget.fixedPatientId ??
         (widget.patients.isNotEmpty ? widget.patients.first['id'] : null);
@@ -1186,8 +1581,10 @@ class _EnrollSheetState extends State<_EnrollSheet> {
                         ApiEndpoints.membershipsAssign,
                         data: {
                           'plan_id': _selectedPlanId,
+                          'membership_plan_id': _selectedPlanId,
                           'patient_id': _selectedPatient,
                           'payment_mode': _paymentMode,
+                          'payment_status': 'paid',
                           if (_corpCtrl.text.trim().isNotEmpty)
                             'corporate_code': _corpCtrl.text.trim(),
                         },

@@ -133,7 +133,6 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
             : AppLogoDrawerButton.auto(context),
         title: const Text('Doctor Appointments'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.calendar_month),
             tooltip: 'Select Date',

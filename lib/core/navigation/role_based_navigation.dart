@@ -139,6 +139,11 @@ class RoleBasedNavigation {
         route: AppConstants.adminHomeScreen,
       ),
       NavigationItem(
+        title: 'Clinical Timeline',
+        icon: Icons.timeline_rounded,
+        route: AppConstants.clinicalTimelineRoute,
+      ),
+      NavigationItem(
         title: 'AI Clinical Co-Pilot',
         icon: Icons.auto_awesome_rounded,
         route: AppConstants.witteCopilotRoute,
@@ -295,6 +300,11 @@ class RoleBasedNavigation {
         route: AppConstants.doctorDashboard,
       ),
       NavigationItem(
+        title: 'Clinical Timeline',
+        icon: Icons.timeline_rounded,
+        route: AppConstants.clinicalTimelineRoute,
+      ),
+      NavigationItem(
         title: 'AI Clinical Co-Pilot',
         icon: Icons.auto_awesome_rounded,
         route: AppConstants.witteCopilotRoute,
@@ -373,6 +383,11 @@ class RoleBasedNavigation {
         title: 'dashboard'.tr,
         icon: Icons.dashboard_rounded,
         route: AppConstants.staffDashboard,
+      ),
+      NavigationItem(
+        title: 'Clinical Timeline',
+        icon: Icons.timeline_rounded,
+        route: AppConstants.clinicalTimelineRoute,
       ),
       NavigationItem(
         title: 'AI Clinical Co-Pilot',

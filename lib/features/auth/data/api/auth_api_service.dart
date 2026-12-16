@@ -86,7 +86,13 @@ class AuthApiService {
   Future<AdminDashboardResponse> getAdminDashboard(String businessId) async {
     final response = await _apiService.get(
       ApiEndpoints.adminDashboard,
-      options: Options(headers: {'X-Business-ID': businessId}),
+      options: Options(
+        headers: {'X-Business-ID': businessId},
+        extra: const {
+          'suppressErrorPage': true,
+          'retryOnConnectionReset': true,
+        },
+      ),
     );
     return AdminDashboardResponse.fromJson(
       response.data as Map<String, dynamic>,
@@ -102,10 +108,33 @@ class AuthApiService {
       'hospital_id': hospitalId,
       if (month != null && month.isNotEmpty) 'month': month,
     };
-    final response = await _apiService.get(
-      ApiEndpoints.dashboardHome,
-      queryParameters: query,
+    final opts = Options(
+      validateStatus: (s) => s != null && s <= 499,
+      extra: const {'suppressErrorPage': true, 'retryOnConnectionReset': true},
     );
+    Response response;
+    try {
+      response = await _apiService.get(
+        ApiEndpoints.dashboardHome,
+        queryParameters: query,
+        options: opts,
+      );
+      if ((response.statusCode ?? 500) >= 500) {
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        response = await _apiService.get(
+          ApiEndpoints.dashboardHome,
+          queryParameters: query,
+          options: opts,
+        );
+      }
+    } catch (_) {
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      response = await _apiService.get(
+        ApiEndpoints.dashboardHome,
+        queryParameters: query,
+        options: opts,
+      );
+    }
     if (response.data is Map) {
       return HospitalDashboardResponse.fromJson(
         Map<String, dynamic>.from(response.data as Map),
@@ -116,7 +145,16 @@ class AuthApiService {
 
   // Role-based dashboard - /api/dashboard/role-based
   Future<Map<String, dynamic>> getRoleBasedDashboard() async {
-    final response = await _apiService.get(ApiEndpoints.roleBasedDashboard);
+    final response = await _apiService.get(
+      ApiEndpoints.roleBasedDashboard,
+      options: Options(
+        validateStatus: (s) => s != null && s <= 499,
+        extra: const {
+          'suppressErrorPage': true,
+          'retryOnConnectionReset': true,
+        },
+      ),
+    );
     if (response.data is Map<String, dynamic>) {
       return response.data as Map<String, dynamic>;
     }

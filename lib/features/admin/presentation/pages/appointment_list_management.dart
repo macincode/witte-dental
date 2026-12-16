@@ -27,6 +27,18 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
   @override
   void initState() {
     super.initState();
+    final args = Get.arguments;
+    if (args is Map) {
+      final sf = args['statusFilter']?.toString().trim();
+      if (sf != null && sf.isNotEmpty) {
+        _statusFilter.value = sf;
+      }
+      final sq = args['searchQuery']?.toString().trim();
+      if (sq != null && sq.isNotEmpty) {
+        _searchController.text = sq;
+        _searchQuery.value = sq;
+      }
+    }
     _load();
   }
 
@@ -47,6 +59,7 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
   Widget build(BuildContext context) {
     const statuses = [
       'All',
+      'Today',
       'Open',
       'Next',
       'Pending',
@@ -60,7 +73,6 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
       appBar: AppBar(
         title: const Text('Appointments List'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(icon: const Icon(Icons.refresh_rounded), onPressed: _load),
           IconButton(
             icon: const Icon(Icons.add_rounded),
@@ -111,6 +123,9 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                 ' ',
                 '',
               );
+              final now = DateTime.now();
+              final todayStr =
+                  '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
 
               final items = _controller.adminAppointmentList.where((raw) {
                 final a = Map<String, dynamic>.from(raw as Map);
@@ -132,6 +147,7 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                 final normalizedStatus = status == 'cancelled'
                     ? 'cancel'
                     : status;
+                final apptDate = formatAppointmentDate(a['appointment_date']);
 
                 final matchesQ =
                     query.isEmpty ||
@@ -144,7 +160,9 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                     : statusFilter;
                 final matchesStatus =
                     statusFilter == 'all' ||
-                    normalizedStatus == normalizedFilter;
+                    (statusFilter == 'today'
+                        ? apptDate.startsWith(todayStr)
+                        : normalizedStatus == normalizedFilter);
                 return matchesQ && matchesStatus;
               }).toList();
 

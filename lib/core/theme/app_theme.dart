@@ -107,7 +107,7 @@ class AppTheme {
       titleSpacing: 0,
       titleTextStyle: TextStyle(
         color: lightThemePrimaryText,
-        fontSize: 19,
+        fontSize: 17.5,
         fontWeight: FontWeight.w700,
         letterSpacing: -0.2,
       ),
@@ -119,7 +119,7 @@ class AppTheme {
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         side: const BorderSide(color: lightThemeBorderColor, width: 1),
       ),
     ),
@@ -131,7 +131,7 @@ class AppTheme {
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: lightThemeSurfaceColor,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: const BorderSide(color: lightThemeBorderColor),
@@ -195,84 +195,94 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     ),
-    textTheme: const TextTheme(
+    textTheme: _buildTextTheme(
+      primary: lightThemePrimaryText,
+      secondary: lightThemeSecondaryText,
+    ),
+  );
+
+  static TextTheme _buildTextTheme({
+    required Color primary,
+    required Color secondary,
+  }) {
+    return TextTheme(
       headlineLarge: TextStyle(
-        color: lightThemePrimaryText,
-        fontSize: 24,
-        fontWeight: FontWeight.w700,
-      ),
-      headlineMedium: TextStyle(
-        color: lightThemePrimaryText,
+        color: primary,
         fontSize: 22,
         fontWeight: FontWeight.w700,
       ),
-      headlineSmall: TextStyle(
-        color: lightThemePrimaryText,
+      headlineMedium: TextStyle(
+        color: primary,
         fontSize: 20,
         fontWeight: FontWeight.w700,
       ),
-      displayLarge: TextStyle(
-        color: lightThemePrimaryText,
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
-      ),
-      displayMedium: TextStyle(
-        color: lightThemePrimaryText,
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
-      ),
-      displaySmall: TextStyle(
-        color: lightThemeSecondaryText,
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
-      ),
-      titleLarge: TextStyle(
-        color: lightThemePrimaryText,
+      headlineSmall: TextStyle(
+        color: primary,
         fontSize: 18,
         fontWeight: FontWeight.w700,
       ),
-      titleMedium: TextStyle(
-        color: lightThemePrimaryText,
-        fontSize: 16,
+      displayLarge: TextStyle(
+        color: primary,
+        fontSize: 16.5,
         fontWeight: FontWeight.w600,
       ),
-      titleSmall: TextStyle(
-        color: lightThemePrimaryText,
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-      ),
-      bodyLarge: TextStyle(
-        color: lightThemePrimaryText,
-        fontSize: 16,
-        fontWeight: FontWeight.w400,
-      ),
-      bodyMedium: TextStyle(
-        color: lightThemePrimaryText,
-        fontSize: 14,
-        fontWeight: FontWeight.w400,
-      ),
-      bodySmall: TextStyle(
-        color: lightThemeSecondaryText,
-        fontSize: 12,
-        fontWeight: FontWeight.w400,
-      ),
-      labelLarge: TextStyle(
-        color: lightThemeSecondaryText,
+      displayMedium: TextStyle(
+        color: primary,
         fontSize: 15,
         fontWeight: FontWeight.w600,
       ),
-      labelMedium: TextStyle(
-        color: lightThemeSecondaryText,
+      displaySmall: TextStyle(
+        color: secondary,
         fontSize: 13,
         fontWeight: FontWeight.w500,
       ),
-      labelSmall: TextStyle(
-        color: lightThemeSecondaryText,
-        fontSize: 11,
+      titleLarge: TextStyle(
+        color: primary,
+        fontSize: 16.5,
+        fontWeight: FontWeight.w700,
+      ),
+      titleMedium: TextStyle(
+        color: primary,
+        fontSize: 14.5,
+        fontWeight: FontWeight.w600,
+      ),
+      titleSmall: TextStyle(
+        color: primary,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+      ),
+      bodyLarge: TextStyle(
+        color: primary,
+        fontSize: 14.5,
+        fontWeight: FontWeight.w400,
+      ),
+      bodyMedium: TextStyle(
+        color: primary,
+        fontSize: 13,
+        fontWeight: FontWeight.w400,
+      ),
+      bodySmall: TextStyle(
+        color: secondary,
+        fontSize: 11.5,
+        fontWeight: FontWeight.w400,
+      ),
+      labelLarge: TextStyle(
+        color: secondary,
+        fontSize: 13.5,
+        fontWeight: FontWeight.w600,
+      ),
+      labelMedium: TextStyle(
+        color: secondary,
+        fontSize: 12,
         fontWeight: FontWeight.w500,
       ),
-    ),
-  );
+      labelSmall: TextStyle(
+        color: secondary,
+        fontSize: 10.5,
+        fontWeight: FontWeight.w500,
+      ),
+    );
+  }
 
   static final ThemeData darkTheme = _buildDarkTheme(
     background: darkThemeBackgroundColor,
@@ -329,7 +339,7 @@ class AppTheme {
         titleSpacing: 0,
         titleTextStyle: const TextStyle(
           color: darkThemePrimaryText,
-          fontSize: 19,
+          fontSize: 17.5,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.2,
         ),
@@ -351,7 +361,7 @@ class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           side: BorderSide(color: border, width: 1),
         ),
       ),
@@ -360,8 +370,8 @@ class AppTheme {
         filled: true,
         fillColor: containerHigh,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
+          horizontal: 12,
+          vertical: 11,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
@@ -432,82 +442,9 @@ class AppTheme {
           ),
         ),
       ),
-      textTheme: const TextTheme(
-        headlineLarge: TextStyle(
-          color: darkThemePrimaryText,
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
-        ),
-        headlineMedium: TextStyle(
-          color: darkThemePrimaryText,
-          fontSize: 22,
-          fontWeight: FontWeight.w700,
-        ),
-        headlineSmall: TextStyle(
-          color: darkThemePrimaryText,
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
-        ),
-        displayLarge: TextStyle(
-          color: darkThemePrimaryText,
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-        ),
-        displayMedium: TextStyle(
-          color: darkThemePrimaryText,
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-        ),
-        displaySmall: TextStyle(
-          color: darkThemeSecondaryText,
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-        ),
-        titleLarge: TextStyle(
-          color: darkThemePrimaryText,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-        ),
-        titleMedium: TextStyle(
-          color: darkThemePrimaryText,
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
-        ),
-        titleSmall: TextStyle(
-          color: darkThemePrimaryText,
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
-        ),
-        bodyLarge: TextStyle(
-          color: darkThemePrimaryText,
-          fontSize: 16,
-          fontWeight: FontWeight.w400,
-        ),
-        bodyMedium: TextStyle(
-          color: darkThemePrimaryText,
-          fontSize: 14,
-          fontWeight: FontWeight.w400,
-        ),
-        bodySmall: TextStyle(
-          color: darkThemeSecondaryText,
-          fontSize: 12,
-          fontWeight: FontWeight.w400,
-        ),
-        labelLarge: TextStyle(
-          color: darkThemeSecondaryText,
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-        ),
-        labelMedium: TextStyle(
-          color: darkThemeSecondaryText,
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-        ),
-        labelSmall: TextStyle(
-          color: darkThemeSecondaryText,
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-        ),
+      textTheme: _buildTextTheme(
+        primary: darkThemePrimaryText,
+        secondary: darkThemeSecondaryText,
       ),
     );
   }

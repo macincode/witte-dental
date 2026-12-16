@@ -130,7 +130,7 @@ class _StafflistManagementState extends State<StafflistManagement> {
             onPressed: () =>
                 setState(() => _showCategoryBar = !_showCategoryBar),
           ),
-          const HospitalThemeAction(),
+
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _staffController.getStaffListData,

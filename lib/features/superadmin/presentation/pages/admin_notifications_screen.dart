@@ -129,7 +129,6 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Platform Notifications'),
         actions: [
-          const HospitalThemeAction(),
           if (hasUnread)
             TextButton.icon(
               onPressed: _markAllAsRead,

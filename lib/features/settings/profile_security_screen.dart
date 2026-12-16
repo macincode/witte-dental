@@ -10,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/constants/storage_keys.dart';
+import '../../core/controllers/theme_controller.dart';
 import '../../core/services/dio_service.dart';
 import '../../core/services/firebase_service.dart';
 import '../../core/services/local_notification_service.dart';
@@ -17,6 +18,7 @@ import '../../core/services/security_service.dart';
 import '../../core/storage/hive_service.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../patients/patient_profile_edit_sheet.dart';
+import '../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
 import '../shared/widgets/role_based_drawer.dart';
 import 'legal_document_screen.dart';
 import 'widgets/totp_qr_card.dart';
@@ -577,6 +579,72 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                   ),
                   value: _pushEnabled,
                   onChanged: _syncingPush ? null : _togglePushNotifications,
+                ),
+                if (!_auth.isPatient && !_auth.isSuperAdmin) ...[
+                  const Divider(height: 1),
+                  Obx(
+                    () => SwitchListTile(
+                      secondary: Icon(
+                        Icons.radar_rounded,
+                        color: scheme.primary,
+                      ),
+                      title: const Text('Witte Scanner Bottom Bar'),
+                      subtitle: const Text(
+                        'Show quick branch scanner dock on dashboard bottom',
+                      ),
+                      value: WitteScannerPrefs.isDockEnabled,
+                      onChanged: WitteScannerPrefs.setDockEnabled,
+                    ),
+                  ),
+                ],
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'App Theme Mode',
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 8),
+                      Obx(() {
+                        final theme = Get.find<ThemeController>();
+                        final mode = theme.currentThemeMode;
+                        const options = [
+                          (
+                            AppThemeMode.light,
+                            Icons.light_mode_rounded,
+                            'Light',
+                          ),
+                          (AppThemeMode.dark, Icons.dark_mode_rounded, 'Dark'),
+                          (
+                            AppThemeMode.pureDark,
+                            Icons.contrast_rounded,
+                            'Pure Dark',
+                          ),
+                          (
+                            AppThemeMode.system,
+                            Icons.brightness_auto_rounded,
+                            'System',
+                          ),
+                        ];
+                        return Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: options.map((opt) {
+                            return ChoiceChip(
+                              avatar: Icon(opt.$2, size: 17),
+                              label: Text(opt.$3),
+                              selected: mode == opt.$1,
+                              onSelected: (_) => theme.setThemeMode(opt.$1),
+                            );
+                          }).toList(),
+                        );
+                      }),
+                    ],
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),

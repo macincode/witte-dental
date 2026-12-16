@@ -15,15 +15,39 @@ class InquirylistManagement extends StatefulWidget {
 class _InquirylistManagementState extends State<InquirylistManagement> {
   final ApiServices _api = Get.find<ApiServices>();
   final AuthController _auth = Get.find<AuthController>();
+  final TextEditingController _searchController = TextEditingController();
   List<dynamic> _inquiries = [];
   bool _loading = true;
   String _search = '';
   String _statusFilter = 'All';
+  String _dateFilter = 'All Time'; // All Time | Today | 7 Days | 30 Days
 
   @override
   void initState() {
     super.initState();
+    final args = Get.arguments;
+    if (args is Map) {
+      final sf = args['statusFilter']?.toString().trim();
+      if (sf != null && sf.isNotEmpty) {
+        _statusFilter = sf;
+      }
+      final df = args['dateFilter']?.toString().trim();
+      if (df != null && df.isNotEmpty) {
+        _dateFilter = df;
+      }
+      final sq = args['searchQuery']?.toString().trim();
+      if (sq != null && sq.isNotEmpty) {
+        _search = sq;
+        _searchController.text = sq;
+      }
+    }
     _loadData();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   String _roleKey() {
@@ -124,6 +148,44 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
     );
   }
 
+  bool _matchesDateFilter(Map item) {
+    if (_dateFilter == 'All Time') return true;
+    final raw = (item['date'] ?? item['created_at'] ?? '').toString().trim();
+    if (raw.isEmpty) return false;
+    final parsed = DateTime.tryParse(raw.split(' ').first);
+    if (parsed == null) return false;
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final diffDays = todayStart
+        .difference(DateTime(parsed.year, parsed.month, parsed.day))
+        .inDays;
+    switch (_dateFilter) {
+      case 'Today':
+        return diffDays == 0;
+      case '7 Days':
+        return diffDays >= 0 && diffDays <= 7;
+      case '30 Days':
+        return diffDays >= 0 && diffDays <= 30;
+      default:
+        return true;
+    }
+  }
+
+  void _showDateMenu() {
+    showMenu<String>(
+      context: context,
+      position: const RelativeRect.fromLTRB(120, 120, 16, 0),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      items: const ['All Time', 'Today', '7 Days', '30 Days']
+          .map((opt) => PopupMenuItem<String>(value: opt, child: Text(opt)))
+          .toList(),
+    ).then((picked) {
+      if (picked != null && mounted) {
+        setState(() => _dateFilter = picked);
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final roleField = '${_roleKey()}_status';
@@ -143,14 +205,13 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
           _statusFilter == 'All' ||
           (_statusFilter == 'Waiting' && isWaiting) ||
           (_statusFilter == 'Processed' && !isWaiting);
-      return matchesSearch && matchesFilter;
+      return matchesSearch && matchesFilter && _matchesDateFilter(item);
     }).toList();
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('Inquiry List'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadData,
@@ -161,27 +222,104 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-            child: HospitalSearchField(
-              hintText: 'Search by patient name, mobile, or message...',
-              onChanged: (v) => setState(() => _search = v),
+            child: Row(
+              children: [
+                Expanded(
+                  child: HospitalSearchField(
+                    controller: _searchController,
+                    hintText: 'Search by patient name, mobile, or message...',
+                    onChanged: (v) => setState(() => _search = v),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                PopupMenuButton<String>(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  icon: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary
+                          .withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: Icon(
+                        Icons.tune_rounded,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: 'status_all',
+                      child: Text('All Statuses'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'status_waiting',
+                      child: Text('Pending Review (Waiting)'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'status_processed',
+                      child: Text('Processed Only'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'date_range',
+                      child: Text('Filter by Date Range'),
+                    ),
+                    if (_statusFilter != 'All' || _dateFilter != 'All Time')
+                      PopupMenuItem(
+                        value: 'clear',
+                        child: Text(
+                          'Clear All Filters',
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                        ),
+                      ),
+                  ],
+                  onSelected: (val) {
+                    if (val == 'date_range') {
+                      _showDateMenu();
+                      return;
+                    }
+                    setState(() {
+                      if (val == 'status_all') _statusFilter = 'All';
+                      if (val == 'status_waiting') _statusFilter = 'Waiting';
+                      if (val == 'status_processed')
+                        _statusFilter = 'Processed';
+                      if (val == 'clear') {
+                        _statusFilter = 'All';
+                        _dateFilter = 'All Time';
+                      }
+                    });
+                  },
+                ),
+              ],
             ),
           ),
           SizedBox(
             height: 44,
-            child: ListView.separated(
+            child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: 3,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (_, idx) {
-                const opts = ['All', 'Waiting', 'Processed'];
-                final label = opts[idx];
-                return ChoiceChip(
-                  label: Text(label),
-                  selected: _statusFilter == label,
-                  onSelected: (_) => setState(() => _statusFilter = label),
-                );
-              },
+              children: [
+                ...['All', 'Waiting', 'Processed'].map((label) {
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(label),
+                      selected: _statusFilter == label,
+                      onSelected: (_) => setState(() => _statusFilter = label),
+                    ),
+                  );
+                }),
+                if (_dateFilter != 'All Time')
+                  InputChip(
+                    label: Text(_dateFilter),
+                    onDeleted: () => setState(() => _dateFilter = 'All Time'),
+                  ),
+              ],
             ),
           ),
           const SizedBox(height: 8),

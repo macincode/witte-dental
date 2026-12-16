@@ -247,7 +247,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
             onPressed: () =>
                 setState(() => _showDepartmentBar = !_showDepartmentBar),
           ),
-          const HospitalThemeAction(),
+
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: () async {

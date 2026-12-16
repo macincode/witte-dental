@@ -31,7 +31,6 @@ class _HospitalBranchesScreenState extends State<HospitalBranchesScreen> {
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Hospital Branches'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _refresh,

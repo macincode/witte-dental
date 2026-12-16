@@ -51,6 +51,7 @@ import '../../features/phase2/presentation/pages/witte_scanner_screen.dart';
 import '../../features/settings/app_icon_settings_page.dart';
 import '../../features/settings/business_profile_screen.dart';
 import '../../features/settings/profile_security_screen.dart';
+import '../../features/shared/screens/dedicated_timeline_screen.dart';
 import '../../features/splash/splash_page.dart';
 import '../../features/staff/presentation/pages/staff_dashboard_screen.dart';
 import '../../features/superadmin/presentation/pages/admin_notifications_screen.dart';
@@ -881,6 +882,20 @@ class AppPages {
     GetPage(
       name: AppConstants.witteScannerRoute,
       page: () => const WitteScannerScreen(),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+          ],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.clinicalTimelineRoute,
+      page: () => const DedicatedTimelineScreen(),
       middlewares: [
         RoleMiddleware(
           allowedRoleIds: const [

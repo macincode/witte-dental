@@ -56,10 +56,14 @@ class _PatientVisitTimelineContentState
 
   late final AnimationController _entranceController;
   late final AnimationController _pulseController;
+  final ScrollController _scrollController = ScrollController();
+  final TextEditingController _searchController = TextEditingController();
 
   bool _isLoading = true;
   String? _error;
   bool _newestFirst = true;
+  String _searchQuery = '';
+  int _visibleLimit = 25;
   _TimelineFilter _filter = _TimelineFilter.all;
 
   List<Map<String, dynamic>> _rawVisits = [];
@@ -78,7 +82,21 @@ class _PatientVisitTimelineContentState
       vsync: this,
       duration: const Duration(milliseconds: 2400),
     )..repeat();
+    _scrollController.addListener(_onScroll);
     _loadTimeline();
+  }
+
+  void _onScroll() {
+    if (widget.embedded || !_scrollController.hasClients) return;
+    if (_scrollController.position.pixels >=
+        _scrollController.position.maxScrollExtent - 320) {
+      final total = _visibleItems.length;
+      if (_visibleLimit < total) {
+        setState(() {
+          _visibleLimit = (_visibleLimit + 25).clamp(0, total);
+        });
+      }
+    }
   }
 
   @override
@@ -91,6 +109,10 @@ class _PatientVisitTimelineContentState
 
   @override
   void dispose() {
+    _scrollController
+      ..removeListener(_onScroll)
+      ..dispose();
+    _searchController.dispose();
     _entranceController.dispose();
     _pulseController.dispose();
     super.dispose();
@@ -325,9 +347,21 @@ class _PatientVisitTimelineContentState
         : List<Map<String, dynamic>>.from(chronological);
 
     final filtered = <_TimelineVisitItem>[];
+    final query = _searchQuery.trim().toLowerCase();
     for (var i = 0; i < ordered.length; i++) {
       final raw = ordered[i];
       if (!_matchesFilter(raw, _filter)) continue;
+      if (query.isNotEmpty) {
+        final info = extractWebAppointmentInfo(raw);
+        final statusInfo = formatWebAppointmentStatus(
+          raw,
+          allAppointments: _rawVisits,
+        );
+        final blob =
+            '${info.diagnosisName} ${info.doctorName} ${info.treatmentMethod} ${info.typeOrTooth} ${info.branchName} ${info.aptId} ${statusInfo.label} ${info.dateDisplay}'
+                .toLowerCase();
+        if (!blob.contains(query)) continue;
+      }
       final visitNumber = numberByKey[_visitIdentityKey(raw, i)] ?? (i + 1);
       filtered.add(_TimelineVisitItem(raw: raw, visitNumber: visitNumber));
     }
@@ -373,8 +407,11 @@ class _PatientVisitTimelineContentState
     return const [];
   }
 
-  Future<void> _openBookFollowUp() async {
-    final booked = await Get.toNamed(AppConstants.patientBookAppointmentRoute);
+  Future<void> _openBookFollowUp([Map<String, dynamic>? visit]) async {
+    final booked = await Get.toNamed(
+      AppConstants.patientBookAppointmentRoute,
+      arguments: visit == null ? null : {'followUpVisit': visit},
+    );
     if (booked == true) {
       await _loadTimeline();
       widget.onAppointmentBooked?.call();
@@ -396,6 +433,9 @@ class _PatientVisitTimelineContentState
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final visible = _visibleItems;
+    final capped = widget.embedded
+        ? visible.take(8).toList()
+        : visible.take(_visibleLimit).toList();
 
     final completedCount = _rawVisits
         .where((v) => _matchesFilter(v, _TimelineFilter.completed))
@@ -409,114 +449,159 @@ class _PatientVisitTimelineContentState
         .toSet()
         .length;
 
-    final timelineBody = _isLoading
-        ? Padding(
-            padding: EdgeInsets.symmetric(vertical: widget.embedded ? 28 : 64),
-            child: const Center(child: CircularProgressIndicator()),
-          )
-        : _error != null
-        ? _buildErrorState(scheme)
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (!widget.embedded) ...[
-                _buildJourneyHeader(
-                  context,
-                  total: _rawVisits.length,
-                  completed: completedCount,
-                  upcoming: upcomingCount,
-                  branches: branchCount,
-                ),
-                const SizedBox(height: 14),
-              ] else ...[
-                _buildEmbeddedSectionHeader(context, scheme),
-                const SizedBox(height: 10),
-              ],
-              _buildFilterChips(scheme, isDark),
-              const SizedBox(height: 14),
-              if (visible.isEmpty)
-                _buildEmptyState(context, scheme)
-              else
-                ...List.generate(visible.length, (index) {
-                  final entry = visible[index];
-                  final info = extractWebAppointmentInfo(entry.raw);
-                  final statusInfo = formatWebAppointmentStatus(
-                    entry.raw,
-                    allAppointments: _rawVisits,
-                  );
-                  final dotColor = _colorForStatus(statusInfo.label);
-                  final isActiveVisit =
-                      !statusInfo.label.toLowerCase().contains('complete') &&
-                      !statusInfo.label.toLowerCase().contains('cancel');
-                  final isFirst = index == 0;
-                  final isLast = index == visible.length - 1;
-                  final nextDotColor = !isLast
-                      ? _colorForStatus(
-                          formatWebAppointmentStatus(
-                            visible[index + 1].raw,
-                            allAppointments: _rawVisits,
-                          ).label,
-                        )
-                      : dotColor;
-                  final isExpanded = _expandedIndices.contains(index);
+    Widget buildHeaderBlock() {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (!widget.embedded) ...[
+            _buildJourneyHeader(
+              context,
+              total: _rawVisits.length,
+              completed: completedCount,
+              upcoming: upcomingCount,
+              branches: branchCount,
+            ),
+            const SizedBox(height: 12),
+            HospitalSearchField(
+              controller: _searchController,
+              hintText: 'Search visits by diagnosis, doctor, branch, or ID...',
+              onChanged: (v) {
+                setState(() {
+                  _searchQuery = v;
+                  _visibleLimit = 25;
+                });
+              },
+            ),
+            const SizedBox(height: 10),
+          ] else ...[
+            _buildEmbeddedSectionHeader(context, scheme),
+            const SizedBox(height: 10),
+          ],
+          _buildFilterChips(scheme, isDark),
+          if (!widget.embedded && visible.length > capped.length) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Showing ${capped.length} of ${visible.length} visits • Scroll for more',
+              style: Theme.of(context).textTheme.labelSmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ],
+          const SizedBox(height: 12),
+        ],
+      );
+    }
 
-                  return AnimatedTimelineStep(
-                    key: ValueKey(
-                      'timeline-visit-${entry.visitNumber}-${info.aptId}',
-                    ),
-                    index: index,
-                    entranceAnimation: _entranceController,
-                    pulseAnimation: _pulseController,
-                    isFirst: isFirst,
-                    isLast: isLast,
-                    isExpanded: isExpanded,
-                    isActiveNode: isActiveVisit,
-                    dotColor: dotColor,
-                    nextDotColor: nextDotColor,
-                    dotIcon: _iconForStatus(statusInfo.label),
-                    onToggle: () {
-                      setState(() {
-                        if (isExpanded) {
-                          _expandedIndices.remove(index);
-                        } else {
-                          _expandedIndices.add(index);
-                        }
-                      });
-                    },
-                    card: _TimelineVisitCard(
-                      visitNumber: entry.visitNumber,
-                      info: info,
-                      statusLabel: statusInfo.label,
-                      statusSubtext: statusInfo.subtext,
-                      accentColor: dotColor,
-                      prescriptions: _prescriptionsForVisit(entry.raw),
-                      isExpanded: isExpanded,
-                      onToggle: () {
-                        setState(() {
-                          if (isExpanded) {
-                            _expandedIndices.remove(index);
-                          } else {
-                            _expandedIndices.add(index);
-                          }
-                        });
-                      },
-                      onOpenDetails: () => _showVisitDetailSheet(
-                        context,
-                        entry.visitNumber,
-                        info,
-                        statusInfo,
-                        _prescriptionsForVisit(entry.raw),
-                      ),
-                      onBookFollowUp: _openBookFollowUp,
-                    ),
-                  );
-                }),
-            ],
-          );
+    Widget buildVisitStep(int index, List<_TimelineVisitItem> list) {
+      final entry = list[index];
+      final info = extractWebAppointmentInfo(entry.raw);
+      final statusInfo = formatWebAppointmentStatus(
+        entry.raw,
+        allAppointments: _rawVisits,
+      );
+      final dotColor = _colorForStatus(statusInfo.label);
+      final isActiveVisit =
+          !statusInfo.label.toLowerCase().contains('complete') &&
+          !statusInfo.label.toLowerCase().contains('cancel');
+      final isFirst = index == 0;
+      final isLast = index == list.length - 1;
+      final nextDotColor = !isLast
+          ? _colorForStatus(
+              formatWebAppointmentStatus(
+                list[index + 1].raw,
+                allAppointments: _rawVisits,
+              ).label,
+            )
+          : dotColor;
+      final isExpanded = _expandedIndices.contains(index);
+
+      return AnimatedTimelineStep(
+        key: ValueKey(
+          'timeline-visit-${entry.visitNumber}-${info.aptId}-$index',
+        ),
+        index: index % 25,
+        entranceAnimation: _entranceController,
+        pulseAnimation: _pulseController,
+        isFirst: isFirst,
+        isLast: isLast,
+        isExpanded: isExpanded,
+        isActiveNode: isActiveVisit,
+        dotColor: dotColor,
+        nextDotColor: nextDotColor,
+        dotIcon: _iconForStatus(statusInfo.label),
+        onToggle: () {
+          setState(() {
+            if (isExpanded) {
+              _expandedIndices.remove(index);
+            } else {
+              _expandedIndices.add(index);
+            }
+          });
+        },
+        card: _TimelineVisitCard(
+          visitNumber: entry.visitNumber,
+          info: info,
+          statusLabel: statusInfo.label,
+          statusSubtext: statusInfo.subtext,
+          accentColor: dotColor,
+          prescriptions: _prescriptionsForVisit(entry.raw),
+          isExpanded: isExpanded,
+          onToggle: () {
+            setState(() {
+              if (isExpanded) {
+                _expandedIndices.remove(index);
+              } else {
+                _expandedIndices.add(index);
+              }
+            });
+          },
+          onOpenDetails: () => _showVisitDetailSheet(
+            context,
+            entry.visitNumber,
+            entry.raw,
+            info,
+            statusInfo,
+            _prescriptionsForVisit(entry.raw),
+          ),
+          onBookFollowUp: () => _openBookFollowUp(entry.raw),
+        ),
+      );
+    }
 
     if (widget.embedded) {
-      return timelineBody;
+      if (_isLoading) {
+        return const Padding(
+          padding: EdgeInsets.symmetric(vertical: 28),
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
+      if (_error != null) {
+        return _buildErrorState(scheme);
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          buildHeaderBlock(),
+          if (capped.isEmpty)
+            _buildEmptyState(context, scheme)
+          else ...[
+            ...List.generate(capped.length, (i) => buildVisitStep(i, capped)),
+            if (visible.length > capped.length)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Center(
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        Get.toNamed(AppConstants.patientVisitTimelineRoute),
+                    icon: const Icon(Icons.timeline_rounded, size: 17),
+                    label: Text('View Full Visit Timeline (${visible.length})'),
+                  ),
+                ),
+              ),
+          ],
+        ],
+      );
     }
 
     return Scaffold(
@@ -537,7 +622,6 @@ class _PatientVisitTimelineContentState
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Visit Timeline'),
         actions: [
-          const HospitalThemeAction(),
           Tooltip(
             message: _newestFirst
                 ? 'Newest First'
@@ -556,10 +640,56 @@ class _PatientVisitTimelineContentState
       ),
       body: RefreshIndicator(
         onRefresh: _loadTimeline,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
-          children: [timelineBody],
-        ),
+        child: _isLoading
+            ? ListView(
+                children: const [
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: 64),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                ],
+              )
+            : _error != null
+            ? ListView(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
+                children: [_buildErrorState(scheme)],
+              )
+            : ListView.builder(
+                controller: _scrollController,
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
+                itemCount: capped.isEmpty
+                    ? 2
+                    : 1 +
+                          capped.length +
+                          (capped.length < visible.length ? 1 : 0),
+                itemBuilder: (context, idx) {
+                  if (idx == 0) return buildHeaderBlock();
+                  if (capped.isEmpty) return _buildEmptyState(context, scheme);
+                  final itemIdx = idx - 1;
+                  if (itemIdx >= capped.length) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Center(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            setState(() {
+                              _visibleLimit = (_visibleLimit + 25).clamp(
+                                0,
+                                visible.length,
+                              );
+                            });
+                          },
+                          icon: const Icon(Icons.expand_more_rounded, size: 18),
+                          label: Text(
+                            'Load Next 25 (${visible.length - capped.length} remaining)',
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+                  return buildVisitStep(itemIdx, capped);
+                },
+              ),
       ),
     );
   }
@@ -874,6 +1004,7 @@ class _PatientVisitTimelineContentState
   void _showVisitDetailSheet(
     BuildContext context,
     int visitNumber,
+    Map<String, dynamic> rawVisit,
     WebAppointmentInfo info,
     WebAppointmentStatus statusInfo,
     List<Map<String, dynamic>> prescriptions,
@@ -950,6 +1081,33 @@ class _PatientVisitTimelineContentState
           ),
       ],
       notes: notesBuffer.toString().trim(),
+      actions: [
+        OutlinedButton.icon(
+          onPressed: () {
+            Navigator.of(context).pop();
+            _openBookFollowUp(rawVisit);
+          },
+          icon: const Icon(Icons.event_repeat_rounded, size: 17),
+          label: const Text('Book Follow-up'),
+        ),
+        if (prescriptions.isNotEmpty)
+          FilledButton.tonalIcon(
+            onPressed: () {
+              Navigator.of(context).pop();
+              Get.toNamed(AppConstants.patientPrescriptionsRoute);
+            },
+            icon: const Icon(Icons.medication_rounded, size: 17),
+            label: const Text('Prescriptions'),
+          ),
+        TextButton.icon(
+          onPressed: () {
+            Navigator.of(context).pop();
+            Get.toNamed(AppConstants.patientPaymentsRoute);
+          },
+          icon: const Icon(Icons.payments_outlined, size: 17),
+          label: const Text('Payments'),
+        ),
+      ],
     );
   }
 }
@@ -1065,7 +1223,6 @@ class _TimelineVisitCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -1085,39 +1242,66 @@ class _TimelineVisitCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          dateTimeLabel,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(fontWeight: FontWeight.w600),
+                  if (info.aptId.isNotEmpty && info.aptId != '-') ...[
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
                         ),
-                        if (info.aptId.isNotEmpty && info.aptId != '-')
-                          Text(
-                            info.aptId,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(color: scheme.onSurfaceVariant),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHighest.withValues(
+                            alpha: 0.65,
                           ),
-                      ],
-                    ),
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      HospitalStatusBadge(label: statusLabel),
-                      if (statusSubtext != null) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          statusSubtext!,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          info.aptId,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.labelSmall
                               ?.copyWith(color: scheme.onSurfaceVariant),
                         ),
-                      ],
-                    ],
+                      ),
+                    ),
+                  ],
+                  const Spacer(),
+                  const SizedBox(width: 6),
+                  Flexible(child: HospitalStatusBadge(label: statusLabel)),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Icon(
+                    Icons.schedule_rounded,
+                    size: 13,
+                    color: scheme.onSurfaceVariant,
                   ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      dateTimeLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  if (statusSubtext != null) ...[
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        statusSubtext!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.end,
+                        style: Theme.of(context).textTheme.labelSmall
+                            ?.copyWith(color: scheme.onSurfaceVariant),
+                      ),
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 10),
@@ -1319,8 +1503,9 @@ class _TimelineVisitCard extends StatelessWidget {
                                         ),
                                       ),
                                     ),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
                                     children: [
                                       TextButton.icon(
                                         style: TextButton.styleFrom(
@@ -1337,7 +1522,6 @@ class _TimelineVisitCard extends StatelessWidget {
                                         ),
                                         label: const Text('Details'),
                                       ),
-                                      const SizedBox(width: 4),
                                       FilledButton.tonalIcon(
                                         style: FilledButton.styleFrom(
                                           visualDensity: VisualDensity.compact,

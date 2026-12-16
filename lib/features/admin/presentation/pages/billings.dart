@@ -311,7 +311,7 @@ class _BillingScreenState extends State<BillingScreen> {
             icon: const Icon(Icons.receipt_long_rounded),
             onPressed: () => Get.toNamed(AppConstants.payslipRoute),
           ),
-          const HospitalThemeAction(),
+
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadData,

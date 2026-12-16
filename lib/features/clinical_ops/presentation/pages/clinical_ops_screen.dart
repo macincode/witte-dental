@@ -1750,7 +1750,6 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
             : AppLogoDrawerButton.auto(context),
         title: Text(_title),
         actions: [
-          const HospitalThemeAction(),
           if (widget.module == 'lab_cases' && !_auth.isPatient)
             IconButton(
               icon: const Icon(Icons.link_rounded),

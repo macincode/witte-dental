@@ -213,7 +213,6 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Supply Chain & FEFO'),
         actions: [
-          const HospitalThemeAction(),
           IconButton(
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _loadOverview,
