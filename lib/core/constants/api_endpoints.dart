@@ -291,4 +291,16 @@ class ApiEndpoints {
   static const String copilotAiSettings = '/copilot/ai-settings';
   static const String scannerScan = '/scanner/scan';
   static const String scannerAct = '/scanner/act';
+
+  // Global Competitor Gap Closure APIs
+  static const String imagingTwainIngest = '/imaging/twain-ingest';
+  static const String statutoryClearinghouseConfig =
+      '/statutory-edi/clearinghouse-config';
+  static const String statutoryVerify270 = '/statutory-edi/verify-270';
+  static const String statutoryEra835 = '/statutory-edi/era-835';
+  static const String voipCall = '/voip/call';
+  static const String voipOutbound = '/voip/outbound';
+  static const String voipTwilioSettings = '/voip/twilio-settings';
+  static const String voipScreenPops = '/voip/screen-pops';
+  static const String voipAttribution = '/voip/attribution';
 }
