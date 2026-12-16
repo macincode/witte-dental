@@ -283,4 +283,12 @@ class ApiEndpoints {
   static const String specialtyClinical = '/specialty-clinical';
   static const String flyingRoster = '/flying-roster';
   static const String refills = '/refills';
+
+  // AI Clinical Co-Pilot & Witte Scanner
+  static const String copilotCommands = '/copilot/commands';
+  static const String copilotSessions = '/copilot/sessions';
+  static const String copilotChat = '/copilot/chat';
+  static const String copilotAiSettings = '/copilot/ai-settings';
+  static const String scannerScan = '/scanner/scan';
+  static const String scannerAct = '/scanner/act';
 }

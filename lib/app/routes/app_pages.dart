@@ -46,6 +46,8 @@ import '../../features/phase2/presentation/pages/specialty_vitals_screen.dart';
 import '../../features/phase2/presentation/pages/supply_chain_screen.dart';
 import '../../features/phase2/presentation/pages/tele_dentistry_screen.dart';
 import '../../features/phase2/presentation/pages/waitlist_screen.dart';
+import '../../features/phase2/presentation/pages/witte_copilot_screen.dart';
+import '../../features/phase2/presentation/pages/witte_scanner_screen.dart';
 import '../../features/settings/app_icon_settings_page.dart';
 import '../../features/settings/business_profile_screen.dart';
 import '../../features/settings/profile_security_screen.dart';
@@ -850,6 +852,35 @@ class AppPages {
     GetPage(
       name: AppConstants.flyingRosterRoute,
       page: () => const FlyingRosterScreen(),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+          ],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.witteCopilotRoute,
+      page: () => const WitteCopilotScreen(),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+            AppConstants.roleIdPatient,
+          ],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.witteScannerRoute,
+      page: () => const WitteScannerScreen(),
       middlewares: [
         RoleMiddleware(
           allowedRoleIds: const [

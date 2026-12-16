@@ -79,6 +79,8 @@ class AppConstants {
   static const String waitlistRoute = '/waitlist';
   static const String specialtyVitalsRoute = '/specialty-clinical';
   static const String flyingRosterRoute = '/flying-roster';
+  static const String witteCopilotRoute = '/witte-copilot';
+  static const String witteScannerRoute = '/witte-scanner';
 
   // Admin / Operations Routes
   static const String adminHomeScreen = '/admin';

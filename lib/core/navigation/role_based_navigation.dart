@@ -84,6 +84,7 @@ class RoleBasedNavigation {
     if (route == AppConstants.supplyChainRoute) return 'warehouses';
     if (route == AppConstants.membershipsRoute) return 'memberships';
     if (route == AppConstants.loyaltyWalletRoute) return 'loyalty';
+    if (route == AppConstants.witteScannerRoute) return 'witte-scanner';
     return null;
   }
 
@@ -136,6 +137,16 @@ class RoleBasedNavigation {
         title: 'dashboard'.tr,
         icon: Icons.dashboard_rounded,
         route: AppConstants.adminHomeScreen,
+      ),
+      NavigationItem(
+        title: 'AI Clinical Co-Pilot',
+        icon: Icons.auto_awesome_rounded,
+        route: AppConstants.witteCopilotRoute,
+      ),
+      NavigationItem(
+        title: 'Witte Scanner',
+        icon: Icons.radar_rounded,
+        route: AppConstants.witteScannerRoute,
       ),
       NavigationItem(
         title: 'HQ Command',
@@ -284,6 +295,16 @@ class RoleBasedNavigation {
         route: AppConstants.doctorDashboard,
       ),
       NavigationItem(
+        title: 'AI Clinical Co-Pilot',
+        icon: Icons.auto_awesome_rounded,
+        route: AppConstants.witteCopilotRoute,
+      ),
+      NavigationItem(
+        title: 'Witte Scanner',
+        icon: Icons.radar_rounded,
+        route: AppConstants.witteScannerRoute,
+      ),
+      NavigationItem(
         title: 'Chairside Queue',
         icon: Icons.queue_play_next_rounded,
         route: AppConstants.chairsideQueueRoute,
@@ -352,6 +373,16 @@ class RoleBasedNavigation {
         title: 'dashboard'.tr,
         icon: Icons.dashboard_rounded,
         route: AppConstants.staffDashboard,
+      ),
+      NavigationItem(
+        title: 'AI Clinical Co-Pilot',
+        icon: Icons.auto_awesome_rounded,
+        route: AppConstants.witteCopilotRoute,
+      ),
+      NavigationItem(
+        title: 'Witte Scanner',
+        icon: Icons.radar_rounded,
+        route: AppConstants.witteScannerRoute,
       ),
       NavigationItem(
         title: 'Inquiries',
@@ -492,6 +523,11 @@ class RoleBasedNavigation {
         title: 'Home & Timeline',
         icon: Icons.home_rounded,
         route: AppConstants.patientDashboard,
+      ),
+      NavigationItem(
+        title: 'AI Care Assistant',
+        icon: Icons.auto_awesome_rounded,
+        route: AppConstants.witteCopilotRoute,
       ),
       NavigationItem(
         title: 'Book Appointment',

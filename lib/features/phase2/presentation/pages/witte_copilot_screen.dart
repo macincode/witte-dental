@@ -1,0 +1,590 @@
+import 'dart:async' show unawaited;
+
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/constants/app_constants.dart';
+import '../../../../core/services/dio_service.dart';
+import '../../../../core/utils/haptic_utils.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../shared/widgets/role_based_drawer.dart';
+
+class WitteCopilotScreen extends StatefulWidget {
+  const WitteCopilotScreen({super.key});
+
+  @override
+  State<WitteCopilotScreen> createState() => _WitteCopilotScreenState();
+}
+
+class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
+  final ApiServices _api = Get.find<ApiServices>();
+  final AuthController _auth = Get.find<AuthController>();
+  final TextEditingController _inputCtrl = TextEditingController();
+  final ScrollController _scrollCtrl = ScrollController();
+
+  bool _loadingMeta = true;
+  bool _sending = false;
+  int? _activeSessionId;
+  List<Map<String, dynamic>> _commands = [];
+  Map<String, dynamic> _aiConfig = {};
+  List<Map<String, dynamic>> _sessions = [];
+  List<Map<String, dynamic>> _messages = [];
+  Worker? _hospitalWorker;
+
+  @override
+  void initState() {
+    super.initState();
+    _hospitalWorker = ever(_auth.hospitalSwitchVersion, (_) {
+      if (mounted) unawaited(_bootstrap());
+    });
+    _bootstrap();
+  }
+
+  @override
+  void dispose() {
+    _hospitalWorker?.dispose();
+    _inputCtrl.dispose();
+    _scrollCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _bootstrap() async {
+    setState(() => _loadingMeta = true);
+    try {
+      final results = await Future.wait([
+        _api.get(ApiEndpoints.copilotCommands),
+        _api.get(ApiEndpoints.copilotSessions),
+      ]);
+      final cmdRes = results[0];
+      final sessRes = results[1];
+      if (cmdRes.data is Map && cmdRes.data['status'] == true) {
+        _commands = ((cmdRes.data['commands'] as List?) ?? const [])
+            .whereType<Map>()
+            .map(Map<String, dynamic>.from)
+            .toList();
+        if (cmdRes.data['ai_config'] is Map) {
+          _aiConfig = Map<String, dynamic>.from(
+            cmdRes.data['ai_config'] as Map,
+          );
+        }
+      }
+      if (sessRes.data is Map && sessRes.data['data'] is List) {
+        _sessions = ((sessRes.data['data'] as List?) ?? const [])
+            .whereType<Map>()
+            .map(Map<String, dynamic>.from)
+            .toList();
+      }
+    } catch (_) {
+      // Allow interactive retry via send
+    } finally {
+      if (mounted) setState(() => _loadingMeta = false);
+    }
+  }
+
+  Future<void> _sendQuery([String? overrideText]) async {
+    final text = (overrideText ?? _inputCtrl.text).trim();
+    if (text.isEmpty || _sending) return;
+
+    if (overrideText == null) {
+      _inputCtrl.clear();
+    }
+    HapticUtils.light();
+
+    setState(() {
+      _sending = true;
+      _messages.add({'sender': 'user', 'content': text});
+    });
+    _scrollToBottom();
+
+    try {
+      final res = await _api.post(
+        ApiEndpoints.copilotChat,
+        data: {
+          'query': text,
+          if (_activeSessionId != null) 'session_id': _activeSessionId,
+        },
+      );
+      if (res.data is Map && res.data['status'] == true) {
+        final d = res.data as Map;
+        _activeSessionId = d['session_id'] is int
+            ? d['session_id'] as int
+            : int.tryParse(d['session_id']?.toString() ?? '') ??
+                  _activeSessionId;
+        _messages.add({
+          'sender': 'assistant',
+          'content': (d['answer'] ?? '').toString(),
+          'provider_used': (d['provider_used'] ?? 'local-deterministic')
+              .toString(),
+          'citations': ((d['citations'] as List?) ?? const [])
+              .whereType<Map>()
+              .map(Map<String, dynamic>.from)
+              .toList(),
+        });
+        unawaited(_refreshSessions());
+      } else {
+        _messages.add({
+          'sender': 'assistant',
+          'content': 'Unable to analyze query right now.',
+          'provider_used': 'error',
+        });
+      }
+    } catch (_) {
+      _messages.add({
+        'sender': 'assistant',
+        'content': 'Network error reaching AI Clinical Co-Pilot.',
+        'provider_used': 'error',
+      });
+    } finally {
+      if (mounted) {
+        setState(() => _sending = false);
+        _scrollToBottom();
+      }
+    }
+  }
+
+  Future<void> _refreshSessions() async {
+    try {
+      final res = await _api.get(ApiEndpoints.copilotSessions);
+      if (res.data is Map && res.data['data'] is List && mounted) {
+        setState(() {
+          _sessions = ((res.data['data'] as List?) ?? const [])
+              .whereType<Map>()
+              .map(Map<String, dynamic>.from)
+              .toList();
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadSession(int sessionId) async {
+    try {
+      final res = await _api.get('${ApiEndpoints.copilotSessions}/$sessionId');
+      if (res.data is Map && res.data['status'] == true && mounted) {
+        setState(() {
+          _activeSessionId = sessionId;
+          _messages = ((res.data['messages'] as List?) ?? const [])
+              .whereType<Map>()
+              .map(Map<String, dynamic>.from)
+              .toList();
+        });
+        _scrollToBottom();
+      }
+    } catch (_) {}
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollCtrl.hasClients) {
+        _scrollCtrl.animateTo(
+          _scrollCtrl.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  void _navigateCitation(String? route) {
+    if (route == null || route.isEmpty) return;
+    if (route.contains('witte-scanner')) {
+      Get.toNamed(AppConstants.witteScannerRoute);
+    } else if (route.contains('waitlist')) {
+      Get.toNamed(AppConstants.waitlistRoute);
+    } else if (route.contains('tele-dentistry')) {
+      Get.toNamed(AppConstants.teleDentistryRoute);
+    } else if (route.contains('accounts')) {
+      Get.toNamed(AppConstants.billings);
+    } else if (route.contains('appointments/book')) {
+      Get.toNamed(AppConstants.patientBookAppointmentRoute);
+    } else if (route.contains('appointments')) {
+      Get.toNamed(AppConstants.appointmentScreen);
+    } else if (route.contains('queue')) {
+      Get.toNamed(AppConstants.chairsideQueueRoute);
+    } else if (route.contains('supply-chain')) {
+      Get.toNamed(AppConstants.supplyChainRoute);
+    } else if (route.contains('memberships')) {
+      Get.toNamed(AppConstants.membershipsRoute);
+    } else if (route.contains('loyalty-wallet')) {
+      Get.toNamed(AppConstants.loyaltyWalletRoute);
+    } else if (route.contains('patients')) {
+      Get.toNamed(AppConstants.patientScreen);
+    }
+  }
+
+  void _openSessionsSheet() {
+    final scheme = Theme.of(context).colorScheme;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Recent Co-Pilot Sessions',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      setState(() {
+                        _activeSessionId = null;
+                        _messages = [];
+                      });
+                    },
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: const Text('New Chat'),
+                  ),
+                ],
+              ),
+            ),
+            if (_sessions.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'No recent Co-Pilot sessions yet.',
+                  style: TextStyle(color: scheme.onSurfaceVariant),
+                ),
+              )
+            else
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: _sessions.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (_, idx) {
+                    final s = _sessions[idx];
+                    final sid = int.tryParse(s['id']?.toString() ?? '') ?? 0;
+                    return ListTile(
+                      dense: true,
+                      leading: const Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        size: 18,
+                      ),
+                      title: Text(
+                        (s['title'] ?? 'Session').toString(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        (s['last_provider_used'] ?? 'local-deterministic')
+                            .toString(),
+                      ),
+                      selected: sid == _activeSessionId,
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        if (sid > 0) unawaited(_loadSession(sid));
+                      },
+                    );
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isByok =
+        _aiConfig['ai_mode'] == 'byok_hybrid' &&
+        (_aiConfig['provider'] ?? 'none') != 'none';
+    final canOpenScanner = !_auth.isPatient && !_auth.isSuperAdmin;
+
+    return Scaffold(
+      drawer: const RoleBasedDrawer(),
+      appBar: AppBar(
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
+        leading: AppLogoDrawerButton.auto(context),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'AI Clinical Co-Pilot',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            Text(
+              isByok
+                  ? 'Hybrid: ${_aiConfig['provider']} (${_aiConfig['model'] ?? ''})'
+                  : 'Local Deterministic (Zero AI Keys)',
+              style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+        actions: [
+          if (canOpenScanner)
+            IconButton(
+              tooltip: 'Witte Scanner',
+              icon: const Icon(Icons.radar_rounded),
+              onPressed: () => Get.toNamed(AppConstants.witteScannerRoute),
+            ),
+          IconButton(
+            tooltip: 'History & New Chat',
+            icon: const Icon(Icons.history_rounded),
+            onPressed: _openSessionsSheet,
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // Slash commands strip
+          Container(
+            height: 46,
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+            ),
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _commands.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 6),
+              itemBuilder: (_, idx) {
+                final cmd = _commands[idx];
+                return Center(
+                  child: ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(
+                      (cmd['command'] ?? '').toString(),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    onPressed: _sending
+                        ? null
+                        : () => unawaited(
+                            _sendQuery((cmd['command'] ?? '').toString()),
+                          ),
+                  ),
+                );
+              },
+            ),
+          ),
+
+          Expanded(
+            child: _loadingMeta && _messages.isEmpty
+                ? const Center(child: CircularProgressIndicator())
+                : _messages.isEmpty
+                ? ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: scheme.primaryContainer.withValues(
+                            alpha: 0.45,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: scheme.primary.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Row(
+                              children: [
+                                Icon(Icons.verified_user_rounded, size: 18),
+                                SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Zero-AI + BYOK Clinical Telemetry',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Tap any command below or ask in plain English (e.g., "pending dues", "low stock", or "UHID-2026-12-0004"). Works 100% locally with no external AI key.',
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      ..._commands
+                          .take(6)
+                          .map(
+                            (cmd) => Card(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              child: ListTile(
+                                dense: true,
+                                title: Text(
+                                  '${cmd['command']} — ${cmd['label']}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  (cmd['description'] ?? '').toString(),
+                                  style: const TextStyle(fontSize: 12),
+                                ),
+                                trailing: const Icon(
+                                  Icons.north_east_rounded,
+                                  size: 16,
+                                ),
+                                onTap: () => unawaited(
+                                  _sendQuery((cmd['command'] ?? '').toString()),
+                                ),
+                              ),
+                            ),
+                          ),
+                    ],
+                  )
+                : ListView.builder(
+                    controller: _scrollCtrl,
+                    padding: const EdgeInsets.all(14),
+                    itemCount: _messages.length + (_sending ? 1 : 0),
+                    itemBuilder: (_, idx) {
+                      if (idx >= _messages.length) {
+                        return const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                              SizedBox(width: 10),
+                              Text(
+                                'Analyzing clinic telemetry...',
+                                style: TextStyle(fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+                      final m = _messages[idx];
+                      final isUser = m['sender'] == 'user';
+                      final citations = ((m['citations'] as List?) ?? const [])
+                          .whereType<Map>()
+                          .map(Map<String, dynamic>.from)
+                          .toList();
+
+                      return Align(
+                        alignment: isUser
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(12),
+                          constraints: BoxConstraints(
+                            maxWidth: MediaQuery.of(context).size.width * 0.88,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isUser
+                                ? scheme.primary
+                                : scheme.surfaceContainerHighest,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              SelectableText(
+                                (m['content'] ?? '')
+                                    .toString()
+                                    .replaceAll('### ', '')
+                                    .replaceAll('**', ''),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  height: 1.4,
+                                  color: isUser
+                                      ? scheme.onPrimary
+                                      : scheme.onSurface,
+                                ),
+                              ),
+                              if (!isUser && citations.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: citations.map((c) {
+                                    return ActionChip(
+                                      visualDensity: VisualDensity.compact,
+                                      avatar: const Icon(
+                                        Icons.open_in_new_rounded,
+                                        size: 13,
+                                      ),
+                                      label: Text(
+                                        (c['label'] ?? 'Open').toString(),
+                                        style: const TextStyle(fontSize: 11),
+                                      ),
+                                      onPressed: () => _navigateCitation(
+                                        c['route']?.toString(),
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+
+          SafeArea(
+            top: false,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+              decoration: BoxDecoration(
+                color: scheme.surface,
+                border: Border(top: BorderSide(color: scheme.outlineVariant)),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _inputCtrl,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => unawaited(_sendQuery()),
+                      decoration: InputDecoration(
+                        hintText:
+                            'Ask /today, /dues, UHID-..., or clinical metrics',
+                        isDense: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    onPressed: _sending ? null : () => unawaited(_sendQuery()),
+                    icon: const Icon(Icons.send_rounded, size: 16),
+                    label: const Text('Ask'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
