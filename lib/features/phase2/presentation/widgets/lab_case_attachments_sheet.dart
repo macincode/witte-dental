@@ -105,13 +105,19 @@ class _LabAttachmentsContentState extends State<_LabAttachmentsContent> {
     try {
       final f = files.first;
       final ext = (f.extension ?? '').toLowerCase();
-      final scanType = ['stl', 'ply', 'obj'].contains(ext) ? ext : 'photo';
+      final fileType = ['stl', 'ply', 'obj'].contains(ext)
+          ? ext
+          : ext == 'pdf'
+          ? 'prescription'
+          : ['jpg', 'jpeg', 'png', 'webp'].contains(ext)
+          ? 'shade_photo'
+          : 'other';
       final res = await _api.post(
         '${ApiEndpoints.labCasesAttachments}/${widget.labCase['id']}/attachments',
         data: FormData.fromMap({
           'file': await MultipartFile.fromFile(f.path!, filename: f.name),
-          'scan_type': scanType,
-          'arch': 'Both Arches',
+          'file_type': fileType,
+          'notes': 'Uploaded via Mobile App (Both Arches)',
         }),
       );
       if (res.data is Map && res.data['status'] == true) {
@@ -201,7 +207,7 @@ class _LabAttachmentsContentState extends State<_LabAttachmentsContent> {
                                   (a['file_name'] ?? 'Attachment').toString(),
                                 ),
                                 subtitle: Text(
-                                  '${(a['scan_type'] ?? 'stl').toString().toUpperCase()} • ${a['arch'] ?? 'General'}',
+                                  '${(a['file_type'] ?? 'stl').toString().toUpperCase()}${(a['notes'] ?? '').toString().isNotEmpty ? ' • ${a['notes']}' : ''}',
                                 ),
                                 trailing: IconButton(
                                   icon: const Icon(Icons.download_rounded),
@@ -223,9 +229,11 @@ class _LabAttachmentsContentState extends State<_LabAttachmentsContent> {
                               dense: true,
                               leading: const Icon(Icons.sync_rounded, size: 18),
                               title: Text(
-                                '${u['actor_name'] ?? u['actor_type']} (${u['stage'] ?? ''})',
+                                '${u['partner_name'] ?? 'External Lab'} (${u['stage'] ?? ''})${(u['qc_status'] ?? '').toString().isNotEmpty ? ' • QC: ${u['qc_status']}' : ''}',
                               ),
-                              subtitle: Text((u['remarks'] ?? '').toString()),
+                              subtitle: Text(
+                                '${u['comment'] ?? ''}${(u['tracking_number'] ?? '').toString().isNotEmpty ? ' • Tracking: ${u['tracking_number']}' : ''}',
+                              ),
                             ),
                           ),
                         ],
@@ -260,6 +268,13 @@ class _LabPartnersContentState extends State<_LabPartnersContent> {
     _load();
   }
 
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _phoneCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
@@ -282,7 +297,8 @@ class _LabPartnersContentState extends State<_LabPartnersContent> {
       final res = await _api.post(
         ApiEndpoints.labPartners,
         data: {
-          'lab_name': _nameCtrl.text.trim(),
+          'name': _nameCtrl.text.trim(),
+          'contact_person': _nameCtrl.text.trim(),
           'phone': _phoneCtrl.text.trim(),
         },
       );
@@ -291,7 +307,14 @@ class _LabPartnersContentState extends State<_LabPartnersContent> {
         _phoneCtrl.clear();
         HapticUtils.medium();
         unawaited(_load());
+      } else {
+        Get.snackbar(
+          'Lab Partner',
+          '${(res.data is Map ? res.data['message'] : null) ?? 'Unable to add partner'}',
+        );
       }
+    } catch (_) {
+      Get.snackbar('Lab Partner', 'Failed to add external lab partner.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -347,10 +370,10 @@ class _LabPartnersContentState extends State<_LabPartnersContent> {
                       itemCount: _partners.length,
                       itemBuilder: (_, idx) {
                         final p = _partners[idx];
-                        final token = (p['access_token'] ?? '').toString();
+                        final token = (p['portal_token'] ?? '').toString();
                         return Card(
                           child: ListTile(
-                            title: Text((p['lab_name'] ?? 'Lab').toString()),
+                            title: Text((p['name'] ?? 'Lab').toString()),
                             subtitle: Text('/lab-portal/$token'),
                             trailing: IconButton(
                               icon: const Icon(Icons.copy_rounded),

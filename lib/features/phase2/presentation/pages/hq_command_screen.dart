@@ -30,6 +30,7 @@ class _HqCommandScreenState extends State<HqCommandScreen> {
   bool _loading = true;
   Map<String, dynamic> _totals = {};
   List<Map<String, dynamic>> _branches = [];
+  Worker? _hospitalWorker;
 
   @override
   void initState() {
@@ -37,7 +38,16 @@ class _HqCommandScreenState extends State<HqCommandScreen> {
     final now = DateTime.now();
     _fromDate = DateTime(now.year, now.month);
     _toDate = now;
+    _hospitalWorker = ever(_auth.hospitalSwitchVersion, (_) {
+      if (mounted) unawaited(_loadOverview());
+    });
     _loadOverview();
+  }
+
+  @override
+  void dispose() {
+    _hospitalWorker?.dispose();
+    super.dispose();
   }
 
   Future<void> _loadOverview() async {
@@ -64,6 +74,12 @@ class _HqCommandScreenState extends State<HqCommandScreen> {
                 .toList();
           });
         }
+      } else if (body is Map && mounted) {
+        Get.snackbar(
+          'HQ Command',
+          '${body['message'] ?? 'Unable to load multi-branch analytics.'}',
+          snackPosition: SnackPosition.BOTTOM,
+        );
       }
     } catch (_) {
       if (mounted) {
@@ -311,12 +327,19 @@ class _HqCommandScreenState extends State<HqCommandScreen> {
                     ..._branches.asMap().entries.map((entry) {
                       final idx = entry.key;
                       final b = entry.value;
-                      final sterRate = b['sterilization_pass_rate'] ?? 100;
+                      final sterRate = b['sterilization_compliance_pct'] ?? 100;
                       final credIssues =
-                          int.tryParse('${b['credential_alerts'] ?? 0}') ?? 0;
+                          int.tryParse(
+                            '${b['doctor_credential_alerts'] ?? 0}',
+                          ) ??
+                          0;
                       final expiring =
                           int.tryParse('${b['expiring_batches_30d'] ?? 0}') ??
                           0;
+                      final completed = b['appointments_completed'] ?? 0;
+                      final totalAppts = b['appointments_total'] ?? 0;
+                      final labTurnaround = b['lab_turnaround_pct'] ?? 100;
+
                       return TweenAnimationBuilder<double>(
                         tween: Tween(begin: 0, end: 1),
                         duration: Duration(milliseconds: 220 + idx * 50),
@@ -337,8 +360,7 @@ class _HqCommandScreenState extends State<HqCommandScreen> {
                               HospitalDetailSheet.show(
                                 context,
                                 title: (b['name'] ?? 'Branch').toString(),
-                                subtitle: (b['city'] ?? b['branch_code'] ?? '')
-                                    .toString(),
+                                subtitle: (b['code'] ?? 'Branch').toString(),
                                 badge:
                                     '${b['collection_rate'] ?? 100}% collected',
                                 icon: Icons.apartment_rounded,
@@ -355,8 +377,7 @@ class _HqCommandScreenState extends State<HqCommandScreen> {
                                   ),
                                   HospitalDetailField(
                                     label: 'Appointments Completed',
-                                    value:
-                                        '${b['completed_appointments'] ?? 0} / ${b['total_appointments'] ?? 0}',
+                                    value: '$completed / $totalAppts',
                                     icon: Icons.event_available_outlined,
                                   ),
                                   HospitalDetailField(
@@ -375,8 +396,8 @@ class _HqCommandScreenState extends State<HqCommandScreen> {
                                     icon: Icons.inventory_2_outlined,
                                   ),
                                   HospitalDetailField(
-                                    label: 'Lab Overdue Cases',
-                                    value: '${b['overdue_lab_cases'] ?? 0}',
+                                    label: 'Lab SLA Ready',
+                                    value: '$labTurnaround%',
                                     icon: Icons.biotech_outlined,
                                   ),
                                 ],
@@ -412,12 +433,15 @@ class _HqCommandScreenState extends State<HqCommandScreen> {
                                     children: [
                                       _MiniMetric(
                                         icon: Icons.calendar_today_outlined,
-                                        text:
-                                            '${b['completed_appointments'] ?? 0}/${b['total_appointments'] ?? 0} visits',
+                                        text: '$completed/$totalAppts visits',
                                       ),
                                       _MiniMetric(
                                         icon: Icons.cleaning_services_outlined,
                                         text: 'Sterilization $sterRate%',
+                                      ),
+                                      _MiniMetric(
+                                        icon: Icons.biotech_outlined,
+                                        text: 'Lab SLA $labTurnaround%',
                                       ),
                                       if (credIssues > 0)
                                         _MiniMetric(

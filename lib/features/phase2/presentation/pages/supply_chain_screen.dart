@@ -32,16 +32,23 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
   List<Map<String, dynamic>> _branches = [];
   List<Map<String, dynamic>> _batches = [];
   List<Map<String, dynamic>> _requisitions = [];
+  List<Map<String, dynamic>> _inventoryItems = [];
+  List<Map<String, dynamic>> _pharmacyItems = [];
+  Worker? _hospitalWorker;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _hospitalWorker = ever(_auth.hospitalSwitchVersion, (_) {
+      if (mounted) unawaited(_loadOverview());
+    });
     _loadOverview();
   }
 
   @override
   void dispose() {
+    _hospitalWorker?.dispose();
     _tabController.dispose();
     super.dispose();
   }
@@ -77,6 +84,14 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
                 .whereType<Map>()
                 .map(Map<String, dynamic>.from)
                 .toList();
+            _inventoryItems = ((d['inventory_items'] as List?) ?? const [])
+                .whereType<Map>()
+                .map(Map<String, dynamic>.from)
+                .toList();
+            _pharmacyItems = ((d['pharmacy_items'] as List?) ?? const [])
+                .whereType<Map>()
+                .map(Map<String, dynamic>.from)
+                .toList();
           });
         }
       }
@@ -94,458 +109,97 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
   }
 
   Future<void> _openCreateWarehouseSheet() async {
-    final nameCtrl = TextEditingController();
-    final codeCtrl = TextEditingController();
-    final locCtrl = TextEditingController();
-    var saving = false;
-
-    await showModalBottomSheet<void>(
+    final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            MediaQuery.of(ctx).viewInsets.bottom + 16,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Add Central Warehouse',
-                style: Theme.of(ctx).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Warehouse Name *',
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: codeCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Code (e.g. WH-01)',
-                ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: locCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'City / Hub Address',
-                ),
-              ),
-              const SizedBox(height: 14),
-              FilledButton(
-                onPressed: saving
-                    ? null
-                    : () async {
-                        if (nameCtrl.text.trim().isEmpty) return;
-                        setModalState(() => saving = true);
-                        try {
-                          final res = await _api.post(
-                            ApiEndpoints.supplyChainWarehouses,
-                            data: {
-                              'name': nameCtrl.text.trim(),
-                              'code': codeCtrl.text.trim(),
-                              'location': locCtrl.text.trim(),
-                            },
-                          );
-                          if (res.data is Map && res.data['status'] == true) {
-                            if (ctx.mounted) Navigator.pop(ctx);
-                            HapticUtils.medium();
-                            unawaited(_loadOverview());
-                          }
-                        } finally {
-                          if (ctx.mounted) setModalState(() => saving = false);
-                        }
-                      },
-                child: Text(saving ? 'Saving...' : 'Create Warehouse'),
-              ),
-            ],
-          ),
-        ),
-      ),
+      builder: (_) => _WarehouseSheet(api: _api),
     );
+    if (saved == true && mounted) unawaited(_loadOverview());
   }
 
   Future<void> _openAddBatchSheet() async {
-    var scope = 'inventory';
-    final nameCtrl = TextEditingController();
-    final batchCtrl = TextEditingController();
-    final qtyCtrl = TextEditingController(text: '20');
-    final costCtrl = TextEditingController(text: '0');
-    final supplierCtrl = TextEditingController();
-    var expiryDate = DateTime.now().add(const Duration(days: 180));
-    var warehouseId = _warehouses.isNotEmpty
-        ? int.tryParse('${_warehouses.first['id']}')
-        : null;
-    var saving = false;
-
-    await showModalBottomSheet<void>(
+    final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            MediaQuery.of(ctx).viewInsets.bottom + 16,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  'Receive Batch Stock (FEFO)',
-                  style: Theme.of(ctx).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 12),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(
-                      value: 'inventory',
-                      label: Text('Consumable'),
-                    ),
-                    ButtonSegment(value: 'pharmacy', label: Text('Medicine')),
-                  ],
-                  selected: {scope},
-                  onSelectionChanged: (s) =>
-                      setModalState(() => scope = s.first),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Item Name *'),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: batchCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Batch / Lot # *',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: qtyCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Qty *'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: costCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: 'Unit Cost (${_auth.currencySymbol})',
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: supplierCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Supplier',
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (_warehouses.isNotEmpty)
-                  DropdownButtonFormField<int?>(
-                    initialValue: warehouseId,
-                    decoration: const InputDecoration(
-                      labelText: 'Target Warehouse (Optional)',
-                    ),
-                    items: [
-                      const DropdownMenuItem<int?>(
-                        child: Text('Direct to Active Branch'),
-                      ),
-                      ..._warehouses.map(
-                        (w) => DropdownMenuItem<int?>(
-                          value: int.tryParse('${w['id']}'),
-                          child: Text((w['name'] ?? 'Warehouse').toString()),
-                        ),
-                      ),
-                    ],
-                    onChanged: (v) => setModalState(() => warehouseId = v),
-                  ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    final d = await showDatePicker(
-                      context: ctx,
-                      initialDate: expiryDate,
-                      firstDate: DateTime.now().subtract(
-                        const Duration(days: 30),
-                      ),
-                      lastDate: DateTime.now().add(const Duration(days: 3650)),
-                    );
-                    if (d != null) setModalState(() => expiryDate = d);
-                  },
-                  icon: const Icon(Icons.event_rounded, size: 16),
-                  label: Text(
-                    'Expiry: ${DateFormat('dd MMM yyyy').format(expiryDate)}',
-                  ),
-                ),
-                const SizedBox(height: 14),
-                FilledButton(
-                  onPressed: saving
-                      ? null
-                      : () async {
-                          if (nameCtrl.text.trim().isEmpty ||
-                              batchCtrl.text.trim().isEmpty) {
-                            return;
-                          }
-                          setModalState(() => saving = true);
-                          try {
-                            final res = await _api.post(
-                              ApiEndpoints.supplyChainBatches,
-                              data: {
-                                'item_scope': scope,
-                                'item_name': nameCtrl.text.trim(),
-                                'batch_number': batchCtrl.text.trim(),
-                                'qty_received': int.tryParse(qtyCtrl.text) ?? 1,
-                                'unit_cost':
-                                    double.tryParse(costCtrl.text) ?? 0,
-                                'expiry_date': DateFormat('yyyy-MM-dd')
-                                    .format(expiryDate),
-                                'supplier_name': supplierCtrl.text.trim(),
-                                if (warehouseId != null)
-                                  'warehouse_id': warehouseId,
-                              },
-                            );
-                            if (res.data is Map && res.data['status'] == true) {
-                              if (ctx.mounted) Navigator.pop(ctx);
-                              HapticUtils.medium();
-                              unawaited(_loadOverview());
-                            }
-                          } finally {
-                            if (ctx.mounted)
-                              setModalState(() => saving = false);
-                          }
-                        },
-                  child: Text(saving ? 'Receiving...' : 'Receive Batch'),
-                ),
-              ],
-            ),
-          ),
-        ),
+      builder: (_) => _BatchSheet(
+        api: _api,
+        currencySymbol: _auth.currencySymbol,
+        warehouses: _warehouses,
+        inventoryItems: _inventoryItems,
+        pharmacyItems: _pharmacyItems,
       ),
     );
+    if (saved == true && mounted) unawaited(_loadOverview());
   }
 
   Future<void> _openCreateTransferSheet() async {
-    var warehouseId = _warehouses.isNotEmpty
-        ? int.tryParse('${_warehouses.first['id']}')
-        : null;
-    var targetBranchId = _branches.isNotEmpty
-        ? int.tryParse('${_branches.first['id']}')
-        : null;
-    final itemCtrl = TextEditingController();
-    final qtyCtrl = TextEditingController(text: '10');
-    var scope = 'inventory';
-    var saving = false;
-
-    await showModalBottomSheet<void>(
+    final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            MediaQuery.of(ctx).viewInsets.bottom + 16,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'New Stock Transfer Requisition',
-                style: Theme.of(ctx).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 12),
-              if (_warehouses.isNotEmpty)
-                DropdownButtonFormField<int>(
-                  initialValue: warehouseId,
-                  decoration: const InputDecoration(
-                    labelText: 'Source Warehouse',
-                  ),
-                  items: _warehouses
-                      .map(
-                        (w) => DropdownMenuItem<int>(
-                          value: int.tryParse('${w['id']}'),
-                          child: Text((w['name'] ?? 'Warehouse').toString()),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (v) => setModalState(() => warehouseId = v),
-                ),
-              const SizedBox(height: 10),
-              DropdownButtonFormField<int>(
-                initialValue: targetBranchId,
-                decoration: const InputDecoration(labelText: 'Target Branch *'),
-                items: _branches
-                    .map(
-                      (b) => DropdownMenuItem<int>(
-                        value: int.tryParse('${b['id']}'),
-                        child: Text((b['name'] ?? 'Branch').toString()),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (v) => setModalState(() => targetBranchId = v),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: itemCtrl,
-                decoration: const InputDecoration(labelText: 'Item Name *'),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: DropdownButtonFormField<String>(
-                      initialValue: scope,
-                      decoration: const InputDecoration(labelText: 'Scope'),
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'inventory',
-                          child: Text('Inventory'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'pharmacy',
-                          child: Text('Pharmacy'),
-                        ),
-                      ],
-                      onChanged: (v) =>
-                          setModalState(() => scope = v ?? 'inventory'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: qtyCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Qty *'),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              FilledButton(
-                onPressed: saving
-                    ? null
-                    : () async {
-                        if (targetBranchId == null ||
-                            itemCtrl.text.trim().isEmpty) {
-                          return;
-                        }
-                        setModalState(() => saving = true);
-                        try {
-                          final res = await _api.post(
-                            ApiEndpoints.supplyChainRequisitions,
-                            data: {
-                              'source_type': warehouseId != null
-                                  ? 'warehouse'
-                                  : 'branch',
-                              if (warehouseId != null)
-                                'warehouse_id': warehouseId
-                              else
-                                'source_hospital_id':
-                                    _auth.activeHospitalId ?? targetBranchId,
-                              'target_hospital_id': targetBranchId,
-                              'item_scope': scope,
-                              'items': [
-                                {
-                                  'item_name': itemCtrl.text.trim(),
-                                  'qty_requested':
-                                      int.tryParse(qtyCtrl.text) ?? 1,
-                                },
-                              ],
-                            },
-                          );
-                          if (res.data is Map && res.data['status'] == true) {
-                            if (ctx.mounted) Navigator.pop(ctx);
-                            HapticUtils.medium();
-                            unawaited(_loadOverview());
-                          }
-                        } finally {
-                          if (ctx.mounted) setModalState(() => saving = false);
-                        }
-                      },
-                child: Text(saving ? 'Creating...' : 'Create Requisition'),
-              ),
-            ],
-          ),
-        ),
+      builder: (_) => _TransferSheet(
+        api: _api,
+        activeHospitalId: _auth.activeHospitalId,
+        warehouses: _warehouses,
+        branches: _branches,
+        inventoryItems: _inventoryItems,
+        pharmacyItems: _pharmacyItems,
       ),
     );
+    if (saved == true && mounted) unawaited(_loadOverview());
   }
 
   Future<void> _dispenseFefo(Map<String, dynamic> batch) async {
-    final res = await _api.post(
-      ApiEndpoints.supplyChainDispense,
-      data: {
-        'item_scope': batch['item_scope'] ?? 'inventory',
-        'item_name': batch['item_name'],
-        if (batch['inventory_id'] != null)
-          'inventory_id': batch['inventory_id'],
-        if (batch['pharmacy_subcategory_id'] != null)
-          'pharmacy_subcategory_id': batch['pharmacy_subcategory_id'],
-        'quantity': 1,
-      },
-    );
-    if (res.data is Map && res.data['status'] == true) {
-      HapticUtils.medium();
-      Get.snackbar('FEFO Dispensed', '1 unit dispensed from earliest batch.');
-      unawaited(_loadOverview());
-    } else {
+    try {
+      final res = await _api.post(
+        ApiEndpoints.supplyChainDispense,
+        data: {
+          'item_scope': batch['item_scope'] ?? 'inventory',
+          'item_name': batch['item_name'],
+          if (batch['inventory_id'] != null)
+            'inventory_id': batch['inventory_id'],
+          if (batch['pharmacy_subcategory_id'] != null)
+            'pharmacy_subcategory_id': batch['pharmacy_subcategory_id'],
+          'quantity': 1,
+        },
+      );
+      if (res.data is Map && res.data['status'] == true) {
+        HapticUtils.medium();
+        Get.snackbar('FEFO Dispensed', '1 unit dispensed from earliest batch.');
+        unawaited(_loadOverview());
+      } else {
+        Get.snackbar(
+          'Dispense Failed',
+          '${(res.data is Map ? res.data['message'] : null) ?? 'Unable to dispense'}',
+        );
+      }
+    } catch (_) {
       Get.snackbar(
         'Dispense Failed',
-        '${(res.data is Map ? res.data['message'] : null) ?? 'Unable to dispense'}',
+        'Network or server error while dispensing.',
       );
     }
   }
 
   Future<void> _transitionReq(int id, String nextStatus) async {
-    final res = await _api.put(
-      '${ApiEndpoints.supplyChainRequisitions}/$id/transition',
-      data: {'status': nextStatus},
-    );
-    if (res.data is Map && res.data['status'] == true) {
-      HapticUtils.medium();
-      unawaited(_loadOverview());
-    } else {
-      Get.snackbar(
-        'Error',
-        '${(res.data is Map ? res.data['message'] : null) ?? 'Transition failed'}',
+    try {
+      final res = await _api.put(
+        '${ApiEndpoints.supplyChainRequisitions}/$id/transition',
+        data: {'status': nextStatus},
       );
+      if (res.data is Map && res.data['status'] == true) {
+        HapticUtils.medium();
+        unawaited(_loadOverview());
+      } else {
+        Get.snackbar(
+          'Error',
+          '${(res.data is Map ? res.data['message'] : null) ?? 'Transition failed'}',
+        );
+      }
+    } catch (_) {
+      Get.snackbar('Error', 'Unable to update transfer requisition.');
     }
   }
 
@@ -606,7 +260,7 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
                     children: [
                       FilterChip(
                         label: Text(
-                          'Expiring (${_summary['expiring_soon'] ?? 0})',
+                          'Expiring (${_summary['expiring_soon_30d'] ?? 0})',
                         ),
                         selected: _alertFilter == 'expiring',
                         onSelected: (v) {
@@ -644,6 +298,10 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
                           itemBuilder: (_, idx) {
                             final b = _batches[idx];
                             final st = (b['status'] ?? 'active').toString();
+                            final rem =
+                                int.tryParse('${b['qty_remaining'] ?? 0}') ?? 0;
+                            final recd =
+                                int.tryParse('${b['qty_received'] ?? 0}') ?? 0;
                             return Card(
                               margin: const EdgeInsets.only(bottom: 10),
                               child: ListTile(
@@ -662,16 +320,10 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
                                   ),
                                 ),
                                 subtitle: Text(
-                                  'Batch: ${b['batch_number'] ?? '-'} • Exp: ${b['expiry_date'] ?? '-'}\nAvail: ${b['qty_available'] ?? 0}/${b['qty_received'] ?? 0} • ${b['hospital_name'] ?? b['warehouse_name'] ?? 'Central'}',
+                                  'Batch: ${b['batch_number'] ?? '-'} • Exp: ${b['expiry_date'] ?? '-'}\nRem: $rem/$recd • ${b['hospital_name'] ?? b['warehouse_name'] ?? 'Central'}',
                                 ),
                                 isThreeLine: true,
-                                trailing:
-                                    st == 'active' &&
-                                        (int.tryParse(
-                                                  '${b['qty_available'] ?? 0}',
-                                                ) ??
-                                                0) >
-                                            0
+                                trailing: st == 'active' && rem > 0
                                     ? IconButton(
                                         icon: const Icon(
                                           Icons.remove_circle_outline,
@@ -702,6 +354,11 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
                               'dispatched' => 'received',
                               _ => null,
                             };
+                            final src =
+                                (r['warehouse_name'] ??
+                                        r['source_hospital_name'] ??
+                                        'Central')
+                                    .toString();
                             return Card(
                               margin: const EdgeInsets.only(bottom: 10),
                               child: Padding(
@@ -713,7 +370,7 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
                                       children: [
                                         Expanded(
                                           child: Text(
-                                            (r['requisition_no'] ??
+                                            (r['transfer_code'] ??
                                                     'REQ-${r['id']}')
                                                 .toString(),
                                             style: const TextStyle(
@@ -726,22 +383,37 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
                                     ),
                                     const SizedBox(height: 6),
                                     Text(
-                                      '${r['source_label'] ?? 'Warehouse'} → ${r['target_hospital_name'] ?? 'Branch'}',
+                                      '$src → ${r['target_hospital_name'] ?? 'Branch'}',
                                       style: const TextStyle(fontSize: 12),
                                     ),
-                                    if (next != null) ...[
+                                    if (next != null ||
+                                        st == 'requested' ||
+                                        st == 'approved') ...[
                                       const SizedBox(height: 8),
-                                      Align(
-                                        alignment: Alignment.centerRight,
-                                        child: FilledButton.tonal(
-                                          onPressed: () => _transitionReq(
-                                            int.parse('${r['id']}'),
-                                            next,
-                                          ),
-                                          child: Text(
-                                            'Mark ${next.toUpperCase()}',
-                                          ),
-                                        ),
+                                      Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.end,
+                                        children: [
+                                          if (st == 'requested' ||
+                                              st == 'approved')
+                                            TextButton(
+                                              onPressed: () => _transitionReq(
+                                                int.parse('${r['id']}'),
+                                                'cancelled',
+                                              ),
+                                              child: const Text('Cancel'),
+                                            ),
+                                          if (next != null)
+                                            FilledButton.tonal(
+                                              onPressed: () => _transitionReq(
+                                                int.parse('${r['id']}'),
+                                                next,
+                                              ),
+                                              child: Text(
+                                                'Mark ${next.toUpperCase()}',
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                     ],
                                   ],
@@ -785,6 +457,614 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
                 ),
               ],
             ),
+    );
+  }
+}
+
+class _WarehouseSheet extends StatefulWidget {
+  const _WarehouseSheet({required this.api});
+  final ApiServices api;
+
+  @override
+  State<_WarehouseSheet> createState() => _WarehouseSheetState();
+}
+
+class _WarehouseSheetState extends State<_WarehouseSheet> {
+  final _nameCtrl = TextEditingController();
+  final _codeCtrl = TextEditingController();
+  final _locCtrl = TextEditingController();
+  var _saving = false;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _codeCtrl.dispose();
+    _locCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Add Central Warehouse',
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _nameCtrl,
+            decoration: const InputDecoration(labelText: 'Warehouse Name *'),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _codeCtrl,
+            decoration: const InputDecoration(labelText: 'Code (e.g. WH-01)'),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _locCtrl,
+            decoration: const InputDecoration(labelText: 'City / Hub Address'),
+          ),
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: _saving
+                ? null
+                : () async {
+                    if (_nameCtrl.text.trim().isEmpty) return;
+                    setState(() => _saving = true);
+                    try {
+                      final res = await widget.api.post(
+                        ApiEndpoints.supplyChainWarehouses,
+                        data: {
+                          'name': _nameCtrl.text.trim(),
+                          'code': _codeCtrl.text.trim(),
+                          'location': _locCtrl.text.trim(),
+                        },
+                      );
+                      if (res.data is Map && res.data['status'] == true) {
+                        if (context.mounted) Navigator.pop(context, true);
+                        HapticUtils.medium();
+                      } else {
+                        Get.snackbar(
+                          'Error',
+                          '${(res.data is Map ? res.data['message'] : null) ?? 'Save failed'}',
+                        );
+                      }
+                    } catch (_) {
+                      Get.snackbar('Error', 'Could not save warehouse.');
+                    } finally {
+                      if (mounted) setState(() => _saving = false);
+                    }
+                  },
+            child: Text(_saving ? 'Saving...' : 'Create Warehouse'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _BatchSheet extends StatefulWidget {
+  const _BatchSheet({
+    required this.api,
+    required this.currencySymbol,
+    required this.warehouses,
+    required this.inventoryItems,
+    required this.pharmacyItems,
+  });
+
+  final ApiServices api;
+  final String currencySymbol;
+  final List<Map<String, dynamic>> warehouses;
+  final List<Map<String, dynamic>> inventoryItems;
+  final List<Map<String, dynamic>> pharmacyItems;
+
+  @override
+  State<_BatchSheet> createState() => _BatchSheetState();
+}
+
+class _BatchSheetState extends State<_BatchSheet> {
+  final _nameCtrl = TextEditingController();
+  final _batchCtrl = TextEditingController();
+  final _qtyCtrl = TextEditingController(text: '20');
+  final _costCtrl = TextEditingController(text: '0');
+  final _supplierCtrl = TextEditingController();
+
+  var _scope = 'inventory';
+  int? _catalogId;
+  int? _warehouseId;
+  var _expiryDate = DateTime.now().add(const Duration(days: 180));
+  var _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _warehouseId = widget.warehouses.isNotEmpty
+        ? int.tryParse('${widget.warehouses.first['id']}')
+        : null;
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _batchCtrl.dispose();
+    _qtyCtrl.dispose();
+    _costCtrl.dispose();
+    _supplierCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _scope == 'pharmacy'
+        ? widget.pharmacyItems
+        : widget.inventoryItems;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Receive Batch Stock (FEFO)',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'inventory', label: Text('Consumable')),
+                ButtonSegment(value: 'pharmacy', label: Text('Medicine')),
+              ],
+              selected: {_scope},
+              onSelectionChanged: (s) => setState(() {
+                _scope = s.first;
+                _catalogId = null;
+              }),
+            ),
+            if (items.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              DropdownButtonFormField<int?>(
+                initialValue: _catalogId,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Catalog Item (Syncs Stock)',
+                ),
+                items: [
+                  const DropdownMenuItem<int?>(
+                    child: Text('-- Custom / Enter Below --'),
+                  ),
+                  ...items.map((it) {
+                    final label = _scope == 'pharmacy'
+                        ? (it['sub_name'] ?? it['name'] ?? 'Medicine')
+                              .toString()
+                        : (it['material_name'] ?? 'Item').toString();
+                    return DropdownMenuItem<int?>(
+                      value: int.tryParse('${it['id']}'),
+                      child: Text(label, overflow: TextOverflow.ellipsis),
+                    );
+                  }),
+                ],
+                onChanged: (v) {
+                  final match = items.firstWhereOrNull(
+                    (it) => int.tryParse('${it['id']}') == v,
+                  );
+                  setState(() {
+                    _catalogId = v;
+                    if (match != null) {
+                      _nameCtrl.text =
+                          (_scope == 'pharmacy'
+                                  ? (match['sub_name'] ?? match['name'])
+                                  : match['material_name'])
+                              .toString();
+                    }
+                  });
+                },
+              ),
+            ],
+            const SizedBox(height: 10),
+            TextField(
+              controller: _nameCtrl,
+              decoration: const InputDecoration(labelText: 'Item Name *'),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _batchCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Batch / Lot # *',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _qtyCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Qty *'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _costCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'Unit Cost (${widget.currencySymbol})',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _supplierCtrl,
+                    decoration: const InputDecoration(labelText: 'Supplier'),
+                  ),
+                ),
+              ],
+            ),
+            if (widget.warehouses.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              DropdownButtonFormField<int?>(
+                initialValue: _warehouseId,
+                decoration: const InputDecoration(
+                  labelText: 'Target Warehouse (Optional)',
+                ),
+                items: [
+                  const DropdownMenuItem<int?>(
+                    child: Text('Direct to Active Branch'),
+                  ),
+                  ...widget.warehouses.map(
+                    (w) => DropdownMenuItem<int?>(
+                      value: int.tryParse('${w['id']}'),
+                      child: Text((w['name'] ?? 'Warehouse').toString()),
+                    ),
+                  ),
+                ],
+                onChanged: (v) => setState(() => _warehouseId = v),
+              ),
+            ],
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final d = await showDatePicker(
+                  context: context,
+                  initialDate: _expiryDate,
+                  firstDate: DateTime.now().subtract(const Duration(days: 30)),
+                  lastDate: DateTime.now().add(const Duration(days: 3650)),
+                );
+                if (d != null && mounted) setState(() => _expiryDate = d);
+              },
+              icon: const Icon(Icons.event_rounded, size: 16),
+              label: Text(
+                'Expiry: ${DateFormat('dd MMM yyyy').format(_expiryDate)}',
+              ),
+            ),
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: _saving
+                  ? null
+                  : () async {
+                      if (_nameCtrl.text.trim().isEmpty ||
+                          _batchCtrl.text.trim().isEmpty) {
+                        Get.snackbar(
+                          'Validation',
+                          'Item name and batch number are required.',
+                        );
+                        return;
+                      }
+                      setState(() => _saving = true);
+                      try {
+                        final res = await widget.api.post(
+                          ApiEndpoints.supplyChainBatches,
+                          data: {
+                            'item_scope': _scope,
+                            if (_scope == 'inventory' && _catalogId != null)
+                              'inventory_id': _catalogId,
+                            if (_scope == 'pharmacy' && _catalogId != null)
+                              'pharmacy_subcategory_id': _catalogId,
+                            'item_name': _nameCtrl.text.trim(),
+                            'batch_number': _batchCtrl.text.trim(),
+                            'qty_received': int.tryParse(_qtyCtrl.text) ?? 1,
+                            'unit_cost': double.tryParse(_costCtrl.text) ?? 0,
+                            'expiry_date': DateFormat('yyyy-MM-dd')
+                                .format(_expiryDate),
+                            'supplier_name': _supplierCtrl.text.trim(),
+                            if (_warehouseId != null)
+                              'warehouse_id': _warehouseId,
+                          },
+                        );
+                        if (res.data is Map && res.data['status'] == true) {
+                          if (context.mounted) Navigator.pop(context, true);
+                          HapticUtils.medium();
+                        } else {
+                          Get.snackbar(
+                            'Error',
+                            '${(res.data is Map ? res.data['message'] : null) ?? 'Could not receive batch'}',
+                          );
+                        }
+                      } catch (_) {
+                        Get.snackbar('Error', 'Unable to save batch.');
+                      } finally {
+                        if (mounted) setState(() => _saving = false);
+                      }
+                    },
+              child: Text(_saving ? 'Receiving...' : 'Receive Batch'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _TransferSheet extends StatefulWidget {
+  const _TransferSheet({
+    required this.api,
+    required this.activeHospitalId,
+    required this.warehouses,
+    required this.branches,
+    required this.inventoryItems,
+    required this.pharmacyItems,
+  });
+
+  final ApiServices api;
+  final int? activeHospitalId;
+  final List<Map<String, dynamic>> warehouses;
+  final List<Map<String, dynamic>> branches;
+  final List<Map<String, dynamic>> inventoryItems;
+  final List<Map<String, dynamic>> pharmacyItems;
+
+  @override
+  State<_TransferSheet> createState() => _TransferSheetState();
+}
+
+class _TransferSheetState extends State<_TransferSheet> {
+  final _itemCtrl = TextEditingController();
+  final _qtyCtrl = TextEditingController(text: '10');
+
+  int? _warehouseId;
+  int? _targetBranchId;
+  int? _catalogId;
+  var _scope = 'inventory';
+  var _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _warehouseId = widget.warehouses.isNotEmpty
+        ? int.tryParse('${widget.warehouses.first['id']}')
+        : null;
+    _targetBranchId = widget.branches.isNotEmpty
+        ? int.tryParse('${widget.branches.first['id']}')
+        : widget.activeHospitalId;
+  }
+
+  @override
+  void dispose() {
+    _itemCtrl.dispose();
+    _qtyCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final catalog = _scope == 'pharmacy'
+        ? widget.pharmacyItems
+        : widget.inventoryItems;
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'New Stock Transfer Requisition',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            if (widget.warehouses.isNotEmpty) ...[
+              DropdownButtonFormField<int?>(
+                initialValue: _warehouseId,
+                decoration: const InputDecoration(
+                  labelText: 'Source Warehouse',
+                ),
+                items: widget.warehouses
+                    .map(
+                      (w) => DropdownMenuItem<int?>(
+                        value: int.tryParse('${w['id']}'),
+                        child: Text((w['name'] ?? 'Warehouse').toString()),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) => setState(() => _warehouseId = v),
+              ),
+              const SizedBox(height: 10),
+            ],
+            DropdownButtonFormField<int>(
+              initialValue: _targetBranchId,
+              decoration: const InputDecoration(labelText: 'Target Branch *'),
+              items: widget.branches
+                  .map(
+                    (b) => DropdownMenuItem<int>(
+                      value: int.tryParse('${b['id']}'),
+                      child: Text((b['name'] ?? 'Branch').toString()),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (v) => setState(() => _targetBranchId = v),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _scope,
+                    decoration: const InputDecoration(labelText: 'Scope'),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'inventory',
+                        child: Text('Inventory'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'pharmacy',
+                        child: Text('Pharmacy'),
+                      ),
+                    ],
+                    onChanged: (v) => setState(() {
+                      _scope = v ?? 'inventory';
+                      _catalogId = null;
+                    }),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: TextField(
+                    controller: _qtyCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Qty *'),
+                  ),
+                ),
+              ],
+            ),
+            if (catalog.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              DropdownButtonFormField<int?>(
+                initialValue: _catalogId,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Catalog Item (Syncs Stock)',
+                ),
+                items: [
+                  const DropdownMenuItem<int?>(
+                    child: Text('-- Enter Below --'),
+                  ),
+                  ...catalog.map((it) {
+                    final label = _scope == 'pharmacy'
+                        ? (it['sub_name'] ?? it['name'] ?? 'Medicine')
+                              .toString()
+                        : (it['material_name'] ?? 'Item').toString();
+                    return DropdownMenuItem<int?>(
+                      value: int.tryParse('${it['id']}'),
+                      child: Text(label, overflow: TextOverflow.ellipsis),
+                    );
+                  }),
+                ],
+                onChanged: (v) {
+                  final match = catalog.firstWhereOrNull(
+                    (it) => int.tryParse('${it['id']}') == v,
+                  );
+                  setState(() {
+                    _catalogId = v;
+                    if (match != null) {
+                      _itemCtrl.text =
+                          (_scope == 'pharmacy'
+                                  ? (match['sub_name'] ?? match['name'])
+                                  : match['material_name'])
+                              .toString();
+                    }
+                  });
+                },
+              ),
+            ],
+            const SizedBox(height: 10),
+            TextField(
+              controller: _itemCtrl,
+              decoration: const InputDecoration(labelText: 'Item Name *'),
+            ),
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: _saving
+                  ? null
+                  : () async {
+                      if (_targetBranchId == null ||
+                          _itemCtrl.text.trim().isEmpty) {
+                        Get.snackbar(
+                          'Validation',
+                          'Target branch and item name are required.',
+                        );
+                        return;
+                      }
+                      setState(() => _saving = true);
+                      try {
+                        final res = await widget.api.post(
+                          ApiEndpoints.supplyChainRequisitions,
+                          data: {
+                            'source_type': _warehouseId != null
+                                ? 'warehouse'
+                                : 'branch',
+                            if (_warehouseId != null)
+                              'warehouse_id': _warehouseId
+                            else
+                              'source_hospital_id':
+                                  widget.activeHospitalId ?? _targetBranchId,
+                            'target_hospital_id': _targetBranchId,
+                            'item_scope': _scope,
+                            'items': [
+                              {
+                                'item_name': _itemCtrl.text.trim(),
+                                if (_scope == 'inventory' && _catalogId != null)
+                                  'inventory_id': _catalogId,
+                                if (_scope == 'pharmacy' && _catalogId != null)
+                                  'pharmacy_subcategory_id': _catalogId,
+                                'qty_requested':
+                                    int.tryParse(_qtyCtrl.text) ?? 1,
+                              },
+                            ],
+                          },
+                        );
+                        if (res.data is Map && res.data['status'] == true) {
+                          if (context.mounted) Navigator.pop(context, true);
+                          HapticUtils.medium();
+                        } else {
+                          Get.snackbar(
+                            'Error',
+                            '${(res.data is Map ? res.data['message'] : null) ?? 'Could not create requisition'}',
+                          );
+                        }
+                      } catch (_) {
+                        Get.snackbar('Error', 'Unable to submit requisition.');
+                      } finally {
+                        if (mounted) setState(() => _saving = false);
+                      }
+                    },
+              child: Text(_saving ? 'Creating...' : 'Create Requisition'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

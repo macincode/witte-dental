@@ -621,7 +621,43 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                                                 ),
                                               ],
                                             ),
-                                            const SizedBox(height: 4),
+                                            if (doctor['bookable'] == false)
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                  top: 4,
+                                                ),
+                                                child: Text(
+                                                  'Locked: ${doctor['lock_reason'] ?? 'Expired Credential'}',
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .error,
+                                                  ),
+                                                ),
+                                              )
+                                            else if ((int.tryParse(
+                                                      '${doctor['expiring_credentials_count'] ?? 0}',
+                                                    ) ??
+                                                    0) >
+                                                0)
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                  top: 4,
+                                                ),
+                                                child: Text(
+                                                  '${doctor['expiring_credentials_count']} Credential Expiring Soon',
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
+                                                    color:
+                                                        Colors.amber.shade800,
+                                                  ),
+                                                ),
+                                              )
+                                            else
+                                              const SizedBox(height: 4),
                                           ],
                                         ),
                                       ),

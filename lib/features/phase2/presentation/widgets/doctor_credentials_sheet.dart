@@ -59,6 +59,13 @@ class _DoctorCredentialsContentState extends State<_DoctorCredentialsContent> {
     _loadCreds();
   }
 
+  @override
+  void dispose() {
+    _licenseCtrl.dispose();
+    _authorityCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadCreds() async {
     setState(() => _loading = true);
     try {
@@ -130,42 +137,59 @@ class _DoctorCredentialsContentState extends State<_DoctorCredentialsContent> {
   }
 
   Future<void> _toggleLock(Map<String, dynamic> cred) async {
-    final next =
-        !(cred['privilege_locked'] == true || cred['privilege_locked'] == 1);
-    final res = await _api.put(
-      '${ApiEndpoints.doctorCredentials}/${cred['id']}/lock',
-      data: {
-        'privilege_locked': next,
-        'lock_reason': next ? 'Manual administrative hold' : '',
-      },
-    );
-    if (res.data is Map && res.data['status'] == true) {
-      HapticUtils.medium();
-      await _loadCreds();
-      widget.onUpdated?.call();
+    try {
+      final next =
+          !(cred['privilege_locked'] == true || cred['privilege_locked'] == 1);
+      final res = await _api.put(
+        '${ApiEndpoints.doctorCredentials}/${cred['id']}/lock',
+        data: {
+          'privilege_locked': next,
+          'lock_reason': next ? 'Manual administrative hold' : '',
+        },
+      );
+      if (res.data is Map && res.data['status'] == true) {
+        HapticUtils.medium();
+        await _loadCreds();
+        widget.onUpdated?.call();
+      } else {
+        Get.snackbar(
+          'Error',
+          '${(res.data is Map ? res.data['message'] : null) ?? 'Unable to update privilege lock'}',
+        );
+      }
+    } catch (_) {
+      Get.snackbar('Error', 'Network error while updating privilege lock.');
     }
   }
 
   Future<void> _downloadDoc(Map<String, dynamic> cred) async {
-    final id = cred['id'];
-    final dir = await getTemporaryDirectory();
-    final target = '${dir.path}/credential_$id.pdf';
-    final res = await _api.get(
-      '${ApiEndpoints.doctorCredentials}/attachment/$id',
-      options: Options(responseType: ResponseType.bytes),
-    );
-    if (res.data is List<int>) {
-      final f = File(target);
-      await f.writeAsBytes(res.data as List<int>);
-      await SharePlus.instance.share(
-        ShareParams(files: [XFile(f.path)], text: 'Doctor Credential #$id'),
+    try {
+      final id = cred['id'];
+      final fileName = (cred['document_name'] ?? 'credential_$id.pdf')
+          .toString();
+      final dir = await getTemporaryDirectory();
+      final target = '${dir.path}/$fileName';
+      final res = await _api.get(
+        '${ApiEndpoints.doctorCredentials}/attachment/$id',
+        options: Options(responseType: ResponseType.bytes),
       );
+      if (res.data is List<int>) {
+        final f = File(target);
+        await f.writeAsBytes(res.data as List<int>);
+        await SharePlus.instance.share(
+          ShareParams(files: [XFile(f.path)], text: fileName),
+        );
+      } else {
+        Get.snackbar('Download', 'Unable to download certificate.');
+      }
+    } catch (_) {
+      Get.snackbar('Download', 'Certificate download failed.');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final canManage = _auth.isAdmin || _auth.isAdminStaff;
+    final canManage = _auth.isSuperAdmin || _auth.isAdmin || _auth.isAdminStaff;
     final docName =
         (widget.doctor['name'] ??
                 '${widget.doctor['first_name'] ?? ''} ${widget.doctor['surname'] ?? ''}')
@@ -250,7 +274,9 @@ class _DoctorCredentialsContentState extends State<_DoctorCredentialsContent> {
                                 trailing: Wrap(
                                   spacing: 4,
                                   children: [
-                                    if (c['has_attachment'] == true)
+                                    if ((c['document_path'] ?? '')
+                                        .toString()
+                                        .isNotEmpty)
                                       IconButton(
                                         icon: const Icon(
                                           Icons.download_rounded,

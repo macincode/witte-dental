@@ -202,7 +202,10 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
     final results = await Future.wait([
       fetchList(ApiEndpoints.getPatientList),
       fetchList(ApiEndpoints.getDoctorList),
-      fetchList(ApiEndpoints.getStaffList),
+      if (!_auth.isPatient && !_auth.isDoctor)
+        fetchList(ApiEndpoints.getStaffList)
+      else
+        Future.value(const <Map<String, dynamic>>[]),
     ]);
     if (!mounted) return;
     setState(() {
@@ -1748,7 +1751,7 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
         title: Text(_title),
         actions: [
           const HospitalThemeAction(),
-          if (widget.module == 'lab_cases')
+          if (widget.module == 'lab_cases' && !_auth.isPatient)
             IconButton(
               icon: const Icon(Icons.link_rounded),
               tooltip: 'External Lab Partners & Portals',

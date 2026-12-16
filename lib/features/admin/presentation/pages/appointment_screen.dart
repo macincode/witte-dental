@@ -528,9 +528,19 @@ class AppointmentDialogHelper {
                           d['name'] ??
                               '${d['first_name'] ?? ''} ${d['surname'] ?? ''}',
                         );
+                        final locked = d['bookable'] == false;
                         return DropdownMenuItem<int>(
                           value: dId,
-                          child: Text(dName, overflow: TextOverflow.ellipsis),
+                          enabled: !locked,
+                          child: Text(
+                            '$dName${locked ? ' — [Locked]' : ''}',
+                            overflow: TextOverflow.ellipsis,
+                            style: locked
+                                ? TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  )
+                                : null,
+                          ),
                         );
                       }).toList(),
                       onChanged: (v) =>
@@ -928,9 +938,21 @@ class AppointmentDialogHelper {
                             d['name'] ??
                                 '${d['first_name'] ?? ''} ${d['surname'] ?? ''}',
                           );
+                          final locked = d['bookable'] == false;
                           return DropdownMenuItem<int>(
                             value: id,
-                            child: Text(name),
+                            enabled: !locked,
+                            child: Text(
+                              '$name${locked ? ' — [Locked]' : ''}',
+                              overflow: TextOverflow.ellipsis,
+                              style: locked
+                                  ? TextStyle(
+                                      color: Theme.of(context)
+                                          .colorScheme
+                                          .error,
+                                    )
+                                  : null,
+                            ),
                           );
                         }).toList(),
                         onChanged: (v) {

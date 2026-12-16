@@ -40,6 +40,7 @@ class _ReferralsScreenState extends State<ReferralsScreen> {
   List<Map<String, dynamic>> _patients = [];
 
   dynamic _prefillPatientId;
+  Worker? _hospitalWorker;
 
   @override
   void initState() {
@@ -48,11 +49,20 @@ class _ReferralsScreenState extends State<ReferralsScreen> {
     if (args is Map && args['patientId'] != null) {
       _prefillPatientId = args['patientId'];
     }
+    _hospitalWorker = ever(_auth.hospitalSwitchVersion, (_) {
+      if (mounted) unawaited(_loadAll());
+    });
     _loadAll().then((_) {
       if (_prefillPatientId != null && mounted) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _openCreateSheet());
       }
     });
+  }
+
+  @override
+  void dispose() {
+    _hospitalWorker?.dispose();
+    super.dispose();
   }
 
   Future<void> _loadAll() async {
@@ -112,309 +122,42 @@ class _ReferralsScreenState extends State<ReferralsScreen> {
         .where((b) => int.tryParse('${b['id']}') != _currentHospitalId)
         .toList();
 
-    var selectedPatientId =
-        _prefillPatientId ??
-        (_patients.isNotEmpty ? _patients.first['id'] : null);
-    var targetBranchId = targetBranches.isNotEmpty
-        ? int.tryParse('${targetBranches.first['id']}')
-        : null;
-    int? specialistDoctorId;
-    var urgency = 'routine';
-    final specialtyCtrl = TextEditingController();
-    final reasonCtrl = TextEditingController();
-    final notesCtrl = TextEditingController();
-    DateTime? preferredDate;
-    var submitting = false;
-
-    await showModalBottomSheet<void>(
+    final created = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) {
-          final branchDocs = _doctors
-              .where(
-                (d) =>
-                    targetBranchId == null ||
-                    int.tryParse('${d['hospital_id'] ?? ''}') == targetBranchId,
-              )
-              .toList();
-
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              16,
-              16,
-              MediaQuery.of(ctx).viewInsets.bottom + 16,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Refer Patient to Branch Specialist',
-                    style: Theme.of(ctx).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    initialValue: selectedPatientId?.toString(),
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Patient *',
-                      prefixIcon: Icon(Icons.person_outline_rounded),
-                    ),
-                    items: _patients.map((p) {
-                      final name =
-                          '${p['first_name'] ?? p['name'] ?? ''} ${p['surname'] ?? ''}'
-                              .trim();
-                      final reg =
-                          (p['global_patient_id'] ?? p['patient_reg_no'] ?? '')
-                              .toString();
-                      return DropdownMenuItem<String>(
-                        value: '${p['id']}',
-                        child: Text(
-                          reg.isNotEmpty ? '$name ($reg)' : name,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      );
-                    }).toList(),
-                    onChanged: (v) =>
-                        setModalState(() => selectedPatientId = v),
-                  ),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<int>(
-                    initialValue: targetBranchId,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Destination Branch *',
-                      prefixIcon: Icon(Icons.apartment_rounded),
-                    ),
-                    items: targetBranches
-                        .map(
-                          (b) => DropdownMenuItem<int>(
-                            value: int.tryParse('${b['id']}'),
-                            child: Text((b['name'] ?? 'Branch').toString()),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) => setModalState(() {
-                      targetBranchId = v;
-                      specialistDoctorId = null;
-                    }),
-                  ),
-                  const SizedBox(height: 10),
-                  if (branchDocs.isNotEmpty)
-                    DropdownButtonFormField<int?>(
-                      initialValue: specialistDoctorId,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Specialist Doctor (Optional)',
-                        prefixIcon: Icon(Icons.medical_services_outlined),
-                      ),
-                      items: [
-                        const DropdownMenuItem<int?>(
-                          child: Text('Any Available Specialist'),
-                        ),
-                        ...branchDocs.map(
-                          (d) => DropdownMenuItem<int?>(
-                            value: int.tryParse('${d['id']}'),
-                            child: Text(
-                              'Dr. ${d['name'] ?? d['first_name'] ?? ''}',
-                            ),
-                          ),
-                        ),
-                      ],
-                      onChanged: (v) =>
-                          setModalState(() => specialistDoctorId = v),
-                    ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: specialtyCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Specialty',
-                            hintText: 'Endodontics / Implant',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          initialValue: urgency,
-                          decoration: const InputDecoration(
-                            labelText: 'Urgency',
-                          ),
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'routine',
-                              child: Text('Routine'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'urgent',
-                              child: Text('Urgent'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'emergency',
-                              child: Text('Emergency'),
-                            ),
-                          ],
-                          onChanged: (v) =>
-                              setModalState(() => urgency = v ?? 'routine'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: reasonCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Referral Reason *',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: notesCtrl,
-                    maxLines: 2,
-                    decoration: const InputDecoration(
-                      labelText: 'Clinical Notes / Findings',
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final picked = await showDatePicker(
-                        context: ctx,
-                        initialDate: DateTime.now().add(
-                          const Duration(days: 1),
-                        ),
-                        firstDate: DateTime.now(),
-                        lastDate: DateTime.now().add(const Duration(days: 90)),
-                      );
-                      if (picked != null) {
-                        setModalState(() => preferredDate = picked);
-                      }
-                    },
-                    icon: const Icon(Icons.event_outlined, size: 16),
-                    label: Text(
-                      preferredDate == null
-                          ? 'Optional: Auto-book Preferred Date'
-                          : 'Preferred: ${DateFormat('dd MMM yyyy').format(preferredDate!)}',
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  FilledButton(
-                    onPressed: submitting
-                        ? null
-                        : () async {
-                            if (selectedPatientId == null ||
-                                targetBranchId == null ||
-                                reasonCtrl.text.trim().isEmpty) {
-                              Get.snackbar(
-                                'Validation',
-                                'Patient, destination branch, and reason are required.',
-                              );
-                              return;
-                            }
-                            setModalState(() => submitting = true);
-                            try {
-                              final res = await _api.post(
-                                ApiEndpoints.referrals,
-                                data: {
-                                  'patient_id': selectedPatientId,
-                                  'target_hospital_id': targetBranchId,
-                                  if (specialistDoctorId != null)
-                                    'specialist_doctor_id': specialistDoctorId,
-                                  'specialty': specialtyCtrl.text.trim(),
-                                  'urgency': urgency,
-                                  'reason': reasonCtrl.text.trim(),
-                                  'clinical_notes': notesCtrl.text.trim(),
-                                  if (preferredDate != null)
-                                    'preferred_date': DateFormat('yyyy-MM-dd')
-                                        .format(preferredDate!),
-                                },
-                              );
-                              if (res.data is Map &&
-                                  res.data['status'] == true) {
-                                if (ctx.mounted) Navigator.pop(ctx);
-                                HapticUtils.medium();
-                                Get.snackbar(
-                                  'Referral Created',
-                                  'Inter-branch specialist referral submitted.',
-                                );
-                                _prefillPatientId = null;
-                                unawaited(_loadAll());
-                              } else {
-                                Get.snackbar(
-                                  'Error',
-                                  '${(res.data is Map ? res.data['message'] : null) ?? 'Failed to create referral'}',
-                                );
-                              }
-                            } catch (e) {
-                              Get.snackbar(
-                                'Error',
-                                'Unable to submit referral',
-                              );
-                            } finally {
-                              if (ctx.mounted) {
-                                setModalState(() => submitting = false);
-                              }
-                            }
-                          },
-                    child: Text(
-                      submitting ? 'Submitting...' : 'Submit Referral',
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
+      builder: (_) => _CreateReferralSheet(
+        api: _api,
+        patients: _patients,
+        targetBranches: targetBranches,
+        doctors: _doctors,
+        prefillPatientId: _prefillPatientId,
       ),
     );
+    _prefillPatientId = null;
+    if (created == true && mounted) {
+      unawaited(_loadAll());
+    }
   }
 
   Future<void> _advanceStatus(
     Map<String, dynamic> referral,
     String next,
   ) async {
-    final notesCtrl = TextEditingController();
-    final confirm = await showDialog<bool>(
+    final feedback = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Update to ${next.toUpperCase()}'),
-        content: TextField(
-          controller: notesCtrl,
-          maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Specialist / Handoff Summary',
-            hintText: 'Clinical findings or post-consultation instructions',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Confirm'),
-          ),
-        ],
-      ),
+      builder: (_) => _StatusNotesDialog(nextStatus: next),
     );
-    if (confirm != true) return;
+    if (feedback == null) return;
     try {
       final id = referral['id'];
       final res = await _api.put(
         '${ApiEndpoints.referrals}/$id/status',
         data: {
           'status': next,
-          if (notesCtrl.text.trim().isNotEmpty)
-            'response_notes': notesCtrl.text.trim(),
+          if (feedback.trim().isNotEmpty)
+            (next == 'returned' ? 'outcome_summary' : 'consultation_feedback'):
+                feedback.trim(),
         },
       );
       if (res.data is Map && res.data['status'] == true) {
@@ -670,6 +413,390 @@ class _ReferralsScreenState extends State<ReferralsScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CreateReferralSheet extends StatefulWidget {
+  const _CreateReferralSheet({
+    required this.api,
+    required this.patients,
+    required this.targetBranches,
+    required this.doctors,
+    this.prefillPatientId,
+  });
+
+  final ApiServices api;
+  final List<Map<String, dynamic>> patients;
+  final List<Map<String, dynamic>> targetBranches;
+  final List<Map<String, dynamic>> doctors;
+  final dynamic prefillPatientId;
+
+  @override
+  State<_CreateReferralSheet> createState() => _CreateReferralSheetState();
+}
+
+class _CreateReferralSheetState extends State<_CreateReferralSheet> {
+  final _specialtyCtrl = TextEditingController();
+  final _reasonCtrl = TextEditingController();
+  final _notesCtrl = TextEditingController();
+
+  String? _selectedPatientId;
+  int? _targetBranchId;
+  int? _specialistDoctorId;
+  String _urgency = 'routine';
+  DateTime? _preferredDate;
+  TimeOfDay? _preferredTime;
+  bool _submitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final pre = widget.prefillPatientId?.toString();
+    if (pre != null && widget.patients.isNotEmpty) {
+      final matched = widget.patients.firstWhereOrNull(
+        (p) =>
+            '${p['id']}' == pre ||
+            '${p['global_patient_id'] ?? ''}' == pre ||
+            '${p['patient_reg_no'] ?? ''}' == pre,
+      );
+      _selectedPatientId = matched != null ? '${matched['id']}' : null;
+    }
+    _selectedPatientId ??= widget.patients.isNotEmpty
+        ? '${widget.patients.first['id']}'
+        : null;
+    _targetBranchId = widget.targetBranches.isNotEmpty
+        ? int.tryParse('${widget.targetBranches.first['id']}')
+        : null;
+  }
+
+  @override
+  void dispose() {
+    _specialtyCtrl.dispose();
+    _reasonCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final validPatient =
+        widget.patients.any((p) => '${p['id']}' == _selectedPatientId)
+        ? _selectedPatientId
+        : null;
+    final branchDocs = widget.doctors
+        .where(
+          (d) =>
+              _targetBranchId == null ||
+              int.tryParse('${d['hospital_id'] ?? ''}') == _targetBranchId,
+        )
+        .toList();
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        MediaQuery.of(context).viewInsets.bottom + 16,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Refer Patient to Branch Specialist',
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: validPatient,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Patient *',
+                prefixIcon: Icon(Icons.person_outline_rounded),
+              ),
+              items: widget.patients.map((p) {
+                final name =
+                    '${p['first_name'] ?? p['name'] ?? ''} ${p['surname'] ?? ''}'
+                        .trim();
+                final reg =
+                    (p['global_patient_id'] ?? p['patient_reg_no'] ?? '')
+                        .toString();
+                return DropdownMenuItem<String>(
+                  value: '${p['id']}',
+                  child: Text(
+                    reg.isNotEmpty ? '$name ($reg)' : name,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                );
+              }).toList(),
+              onChanged: (v) => setState(() => _selectedPatientId = v),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<int>(
+              initialValue: _targetBranchId,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Destination Branch *',
+                prefixIcon: Icon(Icons.apartment_rounded),
+              ),
+              items: widget.targetBranches
+                  .map(
+                    (b) => DropdownMenuItem<int>(
+                      value: int.tryParse('${b['id']}'),
+                      child: Text((b['name'] ?? 'Branch').toString()),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (v) => setState(() {
+                _targetBranchId = v;
+                _specialistDoctorId = null;
+              }),
+            ),
+            if (branchDocs.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              DropdownButtonFormField<int?>(
+                initialValue: _specialistDoctorId,
+                isExpanded: true,
+                decoration: const InputDecoration(
+                  labelText: 'Specialist Doctor (Optional)',
+                  prefixIcon: Icon(Icons.medical_services_outlined),
+                ),
+                items: [
+                  const DropdownMenuItem<int?>(
+                    child: Text('Any Available Specialist'),
+                  ),
+                  ...branchDocs.map((d) {
+                    final locked = d['bookable'] == false;
+                    return DropdownMenuItem<int?>(
+                      value: int.tryParse('${d['id']}'),
+                      enabled: !locked,
+                      child: Text(
+                        'Dr. ${d['name'] ?? d['first_name'] ?? ''}${locked ? ' — [Locked]' : ''}',
+                        overflow: TextOverflow.ellipsis,
+                        style: locked
+                            ? TextStyle(
+                                color: Theme.of(context).colorScheme.error,
+                              )
+                            : null,
+                      ),
+                    );
+                  }),
+                ],
+                onChanged: (v) => setState(() => _specialistDoctorId = v),
+              ),
+            ],
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _specialtyCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Specialty',
+                      hintText: 'Endodontics / Implant',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: DropdownButtonFormField<String>(
+                    initialValue: _urgency,
+                    decoration: const InputDecoration(labelText: 'Urgency'),
+                    items: const [
+                      DropdownMenuItem(
+                        value: 'routine',
+                        child: Text('Routine'),
+                      ),
+                      DropdownMenuItem(value: 'urgent', child: Text('Urgent')),
+                      DropdownMenuItem(
+                        value: 'emergency',
+                        child: Text('Emergency'),
+                      ),
+                    ],
+                    onChanged: (v) => setState(() => _urgency = v ?? 'routine'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _reasonCtrl,
+              decoration: const InputDecoration(labelText: 'Referral Reason *'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _notesCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Clinical Notes / Findings',
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: DateTime.now().add(
+                          const Duration(days: 1),
+                        ),
+                        firstDate: DateTime.now(),
+                        lastDate: DateTime.now().add(const Duration(days: 90)),
+                      );
+                      if (picked != null && mounted) {
+                        setState(() {
+                          _preferredDate = picked;
+                          _preferredTime ??= const TimeOfDay(
+                            hour: 10,
+                            minute: 30,
+                          );
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.event_outlined, size: 16),
+                    label: Text(
+                      _preferredDate == null
+                          ? 'Preferred Date'
+                          : DateFormat('dd MMM').format(_preferredDate!),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _preferredDate == null
+                        ? null
+                        : () async {
+                            final t = await showTimePicker(
+                              context: context,
+                              initialTime:
+                                  _preferredTime ??
+                                  const TimeOfDay(hour: 10, minute: 30),
+                            );
+                            if (t != null && mounted) {
+                              setState(() => _preferredTime = t);
+                            }
+                          },
+                    icon: const Icon(Icons.access_time_rounded, size: 16),
+                    label: Text(
+                      _preferredTime == null
+                          ? 'Auto-book Time'
+                          : _preferredTime!.format(context),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: _submitting
+                  ? null
+                  : () async {
+                      final pid =
+                          validPatient ?? widget.prefillPatientId?.toString();
+                      if (pid == null ||
+                          _targetBranchId == null ||
+                          _reasonCtrl.text.trim().isEmpty) {
+                        Get.snackbar(
+                          'Validation',
+                          'Patient, destination branch, and reason are required.',
+                        );
+                        return;
+                      }
+                      setState(() => _submitting = true);
+                      try {
+                        final res = await widget.api.post(
+                          ApiEndpoints.referrals,
+                          data: {
+                            'patient_id': pid,
+                            'target_hospital_id': _targetBranchId,
+                            if (_specialistDoctorId != null)
+                              'specialist_doctor_id': _specialistDoctorId,
+                            'specialty': _specialtyCtrl.text.trim(),
+                            'urgency': _urgency,
+                            'reason': _reasonCtrl.text.trim(),
+                            'clinical_notes': _notesCtrl.text.trim(),
+                            if (_preferredDate != null)
+                              'preferred_date': DateFormat('yyyy-MM-dd')
+                                  .format(_preferredDate!),
+                            if (_preferredDate != null &&
+                                _preferredTime != null)
+                              'preferred_time':
+                                  '${_preferredTime!.hour.toString().padLeft(2, '0')}:${_preferredTime!.minute.toString().padLeft(2, '0')}',
+                          },
+                        );
+                        if (res.data is Map && res.data['status'] == true) {
+                          if (context.mounted) Navigator.pop(context, true);
+                          HapticUtils.medium();
+                          Get.snackbar(
+                            'Referral Created',
+                            'Inter-branch specialist referral submitted.',
+                          );
+                        } else {
+                          Get.snackbar(
+                            'Error',
+                            '${(res.data is Map ? res.data['message'] : null) ?? 'Failed to create referral'}',
+                          );
+                        }
+                      } catch (_) {
+                        Get.snackbar('Error', 'Unable to submit referral.');
+                      } finally {
+                        if (mounted) setState(() => _submitting = false);
+                      }
+                    },
+              child: Text(_submitting ? 'Submitting...' : 'Submit Referral'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusNotesDialog extends StatefulWidget {
+  const _StatusNotesDialog({required this.nextStatus});
+  final String nextStatus;
+
+  @override
+  State<_StatusNotesDialog> createState() => _StatusNotesDialogState();
+}
+
+class _StatusNotesDialogState extends State<_StatusNotesDialog> {
+  final _notesCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('Update to ${widget.nextStatus.toUpperCase()}'),
+      content: TextField(
+        controller: _notesCtrl,
+        maxLines: 3,
+        decoration: const InputDecoration(
+          labelText: 'Specialist / Handoff Summary',
+          hintText: 'Clinical findings or post-consultation instructions',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _notesCtrl.text),
+          child: const Text('Confirm'),
+        ),
+      ],
     );
   }
 }
