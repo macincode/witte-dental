@@ -704,6 +704,9 @@ class TreatmentWorkflowService {
     String? discountType,
     String? discount,
     double? discountAmt,
+    double? walletCreditUsed,
+    int? applyMembershipId,
+    String? applyBenefitName,
     String status = 'Completed',
   }) async {
     final res = await _api.post(
@@ -722,6 +725,12 @@ class TreatmentWorkflowService {
         'already_paid': alreadyPaid,
         'paid_amt': paidAmt,
         if (paidAmt > 0 && paymentMode != null) 'payment_mode': paymentMode,
+        if (walletCreditUsed != null && walletCreditUsed > 0)
+          'wallet_credit_used': walletCreditUsed,
+        if (applyMembershipId != null && applyMembershipId > 0)
+          'apply_membership_id': applyMembershipId,
+        if (applyBenefitName != null && applyBenefitName.isNotEmpty)
+          'apply_benefit_name': applyBenefitName,
         'balance': balance < 0 ? 0 : balance,
         'status': status,
       },

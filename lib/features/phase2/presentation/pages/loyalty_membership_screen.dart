@@ -44,6 +44,7 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
   List<Map<String, dynamic>> _transactions = [];
   List<Map<String, dynamic>> _allWallets = [];
   List<Map<String, dynamic>> _refills = [];
+  List<Map<String, dynamic>> _receipts = [];
 
   final _redeemCtrl = TextEditingController();
   Worker? _hospitalWorker;
@@ -52,9 +53,9 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
   void initState() {
     super.initState();
     _tabController = TabController(
-      length: 3,
+      length: 4,
       vsync: this,
-      initialIndex: widget.initialTab.clamp(0, 2),
+      initialIndex: widget.initialTab.clamp(0, 3),
     );
     _hospitalWorker = ever(_auth.hospitalSwitchVersion, (_) {
       if (mounted) {
@@ -103,6 +104,10 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
           ApiEndpoints.refills,
           queryParameters: {if (pid != null) 'patient_id': pid},
         ),
+        _api.get(
+          ApiEndpoints.loyaltyReceiptVault,
+          queryParameters: {if (pid != null) 'patient_id': pid},
+        ),
         if (isClinic && _patients.isEmpty)
           _api.get(ApiEndpoints.getPatientList),
       ];
@@ -138,8 +143,14 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
             .map(Map<String, dynamic>.from)
             .toList();
       }
-      if (res.length > 4 && res[4].data is Map && res[4].data['data'] is List) {
-        _patients = (res[4].data['data'] as List)
+      if (res[4].data is Map && res[4].data['data'] is List) {
+        _receipts = (res[4].data['data'] as List)
+            .whereType<Map>()
+            .map(Map<String, dynamic>.from)
+            .toList();
+      }
+      if (res.length > 5 && res[5].data is Map && res[5].data['data'] is List) {
+        _patients = (res[5].data['data'] as List)
             .whereType<Map>()
             .map(Map<String, dynamic>.from)
             .toList();
@@ -321,10 +332,12 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
         ],
         bottom: TabBar(
           controller: _tabController,
+          isScrollable: true,
           tabs: const [
             Tab(text: 'Memberships'),
             Tab(text: 'Loyalty Wallet'),
             Tab(text: 'Refills'),
+            Tab(text: 'Receipt Vault'),
           ],
         ),
       ),
@@ -781,6 +794,81 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
                                         ],
                                       ),
                                   ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+
+                      // Tab 3: Cross-Branch Receipt Vault (CH-10B)
+                      if (_receipts.isEmpty)
+                        const HospitalEmptyState(
+                          icon: Icons.receipt_long_outlined,
+                          title: 'No cross-branch receipts settled yet',
+                        )
+                      else
+                        ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 84),
+                          itemCount: _receipts.length,
+                          itemBuilder: (_, idx) {
+                            final r = _receipts[idx];
+                            final walletUsed =
+                                double.tryParse(
+                                  '${r['wallet_credit_used'] ?? 0}',
+                                ) ??
+                                0;
+                            final memberDisc =
+                                double.tryParse(
+                                  '${r['membership_discount_amt'] ?? 0}',
+                                ) ??
+                                0;
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              child: ListTile(
+                                leading: CircleAvatar(
+                                  child: Icon(
+                                    r['category'] == 'pharmacy'
+                                        ? Icons.local_pharmacy_rounded
+                                        : Icons.medical_services_rounded,
+                                    size: 18,
+                                  ),
+                                ),
+                                title: Text(
+                                  '${r['invoice_no'] ?? '#${r['id']}'} • ${r['branch_name'] ?? 'Clinic'}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                  ),
+                                ),
+                                subtitle: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${(r['category'] ?? 'clinic').toString().toUpperCase()} • ${(r['payment_mode'] ?? 'cash').toString().toUpperCase()} • ${r['date'] ?? ''}',
+                                    ),
+                                    if (walletUsed > 0 || memberDisc > 0)
+                                      Text(
+                                        [
+                                          if (walletUsed > 0)
+                                            'Wallet -$sym${walletUsed.round()}',
+                                          if (memberDisc > 0)
+                                            'Member -$sym${memberDisc.round()}',
+                                        ].join(' • '),
+                                        style: TextStyle(
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 11,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                trailing: Text(
+                                  '$sym${r['paid_amount'] ?? 0}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                  ),
                                 ),
                               ),
                             );

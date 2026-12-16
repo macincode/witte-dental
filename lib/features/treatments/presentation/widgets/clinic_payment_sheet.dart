@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/services/dio_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/treatment_formatter.dart';
 import '../../../payments/razorpay_payment_helper.dart';
@@ -66,12 +68,19 @@ class ClinicPaymentSheet extends StatefulWidget {
 
 class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
   final TreatmentWorkflowService _service = TreatmentWorkflowService();
+  final ApiServices _api = Get.find<ApiServices>();
   final TextEditingController _amountCtrl = TextEditingController();
   final TextEditingController _discountCtrl = TextEditingController();
+  final TextEditingController _walletCtrl = TextEditingController();
 
   String _discountType = ''; // '', 'discount', 'flatrate'
   String _paymentMode = 'cash';
   bool _submitting = false;
+  Map<String, dynamic>? _membershipBenefit;
+  Map<String, dynamic>? _walletBenefit;
+  bool _useWalletCredit = false;
+  int? _applyMembershipId;
+  String _applyBenefitName = '';
 
   @override
   void initState() {
@@ -87,12 +96,37 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
     _amountCtrl.text = widget.item.dueAmount > 0
         ? widget.item.dueAmount.round().toString()
         : '';
+    unawaited(_loadCheckoutBenefits());
+  }
+
+  Future<void> _loadCheckoutBenefits() async {
+    try {
+      final res = await _api.get(
+        '${ApiEndpoints.checkoutPatientBenefits}/${widget.patientId}',
+      );
+      if (!mounted) return;
+      if (res.data is Map && res.data['data'] is Map) {
+        final d = Map<String, dynamic>.from(res.data['data'] as Map);
+        setState(() {
+          _membershipBenefit = d['membership'] is Map
+              ? Map<String, dynamic>.from(d['membership'] as Map)
+              : null;
+          _walletBenefit = d['wallet'] is Map
+              ? Map<String, dynamic>.from(d['wallet'] as Map)
+              : null;
+          _applyMembershipId = int.tryParse(
+            '${_membershipBenefit?['id'] ?? ''}',
+          );
+        });
+      }
+    } catch (_) {}
   }
 
   @override
   void dispose() {
     _amountCtrl.dispose();
     _discountCtrl.dispose();
+    _walletCtrl.dispose();
     super.dispose();
   }
 
@@ -182,6 +216,13 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
     setState(() => _submitting = true);
     try {
       final balance = (_currentDue - amt).clamp(0, double.infinity).toDouble();
+      final walletAvail =
+          double.tryParse('${_walletBenefit?['cash_balance'] ?? 0}') ?? 0;
+      final reqWallet = _useWalletCredit
+          ? (double.tryParse(_walletCtrl.text.trim()) ?? 0)
+                .clamp(0, amt < walletAvail ? amt : walletAvail)
+                .toDouble()
+          : 0.0;
       await _service.recordClinicPayment(
         patientId: widget.patientId,
         date: _backendDateString(),
@@ -197,6 +238,11 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
             ? _discountCtrl.text.trim()
             : null,
         discountAmt: _effectiveDiscountAmt > 0 ? _effectiveDiscountAmt : null,
+        walletCreditUsed: reqWallet > 0 ? reqWallet : null,
+        applyMembershipId: _applyMembershipId,
+        applyBenefitName: _applyBenefitName.isNotEmpty
+            ? _applyBenefitName
+            : null,
         status: balance <= 0.01 ? 'Completed' : 'Inprogress',
       );
       unawaited(HapticFeedback.mediumImpact());
@@ -470,6 +516,145 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
                 },
               ),
               const SizedBox(height: 8),
+              if (_membershipBenefit != null && !_isSettled)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: scheme.primary.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${_membershipBenefit!['plan_name'] ?? 'Membership'} (${_membershipBenefit!['discount_pct'] ?? 0}% Off)',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                          if ((double.tryParse(
+                                    '${_membershipBenefit!['discount_pct'] ?? 0}',
+                                  ) ??
+                                  0) >
+                              0)
+                            TextButton(
+                              onPressed: () {
+                                setState(() {
+                                  _discountType = 'discount';
+                                  _discountCtrl.text =
+                                      '${_membershipBenefit!['discount_pct']}';
+                                  _amountCtrl.text = _currentDue
+                                      .round()
+                                      .toString();
+                                });
+                              },
+                              child: const Text('Apply Discount'),
+                            ),
+                        ],
+                      ),
+                      if (_membershipBenefit!['quotas'] is List &&
+                          (_membershipBenefit!['quotas'] as List).isNotEmpty)
+                        DropdownButtonFormField<String>(
+                          initialValue: _applyBenefitName,
+                          decoration: const InputDecoration(
+                            labelText: 'Redeem Benefit Quota (Optional)',
+                            isDense: true,
+                          ),
+                          items: [
+                            const DropdownMenuItem(
+                              value: '',
+                              child: Text('Do not consume quota'),
+                            ),
+                            ...(_membershipBenefit!['quotas'] as List)
+                                .whereType<Map>()
+                                .map((q) {
+                                  final rem =
+                                      int.tryParse('${q['remaining'] ?? 0}') ??
+                                      0;
+                                  final name = '${q['name'] ?? ''}';
+                                  return DropdownMenuItem(
+                                    value: name,
+                                    enabled: rem > 0,
+                                    child: Text(
+                                      '$name ($rem/${q['quota'] ?? 0} left)',
+                                    ),
+                                  );
+                                }),
+                          ],
+                          onChanged: (v) =>
+                              setState(() => _applyBenefitName = v ?? ''),
+                        ),
+                    ],
+                  ),
+                ),
+              if ((double.tryParse('${_walletBenefit?['cash_balance'] ?? 0}') ??
+                      0) >
+                  0)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.teal.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Column(
+                    children: [
+                      CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: _useWalletCredit,
+                        title: Text(
+                          'Use Loyalty Wallet Credit (₹${_walletBenefit!['cash_balance']} avail)',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        onChanged: (v) {
+                          setState(() {
+                            _useWalletCredit = v ?? false;
+                            if (_useWalletCredit) {
+                              final avail =
+                                  double.tryParse(
+                                    '${_walletBenefit?['cash_balance'] ?? 0}',
+                                  ) ??
+                                  0;
+                              final amt =
+                                  double.tryParse(_amountCtrl.text.trim()) ??
+                                  _currentDue;
+                              _walletCtrl.text = (avail < amt ? avail : amt)
+                                  .floor()
+                                  .toString();
+                            } else {
+                              _walletCtrl.clear();
+                            }
+                          });
+                        },
+                      ),
+                      if (_useWalletCredit)
+                        TextFormField(
+                          controller: _walletCtrl,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          decoration: const InputDecoration(
+                            labelText: 'Wallet credit amount to deduct (₹)',
+                            isDense: true,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
               Wrap(
                 spacing: 8,
                 runSpacing: 6,

@@ -74,6 +74,11 @@ class AppConstants {
   static const String supplyChainRoute = '/supply-chain';
   static const String membershipsRoute = '/memberships';
   static const String loyaltyWalletRoute = '/loyalty-wallet';
+  static const String codingFeeBooksRoute = '/coding-fee-books';
+  static const String teleDentistryRoute = '/tele-dentistry';
+  static const String waitlistRoute = '/waitlist';
+  static const String specialtyVitalsRoute = '/specialty-clinical';
+  static const String flyingRosterRoute = '/flying-roster';
 
   // Admin / Operations Routes
   static const String adminHomeScreen = '/admin';

@@ -164,6 +164,36 @@ class RoleBasedNavigation {
         route: AppConstants.chairsideQueueRoute,
       ),
       NavigationItem(
+        title: 'Vitals & Specialty',
+        icon: Icons.monitor_heart_rounded,
+        route: AppConstants.specialtyVitalsRoute,
+      ),
+      NavigationItem(
+        title: 'Flying Roster & Shift',
+        icon: Icons.fingerprint_rounded,
+        route: AppConstants.flyingRosterRoute,
+      ),
+      NavigationItem(
+        title: 'Standby Waitlist',
+        icon: Icons.hourglass_top_rounded,
+        route: AppConstants.waitlistRoute,
+      ),
+      NavigationItem(
+        title: 'Tele-Dentistry',
+        icon: Icons.videocam_rounded,
+        route: AppConstants.teleDentistryRoute,
+      ),
+      NavigationItem(
+        title: 'Vitals & Specialty',
+        icon: Icons.monitor_heart_rounded,
+        route: AppConstants.specialtyVitalsRoute,
+      ),
+      NavigationItem(
+        title: 'Flying Roster & Shift',
+        icon: Icons.fingerprint_rounded,
+        route: AppConstants.flyingRosterRoute,
+      ),
+      NavigationItem(
         title: 'Patients',
         icon: Icons.group_rounded,
         route: AppConstants.patientScreen,
@@ -219,6 +249,11 @@ class RoleBasedNavigation {
         route: AppConstants.loyaltyWalletRoute,
       ),
       NavigationItem(
+        title: 'Coding & Fee Books',
+        icon: Icons.menu_book_rounded,
+        route: AppConstants.codingFeeBooksRoute,
+      ),
+      NavigationItem(
         title: 'Accounts & Billing',
         icon: Icons.account_balance_wallet_rounded,
         route: AppConstants.billings,
@@ -252,6 +287,36 @@ class RoleBasedNavigation {
         title: 'Chairside Queue',
         icon: Icons.queue_play_next_rounded,
         route: AppConstants.chairsideQueueRoute,
+      ),
+      NavigationItem(
+        title: 'Vitals & Specialty',
+        icon: Icons.monitor_heart_rounded,
+        route: AppConstants.specialtyVitalsRoute,
+      ),
+      NavigationItem(
+        title: 'Flying Roster & Shift',
+        icon: Icons.fingerprint_rounded,
+        route: AppConstants.flyingRosterRoute,
+      ),
+      NavigationItem(
+        title: 'Standby Waitlist',
+        icon: Icons.hourglass_top_rounded,
+        route: AppConstants.waitlistRoute,
+      ),
+      NavigationItem(
+        title: 'Tele-Dentistry',
+        icon: Icons.videocam_rounded,
+        route: AppConstants.teleDentistryRoute,
+      ),
+      NavigationItem(
+        title: 'Vitals & Specialty',
+        icon: Icons.monitor_heart_rounded,
+        route: AppConstants.specialtyVitalsRoute,
+      ),
+      NavigationItem(
+        title: 'Flying Roster & Shift',
+        icon: Icons.fingerprint_rounded,
+        route: AppConstants.flyingRosterRoute,
       ),
       NavigationItem(
         title: 'Sterilization Logs',
@@ -304,6 +369,36 @@ class RoleBasedNavigation {
         route: AppConstants.chairsideQueueRoute,
       ),
       NavigationItem(
+        title: 'Vitals & Specialty',
+        icon: Icons.monitor_heart_rounded,
+        route: AppConstants.specialtyVitalsRoute,
+      ),
+      NavigationItem(
+        title: 'Flying Roster & Shift',
+        icon: Icons.fingerprint_rounded,
+        route: AppConstants.flyingRosterRoute,
+      ),
+      NavigationItem(
+        title: 'Standby Waitlist',
+        icon: Icons.hourglass_top_rounded,
+        route: AppConstants.waitlistRoute,
+      ),
+      NavigationItem(
+        title: 'Tele-Dentistry',
+        icon: Icons.videocam_rounded,
+        route: AppConstants.teleDentistryRoute,
+      ),
+      NavigationItem(
+        title: 'Vitals & Specialty',
+        icon: Icons.monitor_heart_rounded,
+        route: AppConstants.specialtyVitalsRoute,
+      ),
+      NavigationItem(
+        title: 'Flying Roster & Shift',
+        icon: Icons.fingerprint_rounded,
+        route: AppConstants.flyingRosterRoute,
+      ),
+      NavigationItem(
         title: 'Patients',
         icon: Icons.group_rounded,
         route: AppConstants.patientScreen,
@@ -359,6 +454,11 @@ class RoleBasedNavigation {
         route: AppConstants.loyaltyWalletRoute,
       ),
       NavigationItem(
+        title: 'Coding & Fee Books',
+        icon: Icons.menu_book_rounded,
+        route: AppConstants.codingFeeBooksRoute,
+      ),
+      NavigationItem(
         title: 'Accounts & Billing',
         icon: Icons.account_balance_wallet_rounded,
         route: AppConstants.billings,
@@ -399,6 +499,16 @@ class RoleBasedNavigation {
         route: AppConstants.patientBookAppointmentRoute,
       ),
       NavigationItem(
+        title: 'Tele-Dentistry & Recalls',
+        icon: Icons.videocam_rounded,
+        route: AppConstants.teleDentistryRoute,
+      ),
+      NavigationItem(
+        title: 'Standby Waitlist',
+        icon: Icons.hourglass_top_rounded,
+        route: AppConstants.waitlistRoute,
+      ),
+      NavigationItem(
         title: 'medical_history'.tr,
         icon: Icons.history_rounded,
         route: AppConstants.patientHistoryRoute,
@@ -427,6 +537,11 @@ class RoleBasedNavigation {
         title: 'Loyalty & Refills',
         icon: Icons.loyalty_rounded,
         route: AppConstants.loyaltyWalletRoute,
+      ),
+      NavigationItem(
+        title: 'Coding & Fee Books',
+        icon: Icons.menu_book_rounded,
+        route: AppConstants.codingFeeBooksRoute,
       ),
       NavigationItem(
         title: 'Clinic Enquiry',

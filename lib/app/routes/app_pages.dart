@@ -37,10 +37,15 @@ import '../../features/patients/patient_my_details_screen.dart';
 import '../../features/patients/patient_portal_screens.dart';
 import '../../features/patients/patient_visit_timeline_screen.dart';
 import '../../features/payroll/payslip_screen.dart';
+import '../../features/phase2/presentation/pages/coding_fee_books_screen.dart';
+import '../../features/phase2/presentation/pages/flying_roster_screen.dart';
 import '../../features/phase2/presentation/pages/hq_command_screen.dart';
 import '../../features/phase2/presentation/pages/loyalty_membership_screen.dart';
 import '../../features/phase2/presentation/pages/referrals_screen.dart';
+import '../../features/phase2/presentation/pages/specialty_vitals_screen.dart';
 import '../../features/phase2/presentation/pages/supply_chain_screen.dart';
+import '../../features/phase2/presentation/pages/tele_dentistry_screen.dart';
+import '../../features/phase2/presentation/pages/waitlist_screen.dart';
 import '../../features/settings/app_icon_settings_page.dart';
 import '../../features/settings/business_profile_screen.dart';
 import '../../features/settings/profile_security_screen.dart';
@@ -771,6 +776,87 @@ class AppPages {
             AppConstants.roleIdAdmin,
             AppConstants.roleIdStaff,
             AppConstants.roleIdPatient,
+          ],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.codingFeeBooksRoute,
+      page: () => const CodingFeeBooksScreen(),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryClinicalAssistant,
+            AppConstants.staffCategoryAuditor,
+          ],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.teleDentistryRoute,
+      page: () => const TeleDentistryScreen(),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+            AppConstants.roleIdPatient,
+          ],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.waitlistRoute,
+      page: () => const WaitlistScreen(),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+            AppConstants.roleIdPatient,
+          ],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.specialtyVitalsRoute,
+      page: () => const SpecialtyVitalsScreen(),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+          ],
+          staffCategories: const [
+            AppConstants.staffCategoryAdmin,
+            AppConstants.staffCategoryClinicalAssistant,
+          ],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.flyingRosterRoute,
+      page: () => const FlyingRosterScreen(),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
           ],
         ),
       ],

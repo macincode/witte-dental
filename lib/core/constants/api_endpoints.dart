@@ -272,5 +272,12 @@ class ApiEndpoints {
   static const String membershipsStats = '/memberships/stats';
   static const String loyaltyWallet = '/loyalty/wallet';
   static const String loyaltyAdjust = '/loyalty/transactions';
+  static const String loyaltyReceiptVault = '/loyalty/receipt-vault';
+  static const String checkoutPatientBenefits = '/checkout/patient-benefits';
+  static const String codingFeeBooks = '/coding-fee-books';
+  static const String teleDentistry = '/tele-dentistry';
+  static const String waitlist = '/waitlist';
+  static const String specialtyClinical = '/specialty-clinical';
+  static const String flyingRoster = '/flying-roster';
   static const String refills = '/refills';
 }
