@@ -15,6 +15,7 @@ import '../../../patients/patient_payments_content.dart';
 import '../../../patients/presentation/widgets/patient_consents_notes_tab.dart';
 import '../../../patients/presentation/widgets/patient_estimates_insurance_tab.dart';
 import '../../../patients/presentation/widgets/patient_safety_alerts_banner.dart';
+import '../../../phase2/presentation/pages/specialty_vitals_screen.dart';
 import '../../../phase2/presentation/widgets/lab_case_attachments_sheet.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/medical_reports_section.dart';
@@ -63,7 +64,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
   void initState() {
     super.initState();
     _patient = Map<String, dynamic>.from(widget.patient);
-    _tabController = TabController(length: 10, vsync: this);
+    _tabController = TabController(length: 11, vsync: this);
     _loadAllDetails();
   }
 
@@ -553,6 +554,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                   Tab(text: 'DICOM (${_dicomFiles.length})'),
                   const Tab(text: 'Consents & Notes'),
                   const Tab(text: 'Estimates & EMI'),
+                  const Tab(text: 'Vitals & Specialty'),
                 ],
               ),
             ),
@@ -594,6 +596,10 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                     patientName: _fullName,
                     canManageBilling:
                         _auth.isAdmin || _auth.isAdminStaff || _auth.isStaff,
+                  ),
+                  SpecialtyVitalsScreen(
+                    patientId: _patientId,
+                    embedded: true,
                   ),
                 ],
               ),

@@ -11,9 +11,14 @@ import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
 
 class SpecialtyVitalsScreen extends StatefulWidget {
-  const SpecialtyVitalsScreen({super.key, this.patientId});
+  const SpecialtyVitalsScreen({
+    super.key,
+    this.patientId,
+    this.embedded = false,
+  });
 
   final dynamic patientId;
+  final bool embedded;
 
   @override
   State<SpecialtyVitalsScreen> createState() => _SpecialtyVitalsScreenState();
@@ -113,6 +118,105 @@ class _SpecialtyVitalsScreenState extends State<SpecialtyVitalsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final tabBar = TabBar(
+      controller: _tabController,
+      tabs: const [
+        Tab(text: 'Vitals & LA Safety'),
+        Tab(text: 'Endo / Ortho / Implant'),
+      ],
+    );
+
+    final bodyContent = _loading
+        ? const Center(child: CircularProgressIndicator())
+        : TabBarView(
+            controller: _tabController,
+            children: [
+              if (_vitals.isEmpty)
+                const HospitalEmptyState(
+                  icon: Icons.monitor_heart_outlined,
+                  title: 'No chairside vitals or LA logs recorded',
+                )
+              else
+                ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 84),
+                  itemCount: _vitals.length,
+                  itemBuilder: (_, idx) {
+                    final v = _vitals[idx];
+                    final alert = (v['safety_alert'] ?? '').toString();
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        leading: Icon(
+                          alert.isNotEmpty
+                              ? Icons.warning_amber_rounded
+                              : Icons.verified_user_rounded,
+                          color: alert.isNotEmpty ? Colors.red : Colors.teal,
+                        ),
+                        title: Text(
+                          '${v['patient_name'] ?? 'Patient'} • ASA ${v['asa_grade'] ?? 'I'}',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          'BP ${v['bp_systolic'] ?? '-'}/${v['bp_diastolic'] ?? '-'} • SpO2 ${v['spo2_pct'] ?? '-'}% • LA ${v['la_carpules'] ?? 0} carpules${alert.isNotEmpty ? '\nALERT: $alert' : ''}',
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              if (_flowsheets.isEmpty)
+                const HospitalEmptyState(
+                  icon: Icons.biotech_outlined,
+                  title: 'No Endo/Ortho/Implant UDI flowsheets yet',
+                )
+              else
+                ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 84),
+                  itemCount: _flowsheets.length,
+                  itemBuilder: (_, idx) {
+                    final f = _flowsheets[idx];
+                    final cd = (f['clinical_data'] is Map)
+                        ? f['clinical_data'] as Map
+                        : const {};
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: ListTile(
+                        title: Text(
+                          '${f['title'] ?? 'Specialty'} ${f['tooth_number'] != null ? '(#${f['tooth_number']})' : ''}',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: Text(
+                          '${f['patient_name'] ?? 'Patient'} • ${(f['specialty_type'] ?? '').toString().toUpperCase()}\n${cd['primary_metric'] ?? ''} ${cd['notes_udi'] ?? ''}',
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            ],
+          );
+
+    if (widget.embedded) {
+      return Stack(
+        children: [
+          Column(
+            children: [
+              tabBar,
+              Expanded(child: bodyContent),
+            ],
+          ),
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: FloatingActionButton.extended(
+              heroTag: 'embedded_vitals_fab',
+              onPressed: _openVitalsSheet,
+              icon: const Icon(Icons.monitor_heart_rounded),
+              label: const Text('Log Vitals / LA'),
+            ),
+          ),
+        ],
+      );
+    }
+
     return Scaffold(
       drawer: widget.patientId == null ? const RoleBasedDrawer() : null,
       appBar: AppBar(
@@ -124,86 +228,14 @@ class _SpecialtyVitalsScreenState extends State<SpecialtyVitalsScreen>
             onPressed: _loadData,
           ),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: const [
-            Tab(text: 'Vitals & LA Safety'),
-            Tab(text: 'Endo / Ortho / Implant'),
-          ],
-        ),
+        bottom: tabBar,
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openVitalsSheet,
         icon: const Icon(Icons.monitor_heart_rounded),
         label: const Text('Log Vitals / LA'),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : TabBarView(
-              controller: _tabController,
-              children: [
-                if (_vitals.isEmpty)
-                  const HospitalEmptyState(
-                    icon: Icons.monitor_heart_outlined,
-                    title: 'No chairside vitals or LA logs recorded',
-                  )
-                else
-                  ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 84),
-                    itemCount: _vitals.length,
-                    itemBuilder: (_, idx) {
-                      final v = _vitals[idx];
-                      final alert = (v['safety_alert'] ?? '').toString();
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: ListTile(
-                          leading: Icon(
-                            alert.isNotEmpty
-                                ? Icons.warning_amber_rounded
-                                : Icons.verified_user_rounded,
-                            color: alert.isNotEmpty ? Colors.red : Colors.teal,
-                          ),
-                          title: Text(
-                            '${v['patient_name'] ?? 'Patient'} • ASA ${v['asa_grade'] ?? 'I'}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          subtitle: Text(
-                            'BP ${v['bp_systolic'] ?? '-'}/${v['bp_diastolic'] ?? '-'} • SpO2 ${v['spo2_pct'] ?? '-'}% • LA ${v['la_carpules'] ?? 0} carpules${alert.isNotEmpty ? '\nALERT: $alert' : ''}',
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                if (_flowsheets.isEmpty)
-                  const HospitalEmptyState(
-                    icon: Icons.biotech_outlined,
-                    title: 'No Endo/Ortho/Implant UDI flowsheets yet',
-                  )
-                else
-                  ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 84),
-                    itemCount: _flowsheets.length,
-                    itemBuilder: (_, idx) {
-                      final f = _flowsheets[idx];
-                      final cd = (f['clinical_data'] is Map)
-                          ? f['clinical_data'] as Map
-                          : const {};
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: ListTile(
-                          title: Text(
-                            '${f['title'] ?? 'Specialty'} ${f['tooth_number'] != null ? '(#${f['tooth_number']})' : ''}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          subtitle: Text(
-                            '${f['patient_name'] ?? 'Patient'} • ${(f['specialty_type'] ?? '').toString().toUpperCase()}\n${cd['primary_metric'] ?? ''} ${cd['notes_udi'] ?? ''}',
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-              ],
-            ),
+      body: bodyContent,
     );
   }
 }
