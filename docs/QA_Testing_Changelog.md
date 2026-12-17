@@ -131,3 +131,21 @@ The complete clinical treatment lifecycle is now available in mobile with role-a
 | **Sterilization & Lab Cases** | Create Lab Case; view/edit Sterilization Log bottom sheet | Lab dropdown shows patient names; Instrument Packs validates properly; Edit & Delete buttons are fully visible |
 | **Light/Dark Theme & Legal Docs** | Toggle Light/Dark mode and open Privacy Policy, Terms of Service, Account Deletion | All text is crisp and readable in both themes; no ListTile or overflow warnings |
 | **Offline & App Switcher** | Toggle Airplane mode during edits, then reconnect; open OS Recent Apps switcher | Offline banner appears and auto-syncs on reconnect; recent-apps preview blurs/hides sensitive content |
+
+---
+
+## 5. Additional Updates & Store Release Polish (Dec 12 – Dec 17, 2026)
+
+### 5.1 Phase 2 Enterprise & Patient Engagement Suite
+- **AI Clinical Co-Pilot (`WitteCopilotScreen`) & Witte Scanner (`WitteScannerScreen`):** Added conversational clinical/patient assistant with slash commands & citations, plus configurable **Witte Scanner Bottom Bar** toggle in Settings.
+- **Enterprise Modules:** Added **HQ Command** (owner cross-branch overview), **Inter-Branch Referrals**, **Supply Chain & FEFO**, **Chairside Queue**, **Clinical Safety Alerts**, **Specialty Vitals** (standalone + embedded tab), **Flying Roster & Shift**, **Coding & Fee Books**, **Tele-Dentistry**, **Standby Waitlist**, **Memberships & Loyalty Wallet** (side-scrollable plan cards wired directly to payment checkout), and **Dedicated Clinical Timeline**.
+- **Billing & Clinical Refinements:** Added date-range filtering & summary charts to Admin Billings, clinic prescription payment support, GST calculator (`GstCalculator`), probing-depth guide dialog in Tooth Chart, locked-doctor indicators, and DICOM contrast controls.
+
+### 5.2 Theme, Density, Icons & iOS `UIScene` Readiness
+- **Pure Dark Default & Centered Icon Theme Picker:** Set **Pure Dark (`#000000`)** as default, removed theme buttons from AppBars, and replaced empty-label theme chips in Settings with a centered icon-only **HospitalThemeModePicker**. Added viewport density compensation in `main.dart` for Standard-density Android screens and Android 3-button nav-bar safe insets in `RoleBasedDrawer`.
+- **iOS `UIScene` Migration & Keyboard Fix:** Migrated `SceneDelegate.swift`, `AppDelegate.swift`, and `Info.plist` to `FlutterSceneDelegate` + `FlutterImplicitEngineDelegate`, replaced the blocking screen-capture view with a non-interactive app-switcher blur (`privacyOverlay`), and fixed `NetworkBannerHost` (`Column -> Expanded`) so banner toggles never dismiss the keyboard.
+- **Borderless App Icons (Android & iOS):** Added Android Adaptive Icons (`mipmap-anydpi-v26/ic_launcher.xml`, full-bleed vector `ic_launcher_background.xml`, safe-zone `ic_launcher_foreground.png`) and regenerated full-bleed opaque legacy `ic_launcher.png` + 21 iOS `AppIcon` PNGs with zero white borders.
+
+### 5.3 Customer Release Cleanup & Automated UI Tests
+- **Customer Cleanup:** Removed internal `Send Test Notification` / `Test Local Notification` buttons, unused demo credential strings, hidden `/app-icon-settings` route, duplicate drawer entries (`Vitals & Specialty`, `Flying Roster & Shift`), and `Coding & Fee Books` from the Patient drawer; obscured Gemini API keys and replaced raw exception snackbars with `ApiServices.friendlyError`.
+- **UI Test Suite:** Added `test/ui/` widget tests across Admin, Doctor, Patient, Login, Onboarding, Splash, Navigation & Theme Picker (`32/32` passing).
