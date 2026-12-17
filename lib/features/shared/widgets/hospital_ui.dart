@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
+import '../../../core/controllers/theme_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/haptic_utils.dart';
 import '../../../core/utils/treatment_formatter.dart';
@@ -11,6 +13,83 @@ class HospitalThemeAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();
+}
+
+/// Centered, icon-only theme selector for Settings screens (Light, Dark,
+/// Pure Dark, System) without empty chip labels.
+class HospitalThemeModePicker extends StatelessWidget {
+  const HospitalThemeModePicker({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Get.find<ThemeController>();
+    final scheme = Theme.of(context).colorScheme;
+    final pureDark =
+        Theme.of(context).scaffoldBackgroundColor ==
+        AppTheme.pureDarkBackgroundColor;
+    const options = [
+      (AppThemeMode.light, Icons.light_mode_rounded, 'Light'),
+      (AppThemeMode.dark, Icons.dark_mode_rounded, 'Dark'),
+      (AppThemeMode.pureDark, Icons.contrast_rounded, 'Pure Dark'),
+      (AppThemeMode.system, Icons.brightness_auto_rounded, 'System'),
+    ];
+
+    return Obx(() {
+      final currentMode = theme.currentThemeMode;
+      return Row(
+        children: [
+          for (var i = 0; i < options.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(
+              child: Tooltip(
+                message: options[i].$3,
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () {
+                      HapticUtils.selection();
+                      theme.setThemeMode(options[i].$1);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: currentMode == options[i].$1
+                            ? scheme.primary.withValues(alpha: 0.14)
+                            : (pureDark
+                                  ? AppTheme.pureDarkContainerHigh
+                                  : scheme.surfaceContainerHighest.withValues(
+                                      alpha: 0.45,
+                                    )),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: currentMode == options[i].$1
+                              ? scheme.primary
+                              : (pureDark
+                                    ? AppTheme.pureDarkBorderColor
+                                    : scheme.outlineVariant),
+                          width: currentMode == options[i].$1 ? 1.4 : 1,
+                        ),
+                      ),
+                      child: Icon(
+                        options[i].$2,
+                        size: 20,
+                        color: currentMode == options[i].$1
+                            ? scheme.primary
+                            : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      );
+    });
+  }
 }
 
 /// Color-coded clinical status pill badge adaptable to Light & Dark surfaces.

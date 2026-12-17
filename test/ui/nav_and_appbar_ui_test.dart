@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:witte_dental_pms/app/routes/app_pages.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
+import 'package:witte_dental_pms/core/navigation/role_based_navigation.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
 import 'package:witte_dental_pms/core/storage/hive_service.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
@@ -12,6 +13,7 @@ import 'package:witte_dental_pms/features/auth/data/models/user_model.dart';
 import 'package:witte_dental_pms/features/auth/domain/repositories/auth_repository.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/shared/widgets/admin_bottom_nav.dart';
+import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
 import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
@@ -51,12 +53,19 @@ class _NavTestAuthController extends AuthController {
 }
 
 class _NavTestThemeController extends ThemeController {
+  final Rx<AppThemeMode> _mode = AppThemeMode.pureDark.obs;
+
   @override
   // ignore: must_call_super
   void onInit() {}
 
   @override
-  void setThemeMode(AppThemeMode mode) {}
+  AppThemeMode get currentThemeMode => _mode.value;
+
+  @override
+  void setThemeMode(AppThemeMode mode) {
+    _mode.value = mode;
+  }
 }
 
 void main() {
@@ -250,6 +259,65 @@ void main() {
     for (final page in matched) {
       expect(page.customTransition, isA<AdminTabRouteTransition>());
       expect(page.transitionDuration, const Duration(milliseconds: 200));
+    }
+  });
+
+  testWidgets(
+    'HospitalThemeModePicker renders centered icon-only buttons without labels',
+    (tester) async {
+      final themeCtrl = Get.put<ThemeController>(_NavTestThemeController());
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(
+            body: Padding(
+              padding: EdgeInsets.all(16),
+              child: HospitalThemeModePicker(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ChoiceChip), findsNothing);
+      expect(find.byType(Text), findsNothing);
+      expect(find.byIcon(Icons.light_mode_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.dark_mode_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.contrast_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.brightness_auto_rounded), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.light_mode_rounded));
+      await tester.pump();
+      expect(themeCtrl.currentThemeMode, AppThemeMode.light);
+
+      await tester.tap(find.byIcon(Icons.contrast_rounded));
+      await tester.pump();
+      expect(themeCtrl.currentThemeMode, AppThemeMode.pureDark);
+    },
+  );
+
+  test('RoleBasedNavigation has no duplicate routes and omits Coding & Fee Books for Patients', () {
+    for (final roleId in [
+      AppConstants.roleIdAdmin,
+      AppConstants.roleIdDoctor,
+      AppConstants.roleIdStaff,
+      AppConstants.roleIdPatient,
+    ]) {
+      final routes = RoleBasedNavigation.getNavigationItemsForUser(
+        roleId: roleId,
+        isOwner: true,
+        rolePermissions: const ['*'],
+        staffPermissions: const ['*'],
+      ).map((e) => e.route).toList();
+      expect(
+        routes.length,
+        routes.toSet().length,
+        reason: 'Duplicate drawer route found for roleId=$roleId',
+      );
+      if (roleId == AppConstants.roleIdPatient) {
+        expect(routes, isNot(contains(AppConstants.codingFeeBooksRoute)));
+      }
     }
   });
 }

@@ -200,16 +200,6 @@ class RoleBasedNavigation {
         route: AppConstants.teleDentistryRoute,
       ),
       NavigationItem(
-        title: 'Vitals & Specialty',
-        icon: Icons.monitor_heart_rounded,
-        route: AppConstants.specialtyVitalsRoute,
-      ),
-      NavigationItem(
-        title: 'Flying Roster & Shift',
-        icon: Icons.fingerprint_rounded,
-        route: AppConstants.flyingRosterRoute,
-      ),
-      NavigationItem(
         title: 'Patients',
         icon: Icons.group_rounded,
         route: AppConstants.patientScreen,
@@ -340,16 +330,6 @@ class RoleBasedNavigation {
         route: AppConstants.teleDentistryRoute,
       ),
       NavigationItem(
-        title: 'Vitals & Specialty',
-        icon: Icons.monitor_heart_rounded,
-        route: AppConstants.specialtyVitalsRoute,
-      ),
-      NavigationItem(
-        title: 'Flying Roster & Shift',
-        icon: Icons.fingerprint_rounded,
-        route: AppConstants.flyingRosterRoute,
-      ),
-      NavigationItem(
         title: 'Sterilization Logs',
         icon: Icons.cleaning_services_rounded,
         route: AppConstants.sterilizationLogsRoute,
@@ -433,16 +413,6 @@ class RoleBasedNavigation {
         title: 'Tele-Dentistry',
         icon: Icons.videocam_rounded,
         route: AppConstants.teleDentistryRoute,
-      ),
-      NavigationItem(
-        title: 'Vitals & Specialty',
-        icon: Icons.monitor_heart_rounded,
-        route: AppConstants.specialtyVitalsRoute,
-      ),
-      NavigationItem(
-        title: 'Flying Roster & Shift',
-        icon: Icons.fingerprint_rounded,
-        route: AppConstants.flyingRosterRoute,
       ),
       NavigationItem(
         title: 'Patients',
@@ -588,11 +558,6 @@ class RoleBasedNavigation {
         title: 'Loyalty & Refills',
         icon: Icons.loyalty_rounded,
         route: AppConstants.loyaltyWalletRoute,
-      ),
-      NavigationItem(
-        title: 'Coding & Fee Books',
-        icon: Icons.menu_book_rounded,
-        route: AppConstants.codingFeeBooksRoute,
       ),
       NavigationItem(
         title: 'Clinic Enquiry',

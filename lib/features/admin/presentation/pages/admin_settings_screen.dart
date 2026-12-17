@@ -3,9 +3,7 @@ import 'package:get/get.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/constants/app_constants.dart';
-import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
-import '../../../../core/services/local_notification_service.dart';
 import '../../../../core/services/security_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
@@ -25,7 +23,6 @@ class AdminSettingsScreen extends StatefulWidget {
 class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
   final ApiServices _api = Get.find<ApiServices>();
   final AuthController _auth = Get.find<AuthController>();
-  final ThemeController _theme = Get.find<ThemeController>();
   final SecurityService _security = Get.find<SecurityService>();
 
   bool _loadingSettings = true;
@@ -148,7 +145,14 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
         );
       }
     } catch (e) {
-      Get.snackbar('Error', '$e', snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        'Error',
+        ApiServices.friendlyError(
+          e,
+          fallback: 'Unable to update notification settings.',
+        ),
+        snackPosition: SnackPosition.BOTTOM,
+      );
     } finally {
       if (mounted) setState(() => _savingNotifications = false);
     }
@@ -156,6 +160,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
 
   Future<void> _openAiConfigDialog() async {
     final keyCtrl = TextEditingController(text: _geminiKey);
+    var obscureKey = true;
     var selectedModel = _geminiModel.isNotEmpty
         ? _geminiModel
         : 'gemini-3.8-flash';
@@ -192,9 +197,17 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
               const SizedBox(height: 14),
               TextField(
                 controller: keyCtrl,
-                decoration: const InputDecoration(
+                obscureText: obscureKey,
+                decoration: InputDecoration(
                   labelText: 'Gemini API Key',
-                  prefixIcon: Icon(Icons.key_rounded),
+                  prefixIcon: const Icon(Icons.key_rounded),
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      obscureKey ? Icons.visibility : Icons.visibility_off,
+                    ),
+                    onPressed: () =>
+                        setModalState(() => obscureKey = !obscureKey),
+                  ),
                 ),
               ),
               const SizedBox(height: 12),
@@ -269,7 +282,10 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
     } catch (e) {
       Get.snackbar(
         'WhatsApp Check Failed',
-        '$e',
+        ApiServices.friendlyError(
+          e,
+          fallback: 'Unable to verify WhatsApp connection.',
+        ),
         snackPosition: SnackPosition.BOTTOM,
       );
     }
@@ -383,7 +399,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                       title: const Text('Payment Gateway (Razorpay)'),
                       subtitle: Text(
                         _razorpayKeyId.isNotEmpty || paymentConfigured
-                            ? '${_razorpaySource == 'backend_env' ? 'Managed by Backend' : 'Branch Override'} • ${_razorpayLive ? 'LIVE' : 'TEST'}'
+                            ? '${_razorpaySource == 'backend_env' ? 'Managed by Backend' : 'Branch Override'} • ${_razorpayLive ? 'Live' : 'Sandbox'}'
                             : 'Configured on backend server environment',
                       ),
                       trailing: HospitalStatusBadge(
@@ -406,7 +422,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                       ),
                       trailing: TextButton(
                         onPressed: _testWhatsapp,
-                        child: const Text('Test'),
+                        child: const Text('Verify'),
                       ),
                     ),
                   ],
@@ -464,32 +480,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     const SizedBox(height: 10),
-                    Obx(() {
-                      final mode = _theme.currentThemeMode;
-                      const options = [
-                        (AppThemeMode.light, Icons.light_mode_rounded, ''),
-                        (AppThemeMode.dark, Icons.dark_mode_rounded, ''),
-                        (AppThemeMode.pureDark, Icons.contrast_rounded, ''),
-                        (
-                          AppThemeMode.system,
-                          Icons.brightness_auto_rounded,
-                          '',
-                        ),
-                      ];
-                      return Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: options.map((opt) {
-                          final selected = mode == opt.$1;
-                          return ChoiceChip(
-                            avatar: Icon(opt.$2, size: 17),
-                            label: const Text(''),
-                            selected: selected,
-                            onSelected: (_) => _theme.setThemeMode(opt.$1),
-                          );
-                        }).toList(),
-                      );
-                    }),
+                    const HospitalThemeModePicker(),
                   ],
                 ),
               ),
@@ -545,25 +536,6 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                       value: _security.screenshotRestricted,
                       onChanged: _security.setScreenshotRestricted,
                     ),
-                  ),
-                  const Divider(height: 1),
-                  ListTile(
-                    leading: const _LeadingIcon(
-                      icon: Icons.notifications_active_outlined,
-                      color: AppTheme.secondaryColor,
-                    ),
-                    title: const Text('Test Local Notification'),
-                    subtitle: const Text(
-                      'Verify alerts & sound on this device',
-                    ),
-                    trailing: const Icon(Icons.send_rounded, size: 18),
-                    onTap: () async {
-                      await LocalNotificationService.requestPermissions();
-                      await LocalNotificationService.showNotification(
-                        title: 'Witte Dental Alert',
-                        body: 'Notifications are enabled on this device.',
-                      );
-                    },
                   ),
                 ],
               ),

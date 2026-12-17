@@ -203,11 +203,11 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Enterprise Witte Scanner',
+              'Witte Scanner',
               style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700),
             ),
             Text(
-              'Zero-AI Local Engine · Query Tokens & Batch Triage',
+              'Clinic Alerts & Priority Triage',
               style: TextStyle(fontSize: 10.5),
             ),
           ],

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/services/dio_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/hospital_ui.dart';
@@ -336,7 +337,13 @@ class _PatientDiagnosisTreatmentTabState
       widget.onDataChanged?.call();
       Get.snackbar('Updated', 'Treatment plan updated.');
     } catch (e) {
-      Get.snackbar('Update Failed', '$e');
+      Get.snackbar(
+        'Update Failed',
+        ApiServices.friendlyError(
+          e,
+          fallback: 'Could not update treatment plan.',
+        ),
+      );
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -373,7 +380,13 @@ class _PatientDiagnosisTreatmentTabState
       widget.onDataChanged?.call();
       Get.snackbar('Deleted', 'Treatment entry removed.');
     } catch (e) {
-      Get.snackbar('Delete Failed', '$e');
+      Get.snackbar(
+        'Delete Failed',
+        ApiServices.friendlyError(
+          e,
+          fallback: 'Could not delete treatment entry.',
+        ),
+      );
     } finally {
       if (mounted) setState(() => _submitting = false);
     }

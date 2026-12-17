@@ -304,8 +304,14 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(
-                        (s['last_provider_used'] ?? 'local-deterministic')
-                            .toString(),
+                        (s['last_provider_used'] ?? '')
+                                .toString()
+                                .trim()
+                                .isNotEmpty
+                            ? (s['last_provider_used'] == 'local-deterministic'
+                                  ? 'Standard Assistant'
+                                  : s['last_provider_used'].toString())
+                            : 'Standard Assistant',
                       ),
                       selected: sid == _activeSessionId,
                       onTap: () {
@@ -339,14 +345,18 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'AI Clinical Co-Pilot',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            Text(
+              _auth.isPatient ? 'AI Care Assistant' : 'AI Clinical Co-Pilot',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             Text(
               isByok
-                  ? 'Hybrid: ${_aiConfig['provider']} (${_aiConfig['model'] ?? ''})'
-                  : 'Local Deterministic (Zero AI Keys)',
+                  ? (_auth.isPatient
+                        ? 'Smart Care Assistant'
+                        : 'AI-Assisted Clinical Support')
+                  : (_auth.isPatient
+                        ? 'Patient Care Assistant'
+                        : 'Standard Clinical Assistant'),
               style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
             ),
           ],

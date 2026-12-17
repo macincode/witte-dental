@@ -25,12 +25,6 @@ const Map<String, String> taIN = {
   'app_name': 'விட்டேHMS',
   'app_subtitle': 'சுகாதார மேலாண்மை அமைப்பு',
 
-  // Login Page
-  'demo_credentials': 'டெமோ அறிமுக விவரங்கள்:',
-  'doctor_demo': 'மருத்துவர்: doctor@demo.com / password',
-  'patient_demo': 'நோயாளி: patient@demo.com / password',
-  'admin_demo': 'நிர்வாகி: admin@demo.com / password',
-
   // Doctor Dashboard
   'doctor_dashboard': 'மருத்துவர் டாஷ்போர்டு',
   'welcome_doctor': 'வணக்கம் மருத்துவரே!',
@@ -54,12 +48,6 @@ const Map<String, String> taIN = {
   'users': 'பயனர்கள்',
   'doctors': 'மருத்துவர்கள்',
   'system_health': 'அமைப்பு ஆரோக்கியம்',
-
-  // Settings
-  'app_icon_settings': 'ஆப் ஐகான் அமைப்புகள்',
-  'choose_app_icon': 'ஆப் ஐகானைத் தேர்ந்தெடுக்கவும்',
-  'icon_selection_desc': 'முன்னரே வரையறுக்கப்பட்ட சுகாதார-தீம் ஐகான்களில் இருந்து தேர்ந்தெடுக்கவும்',
-  'icon_change_note': 'ஐகான் விருப்பம் சேமிக்கப்பட்டது. டைனமிக் ஐகான் மாற்றத்திற்கு கூடுதல் நேட்டிவ் அமைப்பு தேவை.',
 
   // Network
   'no_internet_connection': 'இணைய இணைப்பு இல்லை',

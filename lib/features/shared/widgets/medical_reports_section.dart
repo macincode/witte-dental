@@ -414,7 +414,14 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
         );
       }
     } catch (e) {
-      Get.snackbar('Error', '$e', snackPosition: SnackPosition.BOTTOM);
+      Get.snackbar(
+        'Delete Failed',
+        ApiServices.friendlyError(
+          e,
+          fallback: 'Could not delete medical report.',
+        ),
+        snackPosition: SnackPosition.BOTTOM,
+      );
     }
   }
 

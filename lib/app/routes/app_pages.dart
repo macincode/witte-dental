@@ -48,7 +48,6 @@ import '../../features/phase2/presentation/pages/tele_dentistry_screen.dart';
 import '../../features/phase2/presentation/pages/waitlist_screen.dart';
 import '../../features/phase2/presentation/pages/witte_copilot_screen.dart';
 import '../../features/phase2/presentation/pages/witte_scanner_screen.dart';
-import '../../features/settings/app_icon_settings_page.dart';
 import '../../features/settings/business_profile_screen.dart';
 import '../../features/settings/profile_security_screen.dart';
 import '../../features/shared/screens/dedicated_timeline_screen.dart';
@@ -70,11 +69,6 @@ class AppPages {
     ),
     GetPage(name: AppConstants.loginRoute, page: () => const LoginPage()),
 
-    GetPage(
-      name: AppConstants.appIconSettings,
-      page: () => const AppIconSettingsPage(),
-      middlewares: [AuthMiddleware()],
-    ),
     GetPage(
       name: AppConstants.profileSecurityRoute,
       page: () => const ProfileSecurityScreen(),

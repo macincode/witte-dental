@@ -289,7 +289,6 @@ class AdminBottomNavBar extends StatelessWidget {
       return 3;
     }
     if (route == AppConstants.adminSettingsRoute ||
-        route == AppConstants.appIconSettings ||
         route == AppConstants.businessProfileRoute ||
         route == AppConstants.hospitalsListRoute) {
       return 4;

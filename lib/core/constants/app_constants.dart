@@ -29,7 +29,6 @@ class AppConstants {
   static const String splashRoute = '/splash';
   static const String onboardingRoute = '/onboarding';
   static const String loginRoute = '/login';
-  static const String appIconSettings = '/app-icon-settings';
   static const String profileSecurityRoute = '/profile-security';
   static const String businessProfileRoute = '/business-profile';
 

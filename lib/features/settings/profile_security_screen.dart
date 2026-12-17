@@ -10,7 +10,6 @@ import 'package:share_plus/share_plus.dart';
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_constants.dart';
 import '../../core/constants/storage_keys.dart';
-import '../../core/controllers/theme_controller.dart';
 import '../../core/services/dio_service.dart';
 import '../../core/services/firebase_service.dart';
 import '../../core/services/local_notification_service.dart';
@@ -19,6 +18,7 @@ import '../../core/storage/hive_service.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../patients/patient_profile_edit_sheet.dart';
 import '../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
+import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 import 'legal_document_screen.dart';
 import 'widgets/totp_qr_card.dart';
@@ -319,15 +319,6 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
     }
   }
 
-  Future<void> _sendTestLocalNotification() async {
-    await LocalNotificationService.requestPermissions();
-    await LocalNotificationService.showNotification(
-      title: 'Witte Dental Alerts Active',
-      body: 'Local and push notifications are configured properly.',
-      data: {'type': 'general'},
-    );
-  }
-
   Future<void> _confirmDeleteAccount() async {
     final passwordCtrl = TextEditingController();
     final reasonCtrl = TextEditingController();
@@ -608,54 +599,9 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                         style: Theme.of(context).textTheme.titleSmall
                             ?.copyWith(fontWeight: FontWeight.w600),
                       ),
-                      const SizedBox(height: 8),
-                      Obx(() {
-                        final theme = Get.find<ThemeController>();
-                        final mode = theme.currentThemeMode;
-                        const options = [
-                          (AppThemeMode.light, Icons.light_mode_rounded, ''),
-                          (AppThemeMode.dark, Icons.dark_mode_rounded, ''),
-                          (AppThemeMode.pureDark, Icons.contrast_rounded, ''),
-                          (
-                            AppThemeMode.system,
-                            Icons.brightness_auto_rounded,
-                            '',
-                          ),
-                        ];
-                        return Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: options.map((opt) {
-                            return ChoiceChip(
-                              avatar: Icon(opt.$2, size: 18),
-                              label: Text(opt.$3),
-                              selected: mode == opt.$1,
-                              onSelected: (_) => theme.setThemeMode(opt.$1),
-                            );
-                          }).toList(),
-                        );
-                      }),
+                      const SizedBox(height: 10),
+                      const HospitalThemeModePicker(),
                     ],
-                  ),
-                ),
-                const Divider(height: 1),
-                Padding(
-                  padding: const EdgeInsets.only(
-                    bottom: 12,
-                    right: 16,
-                    left: 16,
-                    top: 12,
-                  ),
-                  child: Align(
-                    alignment: Alignment.bottomLeft,
-                    child: OutlinedButton.icon(
-                      onPressed: _sendTestLocalNotification,
-                      icon: const Icon(
-                        Icons.notifications_none_rounded,
-                        size: 18,
-                      ),
-                      label: const Text('Send Test Notification'),
-                    ),
                   ),
                 ),
               ],

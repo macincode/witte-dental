@@ -24,12 +24,6 @@ const Map<String, String> enUS = {
   'app_name': 'WITTE',
   'app_subtitle': 'Dentalcare Management System',
 
-  // Login Page
-  'demo_credentials': 'Demo Credentials:',
-  'doctor_demo': 'Doctor: doctor@demo.com / password',
-  'patient_demo': 'Patient: patient@demo.com / password',
-  'admin_demo': 'Admin: admin@demo.com / password',
-
   // Doctor Dashboard
   'doctor_dashboard': 'Doctor Dashboard',
   'welcome_doctor': 'Welcome Doctor!',
@@ -56,12 +50,6 @@ const Map<String, String> enUS = {
   'users': 'Users',
   'doctors': 'Doctors',
   'system_health': 'System Health',
-
-  // Settings
-  'app_icon_settings': 'App Icon Settings',
-  'choose_app_icon': 'Choose App Icon',
-  'icon_selection_desc': 'Select from predefined healthcare-themed icons',
-  'icon_change_note': 'Icon preference saved. Dynamic icon changing requires additional native setup.',
 
   // Network
   'no_internet_connection': 'No Internet Connection',

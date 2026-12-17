@@ -212,6 +212,33 @@ class ApiServices {
     return fallback;
   }
 
+  /// Converts a caught exception (typically [DioException]) into a concise,
+  /// user-safe message without exposing raw URLs or stack details.
+  static String friendlyError(
+    Object error, {
+    String fallback = 'Request failed. Please try again.',
+  }) {
+    if (error is DioException) {
+      final responseData = error.response?.data;
+      final extracted = extractErrorMessage(responseData, fallback: '');
+      if (extracted.isNotEmpty) return extracted;
+      if (error.type == DioExceptionType.connectionError ||
+          error.type == DioExceptionType.connectionTimeout ||
+          error.error is SocketException) {
+        return 'Connection unavailable. Please check your network and retry.';
+      }
+      if (error.type == DioExceptionType.receiveTimeout ||
+          error.type == DioExceptionType.sendTimeout) {
+        return 'The server took too long to respond. Please try again.';
+      }
+      return fallback;
+    }
+    if (error is SocketException) {
+      return 'Connection unavailable. Please check your network and retry.';
+    }
+    return fallback;
+  }
+
   Future<Response> get(
     String path, {
     Map<String, dynamic>? queryParameters,
