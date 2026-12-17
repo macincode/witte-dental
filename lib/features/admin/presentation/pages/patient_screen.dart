@@ -82,10 +82,11 @@ class _PatientScreenState extends State<PatientScreen> {
             child: Divider(
               height: 1,
               thickness: 0.8,
-              color: (pureDark
-                      ? AppTheme.pureDarkBorderColor
-                      : scheme.outlineVariant)
-                  .withValues(alpha: 0.65),
+              color:
+                  (pureDark
+                          ? AppTheme.pureDarkBorderColor
+                          : scheme.outlineVariant)
+                      .withValues(alpha: 0.65),
             ),
           ),
           actions: [
@@ -243,8 +244,7 @@ class _PatientScreenState extends State<PatientScreen> {
                       const HospitalEmptyState(
                         icon: Icons.people_outline_rounded,
                         title: 'No patients registered yet',
-                        subtitle:
-                            'Add a new patient to start managing dental records.',
+                        subtitle: 'Add a new patient to start managing dental records.',
                       )
                     else
                       ...preview.map(
@@ -273,10 +273,9 @@ class _PatientScreenState extends State<PatientScreen> {
   }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final name =
-        (p['name'] ?? '${p['first_name'] ?? ''} ${p['surname'] ?? ''}')
-            .toString()
-            .trim();
+    final name = (p['name'] ?? '${p['first_name'] ?? ''} ${p['surname'] ?? ''}')
+        .toString()
+        .trim();
     final uhid = (p['global_patient_id'] ?? p['patient_reg_no'] ?? '')
         .toString()
         .trim();

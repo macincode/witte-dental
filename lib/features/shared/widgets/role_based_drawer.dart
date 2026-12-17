@@ -376,7 +376,8 @@ class RoleBasedDrawer extends StatelessWidget {
                                     ),
                                 ],
                               ),
-                              if (isPatientView && patientMembers.length > 1) ...[
+                              if (isPatientView &&
+                                  patientMembers.length > 1) ...[
                                 const SizedBox(height: 10),
                                 _DrawerContextSelector(
                                   icon: Icons.family_restroom_rounded,
@@ -422,10 +423,11 @@ class RoleBasedDrawer extends StatelessWidget {
               Divider(
                 height: 1,
                 thickness: 1,
-                color: (pureDark
-                        ? AppTheme.pureDarkBorderColor
-                        : scheme.outlineVariant)
-                    .withValues(alpha: 0.65),
+                color:
+                    (pureDark
+                            ? AppTheme.pureDarkBorderColor
+                            : scheme.outlineVariant)
+                        .withValues(alpha: 0.65),
               ),
 
               // Grouped Modern Navigation List
@@ -532,7 +534,8 @@ class RoleBasedDrawer extends StatelessWidget {
                                         color: isCurrentRoute
                                             ? scheme.primary
                                             : (pureDark
-                                                  ? AppTheme.pureDarkContainerHigh
+                                                  ? AppTheme
+                                                        .pureDarkContainerHigh
                                                   : scheme
                                                         .surfaceContainerHighest),
                                         borderRadius: BorderRadius.circular(10),
@@ -613,10 +616,11 @@ class RoleBasedDrawer extends StatelessWidget {
                         : scheme.surfaceContainerLow,
                     border: Border(
                       top: BorderSide(
-                        color: (pureDark
-                                ? AppTheme.pureDarkBorderColor
-                                : scheme.outlineVariant)
-                            .withValues(alpha: 0.7),
+                        color:
+                            (pureDark
+                                    ? AppTheme.pureDarkBorderColor
+                                    : scheme.outlineVariant)
+                                .withValues(alpha: 0.7),
                       ),
                     ),
                   ),
@@ -690,9 +694,8 @@ class RoleBasedDrawer extends StatelessWidget {
               children: [
                 Text(
                   'Switch Family Profile',
-                  style: Theme.of(sheetCtx).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: Theme.of(sheetCtx).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 10),
                 ...patientMembers.whereType<Map>().map((member) {
@@ -727,7 +730,10 @@ class RoleBasedDrawer extends StatelessWidget {
                       ),
                     ),
                     trailing: isSelected
-                        ? Icon(Icons.check_circle_rounded, color: scheme.primary)
+                        ? Icon(
+                            Icons.check_circle_rounded,
+                            color: scheme.primary,
+                          )
                         : null,
                     onTap: () async {
                       Navigator.pop(sheetCtx);
@@ -774,9 +780,8 @@ class RoleBasedDrawer extends StatelessWidget {
               children: [
                 Text(
                   'Switch Active Branch',
-                  style: Theme.of(sheetCtx).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: Theme.of(sheetCtx).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 10),
                 ...hospitals.map((h) {
@@ -809,7 +814,10 @@ class RoleBasedDrawer extends StatelessWidget {
                       ),
                     ),
                     trailing: isSelected
-                        ? Icon(Icons.check_circle_rounded, color: scheme.primary)
+                        ? Icon(
+                            Icons.check_circle_rounded,
+                            color: scheme.primary,
+                          )
                         : null,
                     onTap: () async {
                       Navigator.pop(sheetCtx);
@@ -1111,10 +1119,7 @@ class _DrawerContextSelector extends StatelessWidget {
 }
 
 class _StaggeredMenuPainter extends CustomPainter {
-  const _StaggeredMenuPainter({
-    required this.color,
-    required this.accentColor,
-  });
+  const _StaggeredMenuPainter({required this.color, required this.accentColor});
 
   final Color color;
   final Color accentColor;

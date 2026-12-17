@@ -466,9 +466,8 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                       ? null
                       : [
                           BoxShadow(
-                            color: const Color(0xFF145BD9).withValues(
-                              alpha: 0.22,
-                            ),
+                            color: const Color(0xFF145BD9)
+                                .withValues(alpha: 0.22),
                             blurRadius: 16,
                             offset: const Offset(0, 6),
                           ),
@@ -756,9 +755,8 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                   Expanded(
                     child: Text(
                       'AI Clinical Summary',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                   FilledButton.tonal(
@@ -810,9 +808,8 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                   Expanded(
                     child: Text(
                       'Demographics & Emergency Contact',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
                   FilledButton.tonalIcon(
@@ -838,10 +835,7 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                 'Emergency Contact',
                 (_profile['primary_contact_name'] ?? '-').toString(),
               ),
-              _kv(
-                'Relationship',
-                (_profile['relationship'] ?? '-').toString(),
-              ),
+              _kv('Relationship', (_profile['relationship'] ?? '-').toString()),
               _kv(
                 'Alt Contact',
                 (_profile['contact_mobile'] ?? '-').toString(),

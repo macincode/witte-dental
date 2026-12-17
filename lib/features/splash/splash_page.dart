@@ -170,9 +170,7 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
 
     final bgColor = theme.scaffoldBackgroundColor;
     final auraCenterColor = isDark
-        ? (isPureDark
-              ? const Color(0xFF0A1936)
-              : const Color(0xFF13264A))
+        ? (isPureDark ? const Color(0xFF0A1936) : const Color(0xFF13264A))
         : const Color(0xFFE0ECFF);
 
     final overlayStyle = isDark
@@ -311,9 +309,7 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
       height: 94,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: isDark
-            ? colorScheme.surfaceContainerHighest
-            : Colors.white,
+        color: isDark ? colorScheme.surfaceContainerHighest : Colors.white,
         borderRadius: BorderRadius.circular(26),
         border: Border.all(
           color: colorScheme.primary.withValues(alpha: isDark ? 0.45 : 0.25),

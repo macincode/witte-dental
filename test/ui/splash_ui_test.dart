@@ -24,10 +24,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      GetMaterialApp(
-        theme: theme,
-        home: const SplashPage(),
-      ),
+      GetMaterialApp(theme: theme, home: const SplashPage()),
     );
 
     await tester.pump(const Duration(milliseconds: 200));

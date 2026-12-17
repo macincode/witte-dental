@@ -180,10 +180,7 @@ class _StubBillingApiServices extends ApiServices {
       statusCode: 200,
       data: {
         'status': true,
-        'data': {
-          'total_income': 245000,
-          'total_expense': 171500,
-        },
+        'data': {'total_income': 245000, 'total_expense': 171500},
       },
     );
   }
@@ -206,88 +203,91 @@ void main() {
       ..put<AuthController>(_StubBillingAuthController());
 
     await tester.pumpWidget(
-      GetMaterialApp(
-        theme: theme,
-        home: const BillingScreen(),
-      ),
+      GetMaterialApp(theme: theme, home: const BillingScreen()),
     );
     await tester.pumpAndSettle();
   }
 
-  testWidgets('BillingScreen renders summary, chart, and statements across all themes', (
-    tester,
-  ) async {
-    for (final theme in [
-      AppTheme.lightTheme,
-      AppTheme.darkTheme,
-      AppTheme.pureDarkTheme,
-    ]) {
-      await pumpBillings(tester, size: const Size(360, 640), theme: theme);
+  testWidgets(
+    'BillingScreen renders summary, chart, and statements across all themes',
+    (tester) async {
+      for (final theme in [
+        AppTheme.lightTheme,
+        AppTheme.darkTheme,
+        AppTheme.pureDarkTheme,
+      ]) {
+        await pumpBillings(tester, size: const Size(360, 640), theme: theme);
 
-      expect(find.text('Accounts & Billings'), findsOneWidget);
-      expect(find.text('Accounts Summary'), findsOneWidget);
-      expect(find.text('Patient Payments'), findsOneWidget);
-      expect(find.text('Total Income'), findsOneWidget);
-      expect(find.text('Total Expense'), findsOneWidget);
-      expect(find.text('Net Balance'), findsOneWidget);
-      expect(find.text('Monthly Income vs Expense'), findsOneWidget);
+        expect(find.text('Accounts & Billings'), findsOneWidget);
+        expect(find.text('Accounts Summary'), findsOneWidget);
+        expect(find.text('Patient Payments'), findsOneWidget);
+        expect(find.text('Total Income'), findsOneWidget);
+        expect(find.text('Total Expense'), findsOneWidget);
+        expect(find.text('Net Balance'), findsOneWidget);
+        expect(find.text('Monthly Income vs Expense'), findsOneWidget);
 
-      final incomeBottom = tester.getBottomLeft(find.text('Total Income')).dy;
-      final searchTop = tester.getTopLeft(find.byType(TextField).first).dy;
-      expect(searchTop, greaterThan(incomeBottom));
+        final incomeBottom = tester.getBottomLeft(find.text('Total Income')).dy;
+        final searchTop = tester.getTopLeft(find.byType(TextField).first).dy;
+        expect(searchTop, greaterThan(incomeBottom));
 
-      await tester.scrollUntilVisible(
-        find.text('Month: 2026-12'),
-        200,
-        scrollable: find
-            .descendant(
-              of: find.byType(ListView).first,
-              matching: find.byType(Scrollable),
-            )
-            .first,
+        await tester.scrollUntilVisible(
+          find.text('Month: 2026-12'),
+          200,
+          scrollable: find
+              .descendant(
+                of: find.byType(ListView).first,
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        expect(find.text('Month: 2026-12'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        Get.reset();
+      }
+    },
+  );
+
+  testWidgets(
+    'BillingScreen switches to Patient Payments, filters Paid/Unpaid, and searches cleanly',
+    (tester) async {
+      await pumpBillings(
+        tester,
+        size: const Size(390, 844),
+        theme: AppTheme.lightTheme,
       );
-      expect(find.text('Month: 2026-12'), findsOneWidget);
 
-      await tester.pumpWidget(const SizedBox.shrink());
-      Get.reset();
-    }
-  });
+      expect(find.byType(HospitalAnimatedTabStack), findsOneWidget);
 
-  testWidgets('BillingScreen switches to Patient Payments, filters Paid/Unpaid, and searches cleanly', (
-    tester,
-  ) async {
-    await pumpBillings(
-      tester,
-      size: const Size(390, 844),
-      theme: AppTheme.lightTheme,
-    );
+      await tester.tap(find.text('Patient Payments'));
+      await tester.pumpAndSettle();
 
-    expect(find.byType(HospitalAnimatedTabStack), findsOneWidget);
+      expect(find.text('Paid Patients (1)'), findsOneWidget);
+      expect(find.text('Unpaid (1)'), findsOneWidget);
+      expect(find.text('2 records'), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsWidgets);
+      final paidBottom = tester
+          .getBottomLeft(find.text('Paid Patients (1)'))
+          .dy;
+      final paymentSearchTop = tester
+          .getTopLeft(find.byType(TextField).first)
+          .dy;
+      expect(paymentSearchTop, greaterThan(paidBottom));
+      expect(find.text('Aarav Kumar'), findsOneWidget);
+      expect(find.text('Meera Nair'), findsOneWidget);
 
-    await tester.tap(find.text('Patient Payments'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilterChip, 'Unpaid'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 record'), findsOneWidget);
+      expect(find.text('Meera Nair'), findsOneWidget);
+      expect(find.text('Aarav Kumar'), findsNothing);
 
-    expect(find.text('Paid Patients (1)'), findsOneWidget);
-    expect(find.text('Unpaid (1)'), findsOneWidget);
-    expect(find.text('2 records'), findsOneWidget);
-    expect(find.byIcon(Icons.chevron_right_rounded), findsWidgets);
-    final paidBottom = tester.getBottomLeft(find.text('Paid Patients (1)')).dy;
-    final paymentSearchTop = tester.getTopLeft(find.byType(TextField).first).dy;
-    expect(paymentSearchTop, greaterThan(paidBottom));
-    expect(find.text('Aarav Kumar'), findsOneWidget);
-    expect(find.text('Meera Nair'), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(FilterChip, 'Unpaid'));
-    await tester.pumpAndSettle();
-    expect(find.text('1 record'), findsOneWidget);
-    expect(find.text('Meera Nair'), findsOneWidget);
-    expect(find.text('Aarav Kumar'), findsNothing);
-
-    await tester.tap(find.widgetWithText(FilterChip, 'All'));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, 'Aarav');
-    await tester.pumpAndSettle();
-    expect(find.text('1 record'), findsOneWidget);
-    expect(find.text('Aarav Kumar'), findsOneWidget);
-  });
+      await tester.tap(find.widgetWithText(FilterChip, 'All'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Aarav');
+      await tester.pumpAndSettle();
+      expect(find.text('1 record'), findsOneWidget);
+      expect(find.text('Aarav Kumar'), findsOneWidget);
+    },
+  );
 }

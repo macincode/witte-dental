@@ -52,20 +52,15 @@ class _StubPatientAuthController extends AuthController {
     },
   ].obs;
 
-  final Rx<Map<String, dynamic>?> _selected = Rx<Map<String, dynamic>?>(
-    const {
-      'id': 10,
-      'first_name': 'Aarav',
-      'surname': 'Kumar',
-      'global_patient_id': 'UHID-2026-001',
-    },
-  );
+  final Rx<Map<String, dynamic>?> _selected = Rx<Map<String, dynamic>?>(const {
+    'id': 10,
+    'first_name': 'Aarav',
+    'surname': 'Kumar',
+    'global_patient_id': 'UHID-2026-001',
+  });
 
   final Rx<Map<String, dynamic>?> _mockHospital = Rx<Map<String, dynamic>?>(
-    const {
-      'id': 1,
-      'name': 'Witte Main Clinic',
-    },
+    const {'id': 1, 'name': 'Witte Main Clinic'},
   );
 
   @override
@@ -179,10 +174,7 @@ void main() {
       ..put<AuthController>(_StubPatientAuthController());
 
     await tester.pumpWidget(
-      GetMaterialApp(
-        theme: theme,
-        home: const PatientDashboard(),
-      ),
+      GetMaterialApp(theme: theme, home: const PatientDashboard()),
     );
     await tester.pumpAndSettle();
   }

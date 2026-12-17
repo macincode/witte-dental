@@ -111,9 +111,7 @@ void main() {
       await tester.pumpWidget(
         GetMaterialApp(
           theme: AppTheme.lightTheme,
-          home: const Scaffold(
-            body: RoleBasedDrawer(),
-          ),
+          home: const Scaffold(body: RoleBasedDrawer()),
         ),
       );
       await tester.pumpAndSettle();

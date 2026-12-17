@@ -368,11 +368,7 @@ class _AnimatedEmblem extends StatelessWidget {
                         ),
                       ],
                     ),
-                    child: Icon(
-                      satellites[i],
-                      size: 17,
-                      color: Colors.white,
-                    ),
+                    child: Icon(satellites[i], size: 17, color: Colors.white),
                   ),
                 ),
 

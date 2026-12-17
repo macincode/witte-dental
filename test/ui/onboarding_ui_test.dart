@@ -91,10 +91,7 @@ void main() {
       Get.put<AuthController>(AuthController(_TestAuthRepository()));
 
       await tester.pumpWidget(
-        GetMaterialApp(
-          theme: AppTheme.darkTheme,
-          home: const LoginPage(),
-        ),
+        GetMaterialApp(theme: AppTheme.darkTheme, home: const LoginPage()),
       );
       await tester.pumpAndSettle();
 

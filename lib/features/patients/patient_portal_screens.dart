@@ -458,8 +458,7 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                     HospitalEmptyState(
                                       icon: Icons.filter_list_off_rounded,
                                       title: 'No $_statusFilter appointments',
-                                      subtitle:
-                                          'Switch filter above to view all recorded visits.',
+                                      subtitle: 'Switch filter above to view all recorded visits.',
                                       action: TextButton(
                                         onPressed: () => setState(
                                           () => _statusFilter = 'All',
@@ -470,10 +469,9 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                   ],
                                 )
                               : ListView.separated(
-                                  physics:
-                                      const AlwaysScrollableScrollPhysics(
-                                        parent: BouncingScrollPhysics(),
-                                      ),
+                                  physics: const AlwaysScrollableScrollPhysics(
+                                    parent: BouncingScrollPhysics(),
+                                  ),
                                   padding: const EdgeInsets.fromLTRB(
                                     16,
                                     14,
@@ -634,7 +632,9 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                                 ],
                                               ),
                                               if (info.treatmentMethod != '-' ||
-                                                  info.branchName.isNotEmpty) ...[
+                                                  info
+                                                      .branchName
+                                                      .isNotEmpty) ...[
                                                 const SizedBox(height: 8),
                                                 Divider(
                                                   height: 1,
@@ -667,7 +667,9 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                                   ],
                                                 ),
                                               ],
-                                              if (info.summaries.isNotEmpty) ...[
+                                              if (info
+                                                  .summaries
+                                                  .isNotEmpty) ...[
                                                 const SizedBox(height: 10),
                                                 Align(
                                                   alignment:
@@ -724,9 +726,8 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
             text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w500),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(fontWeight: FontWeight.w500),
           ),
         ),
       ],
@@ -1080,8 +1081,7 @@ class _PatientPrescriptionsScreenState
                         HospitalEmptyState(
                           icon: Icons.medication_outlined,
                           title: 'No prescriptions found.',
-                          subtitle:
-                              'Medications prescribed during your clinic visits will appear here.',
+                          subtitle: 'Medications prescribed during your clinic visits will appear here.',
                         ),
                       ],
                     )
@@ -1172,8 +1172,7 @@ class _PatientPrescriptionsScreenState
                                     HospitalEmptyState(
                                       icon: Icons.medication_outlined,
                                       title: 'No $_statusFilter prescriptions',
-                                      subtitle:
-                                          'Switch filter above to view all prescriptions.',
+                                      subtitle: 'Switch filter above to view all prescriptions.',
                                       action: TextButton(
                                         onPressed: () => setState(
                                           () => _statusFilter = 'All',
@@ -1184,10 +1183,9 @@ class _PatientPrescriptionsScreenState
                                   ],
                                 )
                               : ListView.separated(
-                                  physics:
-                                      const AlwaysScrollableScrollPhysics(
-                                        parent: BouncingScrollPhysics(),
-                                      ),
+                                  physics: const AlwaysScrollableScrollPhysics(
+                                    parent: BouncingScrollPhysics(),
+                                  ),
                                   padding: const EdgeInsets.fromLTRB(
                                     16,
                                     14,
@@ -1924,10 +1922,11 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
           child: Divider(
             height: 1,
             thickness: 0.8,
-            color: (pureDark
-                    ? AppTheme.pureDarkBorderColor
-                    : scheme.outlineVariant)
-                .withValues(alpha: 0.65),
+            color:
+                (pureDark
+                        ? AppTheme.pureDarkBorderColor
+                        : scheme.outlineVariant)
+                    .withValues(alpha: 0.65),
           ),
         ),
         actions: [
@@ -2199,7 +2198,9 @@ class _PatientMiniKpi extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: pureDark ? 0.16 : (isDark ? 0.14 : 0.08)),
+        color: color.withValues(
+          alpha: pureDark ? 0.16 : (isDark ? 0.14 : 0.08),
+        ),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: color.withValues(alpha: pureDark ? 0.30 : 0.20),
@@ -2212,10 +2213,8 @@ class _PatientMiniKpi extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              fontWeight: FontWeight.w600,
-              fontSize: 10.5,
-            ),
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(fontWeight: FontWeight.w600, fontSize: 10.5),
           ),
           const SizedBox(height: 2),
           Text(

@@ -484,9 +484,9 @@ class PatientPaymentsContent extends StatelessWidget {
                           Icon(
                             Icons.chevron_right_rounded,
                             size: 18,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onSurfaceVariant,
                           ),
                         ],
                       ),
@@ -1052,7 +1052,9 @@ class _SummaryMetricTile extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: pureDark ? 0.16 : (isDark ? 0.15 : 0.08)),
+        color: color.withValues(
+          alpha: pureDark ? 0.16 : (isDark ? 0.15 : 0.08),
+        ),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: color.withValues(alpha: pureDark ? 0.30 : 0.22),
@@ -1070,9 +1072,8 @@ class _SummaryMetricTile extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: Theme.of(context).textTheme.labelSmall
+                      ?.copyWith(fontWeight: FontWeight.w600),
                 ),
               ),
             ],

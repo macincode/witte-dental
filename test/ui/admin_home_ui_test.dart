@@ -144,9 +144,7 @@ class _MockAdminAuthRepository extends AuthRepository {
             'active_memberships': 64,
             'expiring_soon_30d': 5,
           },
-          'loyalty_summary': {
-            'wallet_credit_liability': 18000,
-          },
+          'loyalty_summary': {'wallet_credit_liability': 18000},
           'ops_pulse': {
             'chairside_waiting': 4,
             'chairside_in_chair': 3,
@@ -244,89 +242,84 @@ void main() {
       );
 
     await tester.pumpWidget(
-      GetMaterialApp(
-        theme: theme,
-        home: const AdminHomeScreen(),
-      ),
+      GetMaterialApp(theme: theme, home: const AdminHomeScreen()),
     );
     await tester.pumpAndSettle();
   }
 
-  testWidgets('AdminHomeScreen renders cleanly across light, dark, and pure dark themes', (
-    tester,
-  ) async {
-    for (final theme in [
-      AppTheme.lightTheme,
-      AppTheme.darkTheme,
-      AppTheme.pureDarkTheme,
-    ]) {
+  testWidgets(
+    'AdminHomeScreen renders cleanly across light, dark, and pure dark themes',
+    (tester) async {
+      for (final theme in [
+        AppTheme.lightTheme,
+        AppTheme.darkTheme,
+        AppTheme.pureDarkTheme,
+      ]) {
+        await pumpAdminHome(tester, size: const Size(360, 640), theme: theme);
+
+        expect(find.text('Admin Dashboard'), findsOneWidget);
+        expect(find.byTooltip('Open menu'), findsOneWidget);
+        expect(find.byTooltip('Refresh'), findsOneWidget);
+        expect(find.byIcon(Icons.logout_rounded), findsNothing);
+        expect(find.text('Witte Dental Group'), findsOneWidget);
+
+        await tester.scrollUntilVisible(
+          find.text('Quick Actions'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Quick Actions'), findsOneWidget);
+
+        await tester.scrollUntilVisible(
+          find.text('1420'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('1420'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        Get.reset();
+      }
+    },
+  );
+
+  testWidgets(
+    'AdminHomeScreen adapts KPI and branch insights on wide viewports and opens branch switcher',
+    (tester) async {
       await pumpAdminHome(
         tester,
-        size: const Size(360, 640),
-        theme: theme,
+        size: const Size(960, 800),
+        theme: AppTheme.lightTheme,
       );
 
-      expect(find.text('Admin Dashboard'), findsOneWidget);
-      expect(find.byTooltip('Open menu'), findsOneWidget);
-      expect(find.byTooltip('Refresh'), findsOneWidget);
-      expect(find.byIcon(Icons.logout_rounded), findsNothing);
-      expect(find.text('Witte Dental Group'), findsOneWidget);
+      expect(find.text('OWNER'), findsOneWidget);
+      expect(find.text('Witte Main Clinic'), findsWidgets);
+      expect(find.text('Switch'), findsOneWidget);
 
-      await tester.scrollUntilVisible(
-        find.text('Quick Actions'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Quick Actions'), findsOneWidget);
+      await tester.tap(find.text('Switch'));
+      await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
-        find.text('1420'),
-        200,
-        scrollable: find.byType(Scrollable).first,
+      expect(find.text('Switch Active Branch'), findsOneWidget);
+      expect(find.text('Witte Anna Nagar'), findsWidgets);
+
+      await tester.tap(find.text('Witte Anna Nagar').last);
+      await tester.pumpAndSettle();
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -450));
+      await tester.pumpAndSettle();
+      expect(find.text('Revenue Stream Mix'), findsOneWidget);
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -350));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('1 Post-Op Red Flag(s) require tele-care review'),
+        findsOneWidget,
       );
-      expect(find.text('1420'), findsOneWidget);
+      expect(find.text('Root Canal Therapy'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
-      Get.reset();
-    }
-  });
-
-  testWidgets('AdminHomeScreen adapts KPI and branch insights on wide viewports and opens branch switcher', (
-    tester,
-  ) async {
-    await pumpAdminHome(
-      tester,
-      size: const Size(960, 800),
-      theme: AppTheme.lightTheme,
-    );
-
-    expect(find.text('OWNER'), findsOneWidget);
-    expect(find.text('Witte Main Clinic'), findsWidgets);
-    expect(find.text('Switch'), findsOneWidget);
-
-    await tester.tap(find.text('Switch'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Switch Active Branch'), findsOneWidget);
-    expect(find.text('Witte Anna Nagar'), findsWidgets);
-
-    await tester.tap(find.text('Witte Anna Nagar').last);
-    await tester.pumpAndSettle();
-
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -450));
-    await tester.pumpAndSettle();
-    expect(find.text('Revenue Stream Mix'), findsOneWidget);
-
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -350));
-    await tester.pumpAndSettle();
-    expect(
-      find.text('1 Post-Op Red Flag(s) require tele-care review'),
-      findsOneWidget,
-    );
-    expect(find.text('Root Canal Therapy'), findsOneWidget);
-
-    await tester.pumpWidget(const SizedBox.shrink());
-  });
+    },
+  );
 
   testWidgets('AdminHomeScreen shows error state when dashboard load fails', (
     tester,

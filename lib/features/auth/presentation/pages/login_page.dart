@@ -211,7 +211,9 @@ class _LoginPageState extends State<LoginPage>
           final isDesktopSplit = constraints.maxWidth >= 840;
           final isTablet = constraints.maxWidth >= 600 && !isDesktopSplit;
           final overlayStyle = isDesktopSplit
-              ? (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+              ? (isDark
+                    ? SystemUiOverlayStyle.light
+                    : SystemUiOverlayStyle.dark)
               : SystemUiOverlayStyle.light;
 
           return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -428,7 +430,8 @@ class _LoginPageState extends State<LoginPage>
                     ? null
                     : [
                         BoxShadow(
-                          color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+                          color: const Color(0xFF0F172A)
+                              .withValues(alpha: 0.05),
                           blurRadius: 24,
                           offset: const Offset(0, 10),
                         ),
@@ -740,7 +743,10 @@ class _LoginPageState extends State<LoginPage>
             },
             borderRadius: BorderRadius.circular(999),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5.5),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 5.5,
+              ),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(999),
                 border: Border.all(color: Colors.white.withValues(alpha: 0.24)),
@@ -841,10 +847,7 @@ class _LoginPageState extends State<LoginPage>
     );
   }
 
-  Widget _buildFormHeader(
-    BuildContext context, {
-    required bool isPatientMode,
-  }) {
+  Widget _buildFormHeader(BuildContext context, {required bool isPatientMode}) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
@@ -990,9 +993,7 @@ class _LoginPageState extends State<LoginPage>
                       shape: BoxShape.circle,
                       color: isSelected ? accent : Colors.transparent,
                       border: Border.all(
-                        color: isSelected
-                            ? accent
-                            : colorScheme.outlineVariant,
+                        color: isSelected ? accent : colorScheme.outlineVariant,
                         width: 1.5,
                       ),
                     ),
@@ -1271,7 +1272,11 @@ class _LoginPageState extends State<LoginPage>
       filled: true,
       fillColor: fillColor,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
-      prefixIcon: Icon(prefixIcon, color: colorScheme.onSurfaceVariant, size: 20),
+      prefixIcon: Icon(
+        prefixIcon,
+        color: colorScheme.onSurfaceVariant,
+        size: 20,
+      ),
       suffixIcon: suffixIcon,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -1304,7 +1309,8 @@ class _LoginPageState extends State<LoginPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_selectedMember != null) _buildSelectedMemberCard(context, accent),
+          if (_selectedMember != null)
+            _buildSelectedMemberCard(context, accent),
 
           TextField(
             controller: identifierController,
@@ -1461,7 +1467,9 @@ class _LoginPageState extends State<LoginPage>
               padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
               margin: const EdgeInsets.only(bottom: 16),
               decoration: BoxDecoration(
-                color: colorScheme.error.withValues(alpha: isDark ? 0.16 : 0.08),
+                color: colorScheme.error.withValues(
+                  alpha: isDark ? 0.16 : 0.08,
+                ),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: colorScheme.error.withValues(alpha: 0.35),

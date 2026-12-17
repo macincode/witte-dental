@@ -125,10 +125,9 @@ class ThemeAwareAppBar extends StatelessWidget implements PreferredSizeWidget {
         child: Divider(
           height: 1,
           thickness: 0.8,
-          color: (pureDark
-                  ? AppTheme.pureDarkBorderColor
-                  : scheme.outlineVariant)
-              .withValues(alpha: 0.65),
+          color:
+              (pureDark ? AppTheme.pureDarkBorderColor : scheme.outlineVariant)
+                  .withValues(alpha: 0.65),
         ),
       ),
       actions: [

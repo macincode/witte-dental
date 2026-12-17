@@ -181,9 +181,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final pureDark = _isPureDark(context);
-    final cardColor = pureDark
-        ? AppTheme.pureDarkSurfaceColor
-        : scheme.surface;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
@@ -441,7 +439,9 @@ class _PatientDashboardState extends State<PatientDashboard> {
                     end: Alignment.bottomRight,
                   ),
                   border: pureDark
-                      ? Border.all(color: scheme.primary.withValues(alpha: 0.35))
+                      ? Border.all(
+                          color: scheme.primary.withValues(alpha: 0.35),
+                        )
                       : null,
                   boxShadow: isDark
                       ? null
@@ -558,7 +558,9 @@ class _PatientDashboardState extends State<PatientDashboard> {
                                     shape: BoxShape.circle,
                                     color: Colors.white.withValues(alpha: 0.2),
                                     border: Border.all(
-                                      color: Colors.white.withValues(alpha: 0.4),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.4,
+                                      ),
                                       width: 1.5,
                                     ),
                                   ),
@@ -935,9 +937,8 @@ class _PatientDashboardState extends State<PatientDashboard> {
               children: [
                 Text(
                   'Switch Family Profile',
-                  style: Theme.of(sheetCtx).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: Theme.of(sheetCtx).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 10),
                 ...members.whereType<Map>().map((member) {
@@ -1174,9 +1175,9 @@ class _PatientDashboardState extends State<PatientDashboard> {
                             Icon(
                               Icons.chevron_right_rounded,
                               size: 18,
-                              color: Theme.of(
-                                context,
-                              ).colorScheme.onSurfaceVariant,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                           ],
                         ),
@@ -1216,10 +1217,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
                 color: scheme.primary.withValues(alpha: pureDark ? 0.2 : 0.1),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(
-                Icons.calendar_today_rounded,
-                color: scheme.primary,
-              ),
+              child: Icon(Icons.calendar_today_rounded, color: scheme.primary),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -1289,9 +1287,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: scheme.primary.withValues(
-                    alpha: pureDark ? 0.2 : 0.1,
-                  ),
+                  color: scheme.primary.withValues(alpha: pureDark ? 0.2 : 0.1),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(Icons.event_note_rounded, color: scheme.primary),

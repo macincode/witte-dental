@@ -219,10 +219,11 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
           child: Divider(
             height: 1,
             thickness: 0.8,
-            color: (pureDark
-                    ? AppTheme.pureDarkBorderColor
-                    : scheme.outlineVariant)
-                .withValues(alpha: 0.65),
+            color:
+                (pureDark
+                        ? AppTheme.pureDarkBorderColor
+                        : scheme.outlineVariant)
+                    .withValues(alpha: 0.65),
           ),
         ),
         actions: [
@@ -484,12 +485,7 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                               physics: const AlwaysScrollableScrollPhysics(
                                 parent: BouncingScrollPhysics(),
                               ),
-                              padding: const EdgeInsets.fromLTRB(
-                                16,
-                                4,
-                                16,
-                                24,
-                              ),
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                               itemCount: _filteredPatients.length,
                               itemBuilder: (context, index) {
                                 final patient = Map<String, dynamic>.from(

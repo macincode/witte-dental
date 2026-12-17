@@ -388,10 +388,11 @@ class _BillingScreenState extends State<BillingScreen> {
           child: Divider(
             height: 1,
             thickness: 0.8,
-            color: (pureDark
-                    ? AppTheme.pureDarkBorderColor
-                    : scheme.outlineVariant)
-                .withValues(alpha: 0.65),
+            color:
+                (pureDark
+                        ? AppTheme.pureDarkBorderColor
+                        : scheme.outlineVariant)
+                    .withValues(alpha: 0.65),
           ),
         ),
         actions: [
@@ -1372,16 +1373,14 @@ class _BillingScreenState extends State<BillingScreen> {
                       children: [
                         Text(
                           'Select Patient for Payments',
-                          style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
+                          style: Theme.of(ctx).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w800),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Choose a patient to collect an online Razorpay payment.',
-                          style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                            color: sheetScheme.onSurfaceVariant,
-                          ),
+                          style: Theme.of(ctx).textTheme.bodySmall
+                              ?.copyWith(color: sheetScheme.onSurfaceVariant),
                         ),
                         const SizedBox(height: 12),
                         TextField(

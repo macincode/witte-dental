@@ -287,7 +287,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                                       _loadActiveBranchOverview(month: m),
                                 ),
                               ],
-                              if (authController.hasModuleAccess('timeline')) ...[
+                              if (authController.hasModuleAccess(
+                                'timeline',
+                              )) ...[
                                 const SizedBox(height: 22),
                                 ClinicalActivityTimeline(
                                   mode: ClinicalTimelineMode.admin,
@@ -410,10 +412,11 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         child: Divider(
           height: 1,
           thickness: 0.8,
-          color: (isPureDark
-                  ? AppTheme.pureDarkBorderColor
-                  : colorScheme.outlineVariant)
-              .withValues(alpha: 0.65),
+          color:
+              (isPureDark
+                      ? AppTheme.pureDarkBorderColor
+                      : colorScheme.outlineVariant)
+                  .withValues(alpha: 0.65),
         ),
       ),
       actions: [
@@ -445,8 +448,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     if (hour >= 12 && hour < 17) greeting = 'Good Afternoon';
     if (hour >= 17) greeting = 'Good Evening';
 
-    final displayName = (ownerName ?? authController.currentUser?.name ?? 'Admin')
-        .trim();
+    final displayName =
+        (ownerName ?? authController.currentUser?.name ?? 'Admin').trim();
     final roleBadge = authController.isOwner
         ? 'OWNER'
         : (authController.isAdmin ? 'ADMIN' : 'ADMIN STAFF');
@@ -465,7 +468,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8.5, vertical: 3),
               decoration: BoxDecoration(
-                color: colorScheme.primary.withValues(alpha: isDark ? 0.2 : 0.1),
+                color: colorScheme.primary.withValues(
+                  alpha: isDark ? 0.2 : 0.1,
+                ),
                 borderRadius: BorderRadius.circular(999),
                 border: Border.all(
                   color: colorScheme.primary.withValues(
@@ -1560,7 +1565,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
 
     if (hospitals.isEmpty) {
       return Card(
-        color: isPureDark ? AppTheme.pureDarkContainerHigh : colorScheme.surface,
+        color: isPureDark
+            ? AppTheme.pureDarkContainerHigh
+            : colorScheme.surface,
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Row(
@@ -1648,15 +1655,12 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: (isMain ? colorScheme.primary : AppTheme.tealAccent)
-                          .withValues(alpha: isDark ? 0.18 : 0.1),
+                      color:
+                          (isMain ? colorScheme.primary : AppTheme.tealAccent)
+                              .withValues(alpha: isDark ? 0.18 : 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: _buildHospitalLogo(
-                      context,
-                      hospital,
-                      isMain,
-                    ),
+                    child: _buildHospitalLogo(context, hospital, isMain),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -2140,10 +2144,7 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                 children: [
                   const Text(
                     'Top Treatments',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
                   ...data.topTreatments

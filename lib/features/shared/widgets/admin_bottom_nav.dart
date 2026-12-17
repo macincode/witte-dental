@@ -207,16 +207,10 @@ class _HospitalAnimatedTabStackState extends State<HospitalAnimatedTabStack>
       parent: _controller,
       curve: Curves.easeOutCubic,
     );
-    _slideAnimation =
-        Tween<Offset>(
-          begin: Offset(0.025 * _direction, 0),
-          end: Offset.zero,
-        ).animate(
-          CurvedAnimation(
-            parent: _controller,
-            curve: Curves.easeOutCubic,
-          ),
-        );
+    _slideAnimation = Tween<Offset>(
+      begin: Offset(0.025 * _direction, 0),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
   }
 
   @override
@@ -241,10 +235,7 @@ class _HospitalAnimatedTabStackState extends State<HospitalAnimatedTabStack>
       opacity: _fadeAnimation,
       child: SlideTransition(
         position: _slideAnimation,
-        child: IndexedStack(
-          index: widget.index,
-          children: widget.children,
-        ),
+        child: IndexedStack(index: widget.index, children: widget.children),
       ),
     );
   }
@@ -267,10 +258,7 @@ class AdminTabRouteTransition extends CustomTransition {
       curve: Curves.easeOutCubic,
       reverseCurve: Curves.easeInCubic,
     );
-    return FadeTransition(
-      opacity: curved,
-      child: child,
-    );
+    return FadeTransition(opacity: curved, child: child);
   }
 }
 

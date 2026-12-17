@@ -39,19 +39,17 @@ class _StubPortalAuthController extends AuthController {
     'permissions': ['*'],
   });
 
-  final Rx<Map<String, dynamic>?> _selected = Rx<Map<String, dynamic>?>(
-    const {
-      'id': 10,
-      'first_name': 'Aarav',
-      'surname': 'Kumar',
-      'email': 'aarav@wittedental.test',
-      'phone': '9876543210',
-      'global_patient_id': 'UHID-2026-001',
-      'age': 29,
-      'gender': 'Male',
-      'hospital_id': 1,
-    },
-  );
+  final Rx<Map<String, dynamic>?> _selected = Rx<Map<String, dynamic>?>(const {
+    'id': 10,
+    'first_name': 'Aarav',
+    'surname': 'Kumar',
+    'email': 'aarav@wittedental.test',
+    'phone': '9876543210',
+    'global_patient_id': 'UHID-2026-001',
+    'age': 29,
+    'gender': 'Male',
+    'hospital_id': 1,
+  });
 
   @override
   User? get currentUser => _user;
@@ -266,12 +264,7 @@ void main() {
       ..put<ApiServices>(_StubPortalApiServices())
       ..put<AuthController>(_StubPortalAuthController());
 
-    await tester.pumpWidget(
-      GetMaterialApp(
-        theme: theme,
-        home: screen,
-      ),
-    );
+    await tester.pumpWidget(GetMaterialApp(theme: theme, home: screen));
     await tester.pumpAndSettle();
   }
 

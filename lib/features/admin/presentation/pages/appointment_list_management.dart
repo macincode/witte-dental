@@ -105,10 +105,11 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
           child: Divider(
             height: 1,
             thickness: 0.8,
-            color: (pureDark
-                    ? AppTheme.pureDarkBorderColor
-                    : scheme.outlineVariant)
-                .withValues(alpha: 0.65),
+            color:
+                (pureDark
+                        ? AppTheme.pureDarkBorderColor
+                        : scheme.outlineVariant)
+                    .withValues(alpha: 0.65),
           ),
         ),
         actions: [
@@ -312,8 +313,7 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                                 HospitalEmptyState(
                                   icon: Icons.event_busy_outlined,
                                   title: 'No appointments found',
-                                  subtitle:
-                                      'Try adjusting your search or status filter.',
+                                  subtitle: 'Try adjusting your search or status filter.',
                                   action: hasActiveFilters
                                       ? OutlinedButton.icon(
                                           onPressed: _clearFilters,
@@ -337,12 +337,7 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                               physics: const AlwaysScrollableScrollPhysics(
                                 parent: BouncingScrollPhysics(),
                               ),
-                              padding: const EdgeInsets.fromLTRB(
-                                16,
-                                4,
-                                16,
-                                24,
-                              ),
+                              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
                               itemCount: items.length,
                               itemBuilder: (context, index) {
                                 final a = Map<String, dynamic>.from(

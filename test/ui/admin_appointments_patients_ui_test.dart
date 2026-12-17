@@ -150,120 +150,124 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('AppointmentScreen renders across light, dark, and pure dark themes', (
-    tester,
-  ) async {
-    for (final theme in [
-      AppTheme.lightTheme,
-      AppTheme.darkTheme,
-      AppTheme.pureDarkTheme,
-    ]) {
+  testWidgets(
+    'AppointmentScreen renders across light, dark, and pure dark themes',
+    (tester) async {
+      for (final theme in [
+        AppTheme.lightTheme,
+        AppTheme.darkTheme,
+        AppTheme.pureDarkTheme,
+      ]) {
+        await pumpScreen(
+          tester,
+          screen: const AppointmentScreen(),
+          size: const Size(360, 640),
+          theme: theme,
+        );
+
+        expect(find.text('Appointments'), findsOneWidget);
+        expect(find.text('Appointments Management'), findsOneWidget);
+        expect(find.text('Recent Appointments'), findsOneWidget);
+        expect(find.text('Aarav Kumar'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        Get.reset();
+      }
+    },
+  );
+
+  testWidgets(
+    'AppointmentlistManagement filters by status chip and search query',
+    (tester) async {
       await pumpScreen(
         tester,
-        screen: const AppointmentScreen(),
+        screen: const AppointmentlistManagement(),
+        size: const Size(390, 844),
+        theme: AppTheme.lightTheme,
+      );
+
+      expect(find.text('Appointments List'), findsOneWidget);
+      expect(find.text('2 appointments'), findsOneWidget);
+      expect(find.text('Aarav Kumar'), findsOneWidget);
+      expect(find.text('Meera Nair'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Open'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 appointment'), findsOneWidget);
+      expect(find.text('Aarav Kumar'), findsOneWidget);
+      expect(find.text('Meera Nair'), findsNothing);
+
+      await tester.tap(find.text('Reset'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 appointments'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).first, 'Root Canal');
+      await tester.pumpAndSettle();
+      expect(find.text('Aarav Kumar'), findsOneWidget);
+      expect(find.text('Meera Nair'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'PatientScreen renders across light, dark, and pure dark themes',
+    (tester) async {
+      for (final theme in [
+        AppTheme.lightTheme,
+        AppTheme.darkTheme,
+        AppTheme.pureDarkTheme,
+      ]) {
+        await pumpScreen(
+          tester,
+          screen: const PatientScreen(),
+          size: const Size(760, 800),
+          theme: theme,
+        );
+
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.text('Patients'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Patient Management'), findsOneWidget);
+        expect(find.text('Recent Patients'), findsOneWidget);
+        expect(find.text('Aarav Kumar'), findsOneWidget);
+        expect(find.text('UHID-2026-001'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        Get.reset();
+      }
+    },
+  );
+
+  testWidgets(
+    'PatientlistManagement renders cards, search, and demographic filters cleanly',
+    (tester) async {
+      await pumpScreen(
+        tester,
+        screen: const PatientlistManagement(),
         size: const Size(360, 640),
-        theme: theme,
+        theme: AppTheme.pureDarkTheme,
       );
 
-      expect(find.text('Appointments'), findsOneWidget);
-      expect(find.text('Appointments Management'), findsOneWidget);
-      expect(find.text('Recent Appointments'), findsOneWidget);
+      expect(find.text('Patient List'), findsOneWidget);
+      expect(find.text('2 patients'), findsOneWidget);
       expect(find.text('Aarav Kumar'), findsOneWidget);
+      expect(find.text('Meera Nair'), findsOneWidget);
+      expect(find.text('Active'), findsOneWidget);
+      expect(find.text('Inactive'), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsNWidgets(2));
 
-      await tester.pumpWidget(const SizedBox.shrink());
-      Get.reset();
-    }
-  });
+      await tester.enterText(find.byType(TextField).first, 'Meera');
+      await tester.pumpAndSettle();
+      expect(find.text('1 patient'), findsOneWidget);
+      expect(find.text('Meera Nair'), findsOneWidget);
+      expect(find.text('Aarav Kumar'), findsNothing);
 
-  testWidgets('AppointmentlistManagement filters by status chip and search query', (
-    tester,
-  ) async {
-    await pumpScreen(
-      tester,
-      screen: const AppointmentlistManagement(),
-      size: const Size(390, 844),
-      theme: AppTheme.lightTheme,
-    );
-
-    expect(find.text('Appointments List'), findsOneWidget);
-    expect(find.text('2 appointments'), findsOneWidget);
-    expect(find.text('Aarav Kumar'), findsOneWidget);
-    expect(find.text('Meera Nair'), findsOneWidget);
-
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Open'));
-    await tester.pumpAndSettle();
-    expect(find.text('1 appointment'), findsOneWidget);
-    expect(find.text('Aarav Kumar'), findsOneWidget);
-    expect(find.text('Meera Nair'), findsNothing);
-
-    await tester.tap(find.text('Reset'));
-    await tester.pumpAndSettle();
-    expect(find.text('2 appointments'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField).first, 'Root Canal');
-    await tester.pumpAndSettle();
-    expect(find.text('Aarav Kumar'), findsOneWidget);
-    expect(find.text('Meera Nair'), findsNothing);
-  });
-
-  testWidgets('PatientScreen renders across light, dark, and pure dark themes', (
-    tester,
-  ) async {
-    for (final theme in [
-      AppTheme.lightTheme,
-      AppTheme.darkTheme,
-      AppTheme.pureDarkTheme,
-    ]) {
-      await pumpScreen(
-        tester,
-        screen: const PatientScreen(),
-        size: const Size(760, 800),
-        theme: theme,
-      );
-
-      expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text('Patients'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Patient Management'), findsOneWidget);
-      expect(find.text('Recent Patients'), findsOneWidget);
-      expect(find.text('Aarav Kumar'), findsOneWidget);
-      expect(find.text('UHID-2026-001'), findsOneWidget);
-
-      await tester.pumpWidget(const SizedBox.shrink());
-      Get.reset();
-    }
-  });
-
-  testWidgets('PatientlistManagement renders cards, search, and demographic filters cleanly', (
-    tester,
-  ) async {
-    await pumpScreen(
-      tester,
-      screen: const PatientlistManagement(),
-      size: const Size(360, 640),
-      theme: AppTheme.pureDarkTheme,
-    );
-
-    expect(find.text('Patient List'), findsOneWidget);
-    expect(find.text('2 patients'), findsOneWidget);
-    expect(find.text('Aarav Kumar'), findsOneWidget);
-    expect(find.text('Meera Nair'), findsOneWidget);
-    expect(find.text('Active'), findsOneWidget);
-    expect(find.text('Inactive'), findsOneWidget);
-    expect(find.byIcon(Icons.chevron_right_rounded), findsNWidgets(2));
-
-    await tester.enterText(find.byType(TextField).first, 'Meera');
-    await tester.pumpAndSettle();
-    expect(find.text('1 patient'), findsOneWidget);
-    expect(find.text('Meera Nair'), findsOneWidget);
-    expect(find.text('Aarav Kumar'), findsNothing);
-
-    await tester.tap(find.text('Reset'));
-    await tester.pumpAndSettle();
-    expect(find.text('2 patients'), findsOneWidget);
-  });
+      await tester.tap(find.text('Reset'));
+      await tester.pumpAndSettle();
+      expect(find.text('2 patients'), findsOneWidget);
+    },
+  );
 }

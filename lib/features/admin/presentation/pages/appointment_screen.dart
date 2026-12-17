@@ -95,10 +95,11 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
             child: Divider(
               height: 1,
               thickness: 0.8,
-              color: (pureDark
-                      ? AppTheme.pureDarkBorderColor
-                      : scheme.outlineVariant)
-                  .withValues(alpha: 0.65),
+              color:
+                  (pureDark
+                          ? AppTheme.pureDarkBorderColor
+                          : scheme.outlineVariant)
+                      .withValues(alpha: 0.65),
             ),
           ),
           actions: [
@@ -243,7 +244,8 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                     const SizedBox(height: 20),
                     HospitalSectionHeader(
                       title: 'Recent Appointments',
-                      subtitle: 'Tap any visit to view treatment & status actions',
+                      subtitle:
+                          'Tap any visit to view treatment & status actions',
                       actionLabel: 'View All',
                       onAction: () =>
                           Get.toNamed(AppConstants.appointmentListManagement),
@@ -335,7 +337,9 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                       width: 40,
                       height: 40,
                       decoration: BoxDecoration(
-                        color: statusTone.withValues(alpha: isDark ? 0.18 : 0.12),
+                        color: statusTone.withValues(
+                          alpha: isDark ? 0.18 : 0.12,
+                        ),
                         borderRadius: BorderRadius.circular(11),
                       ),
                       alignment: Alignment.center,
