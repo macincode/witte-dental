@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:witte_dental_pms/core/config/hive_config.dart';
+import 'package:witte_dental_pms/core/constants/storage_keys.dart';
 import 'package:witte_dental_pms/features/auth/data/models/admin_login_response.dart';
 
 class HiveService {
@@ -139,12 +140,16 @@ class HiveService {
     final onboardingCompleted = HiveConfig.settingsBox.get(
       'onboarding_completed',
     );
+    final savedTheme = HiveConfig.settingsBox.get(StorageKeys.theme);
     await HiveConfig.settingsBox.clear();
     if (onboardingCompleted != null) {
       await HiveConfig.settingsBox.put(
         'onboarding_completed',
         onboardingCompleted,
       );
+    }
+    if (savedTheme != null) {
+      await HiveConfig.settingsBox.put(StorageKeys.theme, savedTheme);
     }
     if (Hive.isBoxOpen(authBoxName)) {
       await Hive.box<AdminLoginResponse>(authBoxName).clear();

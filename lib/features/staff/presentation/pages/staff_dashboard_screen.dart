@@ -12,6 +12,7 @@ import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../clinical_ops/presentation/pages/clinical_ops_screen.dart';
 import '../../../payroll/payslip_screen.dart';
 import '../../../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
+import '../../../shared/widgets/admin_bottom_nav.dart';
 import '../../../shared/widgets/clinical_activity_timeline.dart';
 // import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
@@ -220,10 +221,8 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           dockAware: true,
         ),
         bottomNavigationBar: tabs.length >= 2
-            ? NavigationBar(
+            ? HospitalBottomNavBar(
                 selectedIndex: safeTabIndex,
-                indicatorColor: _primaryBlue.withValues(alpha: 0.14),
-                labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
                 onDestinationSelected: (idx) {
                   if (idx == 0) {
                     setState(() {
@@ -246,7 +245,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                     .map(
                       (t) => NavigationDestination(
                         icon: Icon(t.icon),
-                        selectedIcon: Icon(t.selectedIcon, color: _primaryBlue),
+                        selectedIcon: Icon(t.selectedIcon),
                         label: t.label,
                       ),
                     )
@@ -256,7 +255,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         body: Column(
           children: [
             Expanded(
-              child: IndexedStack(
+              child: HospitalAnimatedTabStack(
                 index: safeTabIndex,
                 children: List.generate(tabs.length, (index) {
                   if (index == 0) {

@@ -52,12 +52,16 @@ import '../../features/settings/app_icon_settings_page.dart';
 import '../../features/settings/business_profile_screen.dart';
 import '../../features/settings/profile_security_screen.dart';
 import '../../features/shared/screens/dedicated_timeline_screen.dart';
+import '../../features/shared/widgets/admin_bottom_nav.dart';
 import '../../features/splash/splash_page.dart';
 import '../../features/staff/presentation/pages/staff_dashboard_screen.dart';
 import '../../features/superadmin/presentation/pages/admin_notifications_screen.dart';
 import '../../features/superadmin/presentation/pages/super_admin_dashboard_screen.dart';
 
 class AppPages {
+  static final _adminTabTransition = AdminTabRouteTransition();
+  static const _adminTabTransitionDuration = Duration(milliseconds: 200);
+
   static final routes = [
     GetPage(name: AppConstants.splashRoute, page: () => const SplashPage()),
     GetPage(
@@ -300,6 +304,8 @@ class AppPages {
     GetPage(
       name: AppConstants.adminHomeScreen,
       page: () => const AdminHomeScreen(),
+      customTransition: _adminTabTransition,
+      transitionDuration: _adminTabTransitionDuration,
       middlewares: [
         RoleMiddleware(
           allowedRoleIds: const [
@@ -314,6 +320,8 @@ class AppPages {
     GetPage(
       name: AppConstants.adminDashboard,
       page: AdminHomeScreen.new,
+      customTransition: _adminTabTransition,
+      transitionDuration: _adminTabTransitionDuration,
       middlewares: [
         RoleMiddleware(
           allowedRoleIds: const [
@@ -342,6 +350,8 @@ class AppPages {
     GetPage(
       name: AppConstants.adminSettingsRoute,
       page: () => const AdminSettingsScreen(),
+      customTransition: _adminTabTransition,
+      transitionDuration: _adminTabTransitionDuration,
       middlewares: [
         RoleMiddleware(
           allowedRoleIds: const [
@@ -392,6 +402,8 @@ class AppPages {
     GetPage(
       name: AppConstants.appointmentScreen,
       page: () => const AppointmentScreen(),
+      customTransition: _adminTabTransition,
+      transitionDuration: _adminTabTransitionDuration,
       middlewares: [
         RoleMiddleware(
           allowedRoleIds: const [
@@ -428,6 +440,8 @@ class AppPages {
     GetPage(
       name: AppConstants.patientScreen,
       page: () => const PatientScreen(),
+      customTransition: _adminTabTransition,
+      transitionDuration: _adminTabTransitionDuration,
       middlewares: [
         RoleMiddleware(
           allowedRoleIds: const [
@@ -668,6 +682,8 @@ class AppPages {
     GetPage(
       name: AppConstants.billings,
       page: () => const BillingScreen(),
+      customTransition: _adminTabTransition,
+      transitionDuration: _adminTabTransitionDuration,
       middlewares: [
         RoleMiddleware(
           allowedRoleIds: const [

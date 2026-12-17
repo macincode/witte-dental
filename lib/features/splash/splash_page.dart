@@ -1,8 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/core/services/version_check_service.dart';
+import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 
 import '../../core/constants/app_constants.dart';
@@ -16,13 +19,18 @@ class SplashPage extends StatefulWidget {
 }
 
 class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
-  late AnimationController _orbitController;
-  late AnimationController _scaleController;
-  late AnimationController _glowController;
+  late final AnimationController _orbitController;
+  late final AnimationController _entranceController;
+  late final AnimationController _glowController;
+  late final AnimationController _pulseController;
+  late final AnimationController _progressController;
 
-  late Animation<double> _orbitAnimation;
-  late Animation<double> _scaleAnimation;
-  late Animation<double> _glowAnimation;
+  late final Animation<double> _logoScaleAnimation;
+  late final Animation<double> _logoFadeAnimation;
+  late final Animation<double> _textFadeAnimation;
+  late final Animation<Offset> _textSlideAnimation;
+  late final Animation<double> _glowAnimation;
+  late final Animation<double> _progressAnimation;
 
   @override
   void initState() {
@@ -33,52 +41,83 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
 
   void _initAnimations() {
     _orbitController = AnimationController(
-      duration: const Duration(seconds: 8),
+      duration: const Duration(seconds: 10),
       vsync: this,
     );
 
-    _scaleController = AnimationController(
-      duration: const Duration(milliseconds: 1200),
+    _entranceController = AnimationController(
+      duration: const Duration(milliseconds: 1150),
       vsync: this,
     );
 
     _glowController = AnimationController(
-      duration: const Duration(seconds: 2),
+      duration: const Duration(milliseconds: 2200),
       vsync: this,
     );
 
-    _orbitAnimation = Tween<double>(
-      begin: 0,
-      end: 2 * math.pi,
-    ).animate(CurvedAnimation(parent: _orbitController, curve: Curves.linear));
-
-    _scaleAnimation = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(parent: _scaleController, curve: Curves.elasticOut),
+    _pulseController = AnimationController(
+      duration: const Duration(milliseconds: 2600),
+      vsync: this,
     );
 
-    _glowAnimation = Tween<double>(begin: 0.3, end: 1).animate(
+    _progressController = AnimationController(
+      duration: const Duration(milliseconds: 2600),
+      vsync: this,
+    );
+
+    _progressAnimation = CurvedAnimation(
+      parent: _progressController,
+      curve: Curves.easeInOutCubic,
+    );
+
+    _logoScaleAnimation = Tween<double>(begin: 0.55, end: 1).animate(
+      CurvedAnimation(
+        parent: _entranceController,
+        curve: const Interval(0, 0.72, curve: Curves.easeOutBack),
+      ),
+    );
+
+    _logoFadeAnimation = CurvedAnimation(
+      parent: _entranceController,
+      curve: const Interval(0, 0.45, curve: Curves.easeOut),
+    );
+
+    _textFadeAnimation = CurvedAnimation(
+      parent: _entranceController,
+      curve: const Interval(0.35, 0.95, curve: Curves.easeOut),
+    );
+
+    _textSlideAnimation =
+        Tween<Offset>(begin: const Offset(0, 0.25), end: Offset.zero).animate(
+          CurvedAnimation(
+            parent: _entranceController,
+            curve: const Interval(0.35, 1, curve: Curves.easeOutCubic),
+          ),
+        );
+
+    _glowAnimation = Tween<double>(begin: 0.35, end: 1).animate(
       CurvedAnimation(parent: _glowController, curve: Curves.easeInOut),
     );
   }
 
   Future<void> _startSequence() async {
     try {
-      // Start scale animation
-      await Future.delayed(const Duration(milliseconds: 300));
-      _scaleController.forward();
-
-      // Start orbit and glow animations (don't await repeat as it runs indefinitely)
-      await Future.delayed(const Duration(milliseconds: 600));
+      await Future.delayed(const Duration(milliseconds: 120));
+      if (!mounted) return;
+      _entranceController.forward();
       _orbitController.repeat();
       _glowController.repeat(reverse: true);
+      _pulseController.repeat();
+      _progressController.forward();
 
       // Allow branding animation to settle before routing
-      await Future.delayed(const Duration(seconds: 4));
+      await Future.delayed(const Duration(milliseconds: 2600));
+      if (!mounted) return;
 
       if (Get.isRegistered<VersionCheckService>()) {
         final versionService = Get.find<VersionCheckService>();
         await versionService.checkForUpdate();
-        if (versionService.isBlocked) {
+        if (versionService.isBlocked || !mounted) {
           return;
         }
       }
@@ -89,7 +128,6 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
       if (authController.token != null && authController.currentUser != null) {
         await Get.offAllNamed(authController.getDashboardRouteForCurrentUser());
       } else {
-        // User not logged in, check onboarding
         final onboardingCompleted =
             HiveService.getSetting<bool>('onboarding_completed') ?? false;
 
@@ -101,8 +139,7 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
           }
         }
       }
-    } catch (e) {
-      // Fallback navigation in case of any error
+    } catch (_) {
       if (mounted) {
         await Get.offAllNamed(AppConstants.onboardingRoute);
       }
@@ -112,227 +149,361 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
   @override
   void dispose() {
     _orbitController.dispose();
-    _scaleController.dispose();
+    _entranceController.dispose();
     _glowController.dispose();
+    _pulseController.dispose();
+    _progressController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final isPureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final size = MediaQuery.sizeOf(context);
+    final orbitStageSize = math.min<double>(size.shortestSide * 0.66, 270);
 
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0A),
-      body: Stack(
-        children: [
-          Container(
-            decoration: const BoxDecoration(
-              gradient: RadialGradient(
-                radius: 1.2,
-                colors: [Color(0xFF1A1A2E), Color(0xFF0A0A0A)],
+    final bgColor = theme.scaffoldBackgroundColor;
+    final auraCenterColor = isDark
+        ? (isPureDark ? const Color(0xFF0A1936) : const Color(0xFF13264A))
+        : const Color(0xFFE0ECFF);
+
+    final overlayStyle = isDark
+        ? SystemUiOverlayStyle.light
+        : SystemUiOverlayStyle.dark;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: Scaffold(
+        backgroundColor: bgColor,
+        body: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: const Alignment(0, -0.15),
+              radius: 1.05,
+              colors: [auraCenterColor, bgColor],
+            ),
+          ),
+          child: SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Spacer(flex: 3),
+
+                    // Animated Orbit + Pulse + Floating Brand Emblem
+                    AnimatedBuilder(
+                      animation: Listenable.merge([
+                        _orbitController,
+                        _entranceController,
+                        _glowAnimation,
+                        _pulseController,
+                      ]),
+                      builder: (context, child) {
+                        final breath = _glowAnimation.value;
+                        final floatY = (breath - 0.675) * 8;
+                        return FadeTransition(
+                          opacity: _logoFadeAnimation,
+                          child: ScaleTransition(
+                            scale: _logoScaleAnimation,
+                            child: SizedBox(
+                              width: orbitStageSize,
+                              height: orbitStageSize,
+                              child: CustomPaint(
+                                painter: _SplashOrbitPainter(
+                                  orbitProgress:
+                                      _orbitController.value * 2 * math.pi,
+                                  pulseProgress: _pulseController.value,
+                                  glowIntensity: breath,
+                                  primaryColor: colorScheme.primary,
+                                  accentColor: AppTheme.secondaryColor,
+                                  tealColor: AppTheme.tealAccent,
+                                  isDark: isDark,
+                                ),
+                                child: Center(
+                                  child: Transform.translate(
+                                    offset: Offset(0, floatY),
+                                    child: _buildCenterEmblem(
+                                      colorScheme: colorScheme,
+                                      isDark: isDark,
+                                      glow: breath,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+
+                    const SizedBox(height: 22),
+
+                    // Staggered Title & Subtitle
+                    FadeTransition(
+                      opacity: _textFadeAnimation,
+                      child: SlideTransition(
+                        position: _textSlideAnimation,
+                        child: Column(
+                          children: [
+                            Text(
+                              AppConstants.appName,
+                              style: theme.textTheme.headlineLarge?.copyWith(
+                                fontSize: 30,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 2.2,
+                                color: colorScheme.onSurface,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Dentalcare Management',
+                              style: theme.textTheme.bodyLarge?.copyWith(
+                                fontWeight: FontWeight.w500,
+                                color: colorScheme.onSurfaceVariant,
+                                letterSpacing: 0.3,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    const Spacer(flex: 2),
+
+                    // Subtle Progressive Loading Bar
+                    FadeTransition(
+                      opacity: _textFadeAnimation,
+                      child: _AnimatedLoadingPill(
+                        progress: _progressAnimation,
+                        colorScheme: colorScheme,
+                        isDark: isDark,
+                      ),
+                    ),
+
+                    const SizedBox(height: 28),
+                  ],
+                ),
               ),
             ),
           ),
-
-          Center(
-            child: AnimatedBuilder(
-              animation: Listenable.merge([
-                _orbitAnimation,
-                _scaleAnimation,
-                _glowAnimation,
-              ]),
-              builder: (context, child) {
-                return Transform.scale(
-                  scale: _scaleAnimation.value,
-                  child: SizedBox(
-                    width: size.width * 0.8,
-                    height: size.width * 0.8,
-                    child: CustomPaint(
-                      painter: OrbitPainter(
-                        orbitProgress: _orbitAnimation.value,
-                        glowIntensity: _glowAnimation.value,
-                      ),
-                      child: Center(child: _buildCenterIcon()),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-
-          Positioned(
-            bottom: size.height * 0.20,
-            left: 0,
-            right: 0,
-            child: AnimatedBuilder(
-              animation: _scaleAnimation,
-              builder: (context, child) {
-                return Opacity(
-                  opacity: _scaleAnimation.value.clamp(0.0, 1.0),
-                  child: Column(
-                    children: [
-                      const SizedBox(height: 15),
-                      Text(
-                        AppConstants.appName,
-                        style: Theme.of(context).textTheme.headlineMedium
-                            ?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 28,
-                              color: Colors.white,
-                              letterSpacing: 1.5,
-                            ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Dentalcare Management',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
-                          // fontSize: 28,
-                          color: Colors.white.withValues(alpha: 0.6),
-                          // letterSpacing: 1.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-
-          // Positioned(
-          //   bottom: size.height * 0.1,
-          //   left: 0,
-          //   right: 0,
-          //   child: AnimatedBuilder(
-          //     animation: _ctaAnimation,
-          //     builder: (context, child) {
-          //       return Transform.scale(
-          //         scale: _ctaAnimation.value,
-          //         child: Center(
-          //           child: Container(
-          //             width: 60,
-          //             height: 60,
-          //             decoration: BoxDecoration(
-          //               shape: BoxShape.circle,
-          //               gradient: const LinearGradient(
-          //                 colors: [Color(0xFF00D4FF), Color(0xFF0099CC)],
-          //               ),
-          //               boxShadow: [
-          //                 BoxShadow(
-          //                   color: const Color(0xFF00D4FF).withValues(alpha: 0.3),
-          //                   blurRadius: 20,
-          //                   spreadRadius: 2,
-          //                 ),
-          //               ],
-          //             ),
-          //             child: const Icon(
-          //               Icons.arrow_forward_ios,
-          //               color: Colors.white,
-          //               size: 24,
-          //             ),
-          //           ),
-          //         ),
-          //       );
-          //     },
-          //   ),
-          // ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildCenterIcon() {
-    return AnimatedBuilder(
-      animation: _glowAnimation,
-      builder: (context, child) {
-        return Container(
-          width: 95,
-          height: 95,
-          decoration: BoxDecoration(
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF00D4FF).withValues(
-                  alpha: (_glowAnimation.value * 0.5).clamp(0.0, 1.0),
-                ),
-                blurRadius: 30 * _glowAnimation.value.clamp(0.0, 1.0),
-                spreadRadius: 5 * _glowAnimation.value.clamp(0.0, 1.0),
-              ),
-            ],
+  Widget _buildCenterEmblem({
+    required ColorScheme colorScheme,
+    required bool isDark,
+    required double glow,
+  }) {
+    return Container(
+      width: 94,
+      height: 94,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark ? colorScheme.surfaceContainerHighest : Colors.white,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(
+          color: colorScheme.primary.withValues(alpha: isDark ? 0.45 : 0.25),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colorScheme.primary.withValues(
+              alpha: (glow * (isDark ? 0.42 : 0.24)).clamp(0.0, 1.0),
+            ),
+            blurRadius: 28 * glow,
+            spreadRadius: 3 * glow,
           ),
-          child: Image.asset('assets/images/logo.png', fit: BoxFit.cover),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(21),
+        child: Image.asset('assets/images/logo.png', fit: BoxFit.cover),
+      ),
+    );
+  }
+}
+
+class _AnimatedLoadingPill extends StatelessWidget {
+  const _AnimatedLoadingPill({
+    required this.progress,
+    required this.colorScheme,
+    required this.isDark,
+  });
+
+  final Animation<double> progress;
+  final ColorScheme colorScheme;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    const trackWidth = 148.0;
+
+    return AnimatedBuilder(
+      animation: progress,
+      builder: (context, child) {
+        final value = progress.value.clamp(0.0, 1.0);
+
+        return Container(
+          width: trackWidth,
+          height: 5,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: colorScheme.outlineVariant.withValues(
+              alpha: isDark ? 0.7 : 0.9,
+            ),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: value,
+              child: Container(
+                height: 5,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [colorScheme.primary, AppTheme.secondaryColor],
+                  ),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+            ),
+          ),
         );
       },
     );
   }
 }
 
-class OrbitPainter extends CustomPainter {
-  OrbitPainter({required this.orbitProgress, required this.glowIntensity});
+class _SplashOrbitPainter extends CustomPainter {
+  _SplashOrbitPainter({
+    required this.orbitProgress,
+    required this.pulseProgress,
+    required this.glowIntensity,
+    required this.primaryColor,
+    required this.accentColor,
+    required this.tealColor,
+    required this.isDark,
+  });
+
   final double orbitProgress;
+  final double pulseProgress;
   final double glowIntensity;
+  final Color primaryColor;
+  final Color accentColor;
+  final Color tealColor;
+  final bool isDark;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius1 = size.width * 0.25;
-    final radius2 = size.width * 0.35;
-    final radius3 = size.width * 0.45;
 
+    // Expanding sonar ripple from emblem
+    final rippleRadius =
+        (size.width * 0.22) + (pulseProgress * size.width * 0.26);
+    final rippleAlpha = ((1 - pulseProgress) * (isDark ? 0.28 : 0.22)).clamp(
+      0.0,
+      1.0,
+    );
+    final ripplePaint = Paint()
+      ..color = accentColor.withValues(alpha: rippleAlpha)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6;
+    canvas.drawCircle(center, rippleRadius, ripplePaint);
+
+    // Harmonic integer multipliers prevent seam jumps when looping at 2*pi
     _drawOrbitRing(
       canvas,
-      center,
-      radius1,
-      orbitProgress,
-      const Color(0xFF00D4FF),
-      0,
+      center: center,
+      radius: size.width * 0.27,
+      angle: orbitProgress * 2,
+      color: accentColor,
+      sweepAngle: math.pi * 0.48,
+      baseAlpha: isDark ? 0.32 : 0.22,
     );
     _drawOrbitRing(
       canvas,
-      center,
-      radius2,
-      orbitProgress * 0.7,
-      const Color(0xFF0099CC),
-      math.pi / 3,
+      center: center,
+      radius: size.width * 0.36,
+      angle: -orbitProgress + (math.pi / 3),
+      color: primaryColor,
+      sweepAngle: math.pi * 0.55,
+      baseAlpha: isDark ? 0.26 : 0.18,
     );
     _drawOrbitRing(
       canvas,
-      center,
-      radius3,
-      orbitProgress * 0.5,
-      const Color(0xFF006699),
-      math.pi / 2,
+      center: center,
+      radius: size.width * 0.45,
+      angle: orbitProgress + (math.pi * 0.9),
+      color: tealColor,
+      sweepAngle: math.pi * 0.42,
+      baseAlpha: isDark ? 0.22 : 0.15,
     );
   }
 
   void _drawOrbitRing(
-    Canvas canvas,
-    Offset center,
-    double radius,
-    double progress,
-    Color color,
-    double offset,
-  ) {
-    final paint = Paint()
+    Canvas canvas, {
+    required Offset center,
+    required double radius,
+    required double angle,
+    required Color color,
+    required double sweepAngle,
+    required double baseAlpha,
+  }) {
+    final ringPaint = Paint()
       ..color = color.withValues(
-        alpha: (0.3 + glowIntensity * 0.4).clamp(0.0, 1.0),
+        alpha: (baseAlpha + glowIntensity * 0.14).clamp(0.0, 1.0),
       )
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
+      ..strokeWidth = 1.4;
+    canvas.drawCircle(center, radius, ringPaint);
 
-    canvas.drawCircle(center, radius, paint);
+    // Highlighted trailing arc leading up to the orbiting node
+    final arcPaint = Paint()
+      ..color = color.withValues(
+        alpha: (0.45 + glowIntensity * 0.35).clamp(0.0, 1.0),
+      )
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 2.4;
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      angle - sweepAngle,
+      sweepAngle,
+      false,
+      arcPaint,
+    );
 
-    final particleAngle = progress + offset;
-    final particleX = center.dx + radius * math.cos(particleAngle);
-    final particleY = center.dy + radius * math.sin(particleAngle);
+    final nodeCenter = Offset(
+      center.dx + radius * math.cos(angle),
+      center.dy + radius * math.sin(angle),
+    );
 
-    final particlePaint = Paint()..color = color;
+    // Soft outer node glow
+    final haloPaint = Paint()
+      ..color = color.withValues(alpha: isDark ? 0.36 : 0.28);
+    canvas.drawCircle(nodeCenter, 7, haloPaint);
 
-    canvas.drawCircle(Offset(particleX, particleY), 4, particlePaint);
+    // Crisp node core
+    final nodePaint = Paint()..color = color;
+    canvas.drawCircle(nodeCenter, 3.8, nodePaint);
   }
 
   @override
-  bool shouldRepaint(covariant OrbitPainter oldDelegate) {
+  bool shouldRepaint(covariant _SplashOrbitPainter oldDelegate) {
     return oldDelegate.orbitProgress != orbitProgress ||
-        oldDelegate.glowIntensity != glowIntensity;
+        oldDelegate.pulseProgress != pulseProgress ||
+        oldDelegate.glowIntensity != glowIntensity ||
+        oldDelegate.isDark != isDark ||
+        oldDelegate.primaryColor != primaryColor;
   }
 }

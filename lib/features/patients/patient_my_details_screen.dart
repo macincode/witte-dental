@@ -4,8 +4,10 @@ import 'package:get/get.dart';
 
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/controllers/theme_controller.dart';
 import '../../core/services/dio_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/haptic_utils.dart';
 import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../dicom/presentation/widgets/dicom_viewer_sheet.dart';
@@ -13,6 +15,7 @@ import '../phase2/presentation/widgets/lab_case_attachments_sheet.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/medical_reports_section.dart';
 import '../shared/widgets/role_based_drawer.dart';
+import '../shared/widgets/theme_aware_app_bar.dart';
 import '../treatments/presentation/widgets/patient_diagnosis_treatment_tab.dart';
 import 'patient_payments_content.dart';
 import 'patient_profile_edit_sheet.dart';
@@ -351,121 +354,269 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
         .toString();
   }
 
+  bool _isPureDark(BuildContext context) {
+    if (Get.isRegistered<ThemeController>() &&
+        Get.find<ThemeController>().isPureDark) {
+      return true;
+    }
+    return Theme.of(context).scaffoldBackgroundColor ==
+        AppTheme.pureDarkBackgroundColor;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark = _isPureDark(context);
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
 
     return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
       drawer: widget.embedded ? null : const RoleBasedDrawer(),
       body: NestedScrollView(
         headerSliverBuilder: (_, __) => [
           SliverAppBar(
             pinned: true,
+            elevation: 0,
+            scrolledUnderElevation: 1,
+            surfaceTintColor: Colors.transparent,
+            backgroundColor: cardColor,
             leadingWidth: AppLogoDrawerButton.barLeadingWidth,
             titleSpacing: AppLogoDrawerButton.barTitleSpacing,
             leading: widget.embedded
                 ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
                 : AppLogoDrawerButton.auto(context),
-            title: const Text('My Clinical Record'),
-            actions: [
-              IconButton(
-                tooltip: 'Refresh',
-                icon: const Icon(Icons.refresh_rounded),
-                onPressed: _loadDetails,
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'My Clinical Record',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: scheme.onSurface,
+                    fontSize: 17.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                if (_uhid.isNotEmpty)
+                  Text(
+                    'UHID: $_uhid',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 11,
+                    ),
+                  ),
+              ],
+            ),
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(1),
+              child: Divider(
+                height: 1,
+                thickness: 0.8,
+                color: borderColor.withValues(alpha: 0.65),
               ),
+            ),
+            actions: [
+              AppBarActionButton(
+                tooltip: 'Refresh',
+                icon: Icons.refresh_rounded,
+                onPressed: () {
+                  HapticUtils.light();
+                  _loadDetails();
+                },
+              ),
+              const SizedBox(width: 12),
             ],
           ),
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-              child: Container(
-                padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+              child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF145BD9), Color(0xFF0EA5E9)],
+                  gradient: LinearGradient(
+                    colors: pureDark
+                        ? const [Color(0xFF0E1B33), Color(0xFF132C59)]
+                        : isDark
+                        ? const [
+                            Color(0xFF0F2D6B),
+                            Color(0xFF145BD9),
+                            Color(0xFF0284C7),
+                          ]
+                        : const [Color(0xFF145BD9), Color(0xFF0EA5E9)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(20),
+                  border: pureDark
+                      ? Border.all(
+                          color: scheme.primary.withValues(alpha: 0.35),
+                        )
+                      : null,
+                  boxShadow: isDark
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: const Color(0xFF145BD9)
+                                .withValues(alpha: 0.22),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        CircleAvatar(
-                          radius: 24,
-                          backgroundColor: Colors.white.withValues(alpha: 0.2),
-                          child: Text(
-                            _fullName.isNotEmpty
-                                ? _fullName[0].toUpperCase()
-                                : 'P',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 20,
-                            ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        right: -24,
+                        top: -24,
+                        child: Container(
+                          width: 112,
+                          height: 112,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.08),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _fullName,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 17,
-                                ),
-                              ),
-                              if (_uhid.isNotEmpty)
-                                Text(
-                                  'UHID: $_uhid',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.9),
-                                    fontSize: 12,
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  width: 48,
+                                  height: 48,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Colors.white.withValues(alpha: 0.2),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.4,
+                                      ),
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      _fullName.isNotEmpty
+                                          ? _fullName[0].toUpperCase()
+                                          : 'P',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 20,
+                                      ),
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _fullName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 17.5,
+                                          letterSpacing: -0.2,
+                                        ),
+                                      ),
+                                      if (_uhid.isNotEmpty) ...[
+                                        const SizedBox(height: 4),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.16,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            'UHID: $_uhid',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if ((_profile['phone'] ?? '')
+                                    .toString()
+                                    .isNotEmpty ||
+                                (_profile['email'] ?? '')
+                                    .toString()
+                                    .isNotEmpty ||
+                                (_profile['age'] ?? '').toString().isNotEmpty ||
+                                (_profile['gender'] ?? '')
+                                    .toString()
+                                    .isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                children: [
+                                  if ((_profile['phone'] ?? '')
+                                      .toString()
+                                      .isNotEmpty)
+                                    _HeroPill(
+                                      icon: Icons.phone_outlined,
+                                      text: '${_profile['phone']}',
+                                    ),
+                                  if ((_profile['email'] ?? '')
+                                      .toString()
+                                      .isNotEmpty)
+                                    _HeroPill(
+                                      icon: Icons.mail_outline_rounded,
+                                      text: '${_profile['email']}',
+                                    ),
+                                  if ((_profile['age'] ?? '')
+                                          .toString()
+                                          .isNotEmpty ||
+                                      (_profile['gender'] ?? '')
+                                          .toString()
+                                          .isNotEmpty)
+                                    _HeroPill(
+                                      icon: Icons.person_outline_rounded,
+                                      text:
+                                          '${_profile['age'] ?? '-'} yrs, ${_profile['gender'] ?? '-'}',
+                                    ),
+                                ],
+                              ),
                             ],
-                          ),
+                          ],
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 14,
-                      runSpacing: 4,
-                      children: [
-                        if ((_profile['phone'] ?? '').toString().isNotEmpty)
-                          Text(
-                            '📞 ${_profile['phone']}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                            ),
-                          ),
-                        if ((_profile['email'] ?? '').toString().isNotEmpty)
-                          Text(
-                            '✉ ${_profile['email']}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                            ),
-                          ),
-                        if ((_profile['age'] ?? '').toString().isNotEmpty ||
-                            (_profile['gender'] ?? '').toString().isNotEmpty)
-                          Text(
-                            '• ${_profile['age'] ?? '-'} yrs, ${_profile['gender'] ?? '-'}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -485,6 +636,10 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                 controller: _tabController,
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
+                labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+                unselectedLabelStyle: const TextStyle(
+                  fontWeight: FontWeight.w500,
+                ),
                 tabs: [
                   const Tab(text: 'Overview & AI'),
                   Tab(text: 'Visits (${_appointments.length})'),
@@ -503,7 +658,8 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                   const Tab(text: 'Estimates & EMI'),
                 ],
               ),
-              scheme.surface,
+              cardColor,
+              borderColor.withValues(alpha: 0.65),
             ),
           ),
         ],
@@ -556,114 +712,172 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
   }
 
   Widget _buildOverviewTab() {
+    final scheme = Theme.of(context).colorScheme;
+    final pureDark = _isPureDark(context);
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: AppTheme.tertiaryColor.withValues(alpha: 0.28),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: AppTheme.tertiaryColor.withValues(
+                        alpha: pureDark ? 0.22 : 0.12,
+                      ),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(
                       Icons.auto_awesome_rounded,
                       color: AppTheme.tertiaryColor,
+                      size: 19,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'AI Clinical Summary',
-                        style: Theme.of(context).textTheme.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    FilledButton.tonal(
-                      onPressed: _loadingAi ? null : _generateAiSummary,
-                      child: Text(_loadingAi ? 'Generating...' : 'Generate'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (_aiSummary != null)
-                  HospitalFormattedSummary(rawSummary: _aiSummary!)
-                else
-                  Text(
-                    'Tap Generate to view your structured AI diagnosis & treatment summary.',
-                    style: Theme.of(context).textTheme.bodySmall,
                   ),
-              ],
-            ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'AI Clinical Summary',
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: _loadingAi ? null : _generateAiSummary,
+                    child: Text(_loadingAi ? 'Generating...' : 'Generate'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (_aiSummary != null)
+                HospitalFormattedSummary(rawSummary: _aiSummary!)
+              else
+                Text(
+                  'Tap Generate to view your structured AI diagnosis & treatment summary.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+            ],
           ),
         ),
         const SizedBox(height: 14),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Demographics & Emergency Contact',
-                        style: Theme.of(context).textTheme.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w700),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: borderColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(
+                        alpha: pureDark ? 0.22 : 0.12,
                       ),
+                      borderRadius: BorderRadius.circular(10),
                     ),
-                    FilledButton.tonalIcon(
-                      onPressed: () => PatientProfileEditSheet.show(
-                        context,
-                        initialProfile: _profile,
-                        onSaved: (updated) {
-                          if (mounted) {
-                            setState(() => _profile = updated);
-                          }
-                        },
-                      ),
-                      icon: const Icon(Icons.edit_outlined, size: 16),
-                      label: const Text('Edit'),
+                    child: Icon(
+                      Icons.badge_outlined,
+                      color: scheme.primary,
+                      size: 19,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                _kv('Date of Birth', formatAppointmentDate(_profile['dob'])),
-                _kv('Profession', (_profile['profession'] ?? '-').toString()),
-                _kv('Address', (_profile['address'] ?? '-').toString()),
-                _kv(
-                  'Emergency Contact',
-                  (_profile['primary_contact_name'] ?? '-').toString(),
-                ),
-                _kv(
-                  'Relationship',
-                  (_profile['relationship'] ?? '-').toString(),
-                ),
-                _kv(
-                  'Alt Contact',
-                  (_profile['contact_mobile'] ?? '-').toString(),
-                ),
-              ],
-            ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Demographics & Emergency Contact',
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: () => PatientProfileEditSheet.show(
+                      context,
+                      initialProfile: _profile,
+                      onSaved: (updated) {
+                        if (mounted) {
+                          setState(() => _profile = updated);
+                        }
+                      },
+                    ),
+                    icon: const Icon(Icons.edit_outlined, size: 16),
+                    label: const Text('Edit'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _kv('Date of Birth', formatAppointmentDate(_profile['dob'])),
+              _kv('Profession', (_profile['profession'] ?? '-').toString()),
+              _kv('Address', (_profile['address'] ?? '-').toString()),
+              _kv(
+                'Emergency Contact',
+                (_profile['primary_contact_name'] ?? '-').toString(),
+              ),
+              _kv('Relationship', (_profile['relationship'] ?? '-').toString()),
+              _kv(
+                'Alt Contact',
+                (_profile['contact_mobile'] ?? '-').toString(),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         if (_treatments.isNotEmpty) ...[
-          Text(
-            'Treatment Plans (${_treatments.length})',
-            style: Theme.of(context).textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.w700),
+          HospitalSectionHeader(
+            title: 'Treatment Plans (${_treatments.length})',
+            subtitle: 'Recent dental treatment plans and status',
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           ..._treatments.take(6).map((t) {
-            return Card(
+            return Container(
               margin: const EdgeInsets.only(bottom: 8),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: borderColor),
+              ),
               child: ListTile(
-                leading: const CircleAvatar(
-                  child: Icon(Icons.medical_services_outlined),
+                leading: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(
+                      alpha: pureDark ? 0.22 : 0.12,
+                    ),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    Icons.medical_services_outlined,
+                    color: scheme.primary,
+                    size: 19,
+                  ),
                 ),
-                title: Text(formatTreatmentSummary(t)),
+                title: Text(
+                  formatTreatmentSummary(t),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
                 subtitle: Text(
                   '${formatDoctorName(t['doctor_name'])} • ${formatAppointmentDate(t['created_at'])}',
                 ),
@@ -718,10 +932,17 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
         return ib.compareTo(ia);
       });
 
+    final scheme = Theme.of(context).colorScheme;
+    final pureDark = _isPureDark(context);
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return ListView.separated(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       itemCount: sorted.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (_, idx) {
         final a = sorted[idx];
         final info = extractWebAppointmentInfo(a);
@@ -729,8 +950,11 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
           a,
           allAppointments: sorted,
         );
-        return Card(
-          child: ListTile(
+        return Material(
+          color: cardColor,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
             onTap: () => HospitalDetailSheet.show(
               context,
               title: info.diagnosisName,
@@ -770,26 +994,79 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                   ),
               ],
             ),
-            leading: const CircleAvatar(child: Icon(Icons.event_rounded)),
-            title: Text('${info.aptId} • ${info.diagnosisName}'),
-            subtitle: Text(
-              '${info.dateDisplay}${info.timeDisplay.isNotEmpty ? ' ${info.timeDisplay}' : ''} • ${info.doctorName}'
-              '${info.treatmentMethod != '-' ? '\n${info.treatmentMethod}' : ''}',
-            ),
-            isThreeLine: info.treatmentMethod != '-',
-            trailing: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                HospitalStatusBadge(label: statusInfo.label),
-                if (statusInfo.subtext != null) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    statusInfo.subtext!,
-                    style: Theme.of(context).textTheme.labelSmall,
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: borderColor),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(
+                        alpha: pureDark ? 0.22 : 0.12,
+                      ),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      Icons.event_rounded,
+                      color: scheme.primary,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '${info.aptId} • ${info.diagnosisName}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            HospitalStatusBadge(label: statusInfo.label),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          '${info.dateDisplay}${info.timeDisplay.isNotEmpty ? ' ${info.timeDisplay}' : ''} • ${info.doctorName}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        if (info.treatmentMethod != '-' ||
+                            statusInfo.subtext != null) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            statusInfo.subtext ?? info.treatmentMethod,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(color: scheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
                   ),
                 ],
-              ],
+              ),
             ),
           ),
         );
@@ -804,10 +1081,17 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
         title: 'No prescriptions found',
       );
     }
+    final scheme = Theme.of(context).colorScheme;
+    final pureDark = _isPureDark(context);
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return ListView.separated(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       itemCount: _prescriptions.length + 1,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (_, idx) {
         if (idx == 0) {
           return Align(
@@ -830,14 +1114,18 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
         final totalAmount = p['total_amt']?.toString();
         final totalPaid = (p['already_paid'] ?? p['paid_amt'])?.toString();
         final receiptAmount = p['paid_amt']?.toString();
-        final schedule = [
+        final slots = <String>[
           if ('${p['morning'] ?? ''}' == '1') 'Morning',
           if ('${p['afternoon'] ?? ''}' == '1') 'Afternoon',
           if ('${p['evening'] ?? ''}' == '1') 'Evening',
           if ('${p['night'] ?? ''}' == '1') 'Night',
-        ].join(', ');
-        return Card(
-          child: ListTile(
+        ];
+        final schedule = slots.join(', ');
+        return Material(
+          color: cardColor,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
             onTap: () => HospitalDetailSheet.show(
               context,
               title: (p['sub_name'] ?? p['medicine_name'] ?? 'Medicine')
@@ -919,19 +1207,105 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                   ),
               ],
             ),
-            leading: const CircleAvatar(child: Icon(Icons.medication_rounded)),
-            title: Text(
-              (p['sub_name'] ?? p['medicine_name'] ?? 'Medicine').toString(),
-              style: const TextStyle(fontWeight: FontWeight.w600),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: borderColor),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppTheme.tealAccent.withValues(
+                        alpha: pureDark ? 0.22 : 0.12,
+                      ),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(
+                      Icons.medication_rounded,
+                      color: AppTheme.tealAccent,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                (p['sub_name'] ??
+                                        p['medicine_name'] ??
+                                        'Medicine')
+                                    .toString(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            HospitalStatusBadge(label: paymentStatus),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Qty: ${p['quantity'] ?? '-'} • ${formatAppointmentDate(p['group_date'] ?? p['created_at'])}'
+                          '${totalAmount != null ? ' • Billed ${Get.find<AuthController>().currencySymbol}$totalAmount' : ''}'
+                          '${totalPaid != null ? ' • Paid ${Get.find<AuthController>().currencySymbol}$totalPaid' : ''}'
+                          '${p['balance'] != null ? ' • Due ${Get.find<AuthController>().currencySymbol}${p['balance']}' : ''}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        if (slots.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: slots
+                                .map(
+                                  (slot) => Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: scheme.primary.withValues(
+                                        alpha: pureDark ? 0.2 : 0.08,
+                                      ),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: Text(
+                                      slot,
+                                      style: TextStyle(
+                                        color: scheme.primary,
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
-            subtitle: Text(
-              'Qty: ${p['quantity'] ?? '-'} • ${formatAppointmentDate(p['group_date'] ?? p['created_at'])}'
-              '\n$paymentStatus'
-              '${totalAmount != null ? ' • Billed ${Get.find<AuthController>().currencySymbol}$totalAmount' : ''}'
-              '${totalPaid != null ? ' • Paid ${Get.find<AuthController>().currencySymbol}$totalPaid' : ''}'
-              '${p['balance'] != null ? ' • Due ${Get.find<AuthController>().currencySymbol}${p['balance']}' : ''}',
-            ),
-            isThreeLine: true,
           ),
         );
       },
@@ -1109,10 +1483,48 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
   }
 }
 
+class _HeroPill extends StatelessWidget {
+  const _HeroPill({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: Colors.white),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _SliverTabDelegate extends SliverPersistentHeaderDelegate {
-  _SliverTabDelegate(this.tabBar, this.bgColor);
+  _SliverTabDelegate(this.tabBar, this.bgColor, this.borderColor);
   final TabBar tabBar;
   final Color bgColor;
+  final Color borderColor;
 
   @override
   double get minExtent => tabBar.preferredSize.height;
@@ -1126,7 +1538,13 @@ class _SliverTabDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    return ColoredBox(color: bgColor, child: tabBar);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: bgColor,
+        border: Border(bottom: BorderSide(color: borderColor, width: 0.8)),
+      ),
+      child: tabBar,
+    );
   }
 
   @override

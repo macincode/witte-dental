@@ -13,6 +13,7 @@ import '../../../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart'
 import '../../../shared/widgets/admin_bottom_nav.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
+import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class AdminSettingsScreen extends StatefulWidget {
   const AdminSettingsScreen({super.key});
@@ -287,15 +288,18 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
       drawer: const RoleBasedDrawer(),
       bottomNavigationBar: AdminBottomNavBar.forCurrentUser(),
       appBar: AppBar(
+        surfaceTintColor: Colors.transparent,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Hospital Settings'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
+          AppBarActionButton(
+            tooltip: 'Refresh',
+            icon: Icons.refresh_rounded,
             onPressed: _loadHospitalSettings,
           ),
+          const SizedBox(width: 12),
         ],
       ),
       body: RefreshIndicator(

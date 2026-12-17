@@ -121,6 +121,8 @@ class WitteDentalApp extends StatelessWidget {
         translations: AppTranslations(),
         initialRoute: AppConstants.splashRoute,
         getPages: AppPages.routes,
+        defaultTransition: Transition.rightToLeftWithFade,
+        transitionDuration: const Duration(milliseconds: 240),
 
         // Global error handling
         builder: (context, child) {
