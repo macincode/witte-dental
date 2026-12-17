@@ -105,13 +105,40 @@ class AppTheme {
       scrolledUnderElevation: 1,
       centerTitle: false,
       titleSpacing: 0,
+      shape: Border(bottom: BorderSide(color: lightThemeBorderColor)),
       titleTextStyle: TextStyle(
         color: lightThemePrimaryText,
         fontSize: 17.5,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.2,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.25,
       ),
-      iconTheme: IconThemeData(color: lightThemePrimaryText),
+      iconTheme: IconThemeData(color: lightThemePrimaryText, size: 22),
+      actionsIconTheme: IconThemeData(color: lightThemeSecondaryText, size: 22),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      height: 66,
+      backgroundColor: lightThemeSurfaceColor,
+      surfaceTintColor: Colors.transparent,
+      indicatorColor: primaryColor.withValues(alpha: 0.12),
+      indicatorShape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return TextStyle(
+          fontSize: 11.5,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          color: selected ? primaryColor : lightThemeSecondaryText,
+          letterSpacing: -0.1,
+        );
+      }),
+      iconTheme: WidgetStateProperty.resolveWith((states) {
+        final selected = states.contains(WidgetState.selected);
+        return IconThemeData(
+          size: 22,
+          color: selected ? primaryColor : lightThemeSecondaryText,
+        );
+      }),
     ),
     cardTheme: CardThemeData(
       color: lightThemeSurfaceColor,
@@ -337,19 +364,44 @@ class AppTheme {
         scrolledUnderElevation: 1,
         centerTitle: false,
         titleSpacing: 0,
+        shape: Border(bottom: BorderSide(color: border)),
         titleTextStyle: const TextStyle(
           color: darkThemePrimaryText,
           fontSize: 17.5,
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.2,
+          fontWeight: FontWeight.w800,
+          letterSpacing: -0.25,
         ),
-        iconTheme: const IconThemeData(color: darkThemePrimaryText),
+        iconTheme: const IconThemeData(color: darkThemePrimaryText, size: 22),
+        actionsIconTheme: const IconThemeData(
+          color: darkThemeSecondaryText,
+          size: 22,
+        ),
       ),
       drawerTheme: DrawerThemeData(backgroundColor: surface),
       navigationBarTheme: NavigationBarThemeData(
+        height: 66,
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: primaryDarkColor.withValues(alpha: 0.16),
+        indicatorColor: primaryDarkColor.withValues(alpha: 0.18),
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            fontSize: 11.5,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? primaryDarkColor : darkThemeSecondaryText,
+            letterSpacing: -0.1,
+          );
+        }),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          final selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            size: 22,
+            color: selected ? primaryDarkColor : darkThemeSecondaryText,
+          );
+        }),
       ),
       popupMenuTheme: PopupMenuThemeData(
         color: containerHigh,

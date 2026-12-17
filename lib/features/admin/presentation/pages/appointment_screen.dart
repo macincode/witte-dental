@@ -5,8 +5,10 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
+import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
+import 'package:witte_dental_pms/core/utils/haptic_utils.dart';
 import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_appointment_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_doctor_controller.dart';
@@ -17,6 +19,7 @@ import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_con
 import 'package:witte_dental_pms/features/shared/widgets/admin_bottom_nav.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
+import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
 import '../../../shared/widgets/network_aware_widget.dart';
 
@@ -35,10 +38,20 @@ class AppointmentScreen extends StatefulWidget {
 }
 
 class _AppointmentScreenState extends State<AppointmentScreen> {
-  final AdminAppointmentController _controller = Get.put(
-    AdminAppointmentController(),
-  );
+  late final AdminAppointmentController _controller =
+      Get.isRegistered<AdminAppointmentController>()
+      ? Get.find<AdminAppointmentController>()
+      : Get.put(AdminAppointmentController());
   final AuthController _authController = Get.find<AuthController>();
+
+  bool _isPureDark(BuildContext context) {
+    if (Get.isRegistered<ThemeController>() &&
+        Get.find<ThemeController>().isPureDark) {
+      return true;
+    }
+    return Theme.of(context).scaffoldBackgroundColor ==
+        AppTheme.pureDarkBackgroundColor;
+  }
 
   @override
   void initState() {
@@ -55,36 +68,69 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark = _isPureDark(context);
+
     return NetworkAwareWidget(
       child: Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
         drawer: widget.embedded ? null : const RoleBasedDrawer(),
         bottomNavigationBar: widget.embedded
             ? null
             : AdminBottomNavBar.forCurrentUser(),
         appBar: AppBar(
+          backgroundColor: pureDark
+              ? AppTheme.pureDarkSurfaceColor
+              : scheme.surface,
           leadingWidth: AppLogoDrawerButton.barLeadingWidth,
           titleSpacing: AppLogoDrawerButton.barTitleSpacing,
           leading: widget.embedded
               ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
               : AppLogoDrawerButton.auto(context),
           title: const Text('Appointments'),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Divider(
+              height: 1,
+              thickness: 0.8,
+              color: (pureDark
+                      ? AppTheme.pureDarkBorderColor
+                      : scheme.outlineVariant)
+                  .withValues(alpha: 0.65),
+            ),
+          ),
           actions: [
-            IconButton(
-              icon: const Icon(Icons.list_alt_rounded),
+            AppBarActionButton(
+              icon: Icons.list_alt_rounded,
               tooltip: 'Full Appointment List',
-              onPressed: () =>
-                  Get.toNamed(AppConstants.appointmentListManagement),
+              isAccent: true,
+              onPressed: () {
+                HapticUtils.light();
+                Get.toNamed(AppConstants.appointmentListManagement);
+              },
             ),
-            IconButton(
-              icon: const Icon(Icons.refresh_rounded),
-              onPressed: _load,
+            const SizedBox(width: 8),
+            AppBarActionButton(
+              icon: Icons.refresh_rounded,
+              tooltip: 'Refresh',
+              onPressed: () {
+                HapticUtils.light();
+                _load();
+              },
             ),
+            const SizedBox(width: 12),
           ],
         ),
         body: RefreshIndicator(
           onRefresh: _load,
+          color: scheme.primary,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
             children: [
               DashboardCard.buildHeaderCard(
                 context,
@@ -95,8 +141,10 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                   runSpacing: 8,
                   children: [
                     ElevatedButton.icon(
-                      onPressed: () =>
-                          AppointmentDialogHelper.showBookingOptions(context),
+                      onPressed: () {
+                        HapticUtils.light();
+                        AppointmentDialogHelper.showBookingOptions(context);
+                      },
                       icon: const Icon(Icons.add_rounded, size: 18),
                       label: const Text('Book Appointment'),
                     ),
@@ -107,15 +155,17 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                           color: Colors.white.withValues(alpha: 0.45),
                         ),
                       ),
-                      onPressed: () =>
-                          Get.toNamed(AppConstants.appointmentListManagement),
+                      onPressed: () {
+                        HapticUtils.light();
+                        Get.toNamed(AppConstants.appointmentListManagement);
+                      },
                       icon: const Icon(Icons.list_rounded, size: 18),
                       label: const Text('View All'),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               Obx(() {
                 final list = _controller.adminAppointmentList;
                 final today = DateTime.now().toIso8601String().split('T').first;
@@ -190,10 +240,10 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                         ),
                       ),
                     ]),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 20),
                     HospitalSectionHeader(
                       title: 'Recent Appointments',
-                      subtitle: 'Tap any appointment to view treatment details',
+                      subtitle: 'Tap any visit to view treatment & status actions',
                       actionLabel: 'View All',
                       onAction: () =>
                           Get.toNamed(AppConstants.appointmentListManagement),
@@ -201,83 +251,226 @@ class _AppointmentScreenState extends State<AppointmentScreen> {
                     const SizedBox(height: 10),
                     if (_controller.isLoading.value && list.isEmpty)
                       const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 28),
+                        padding: EdgeInsets.symmetric(vertical: 32),
                         child: Center(child: CircularProgressIndicator()),
                       )
                     else if (preview.isEmpty)
                       const HospitalEmptyState(
                         icon: Icons.event_busy_outlined,
                         title: 'No appointments scheduled',
+                        subtitle: 'Book a visit to start tracking schedules.',
                       )
                     else
-                      ...preview.map((raw) {
-                        final a = Map<String, dynamic>.from(raw as Map);
-                        final patientName =
-                            '${a['patient_first_name'] ?? ''} ${a['patient_sur_name'] ?? a['patient_surname'] ?? ''}'
-                                .trim();
-                        final doctorName = formatDoctorName(
-                          a['doctor_name'] ?? a['doctor_first_name'],
-                        );
-                        final treatment = formatTreatmentSummary(a);
-                        final date = formatAppointmentDate(
-                          a['appointment_date'],
-                        );
-                        final time = (a['appointment_time'] ?? '')
-                            .toString()
-                            .trim();
-                        final status = (a['appointment_status'] ?? 'Open')
-                            .toString();
-
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Card(
-                            child: ListTile(
-                              onTap: () =>
-                                  AppointmentDialogHelper.showDetailSheet(
-                                    context,
-                                    a,
-                                    _controller,
-                                  ),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 8,
-                              ),
-                              leading: CircleAvatar(
-                                backgroundColor: Theme.of(context)
-                                    .colorScheme
-                                    .primary
-                                    .withValues(alpha: 0.12),
-                                child: Icon(
-                                  Icons.event_note_rounded,
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                              ),
-                              title: Text(
-                                patientName.isNotEmpty
-                                    ? patientName
-                                    : (a['appointment_id'] ?? 'Patient')
-                                          .toString(),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                '$doctorName • $treatment\n$date ${time.isNotEmpty ? '• $time' : ''}',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              isThreeLine: true,
-                              trailing: HospitalStatusBadge(label: status),
-                            ),
-                          ),
-                        );
-                      }),
+                      ...preview.map(
+                        (raw) => _buildRecentAppointmentCard(
+                          context,
+                          Map<String, dynamic>.from(raw as Map),
+                          isDark: isDark,
+                          pureDark: pureDark,
+                        ),
+                      ),
                   ],
                 );
               }),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecentAppointmentCard(
+    BuildContext context,
+    Map<String, dynamic> a, {
+    required bool isDark,
+    required bool pureDark,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final patientName =
+        '${a['patient_first_name'] ?? ''} ${a['patient_sur_name'] ?? a['patient_surname'] ?? ''}'
+            .trim();
+    final apptCode = (a['appointment_id'] ?? a['id'] ?? '').toString();
+    final doctorName = formatDoctorName(
+      a['doctor_name'] ?? a['doctor_first_name'],
+    );
+    final treatment = formatTreatmentSummary(a);
+    final date = formatAppointmentDate(a['appointment_date']);
+    final time = (a['appointment_time'] ?? '').toString().trim();
+    final status = (a['appointment_status'] ?? 'Open').toString();
+    final statusTone = AppTheme.statusColor(status);
+    final displayTitle = patientName.isNotEmpty
+        ? patientName
+        : (apptCode.isNotEmpty ? apptCode : 'Patient');
+    final initial = displayTitle.substring(0, 1).toUpperCase();
+    final scheduleLabel = [date, time].where((s) => s.isNotEmpty).join(' • ');
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: pureDark ? AppTheme.pureDarkContainerHigh : scheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            HapticUtils.light();
+            AppointmentDialogHelper.showDetailSheet(context, a, _controller);
+          },
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: pureDark
+                    ? AppTheme.pureDarkBorderColor
+                    : scheme.outlineVariant,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: statusTone.withValues(alpha: isDark ? 0.18 : 0.12),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        initial,
+                        style: TextStyle(
+                          color: isDark
+                              ? Color.lerp(statusTone, Colors.white, 0.25)
+                              : statusTone,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            displayTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14.5,
+                            ),
+                          ),
+                          if (apptCode.isNotEmpty) ...[
+                            const SizedBox(height: 1),
+                            Text(
+                              'ID: $apptCode',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    HospitalStatusBadge(label: status),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: pureDark
+                        ? AppTheme.pureDarkBackgroundColor
+                        : scheme.surfaceContainerHighest.withValues(
+                            alpha: isDark ? 0.5 : 0.45,
+                          ),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.medical_services_outlined,
+                            size: 13.5,
+                            color: scheme.primary,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              doctorName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurface,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          if (scheduleLabel.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Icon(
+                              Icons.schedule_rounded,
+                              size: 13,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              scheduleLabel,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      if (treatment.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.healing_outlined,
+                              size: 13.5,
+                              color: AppTheme.tealAccent,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                treatment,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

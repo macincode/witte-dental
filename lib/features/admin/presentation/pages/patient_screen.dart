@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
+import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
+import 'package:witte_dental_pms/core/utils/haptic_utils.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_patient_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/admin_patient_detail_screen.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.dart';
@@ -9,6 +11,7 @@ import 'package:witte_dental_pms/features/admin/presentation/pages/patient_list_
 import 'package:witte_dental_pms/features/shared/widgets/admin_bottom_nav.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
+import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
 import '../../../shared/widgets/network_aware_widget.dart';
 
@@ -23,9 +26,10 @@ class PatientScreen extends StatefulWidget {
 }
 
 class _PatientScreenState extends State<PatientScreen> {
-  final AdminPatientController _patientController = Get.put(
-    AdminPatientController(),
-  );
+  late final AdminPatientController _patientController =
+      Get.isRegistered<AdminPatientController>()
+      ? Get.find<AdminPatientController>()
+      : Get.put(AdminPatientController());
 
   @override
   void initState() {
@@ -35,41 +39,85 @@ class _PatientScreenState extends State<PatientScreen> {
     });
   }
 
+  bool _isPureDark(BuildContext context) {
+    if (Get.isRegistered<ThemeController>() &&
+        Get.find<ThemeController>().isPureDark) {
+      return true;
+    }
+    return Theme.of(context).scaffoldBackgroundColor ==
+        AppTheme.pureDarkBackgroundColor;
+  }
+
   void _openPatientDetail(Map<String, dynamic> p) {
+    HapticUtils.light();
     Get.to(() => AdminPatientDetailScreen(patient: p));
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark = _isPureDark(context);
+
     return NetworkAwareWidget(
       child: Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
         drawer: widget.embedded ? null : const RoleBasedDrawer(),
         bottomNavigationBar: widget.embedded
             ? null
             : AdminBottomNavBar.forCurrentUser(),
         appBar: AppBar(
+          backgroundColor: pureDark
+              ? AppTheme.pureDarkSurfaceColor
+              : scheme.surface,
           leadingWidth: AppLogoDrawerButton.barLeadingWidth,
           titleSpacing: AppLogoDrawerButton.barTitleSpacing,
           leading: widget.embedded
               ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
               : AppLogoDrawerButton.auto(context),
           title: const Text('Patients'),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Divider(
+              height: 1,
+              thickness: 0.8,
+              color: (pureDark
+                      ? AppTheme.pureDarkBorderColor
+                      : scheme.outlineVariant)
+                  .withValues(alpha: 0.65),
+            ),
+          ),
           actions: [
-            IconButton(
-              icon: const Icon(Icons.list_alt_rounded),
+            AppBarActionButton(
+              icon: Icons.list_alt_rounded,
               tooltip: 'Full Patient Directory',
-              onPressed: () => Get.toNamed(AppConstants.patientListManagement),
+              isAccent: true,
+              onPressed: () {
+                HapticUtils.light();
+                Get.toNamed(AppConstants.patientListManagement);
+              },
             ),
-            IconButton(
-              icon: const Icon(Icons.refresh_rounded),
-              onPressed: _patientController.getPatientListData,
+            const SizedBox(width: 8),
+            AppBarActionButton(
+              icon: Icons.refresh_rounded,
+              tooltip: 'Refresh',
+              onPressed: () {
+                HapticUtils.light();
+                _patientController.getPatientListData();
+              },
             ),
+            const SizedBox(width: 12),
           ],
         ),
         body: RefreshIndicator(
           onRefresh: _patientController.getPatientListData,
+          color: scheme.primary,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
             children: [
               DashboardCard.buildHeaderCard(
                 context,
@@ -80,8 +128,10 @@ class _PatientScreenState extends State<PatientScreen> {
                   runSpacing: 8,
                   children: [
                     ElevatedButton.icon(
-                      onPressed: () =>
-                          AddPatientHelper.addPatientSheet(context),
+                      onPressed: () {
+                        HapticUtils.light();
+                        AddPatientHelper.addPatientSheet(context);
+                      },
                       icon: const Icon(Icons.person_add_rounded, size: 18),
                       label: const Text('Add Patient'),
                     ),
@@ -92,15 +142,17 @@ class _PatientScreenState extends State<PatientScreen> {
                           color: Colors.white.withValues(alpha: 0.45),
                         ),
                       ),
-                      onPressed: () =>
-                          Get.toNamed(AppConstants.patientListManagement),
+                      onPressed: () {
+                        HapticUtils.light();
+                        Get.toNamed(AppConstants.patientListManagement);
+                      },
                       icon: const Icon(Icons.list_rounded, size: 18),
                       label: const Text('View All'),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               Obx(() {
                 final list = _patientController.adminPatientList;
                 final maleCount = list
@@ -173,7 +225,7 @@ class _PatientScreenState extends State<PatientScreen> {
                             Get.toNamed(AppConstants.patientListManagement),
                       ),
                     ]),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 20),
                     HospitalSectionHeader(
                       title: 'Recent Patients',
                       subtitle: 'Tap a patient to inspect demographics & UHID',
@@ -184,78 +236,210 @@ class _PatientScreenState extends State<PatientScreen> {
                     const SizedBox(height: 10),
                     if (_patientController.isLoading.value && list.isEmpty)
                       const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 28),
+                        padding: EdgeInsets.symmetric(vertical: 32),
                         child: Center(child: CircularProgressIndicator()),
                       )
                     else if (preview.isEmpty)
                       const HospitalEmptyState(
                         icon: Icons.people_outline_rounded,
                         title: 'No patients registered yet',
+                        subtitle:
+                            'Add a new patient to start managing dental records.',
                       )
                     else
-                      ...preview.map((raw) {
-                        final p = Map<String, dynamic>.from(raw as Map);
-                        final name =
-                            (p['name'] ??
-                                    '${p['first_name'] ?? ''} ${p['surname'] ?? ''}')
-                                .toString()
-                                .trim();
-                        final uhid =
-                            (p['global_patient_id'] ??
-                                    p['patient_reg_no'] ??
-                                    '')
-                                .toString();
-                        final initial = name.isNotEmpty
-                            ? name[0].toUpperCase()
-                            : 'P';
-
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Card(
-                            child: ListTile(
-                              onTap: () => _openPatientDetail(p),
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 8,
-                              ),
-                              leading: CircleAvatar(
-                                backgroundColor: Theme.of(context)
-                                    .colorScheme
-                                    .primary
-                                    .withValues(alpha: 0.12),
-                                child: Text(
-                                  initial,
-                                  style: TextStyle(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                              title: Text(
-                                name.isNotEmpty ? name : 'Patient',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Text(
-                                '${p['phone'] ?? 'No phone'}'
-                                '${uhid.isNotEmpty ? ' • $uhid' : ''}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              trailing: const Icon(Icons.chevron_right_rounded),
-                            ),
-                          ),
-                        );
-                      }),
+                      ...preview.map(
+                        (raw) => _buildRecentPatientCard(
+                          context,
+                          Map<String, dynamic>.from(raw as Map),
+                          isDark: isDark,
+                          pureDark: pureDark,
+                        ),
+                      ),
                   ],
                 );
               }),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRecentPatientCard(
+    BuildContext context,
+    Map<String, dynamic> p, {
+    required bool isDark,
+    required bool pureDark,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final name =
+        (p['name'] ?? '${p['first_name'] ?? ''} ${p['surname'] ?? ''}')
+            .toString()
+            .trim();
+    final uhid = (p['global_patient_id'] ?? p['patient_reg_no'] ?? '')
+        .toString()
+        .trim();
+    final phone = (p['phone'] ?? '').toString().trim();
+    final age = (p['age'] ?? '').toString().trim();
+    final gender = (p['gender'] ?? '').toString().trim();
+    final statusRaw = p['status'];
+    final statusLabel = statusRaw == null
+        ? null
+        : (statusRaw == 1 || statusRaw == '1' || statusRaw == true
+              ? 'Active'
+              : 'Inactive');
+    final initial = name.isNotEmpty ? name[0].toUpperCase() : 'P';
+    final accent = gender.toLowerCase() == 'female'
+        ? AppTheme.tertiaryColor
+        : AppTheme.tealAccent;
+    final demoMeta = [
+      if (age.isNotEmpty) 'Age $age',
+      if (gender.isNotEmpty) gender,
+    ].join(' • ');
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: pureDark ? AppTheme.pureDarkContainerHigh : scheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _openPatientDetail(p),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: pureDark
+                    ? AppTheme.pureDarkBorderColor
+                    : scheme.outlineVariant,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: isDark ? 0.18 : 0.12),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: accent.withValues(alpha: 0.25)),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    initial,
+                    style: TextStyle(
+                      color: isDark
+                          ? Color.lerp(accent, Colors.white, 0.25)
+                          : accent,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              name.isNotEmpty ? name : 'Patient',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14.5,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (statusLabel != null) ...[
+                            const SizedBox(width: 6),
+                            HospitalStatusBadge(label: statusLabel),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.phone_outlined,
+                            size: 13,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              phone.isNotEmpty ? phone : 'No phone',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          if (demoMeta.isNotEmpty) ...[
+                            Text(
+                              ' • $demoMeta',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      if (uhid.isNotEmpty) ...[
+                        const SizedBox(height: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 2.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.primary.withValues(
+                              alpha: isDark ? 0.14 : 0.08,
+                            ),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.badge_outlined,
+                                size: 12,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  uhid,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: scheme.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
           ),
         ),
       ),

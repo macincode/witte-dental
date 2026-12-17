@@ -6,38 +6,55 @@ class OnboardingPage {
     required this.description,
     required this.iconData,
     required this.gradientColors,
+    required this.badge,
+    required this.highlights,
   });
+
   final String title;
   final String description;
   final String iconData;
   final List<Color> gradientColors;
+  final String badge;
+  final List<String> highlights;
 }
 
 class OnboardingData {
   static final List<OnboardingPage> pages = [
     const OnboardingPage(
-      title: 'Secure Health Records',
-      description: 'Your medical data is encrypted and stored securely with bank-level protection.',
-      iconData: 'shield_health',
-      gradientColors: [Color(0xFF667eea), Color(0xFF764ba2)],
+      badge: 'PRACTICE SUITE',
+      title: 'Unified Dental Care',
+      description:
+          'Manage appointments, chairside queues, and multi-branch clinic schedules effortlessly in one place.',
+      iconData: 'dental_practice',
+      gradientColors: [Color(0xFF0F2D6B), Color(0xFF145BD9)],
+      highlights: ['Chairside Queue', 'Smart Calendar', 'Multi-Branch'],
     ),
     const OnboardingPage(
-      title: 'Smart Health Insights',
-      description: 'AI-powered analytics help you understand your health patterns and trends.',
-      iconData: 'analytics_health',
-      gradientColors: [Color(0xFF2196F3), Color(0xFF21CBF3)],
+      badge: 'AI & DIAGNOSTICS',
+      title: 'Clinical Co-Pilot & Charting',
+      description:
+          'Interactive 32-tooth FDI charting, in-app DICOM scan viewing, and AI-powered clinical summaries.',
+      iconData: 'clinical_ai',
+      gradientColors: [Color(0xFF1E3A8A), Color(0xFF0284C7)],
+      highlights: ['FDI Tooth Chart', 'DICOM Viewer', 'AI Summaries'],
     ),
     const OnboardingPage(
-      title: 'Connect with Doctors',
-      description: 'Book appointments and consult with certified healthcare professionals.',
-      iconData: 'doctor_connect',
-      gradientColors: [Color(0xFF11998e), Color(0xFF38ef7d)],
+      badge: 'TEAM WORKFLOW',
+      title: 'Role-Ready Workspaces',
+      description:
+          'Tailored dashboards for Admins, Doctors, Clinical Assistants, Lab, Radiology, Pharmacy, and Auditors.',
+      iconData: 'team_roles',
+      gradientColors: [Color(0xFF0F5257), Color(0xFF0D9488)],
+      highlights: ['Lab & Sterilization', 'Pharmacy FEFO', 'Payroll'],
     ),
     const OnboardingPage(
-      title: 'Your Health Journey',
-      description: 'Take control of your wellness with personalized care plans and reminders.',
-      iconData: 'health_journey',
-      gradientColors: [Color(0xFF8360c3), Color(0xFF2ebf91)],
+      badge: 'PATIENT PORTAL',
+      title: 'Care & Billing Simplified',
+      description:
+          'Family UHID profiles, visit timelines, digital prescriptions, and instant online payments.',
+      iconData: 'patient_portal',
+      gradientColors: [Color(0xFF145BD9), Color(0xFF0EA5E9)],
+      highlights: ['Family UHID', 'Visit Timeline', 'Instant Pay'],
     ),
   ];
 }

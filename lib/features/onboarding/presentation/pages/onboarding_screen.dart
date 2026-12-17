@@ -7,118 +7,338 @@ import '../controllers/onboarding_controller.dart';
 import '../widgets/onboarding_page_widget.dart';
 import '../widgets/page_indicator.dart';
 
-class OnboardingScreen extends StatelessWidget {
+class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
   @override
+  State<OnboardingScreen> createState() => _OnboardingScreenState();
+}
+
+class _OnboardingScreenState extends State<OnboardingScreen> {
+  late final OnboardingController controller;
+
+  @override
+  void initState() {
+    super.initState();
+    controller = Get.put(OnboardingController());
+  }
+
+  @override
+  void dispose() {
+    if (Get.isRegistered<OnboardingController>()) {
+      Get.delete<OnboardingController>();
+    }
+    super.dispose();
+  }
+
+  List<Color> _interpolatedGradient(double offset) {
+    final pages = OnboardingData.pages;
+    final clamped = offset.clamp(0.0, (pages.length - 1).toDouble());
+    final low = clamped.floor();
+    final high = clamped.ceil();
+    final t = clamped - low;
+    final startColors = pages[low].gradientColors;
+    final endColors = pages[high].gradientColors;
+    return [
+      Color.lerp(startColors[0], endColors[0], t) ?? startColors[0],
+      Color.lerp(startColors[1], endColors[1], t) ?? startColors[1],
+    ];
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final controller = Get.put(OnboardingController());
-    final size = MediaQuery.of(context).size;
 
     return NetworkAwareWidget(
       child: Scaffold(
-        body: Stack(
-          children: [
-            // PageView
-            PageView.builder(
-              controller: controller.pageController,
-              onPageChanged: controller.onPageChanged,
-              itemCount: OnboardingData.pages.length,
-              itemBuilder: (context, index) {
-                return AnimatedBuilder(
-                  animation: Listenable.merge([
-                    controller.fadeAnimation,
-                    controller.slideAnimation,
-                  ]),
-                  builder: (context, child) {
-                    return OnboardingPageWidget(
-                      page: OnboardingData.pages[index],
-                      fadeAnimation: controller.fadeAnimation,
-                      slideAnimation: controller.slideAnimation,
-                      slideController: controller.slideController,
-                    );
-                  },
-                );
-              },
-            ),
+        body: Obx(() {
+          final offset = controller.pageOffset.value;
+          final gradient = _interpolatedGradient(offset);
+          final pageIndex = controller.currentPage.value;
+          final isLast = controller.isLastPage.value;
 
-            // Skip Button
-            Positioned(
-              top: MediaQuery.of(context).padding.top + 16,
-              right: 24,
-              child: Obx(
-                () => AnimatedOpacity(
-                  opacity: controller.isLastPage.value ? 0.0 : 1.0,
-                  duration: const Duration(milliseconds: 300),
-                  child: TextButton(
-                    onPressed: controller.isLastPage.value
-                        ? null
-                        : controller.skipOnboarding,
-                    child: const Text(
-                      'Skip',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: gradient,
+              ),
+            ),
+            child: Stack(
+              children: [
+                // Subtle decorative background glows that drift with page offset
+                Positioned(
+                  top: -90,
+                  right: -60 - (offset * 18),
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 260,
+                      height: 260,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.08),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ),
-
-            // Bottom Controls
-            Positioned(
-              bottom: size.height * 0.1,
-              left: 0,
-              right: 0,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Column(
-                  children: [
-                    // Page Indicator
-                    Obx(
-                      () => PageIndicator(
-                        currentPage: controller.currentPage.value,
-                        totalPages: OnboardingData.pages.length,
+                Positioned(
+                  bottom: -110,
+                  left: -70 + (offset * 16),
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 290,
+                      height: 290,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white.withValues(alpha: 0.06),
                       ),
                     ),
+                  ),
+                ),
 
-                    const SizedBox(height: 32),
-
-                    // Next/Get Started Button
-                    Obx(
-                      () => SizedBox(
-                        width: double.infinity,
-                        height: 56,
-                        child: ElevatedButton(
-                          onPressed: controller.nextPage,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.white,
-                            foregroundColor: Colors.black87,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(28),
+                SafeArea(
+                  child: Column(
+                    children: [
+                      // Top Header: Brand mark + Step counter + Frosted Skip button
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.22),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: Image.asset(
+                                      'assets/images/logo.png',
+                                      width: 20,
+                                      height: 20,
+                                      fit: BoxFit.contain,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 7),
+                                  const Text(
+                                    'WITTE',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 1,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          child: Text(
-                            controller.isLastPage.value
-                                ? 'Get Started'
-                                : 'Next',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
+                            const Spacer(),
+                            AnimatedOpacity(
+                              opacity: isLast ? 0 : 1,
+                              duration: const Duration(milliseconds: 250),
+                              child: IgnorePointer(
+                                ignoring: isLast,
+                                child: TextButton(
+                                  onPressed: controller.skipOnboarding,
+                                  style: TextButton.styleFrom(
+                                    backgroundColor: Colors.white.withValues(
+                                      alpha: 0.14,
+                                    ),
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 8,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(999),
+                                      side: BorderSide(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.24,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Skip',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
-                    ),
-                  ],
+
+                      // Main Paged Slides
+                      Expanded(
+                        child: PageView.builder(
+                          controller: controller.pageController,
+                          onPageChanged: controller.onPageChanged,
+                          itemCount: OnboardingData.pages.length,
+                          itemBuilder: (context, index) {
+                            return AnimatedBuilder(
+                              animation: Listenable.merge([
+                                controller.entranceController,
+                                controller.pageController,
+                              ]),
+                              builder: (context, child) {
+                                final liveOffset =
+                                    controller.pageController.hasClients
+                                    ? (controller.pageController.page ??
+                                          pageIndex.toDouble())
+                                    : pageIndex.toDouble();
+                                return OnboardingPageWidget(
+                                  page: OnboardingData.pages[index],
+                                  index: index,
+                                  pageOffset: liveOffset,
+                                  fadeAnimation: controller.fadeAnimation,
+                                  slideAnimation: controller.slideAnimation,
+                                  scaleAnimation: controller.scaleAnimation,
+                                  entranceController:
+                                      controller.entranceController,
+                                  ambientController:
+                                      controller.ambientController,
+                                  orbitController: controller.orbitController,
+                                );
+                              },
+                            );
+                          },
+                        ),
+                      ),
+
+                      // Bottom Docked Controls (Zero overlap on any viewport)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            PageIndicator(
+                              currentPage: pageIndex,
+                              totalPages: OnboardingData.pages.length,
+                            ),
+                            const SizedBox(height: 20),
+                            Row(
+                              children: [
+                                AnimatedSize(
+                                  duration: const Duration(milliseconds: 260),
+                                  curve: Curves.easeOutCubic,
+                                  child: pageIndex > 0
+                                      ? Padding(
+                                          padding: const EdgeInsets.only(
+                                            right: 12,
+                                          ),
+                                          child: SizedBox(
+                                            height: 52,
+                                            child: OutlinedButton(
+                                              onPressed:
+                                                  controller.previousPage,
+                                              style: OutlinedButton.styleFrom(
+                                                foregroundColor: Colors.white,
+                                                backgroundColor: Colors.white
+                                                    .withValues(alpha: 0.12),
+                                                side: BorderSide(
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.35),
+                                                ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 18,
+                                                    ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(16),
+                                                ),
+                                              ),
+                                              child: const Icon(
+                                                Icons.arrow_back_rounded,
+                                                size: 20,
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+                                Expanded(
+                                  child: SizedBox(
+                                    height: 52,
+                                    child: ElevatedButton(
+                                      onPressed: controller.nextPage,
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.white,
+                                        foregroundColor: gradient[0],
+                                        elevation: 0,
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            16,
+                                          ),
+                                        ),
+                                      ),
+                                      child: AnimatedSwitcher(
+                                        duration: const Duration(
+                                          milliseconds: 240,
+                                        ),
+                                        transitionBuilder: (child, anim) =>
+                                            FadeTransition(
+                                              opacity: anim,
+                                              child: SlideTransition(
+                                                position: Tween<Offset>(
+                                                  begin: const Offset(0, 0.25),
+                                                  end: Offset.zero,
+                                                ).animate(anim),
+                                                child: child,
+                                              ),
+                                            ),
+                                        child: Row(
+                                          key: ValueKey(isLast),
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            Text(
+                                              isLast
+                                                  ? 'Get Started'
+                                                  : 'Continue',
+                                              style: const TextStyle(
+                                                fontSize: 15.5,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Icon(
+                                              isLast
+                                                  ? Icons.login_rounded
+                                                  : Icons.arrow_forward_rounded,
+                                              size: 19,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
-        ),
+          );
+        }),
       ),
     );
   }

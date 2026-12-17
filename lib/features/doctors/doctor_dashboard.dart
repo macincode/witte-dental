@@ -8,6 +8,7 @@ import '../admin/presentation/pages/patient_screen.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../clinical_ops/presentation/pages/clinical_ops_screen.dart';
 import '../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
+import '../shared/widgets/admin_bottom_nav.dart';
 import '../shared/widgets/clinical_activity_timeline.dart';
 // import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
@@ -121,27 +122,27 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     const allDestinations = <NavigationDestination>[
       NavigationDestination(
         icon: Icon(Icons.home_outlined),
-        selectedIcon: Icon(Icons.home_rounded, color: _primaryBlue),
+        selectedIcon: Icon(Icons.home_rounded),
         label: 'Home',
       ),
       NavigationDestination(
         icon: Icon(Icons.calendar_today_outlined),
-        selectedIcon: Icon(Icons.calendar_today_rounded, color: _primaryBlue),
+        selectedIcon: Icon(Icons.calendar_today_rounded),
         label: 'Schedule',
       ),
       NavigationDestination(
         icon: Icon(Icons.groups_outlined),
-        selectedIcon: Icon(Icons.groups_rounded, color: _primaryBlue),
+        selectedIcon: Icon(Icons.groups_rounded),
         label: 'Patients',
       ),
       NavigationDestination(
         icon: Icon(Icons.biotech_outlined),
-        selectedIcon: Icon(Icons.biotech_rounded, color: _primaryBlue),
+        selectedIcon: Icon(Icons.biotech_rounded),
         label: 'Lab Cases',
       ),
       NavigationDestination(
         icon: Icon(Icons.monetization_on_outlined),
-        selectedIcon: Icon(Icons.monetization_on_rounded, color: _primaryBlue),
+        selectedIcon: Icon(Icons.monetization_on_rounded),
         label: 'Earnings',
       ),
     ];
@@ -158,13 +159,11 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         compact: true,
         dockAware: true,
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: HospitalBottomNavBar(
         selectedIndex: selectedNavigationIndex < 0
             ? 0
             : selectedNavigationIndex,
         onDestinationSelected: (index) => _selectTab(visibleTabIndexes[index]),
-        indicatorColor: _primaryBlue.withValues(alpha: 0.14),
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         destinations: visibleTabIndexes
             .map((index) => allDestinations[index])
             .toList(),
@@ -172,7 +171,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       body: Column(
         children: [
           Expanded(
-            child: IndexedStack(
+            child: HospitalAnimatedTabStack(
               index: _selectedTab,
               children: [
                 _buildHomeTab(context),

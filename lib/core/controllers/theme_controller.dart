@@ -8,7 +8,7 @@ import '../theme/app_theme.dart';
 enum AppThemeMode { light, dark, pureDark, system }
 
 class ThemeController extends GetxController {
-  final Rx<AppThemeMode> _themeMode = AppThemeMode.pureDark.obs;
+  final Rx<AppThemeMode> _themeMode = AppThemeMode.system.obs;
 
   AppThemeMode get currentThemeMode => _themeMode.value;
 
@@ -40,7 +40,7 @@ class ThemeController extends GetxController {
     if (savedTheme != null) {
       _themeMode.value = AppThemeMode.values.firstWhere(
         (mode) => mode.name == savedTheme,
-        orElse: () => AppThemeMode.pureDark,
+        orElse: () => AppThemeMode.system,
       );
     }
   }

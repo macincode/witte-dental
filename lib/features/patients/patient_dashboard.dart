@@ -8,6 +8,7 @@ import '../../core/utils/haptic_utils.dart';
 import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
+import '../shared/widgets/admin_bottom_nav.dart';
 // import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 import 'patient_my_details_screen.dart';
@@ -167,27 +168,27 @@ class _PatientDashboardState extends State<PatientDashboard> {
     const allDestinations = <NavigationDestination>[
       NavigationDestination(
         icon: Icon(Icons.home_outlined),
-        selectedIcon: Icon(Icons.home_rounded, color: _primaryBlue),
+        selectedIcon: Icon(Icons.home_rounded),
         label: 'Home',
       ),
       NavigationDestination(
         icon: Icon(Icons.event_available_outlined),
-        selectedIcon: Icon(Icons.event_available_rounded, color: _primaryBlue),
+        selectedIcon: Icon(Icons.event_available_rounded),
         label: 'Visits',
       ),
       NavigationDestination(
         icon: Icon(Icons.assignment_ind_outlined),
-        selectedIcon: Icon(Icons.assignment_ind_rounded, color: _primaryBlue),
+        selectedIcon: Icon(Icons.assignment_ind_rounded),
         label: 'Clinical',
       ),
       NavigationDestination(
         icon: Icon(Icons.medication_outlined),
-        selectedIcon: Icon(Icons.medication_rounded, color: _primaryBlue),
+        selectedIcon: Icon(Icons.medication_rounded),
         label: 'Meds',
       ),
       NavigationDestination(
         icon: Icon(Icons.payment_outlined),
-        selectedIcon: Icon(Icons.payment_rounded, color: _primaryBlue),
+        selectedIcon: Icon(Icons.payment_rounded),
         label: 'Payments',
       ),
     ];
@@ -224,13 +225,11 @@ class _PatientDashboardState extends State<PatientDashboard> {
           ],
         ],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: HospitalBottomNavBar(
         selectedIndex: selectedNavigationIndex < 0
             ? 0
             : selectedNavigationIndex,
         onDestinationSelected: (index) => _selectTab(visibleTabIndexes[index]),
-        indicatorColor: _primaryBlue.withValues(alpha: 0.14),
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         destinations: visibleTabIndexes
             .map((index) => allDestinations[index])
             .toList(),
@@ -238,7 +237,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
       body: Obx(() {
         final profileKey =
             '${_auth.selectedMember?['id'] ?? _auth.currentUser?.id ?? '0'}';
-        return IndexedStack(
+        return HospitalAnimatedTabStack(
           index: _selectedTab,
           children: [
             _buildHomeTab(
