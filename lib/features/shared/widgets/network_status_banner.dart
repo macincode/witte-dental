@@ -58,8 +58,7 @@ class NetworkBannerHost extends StatelessWidget {
           bgColor = const Color(0xFF145BD9);
           fgColor = Colors.white;
           icon = Icons.sync_rounded;
-          text =
-              'Syncing $pending offline change${pending == 1 ? '' : 's'}...';
+          text = 'Syncing $pending offline change${pending == 1 ? '' : 's'}...';
           trailing = SizedBox(
             width: 14,
             height: 14,
