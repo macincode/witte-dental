@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../core/constants/api_endpoints.dart';
+import '../../core/controllers/theme_controller.dart';
 import '../../core/services/dio_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/gst_calculator.dart';
@@ -167,6 +168,17 @@ class PatientPaymentsContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isPureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        Theme.of(context).scaffoldBackgroundColor ==
+            AppTheme.pureDarkBackgroundColor;
+    final cardColor = isPureDark
+        ? AppTheme.pureDarkSurfaceColor
+        : scheme.surface;
+    final borderColor = isPureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
     final visitReceipts = onlineReceipts.where((receipt) {
       final source = '${receipt['source'] ?? ''}'.toLowerCase();
       if (source == 'clinic' || source == 'pharmacy') {
@@ -260,17 +272,25 @@ class PatientPaymentsContent extends StatelessWidget {
       length: 2,
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+            decoration: BoxDecoration(
+              color: cardColor,
+              border: Border(
+                bottom: BorderSide(color: borderColor.withValues(alpha: 0.45)),
+              ),
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Cumulative Payments',
-                  style: Theme.of(context).textTheme.titleSmall
-                      ?.copyWith(fontWeight: FontWeight.w700),
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                  ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
@@ -278,6 +298,8 @@ class PatientPaymentsContent extends StatelessWidget {
                         label: 'Billed',
                         value: _formatInr(totalBilled),
                         color: scheme.primary,
+                        icon: Icons.receipt_long_rounded,
+                        pureDark: isPureDark,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -286,6 +308,8 @@ class PatientPaymentsContent extends StatelessWidget {
                         label: 'Paid',
                         value: _formatInr(totalPaid),
                         color: AppTheme.successColor,
+                        icon: Icons.check_circle_outline_rounded,
+                        pureDark: isPureDark,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -296,6 +320,8 @@ class PatientPaymentsContent extends StatelessWidget {
                         color: totalDue > 0.01
                             ? AppTheme.errorColor
                             : AppTheme.successColor,
+                        icon: Icons.account_balance_wallet_outlined,
+                        pureDark: isPureDark,
                       ),
                     ),
                   ],
@@ -303,9 +329,18 @@ class PatientPaymentsContent extends StatelessWidget {
               ],
             ),
           ),
-          Material(
-            color: Theme.of(context).colorScheme.surface,
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: cardColor,
+              border: Border(
+                bottom: BorderSide(color: borderColor.withValues(alpha: 0.65)),
+              ),
+            ),
             child: TabBar(
+              labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+              unselectedLabelStyle: const TextStyle(
+                fontWeight: FontWeight.w500,
+              ),
               tabs: [
                 Tab(
                   text:
@@ -356,20 +391,20 @@ class PatientPaymentsContent extends StatelessWidget {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
       children: [
         if (treatmentPayments.isNotEmpty) ...[
           const HospitalSectionHeader(
             title: 'Appointment & Visit Billing',
             subtitle: 'Treatment charges, paid amounts, and outstanding dues',
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           ...treatmentPayments.map((item) {
             final hasDue = item.dueAmount > 0.01;
             return Card(
               margin: const EdgeInsets.only(bottom: 10),
               child: InkWell(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
                 onTap: () => HospitalDetailSheet.show(
                   context,
                   title: item.title,
@@ -445,6 +480,14 @@ class PatientPaymentsContent extends StatelessWidget {
                           ),
                           const SizedBox(width: 8),
                           HospitalStatusBadge(label: item.statusLabel),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                          ),
                         ],
                       ),
                       const SizedBox(height: 4),
@@ -518,8 +561,12 @@ class PatientPaymentsContent extends StatelessWidget {
             final status = (p['status'] ?? 'paid').toString();
             final date = formatDisplayDate(p['created_at'] ?? p['paid_at']);
             return Card(
-              margin: const EdgeInsets.only(bottom: 8),
+              margin: const EdgeInsets.only(bottom: 10),
               child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
                 onTap: () => HospitalDetailSheet.show(
                   context,
                   title: desc,
@@ -545,32 +592,54 @@ class PatientPaymentsContent extends StatelessWidget {
                       ),
                   ],
                 ),
-                leading: const CircleAvatar(child: Icon(Icons.receipt_long)),
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppTheme.successColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: const Icon(
+                    Icons.receipt_long_rounded,
+                    color: AppTheme.successColor,
+                    size: 20,
+                  ),
+                ),
                 title: Text(
                   desc,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
-                subtitle: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${_receiptMethodDetails(p).join(' • ')}${date.isNotEmpty ? ' • $date' : ''}',
-                    ),
-                  ],
+                subtitle: Text(
+                  '${_receiptMethodDetails(p).join(' • ')}${date.isNotEmpty ? ' • $date' : ''}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                trailing: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      '${_currencySymbol()}$amount',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: AppTheme.successColor,
-                      ),
+                    Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${_currencySymbol()}$amount',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.successColor,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        HospitalStatusBadge(label: status),
+                      ],
                     ),
-                    const SizedBox(height: 2),
-                    HospitalStatusBadge(label: status),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 18,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ],
                 ),
               ),
@@ -633,7 +702,7 @@ class PatientPaymentsContent extends StatelessWidget {
     }
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
       children: [
         Row(
           children: [
@@ -698,32 +767,57 @@ class PatientPaymentsContent extends StatelessWidget {
           );
 
           return Card(
-            margin: const EdgeInsets.only(bottom: 8),
+            margin: const EdgeInsets.only(bottom: 10),
             child: Column(
               children: [
                 ListTile(
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.medication_liquid_rounded),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppTheme.tealAccent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(
+                      Icons.medication_liquid_rounded,
+                      color: AppTheme.tealAccent,
+                      size: 20,
+                    ),
                   ),
                   title: Text(
                     'Prescription${date.isNotEmpty ? ' • ${formatDisplayDate(date)}' : ''}',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
                     '${items.length} item${items.length == 1 ? '' : 's'}'
                     ' • Paid ${_formatInr(paid)} • Due ${_formatInr(due)}',
                     maxLines: 2,
                   ),
-                  trailing: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.end,
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(
-                        _formatInr(billed),
-                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            _formatInr(billed),
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 2),
+                          HospitalStatusBadge(label: status),
+                        ],
                       ),
-                      const SizedBox(height: 2),
-                      HospitalStatusBadge(label: status),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                     ],
                   ),
                   onTap: () => HospitalDetailSheet.show(
@@ -942,26 +1036,47 @@ class _SummaryMetricTile extends StatelessWidget {
     required this.label,
     required this.value,
     required this.color,
+    required this.icon,
+    required this.pureDark,
   });
 
   final String label;
   final String value;
   final Color color;
+  final IconData icon;
+  final bool pureDark;
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: isDark ? 0.16 : 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
+        color: color.withValues(alpha: pureDark ? 0.16 : (isDark ? 0.15 : 0.08)),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: color.withValues(alpha: pureDark ? 0.30 : 0.22),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: Theme.of(context).textTheme.labelSmall),
+          Row(
+            children: [
+              Icon(icon, size: 13, color: color),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 4),
           Text(
             value,
