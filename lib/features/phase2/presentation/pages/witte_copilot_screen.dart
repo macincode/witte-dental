@@ -428,7 +428,7 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
                                 SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    'Zero-AI + BYOK Clinical Telemetry',
+                                    'Zero-AI Clinical Telemetry',
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
                                       fontSize: 14,
@@ -439,7 +439,7 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Tap any command below or ask in plain English (e.g., "pending dues", "low stock", or "UHID-2026-12-0004"). Works 100% locally with no external AI key.',
+                              'Tap any command below or ask in plain English (e.g., "pending dues", "weekly summary", or "UHID-2026-12-0004"). Works 100% locally with no external AI access.',
                               style: TextStyle(
                                 fontSize: 12.5,
                                 color: scheme.onSurfaceVariant,
