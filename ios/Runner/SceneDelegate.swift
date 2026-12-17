@@ -1,7 +1,7 @@
 import Flutter
 import UIKit
 
-@objc class SceneDelegate: FlutterSceneDelegate {
+class SceneDelegate: FlutterSceneDelegate {
   static let screenshotChangedNotification = Notification.Name(
     "WitteScreenshotRestrictionChanged"
   )
@@ -25,6 +25,7 @@ import UIKit
     options connectionOptions: UIScene.ConnectionOptions
   ) {
     super.scene(scene, willConnectTo: session, options: connectionOptions)
+    window?.makeKeyAndVisible()
 
     captureObserver = NotificationCenter.default.addObserver(
       forName: UIScreen.capturedDidChangeNotification,
@@ -64,6 +65,7 @@ import UIKit
 
   override func sceneDidBecomeActive(_ scene: UIScene) {
     hidePrivacyOverlay()
+    window?.makeKeyAndVisible()
     updateScreenCaptureShield()
     super.sceneDidBecomeActive(scene)
   }
@@ -109,6 +111,7 @@ import UIKit
     let view = UIVisualEffectView(effect: blur)
     view.frame = targetWindow.bounds
     view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    view.isUserInteractionEnabled = false
 
     let badge = UIImageView(image: UIImage(systemName: "lock.shield.fill"))
     badge.tintColor = UIColor.systemBlue

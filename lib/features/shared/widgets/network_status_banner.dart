@@ -30,111 +30,113 @@ class NetworkBannerHost extends StatelessWidget {
       final isSyncing = sync?.isSyncing.value ?? false;
 
       final showBanner = !isConnected || isDegraded || pending > 0 || isSyncing;
-      if (!showBanner) {
-        return child;
-      }
 
-      late final Color bgColor;
-      late final Color fgColor;
-      late final IconData icon;
-      late final String text;
-      late final Widget trailing;
+      Widget? banner;
+      if (showBanner) {
+        late final Color bgColor;
+        late final Color fgColor;
+        late final IconData icon;
+        late final String text;
+        late final Widget trailing;
 
-      if (!isConnected) {
-        bgColor = const Color(0xFFB45309);
-        fgColor = Colors.white;
-        icon = Icons.cloud_off_rounded;
-        text = pending > 0
-            ? 'Offline mode • $pending change${pending == 1 ? '' : 's'} queued'
-            : 'Offline mode • Working with cached data';
-        trailing = _BannerAction(
-          label: 'Retry',
-          color: fgColor,
-          onTap: () {
-            HapticUtils.selection();
-            network?.checkConnection();
-          },
-        );
-      } else if (isSyncing) {
-        bgColor = const Color(0xFF145BD9);
-        fgColor = Colors.white;
-        icon = Icons.sync_rounded;
-        text = 'Syncing $pending offline change${pending == 1 ? '' : 's'}...';
-        trailing = SizedBox(
-          width: 14,
-          height: 14,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            valueColor: AlwaysStoppedAnimation<Color>(fgColor),
-          ),
-        );
-      } else if (pending > 0) {
-        bgColor = const Color(0xFF0F766E);
-        fgColor = Colors.white;
-        icon = Icons.cloud_upload_outlined;
-        text = '$pending change${pending == 1 ? '' : 's'} awaiting sync';
-        trailing = _BannerAction(
-          label: 'Sync Now',
-          color: fgColor,
-          onTap: () {
-            HapticUtils.medium();
-            sync?.syncPendingMutations(force: true);
-          },
-        );
-      } else {
-        bgColor = const Color(0xFFD97706);
-        fgColor = Colors.white;
-        icon = Icons.network_check_rounded;
-        text = 'Slow or unstable connection';
-        trailing = _BannerAction(
-          label: 'Check',
-          color: fgColor,
-          onTap: () {
-            HapticUtils.selection();
-            network?.checkConnection();
-          },
-        );
-      }
+        if (!isConnected) {
+          bgColor = const Color(0xFFB45309);
+          fgColor = Colors.white;
+          icon = Icons.cloud_off_rounded;
+          text = pending > 0
+              ? 'Offline mode • $pending change${pending == 1 ? '' : 's'} queued'
+              : 'Offline mode • Working with cached data';
+          trailing = _BannerAction(
+            label: 'Retry',
+            color: fgColor,
+            onTap: () {
+              HapticUtils.selection();
+              network?.checkConnection();
+            },
+          );
+        } else if (isSyncing) {
+          bgColor = const Color(0xFF145BD9);
+          fgColor = Colors.white;
+          icon = Icons.sync_rounded;
+          text =
+              'Syncing $pending offline change${pending == 1 ? '' : 's'}...';
+          trailing = SizedBox(
+            width: 14,
+            height: 14,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              valueColor: AlwaysStoppedAnimation<Color>(fgColor),
+            ),
+          );
+        } else if (pending > 0) {
+          bgColor = const Color(0xFF0F766E);
+          fgColor = Colors.white;
+          icon = Icons.cloud_upload_outlined;
+          text = '$pending change${pending == 1 ? '' : 's'} awaiting sync';
+          trailing = _BannerAction(
+            label: 'Sync Now',
+            color: fgColor,
+            onTap: () {
+              HapticUtils.medium();
+              sync?.syncPendingMutations(force: true);
+            },
+          );
+        } else {
+          bgColor = const Color(0xFFD97706);
+          fgColor = Colors.white;
+          icon = Icons.network_check_rounded;
+          text = 'Slow or unstable connection';
+          trailing = _BannerAction(
+            label: 'Check',
+            color: fgColor,
+            onTap: () {
+              HapticUtils.selection();
+              network?.checkConnection();
+            },
+          );
+        }
 
-      return Column(
-        children: [
-          Material(
-            color: bgColor,
-            child: SafeArea(
-              bottom: false,
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 6,
-                ),
-                child: Row(
-                  children: [
-                    Icon(icon, size: 16, color: fgColor),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        text,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: fgColor,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
+        banner = Material(
+          color: bgColor,
+          child: SafeArea(
+            bottom: false,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+              child: Row(
+                children: [
+                  Icon(icon, size: 16, color: fgColor),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: fgColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    trailing,
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 8),
+                  trailing,
+                ],
               ),
             ),
           ),
+        );
+      }
+
+      // Always keep the same Column -> Expanded ancestor structure so toggling
+      // the banner never unmounts child routes or dismisses the keyboard.
+      return Column(
+        children: [
+          ?banner,
           Expanded(
             child: MediaQuery.removePadding(
               context: context,
-              removeTop: true,
+              removeTop: showBanner,
               child: child,
             ),
           ),

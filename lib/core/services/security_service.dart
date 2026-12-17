@@ -254,7 +254,6 @@ class SecurityService extends GetxController with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive ||
         state == AppLifecycleState.hidden) {
       _isAppInBackground.value = true;
       _pausedAt ??= DateTime.now();
