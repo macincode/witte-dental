@@ -36,10 +36,6 @@ import UIKit
         let args = call.arguments as? [String: Any]
         let enabled = (args?["enabled"] as? Bool) ?? true
         UserDefaults.standard.set(enabled, forKey: SceneDelegate.screenshotDefaultsKey)
-        NotificationCenter.default.post(
-          name: SceneDelegate.screenshotChangedNotification,
-          object: nil
-        )
         result(enabled)
       case "isScreenshotRestricted":
         result(self.isScreenshotRestricted)
