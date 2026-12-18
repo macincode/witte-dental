@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:get/get.dart';
 
+import '../../../../core/controllers/theme_controller.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../data/treatment_workflow_service.dart';
 
 /// Tooth Chart sub-views matching web `diagnosis.jsx`.
@@ -270,7 +273,16 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
     final active = _activeTooth ?? (widget.isPediatric ? '55' : '16');
     final activeInt = int.tryParse(active) ?? 16;
     final activeRecord = _recordFor(active);
@@ -350,31 +362,33 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
         const SizedBox(height: 12),
 
         // Arch visualization
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: switch (_viewMode) {
-              ToothChartViewMode.clinical => _buildClinicalArch(
-                context,
-                active,
-              ),
-              ToothChartViewMode.graphic => _buildGraphicArch(context, active),
-              ToothChartViewMode.table => _buildToothTable(context, active),
-            },
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: borderColor),
           ),
+          child: switch (_viewMode) {
+            ToothChartViewMode.clinical => _buildClinicalArch(context, active),
+            ToothChartViewMode.graphic => _buildGraphicArch(context, active),
+            ToothChartViewMode.table => _buildToothTable(context, active),
+          },
         ),
 
         const SizedBox(height: 12),
 
         // Focused Tooth Inspector (surfaces + probing + clinical findings / mapped details)
-        Card(
-          margin: EdgeInsets.zero,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: borderColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
                 Row(
                   children: [
                     Container(
@@ -437,7 +451,7 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
                                 : Icons.medical_information_outlined,
                             size: 16,
                             color: entry.isBooked
-                                ? Colors.green
+                                ? AppTheme.successColor
                                 : scheme.primary,
                           ),
                           const SizedBox(width: 8),
@@ -447,14 +461,15 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ),
+                          const SizedBox(width: 6),
                           Text(
                             entry.isBooked ? entry.status : 'Waiting',
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w700,
                               color: entry.isBooked
-                                  ? Colors.green
-                                  : Colors.orange,
+                                  ? AppTheme.successColor
+                                  : AppTheme.warningColor,
                             ),
                           ),
                         ],
@@ -483,6 +498,7 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
                       );
                       return FilterChip(
                         selected: isSelected,
+                        showCheckmark: false,
                         label: Text(
                           diag.name,
                           style: const TextStyle(fontSize: 12),
@@ -497,7 +513,6 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
                 ],
               ],
             ),
-          ),
         ),
       ],
     );

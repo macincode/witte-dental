@@ -14,6 +14,8 @@ import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_con
 import 'package:witte_dental_pms/features/clinical_ops/presentation/pages/clinical_ops_screen.dart';
 import 'package:witte_dental_pms/features/patients/presentation/widgets/patient_safety_alerts_banner.dart';
 import 'package:witte_dental_pms/features/phase2/presentation/pages/loyalty_membership_screen.dart';
+import 'package:witte_dental_pms/features/phase2/presentation/pages/memberships_screen.dart';
+import 'package:witte_dental_pms/features/phase2/presentation/pages/tele_dentistry_screen.dart';
 import 'package:witte_dental_pms/features/phase2/presentation/widgets/lab_case_attachments_sheet.dart';
 import 'package:witte_dental_pms/features/settings/legal_document_screen.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
@@ -277,6 +279,46 @@ class _StubRemainingApiServices extends ApiServices {
         },
       );
     }
+    if (path == '${ApiEndpoints.teleDentistry}/overview') {
+      return Response(
+        requestOptions: RequestOptions(path: path),
+        statusCode: 200,
+        data: {
+          'status': true,
+          'data': {
+            'consults': [
+              {
+                'id': 1,
+                'meeting_code': 'ROOM-401',
+                'patient_name': 'Aarav Kumar',
+                'doctor_name': 'Priya Nair',
+                'chief_complaint': 'Post-extraction sensitivity',
+                'scheduled_at': '2026-12-22 10:30:00',
+                'status': 'scheduled',
+                'meeting_url': 'https://witte.macincode.com/meet/ROOM-401',
+              },
+            ],
+            'journeys': [
+              {
+                'id': 2,
+                'patient_name': 'Aarav Kumar',
+                'journey_type': '7-Day Recovery Check-In',
+                'due_at': '2026-12-24 09:00:00',
+                'status': 'pending',
+                'symptom_score': 4,
+                'pain_flag': false,
+                'swelling_flag': false,
+                'bleeding_flag': false,
+              },
+            ],
+            'patients': const [],
+            'doctors': [
+              {'id': 7, 'name': 'Priya Nair'},
+            ],
+          },
+        },
+      );
+    }
     if (path == ApiEndpoints.loyaltyReceiptVault) {
       return Response(
         requestOptions: RequestOptions(path: path),
@@ -529,7 +571,33 @@ void main() {
   );
 
   testWidgets(
-    'LoyaltyMembershipScreen renders all 4 enhanced tabs and refill sheet across themes',
+    'MembershipsScreen renders dedicated Memberships & Plans and Enrollments without Loyalty tabs',
+    (tester) async {
+      for (final theme in [
+        AppTheme.lightTheme,
+        AppTheme.pureDarkTheme,
+      ]) {
+        await pumpScreen(
+          tester,
+          screen: const MembershipsScreen(),
+          size: const Size(390, 844),
+          theme: theme,
+        );
+
+        expect(find.text('Memberships & Plans'), findsOneWidget);
+        expect(find.text('Smile Care Annual'), findsWidgets);
+        expect(find.text('Active Enrollments (1)'), findsOneWidget);
+        expect(find.text('Loyalty Wallet'), findsNothing);
+        expect(find.text('Receipt Vault'), findsNothing);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        Get.reset();
+      }
+    },
+  );
+
+  testWidgets(
+    'LoyaltyMembershipScreen renders dedicated 3-tab Loyalty & Refills flow across themes',
     (tester) async {
       for (final theme in [
         AppTheme.lightTheme,
@@ -542,18 +610,16 @@ void main() {
           theme: theme,
         );
 
-        expect(find.text('Smile Care Annual'), findsWidgets);
-
-        await tester.ensureVisible(find.text('Loyalty Wallet'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Loyalty Wallet'));
-        await tester.pumpAndSettle();
+        expect(find.text('Loyalty & Refills'), findsOneWidget);
+        expect(find.text('Memberships'), findsNothing);
+        expect(find.text('Redeem Points'), findsOneWidget);
         expect(find.text('Checkup Bonus'), findsOneWidget);
 
         await tester.ensureVisible(find.text('Refills'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Refills'));
         await tester.pumpAndSettle();
+        expect(find.widgetWithText(FilterChip, 'Requested'), findsOneWidget);
         expect(find.text('Chlorhexidine Mouthwash (x2)'), findsOneWidget);
 
         await tester.ensureVisible(find.text('Receipt Vault'));
@@ -561,6 +627,48 @@ void main() {
         await tester.tap(find.text('Receipt Vault'));
         await tester.pumpAndSettle();
         expect(find.text('INV-9001 • Witte Main Clinic'), findsOneWidget);
+        expect(find.byIcon(Icons.chevron_right_rounded), findsWidgets);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        Get.reset();
+      }
+    },
+  );
+
+  testWidgets(
+    'TeleDentistryScreen renders Video Consults, Post-Op & Recalls filters, and unified cards across themes',
+    (tester) async {
+      for (final theme in [
+        AppTheme.lightTheme,
+        AppTheme.pureDarkTheme,
+      ]) {
+        await pumpScreen(
+          tester,
+          screen: const TeleDentistryScreen(),
+          size: const Size(390, 844),
+          theme: theme,
+        );
+
+        expect(find.text('Tele-Dentistry & Recalls'), findsOneWidget);
+        expect(find.text('Video Consults (1)'), findsOneWidget);
+        expect(find.text('Post-Op & Recalls (1)'), findsOneWidget);
+        expect(find.text('ROOM-401'), findsOneWidget);
+        expect(find.text('Post-extraction sensitivity'), findsOneWidget);
+        expect(find.text('Join Room'), findsOneWidget);
+
+        await tester.ensureVisible(find.text('Post-Op & Recalls (1)'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Post-Op & Recalls (1)'));
+        await tester.pumpAndSettle();
+        expect(find.widgetWithText(FilterChip, 'Red Flag'), findsOneWidget);
+        expect(find.text('7-Day Recovery Check-In'), findsOneWidget);
+        expect(find.text('Check-In'), findsWidgets);
+
+        await tester.tap(find.text('Check-In').last);
+        await tester.pumpAndSettle();
+        expect(find.text('Post-Op Symptom Check-In'), findsOneWidget);
+        Navigator.of(tester.element(find.text('Post-Op Symptom Check-In'))).pop();
+        await tester.pumpAndSettle();
 
         await tester.pumpWidget(const SizedBox.shrink());
         Get.reset();

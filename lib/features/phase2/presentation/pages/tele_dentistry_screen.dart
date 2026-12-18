@@ -3,6 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
@@ -10,6 +11,7 @@ import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/haptic_utils.dart';
+import '../../../../core/utils/treatment_formatter.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
@@ -33,6 +35,8 @@ class _TeleDentistryScreenState extends State<TeleDentistryScreen>
   List<Map<String, dynamic>> _journeys = [];
   List<Map<String, dynamic>> _patients = [];
   List<Map<String, dynamic>> _doctors = [];
+  String _consultFilter = 'All';
+  String _journeyFilter = 'All';
   Worker? _hospitalWorker;
 
   @override
@@ -127,10 +131,19 @@ class _TeleDentistryScreenState extends State<TeleDentistryScreen>
   }
 
   Future<void> _openCreateConsultSheet() async {
+    final theme = Theme.of(context);
+    final pureDark = _isPureDark(context);
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: pureDark
+          ? AppTheme.pureDarkSurfaceColor
+          : theme.colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => _CreateTeleConsultSheet(
         api: _api,
         isPatient: _auth.isPatient,
@@ -142,23 +155,63 @@ class _TeleDentistryScreenState extends State<TeleDentistryScreen>
   }
 
   Future<void> _openRespondSheet(Map<String, dynamic> journey) async {
+    final theme = Theme.of(context);
+    final pureDark = _isPureDark(context);
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: pureDark
+          ? AppTheme.pureDarkSurfaceColor
+          : theme.colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => _RespondJourneySheet(api: _api, journey: journey),
     );
     if (saved == true && mounted) unawaited(_loadData());
+  }
+
+  bool _isPureDark(BuildContext context) {
+    return (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        Theme.of(context).scaffoldBackgroundColor ==
+            AppTheme.pureDarkBackgroundColor;
+  }
+
+  ({String day, String month})? _parseDayMonth(String raw) {
+    final clean = raw.trim();
+    if (clean.isEmpty || clean == '-') return null;
+    var parsed = DateTime.tryParse(clean);
+    if (parsed == null && clean.contains(' ')) {
+      parsed = DateTime.tryParse(clean.split(' ').first);
+    }
+    if (parsed == null) {
+      for (final pattern in const [
+        'dd MMM yyyy',
+        'd MMM yyyy',
+        'dd-MM-yyyy',
+        'dd/MM/yyyy',
+      ]) {
+        try {
+          parsed = DateFormat(pattern).parseStrict(clean);
+          break;
+        } catch (_) {}
+      }
+    }
+    if (parsed == null) return null;
+    return (
+      day: DateFormat('dd').format(parsed),
+      month: DateFormat('MMM').format(parsed).toUpperCase(),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final pureDark =
-        (Get.isRegistered<ThemeController>() &&
-            Get.find<ThemeController>().isPureDark) ||
-        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final pureDark = _isPureDark(context);
     final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
@@ -223,9 +276,15 @@ class _TeleDentistryScreenState extends State<TeleDentistryScreen>
               ),
               TabBar(
                 controller: _tabController,
-                tabs: const [
-                  Tab(text: 'Video Consults'),
-                  Tab(text: 'Post-Op & Recalls'),
+                indicatorSize: TabBarIndicatorSize.label,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+                unselectedLabelStyle: const TextStyle(
+                  fontWeight: FontWeight.w500,
+                ),
+                tabs: [
+                  Tab(text: 'Video Consults (${_consults.length})'),
+                  Tab(text: 'Post-Op & Recalls (${_journeys.length})'),
                 ],
               ),
             ],
@@ -249,224 +308,604 @@ class _TeleDentistryScreenState extends State<TeleDentistryScreen>
           : TabBarView(
               controller: _tabController,
               children: [
-                RefreshIndicator(
-                  color: scheme.primary,
-                  onRefresh: _loadData,
-                  child: _consults.isEmpty
-                      ? ListView(
-                          padding: const EdgeInsets.all(32),
-                          children: const [
-                            SizedBox(height: 72),
-                            HospitalEmptyState(
-                              icon: Icons.videocam_outlined,
-                              title: 'No video consults scheduled yet',
-                              subtitle:
-                                  'Tap New Video Consult below to request an online dental consultation.',
-                            ),
-                          ],
-                        )
-                      : ListView.builder(
-                          physics: const AlwaysScrollableScrollPhysics(
-                            parent: BouncingScrollPhysics(),
-                          ),
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
-                          itemCount: _consults.length,
-                          itemBuilder: (_, idx) {
-                            final c = _consults[idx];
-                            final url = (c['meeting_url'] ?? '').toString();
-                            return Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.all(15),
-                              decoration: BoxDecoration(
-                                color: cardColor,
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(color: borderColor),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Container(
-                                        width: 38,
-                                        height: 38,
-                                        decoration: BoxDecoration(
-                                          color: scheme.primary.withValues(
-                                            alpha: pureDark ? 0.22 : 0.12,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            11,
-                                          ),
-                                        ),
-                                        child: Icon(
-                                          Icons.videocam_rounded,
-                                          color: scheme.primary,
-                                          size: 20,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Text(
-                                          '${c['meeting_code'] ?? 'ROOM'} • ${c['patient_name'] ?? 'Patient'}',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      HospitalStatusBadge(
-                                        label: (c['status'] ?? 'scheduled')
-                                            .toString(),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    '${c['doctor_name'] != null ? 'Dr. ${c['doctor_name']} • ' : ''}${c['scheduled_at'] ?? ''}',
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                  if ((c['chief_complaint'] ?? '')
-                                      .toString()
-                                      .isNotEmpty) ...[
-                                    const SizedBox(height: 6),
-                                    Text('${c['chief_complaint']}'),
-                                  ],
-                                  const SizedBox(height: 10),
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
-                                    children: [
-                                      TextButton.icon(
-                                        onPressed: () {
-                                          HapticUtils.selection();
-                                          unawaited(
-                                            Clipboard.setData(
-                                              ClipboardData(text: url),
-                                            ),
-                                          );
-                                          Get.snackbar(
-                                            'Copied',
-                                            'Meeting URL copied.',
-                                          );
-                                        },
-                                        icon: const Icon(Icons.copy, size: 16),
-                                        label: const Text('Copy URL'),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      FilledButton.icon(
-                                        onPressed: () => _launchRoom(url),
-                                        icon: const Icon(
-                                          Icons.video_call_rounded,
-                                          size: 18,
-                                        ),
-                                        label: const Text('Join Room'),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                ),
-                RefreshIndicator(
-                  color: scheme.primary,
-                  onRefresh: _loadData,
-                  child: _journeys.isEmpty
-                      ? ListView(
-                          padding: const EdgeInsets.all(32),
-                          children: const [
-                            SizedBox(height: 72),
-                            HospitalEmptyState(
-                              icon: Icons.favorite_outline_rounded,
-                              title: 'No post-op or recall check-ins queued',
-                              subtitle:
-                                  'Follow-up recovery check-ins from your dentist will appear here.',
-                            ),
-                          ],
-                        )
-                      : ListView.builder(
-                          physics: const AlwaysScrollableScrollPhysics(
-                            parent: BouncingScrollPhysics(),
-                          ),
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
-                          itemCount: _journeys.length,
-                          itemBuilder: (_, idx) {
-                            final j = _journeys[idx];
-                            final redFlag =
-                                j['pain_flag'] == true ||
-                                j['pain_flag'] == 1 ||
-                                j['swelling_flag'] == true ||
-                                j['swelling_flag'] == 1 ||
-                                j['bleeding_flag'] == true ||
-                                j['bleeding_flag'] == 1;
-                            return Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                color: cardColor,
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(
-                                  color: redFlag
-                                      ? scheme.error.withValues(alpha: 0.45)
-                                      : borderColor,
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 38,
-                                    height: 38,
-                                    decoration: BoxDecoration(
-                                      color:
-                                          (redFlag
-                                                  ? scheme.error
-                                                  : AppTheme.tealAccent)
-                                              .withValues(
-                                                alpha: pureDark ? 0.22 : 0.12,
-                                              ),
-                                      borderRadius: BorderRadius.circular(11),
-                                    ),
-                                    child: Icon(
-                                      Icons.favorite_outline_rounded,
-                                      color: redFlag
-                                          ? scheme.error
-                                          : AppTheme.tealAccent,
-                                      size: 20,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          '${j['patient_name'] ?? 'Patient'} • ${j['journey_type'] ?? ''}',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          'Due: ${j['due_at'] ?? ''} • Status: ${j['status'] ?? 'pending'}${j['symptom_score'] != null ? ' • Comfort: ${j['symptom_score']}/5' : ''}${redFlag ? ' • RED FLAG' : ''}',
-                                          style: theme.textTheme.bodySmall,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  FilledButton.tonal(
-                                    onPressed: () => _openRespondSheet(j),
-                                    child: const Text('Check-In'),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                ),
+                _buildConsultsTab(context, pureDark, cardColor, borderColor),
+                _buildJourneysTab(context, pureDark, cardColor, borderColor),
               ],
             ),
+    );
+  }
+
+  Widget _buildConsultsTab(
+    BuildContext context,
+    bool pureDark,
+    Color cardColor,
+    Color borderColor,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    if (_consults.isEmpty) {
+      return RefreshIndicator(
+        color: scheme.primary,
+        onRefresh: _loadData,
+        child: ListView(
+          padding: const EdgeInsets.all(32),
+          children: const [
+            SizedBox(height: 72),
+            HospitalEmptyState(
+              icon: Icons.videocam_outlined,
+              title: 'No video consults scheduled yet',
+              subtitle:
+                  'Tap New Video Consult below to request an online dental consultation.',
+            ),
+          ],
+        ),
+      );
+    }
+
+    final filtered = _consults.where((c) {
+      if (_consultFilter == 'All') return true;
+      final st = (c['status'] ?? 'scheduled').toString().toLowerCase();
+      if (_consultFilter == 'Completed') {
+        return st.contains('complete') || st.contains('ended');
+      }
+      return !st.contains('complete') && !st.contains('ended');
+    }).toList();
+
+    return RefreshIndicator(
+      color: scheme.primary,
+      onRefresh: _loadData,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
+        children: [
+          _TeleFilterRow(
+            options: const ['All', 'Scheduled', 'Completed'],
+            selected: _consultFilter,
+            cardColor: cardColor,
+            borderColor: borderColor,
+            pureDark: pureDark,
+            onSelected: (v) => setState(() => _consultFilter = v),
+          ),
+          const SizedBox(height: 14),
+          HospitalSectionHeader(
+            title: 'Video Consultations (${filtered.length})',
+            subtitle: 'Tap to inspect room details or join call',
+          ),
+          const SizedBox(height: 10),
+          if (filtered.isEmpty)
+            HospitalEmptyState(
+              icon: Icons.videocam_outlined,
+              title: 'No $_consultFilter consults',
+              subtitle: 'Switch filter above to view all video consultations.',
+            )
+          else
+            ...filtered.map((c) {
+              final url = (c['meeting_url'] ?? '').toString();
+              final status = (c['status'] ?? 'scheduled').toString();
+              final roomCode = (c['meeting_code'] ?? 'ROOM').toString();
+              final patientName = (c['patient_name'] ?? 'Patient').toString();
+              final doctorName = (c['doctor_name'] ?? '').toString().trim();
+              final doctorLabel = doctorName.isNotEmpty
+                  ? 'Dr. $doctorName'
+                  : 'Assigned Dentist';
+              final complaint = (c['chief_complaint'] ?? '').toString().trim();
+              final rawAt = (c['scheduled_at'] ?? '').toString();
+              final formattedAt = formatDisplayDate(rawAt);
+              final title = _auth.isPatient
+                  ? (complaint.isNotEmpty ? complaint : doctorLabel)
+                  : patientName;
+              final subtitleParts = <String>[
+                if (!_auth.isPatient && complaint.isNotEmpty) complaint,
+                doctorLabel,
+                if (formattedAt.isNotEmpty && formattedAt != '-') formattedAt,
+              ];
+
+              return _TeleRecordCard(
+                dateParts: _parseDayMonth(rawAt),
+                fallbackIcon: Icons.videocam_rounded,
+                status: status,
+                tag: roomCode,
+                title: title,
+                subtitle: subtitleParts.join(' • '),
+                cardColor: cardColor,
+                borderColor: borderColor,
+                pureDark: pureDark,
+                actions: [
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: () {
+                      HapticUtils.selection();
+                      unawaited(Clipboard.setData(ClipboardData(text: url)));
+                      Get.snackbar('Copied', 'Meeting URL copied.');
+                    },
+                    icon: const Icon(Icons.copy, size: 15),
+                    label: const Text('Copy URL'),
+                  ),
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: () => _launchRoom(url),
+                    icon: const Icon(Icons.video_call_rounded, size: 16),
+                    label: const Text('Join Room'),
+                  ),
+                ],
+                onTap: () => HospitalDetailSheet.show(
+                  context,
+                  title: title,
+                  subtitle: '$roomCode • $doctorLabel',
+                  badge: status,
+                  icon: Icons.videocam_rounded,
+                  fields: [
+                    HospitalDetailField(
+                      label: 'Room Code',
+                      value: roomCode,
+                      icon: Icons.meeting_room_outlined,
+                    ),
+                    HospitalDetailField(
+                      label: 'Dentist',
+                      value: doctorLabel,
+                      icon: Icons.medical_services_outlined,
+                    ),
+                    if (formattedAt.isNotEmpty && formattedAt != '-')
+                      HospitalDetailField(
+                        label: 'Scheduled Time',
+                        value: formattedAt,
+                        icon: Icons.schedule_rounded,
+                      ),
+                    if (complaint.isNotEmpty)
+                      HospitalDetailField(
+                        label: 'Chief Complaint',
+                        value: complaint,
+                        icon: Icons.notes_rounded,
+                      ),
+                  ],
+                  actions: [
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        HapticUtils.selection();
+                        unawaited(Clipboard.setData(ClipboardData(text: url)));
+                        Get.snackbar('Copied', 'Meeting URL copied.');
+                      },
+                      icon: const Icon(Icons.copy, size: 16),
+                      label: const Text('Copy URL'),
+                    ),
+                    FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        _launchRoom(url);
+                      },
+                      icon: const Icon(Icons.video_call_rounded, size: 18),
+                      label: const Text('Join Room'),
+                    ),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildJourneysTab(
+    BuildContext context,
+    bool pureDark,
+    Color cardColor,
+    Color borderColor,
+  ) {
+    final scheme = Theme.of(context).colorScheme;
+    if (_journeys.isEmpty) {
+      return RefreshIndicator(
+        color: scheme.primary,
+        onRefresh: _loadData,
+        child: ListView(
+          padding: const EdgeInsets.all(32),
+          children: const [
+            SizedBox(height: 72),
+            HospitalEmptyState(
+              icon: Icons.favorite_outline_rounded,
+              title: 'No post-op or recall check-ins queued',
+              subtitle:
+                  'Follow-up recovery check-ins from your dentist will appear here.',
+            ),
+          ],
+        ),
+      );
+    }
+
+    final filtered = _journeys.where((j) {
+      if (_journeyFilter == 'All') return true;
+      final st = (j['status'] ?? 'pending').toString().toLowerCase();
+      final redFlag =
+          j['pain_flag'] == true ||
+          j['pain_flag'] == 1 ||
+          j['swelling_flag'] == true ||
+          j['swelling_flag'] == 1 ||
+          j['bleeding_flag'] == true ||
+          j['bleeding_flag'] == 1;
+      if (_journeyFilter == 'Red Flag') return redFlag;
+      if (_journeyFilter == 'Completed') {
+        return st.contains('complete') || st.contains('respond');
+      }
+      return !st.contains('complete') && !st.contains('respond');
+    }).toList();
+
+    return RefreshIndicator(
+      color: scheme.primary,
+      onRefresh: _loadData,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
+        children: [
+          _TeleFilterRow(
+            options: const ['All', 'Pending', 'Completed', 'Red Flag'],
+            selected: _journeyFilter,
+            cardColor: cardColor,
+            borderColor: borderColor,
+            pureDark: pureDark,
+            onSelected: (v) => setState(() => _journeyFilter = v),
+          ),
+          const SizedBox(height: 14),
+          HospitalSectionHeader(
+            title: 'Post-Op & Recall Check-Ins (${filtered.length})',
+            subtitle: 'Submit symptom check-ins & monitor recovery alerts',
+          ),
+          const SizedBox(height: 10),
+          if (filtered.isEmpty)
+            HospitalEmptyState(
+              icon: Icons.favorite_outline_rounded,
+              title: 'No $_journeyFilter check-ins',
+              subtitle: 'Switch filter above to view all recovery check-ins.',
+            )
+          else
+            ...filtered.map((j) {
+              final pain = j['pain_flag'] == true || j['pain_flag'] == 1;
+              final swelling =
+                  j['swelling_flag'] == true || j['swelling_flag'] == 1;
+              final bleeding =
+                  j['bleeding_flag'] == true || j['bleeding_flag'] == 1;
+              final redFlag = pain || swelling || bleeding;
+              final status = (j['status'] ?? 'pending').toString();
+              final badgeLabel = redFlag ? 'Red Flag' : status;
+              final journeyType =
+                  (j['journey_type'] ?? 'Recovery Check-In').toString();
+              final patientName = (j['patient_name'] ?? 'Patient').toString();
+              final rawDue = (j['due_at'] ?? '').toString();
+              final formattedDue = formatDisplayDate(rawDue);
+              final comfort = j['symptom_score'];
+              final notes = (j['patient_notes'] ?? '').toString().trim();
+
+              final title = _auth.isPatient
+                  ? journeyType
+                  : patientName;
+              final subtitleParts = <String>[
+                if (!_auth.isPatient && journeyType.isNotEmpty) journeyType,
+                if (formattedDue.isNotEmpty && formattedDue != '-')
+                  'Due $formattedDue',
+                if (comfort != null) 'Comfort $comfort/5',
+              ];
+
+              return _TeleRecordCard(
+                dateParts: _parseDayMonth(rawDue),
+                fallbackIcon: Icons.favorite_outline_rounded,
+                status: badgeLabel,
+                tag: 'Check-In',
+                title: title,
+                subtitle: subtitleParts.join(' • '),
+                cardColor: cardColor,
+                borderColor: borderColor,
+                pureDark: pureDark,
+                actions: [
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: () => _openRespondSheet(j),
+                    icon: const Icon(Icons.fact_check_outlined, size: 15),
+                    label: const Text('Check-In'),
+                  ),
+                ],
+                onTap: () => HospitalDetailSheet.show(
+                  context,
+                  title: title,
+                  subtitle: formattedDue.isNotEmpty
+                      ? 'Due $formattedDue'
+                      : 'Post-op check-in',
+                  badge: badgeLabel,
+                  icon: Icons.favorite_outline_rounded,
+                  fields: [
+                    HospitalDetailField(
+                      label: 'Check-In Type',
+                      value: journeyType,
+                      icon: Icons.medical_information_outlined,
+                    ),
+                    if (comfort != null)
+                      HospitalDetailField(
+                        label: 'Comfort Score',
+                        value: '$comfort / 5',
+                        icon: Icons.sentiment_satisfied_outlined,
+                      ),
+                    if (redFlag)
+                      HospitalDetailField(
+                        label: 'Symptom Flags',
+                        value: [
+                          if (pain) 'Severe Pain',
+                          if (swelling) 'Swelling',
+                          if (bleeding) 'Active Bleeding',
+                        ].join(', '),
+                        icon: Icons.warning_amber_rounded,
+                      ),
+                    if (notes.isNotEmpty)
+                      HospitalDetailField(
+                        label: 'Patient Notes',
+                        value: notes,
+                        icon: Icons.notes_rounded,
+                      ),
+                  ],
+                  actions: [
+                    FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        _openRespondSheet(j);
+                      },
+                      icon: const Icon(Icons.fact_check_outlined, size: 18),
+                      label: const Text('Submit Check-In'),
+                    ),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+}
+
+class _TeleFilterRow extends StatelessWidget {
+  const _TeleFilterRow({
+    required this.options,
+    required this.selected,
+    required this.cardColor,
+    required this.borderColor,
+    required this.pureDark,
+    required this.onSelected,
+  });
+
+  final List<String> options;
+  final String selected;
+  final Color cardColor;
+  final Color borderColor;
+  final bool pureDark;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: options.map((option) {
+          final isSelected = selected == option;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: FilterChip(
+              label: Text(option),
+              selected: isSelected,
+              showCheckmark: false,
+              visualDensity: VisualDensity.compact,
+              backgroundColor: cardColor,
+              selectedColor: scheme.primary.withValues(
+                alpha: pureDark ? 0.22 : 0.14,
+              ),
+              labelStyle: TextStyle(
+                color: isSelected ? scheme.primary : scheme.onSurface,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                fontSize: 12.5,
+              ),
+              side: BorderSide(
+                color: isSelected ? scheme.primary : borderColor,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              onSelected: (_) {
+                HapticUtils.selection();
+                onSelected(option);
+              },
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
+
+class _TeleRecordCard extends StatelessWidget {
+  const _TeleRecordCard({
+    required this.dateParts,
+    required this.fallbackIcon,
+    required this.status,
+    required this.tag,
+    required this.title,
+    required this.subtitle,
+    required this.cardColor,
+    required this.borderColor,
+    required this.pureDark,
+    required this.actions,
+    required this.onTap,
+  });
+
+  final ({String day, String month})? dateParts;
+  final IconData fallbackIcon;
+  final String status;
+  final String tag;
+  final String title;
+  final String subtitle;
+  final Color cardColor;
+  final Color borderColor;
+  final bool pureDark;
+  final List<Widget> actions;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final dateBoxSurface = scheme.primary.withValues(
+      alpha: pureDark ? 0.16 : 0.08,
+    );
+    final chevronBg = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.45 : 0.55);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: borderColor),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 50,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        color: dateBoxSurface,
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(
+                          color: scheme.primary.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      child: dateParts != null
+                          ? Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  dateParts!.day,
+                                  style: TextStyle(
+                                    color: scheme.primary,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.05,
+                                  ),
+                                ),
+                                const SizedBox(height: 1),
+                                Text(
+                                  dateParts!.month,
+                                  style: TextStyle(
+                                    color: scheme.primary,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.4,
+                                  ),
+                                ),
+                              ],
+                            )
+                          : Icon(fallbackIcon, size: 20, color: scheme.primary),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              HospitalStatusBadge(label: status),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  tag,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                            ),
+                          ),
+                          if (subtitle.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              subtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: chevronBg,
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                      child: Icon(
+                        Icons.chevron_right_rounded,
+                        size: 18,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+                if (actions.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    alignment: WrapAlignment.end,
+                    children: actions,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -526,69 +965,101 @@ class _CreateTeleConsultSheetState extends State<_CreateTeleConsultSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        MediaQuery.of(context).viewInsets.bottom + 16,
+        20,
+        6,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 24,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Schedule Video Triage Room',
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 12),
-          if (!widget.isPatient)
-            DropdownButtonFormField<String>(
-              initialValue: _patientId,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Patient *'),
-              items: widget.patients
-                  .map(
-                    (p) => DropdownMenuItem(
-                      value: '${p['id']}',
-                      child: Text(
-                        '${p['first_name'] ?? ''} ${p['surname'] ?? ''}'.trim(),
-                      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    Icons.videocam_rounded,
+                    color: scheme.primary,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Schedule Video Triage Room',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
                     ),
-                  )
-                  .toList(),
-              onChanged: (v) => setState(() => _patientId = v),
-            ),
-          if (widget.doctors.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String?>(
-              initialValue: _doctorId,
-              decoration: const InputDecoration(labelText: 'Dentist'),
-              items: [
-                const DropdownMenuItem<String?>(child: Text('Any Dentist')),
-                ...widget.doctors.map(
-                  (d) => DropdownMenuItem(
-                    value: '${d['id']}',
-                    child: Text('Dr. ${d['name'] ?? ''}'),
                   ),
                 ),
               ],
-              onChanged: (v) => setState(() => _doctorId = v),
+            ),
+            const SizedBox(height: 14),
+            if (!widget.isPatient)
+              DropdownButtonFormField<String>(
+                initialValue: _patientId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Patient *'),
+                items: widget.patients
+                    .map(
+                      (p) => DropdownMenuItem(
+                        value: '${p['id']}',
+                        child: Text(
+                          '${p['first_name'] ?? ''} ${p['surname'] ?? ''}'.trim(),
+                        ),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (v) => setState(() => _patientId = v),
+              ),
+            if (widget.doctors.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String?>(
+                initialValue: _doctorId,
+                decoration: const InputDecoration(labelText: 'Dentist'),
+                items: [
+                  const DropdownMenuItem<String?>(child: Text('Any Dentist')),
+                  ...widget.doctors.map(
+                    (d) => DropdownMenuItem(
+                      value: '${d['id']}',
+                      child: Text('Dr. ${d['name'] ?? ''}'),
+                    ),
+                  ),
+                ],
+                onChanged: (v) => setState(() => _doctorId = v),
+              ),
+            ],
+            const SizedBox(height: 10),
+            TextField(
+              controller: _complaintCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Chief Complaint'),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              onPressed: _saving ? null : _save,
+              icon: const Icon(Icons.video_call_rounded),
+              label: Text(_saving ? 'Creating...' : 'Create Room'),
             ),
           ],
-          const SizedBox(height: 10),
-          TextField(
-            controller: _complaintCtrl,
-            maxLines: 2,
-            decoration: const InputDecoration(labelText: 'Chief Complaint'),
-          ),
-          const SizedBox(height: 14),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'Creating…' : 'Create Room'),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -641,62 +1112,122 @@ class _RespondJourneySheetState extends State<_RespondJourneySheet> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        MediaQuery.of(context).viewInsets.bottom + 16,
+        20,
+        6,
+        20,
+        MediaQuery.of(context).viewInsets.bottom + 24,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Post-Op Symptom Check-In',
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 10),
-          DropdownButtonFormField<int>(
-            initialValue: _score,
-            decoration: const InputDecoration(labelText: 'Comfort Score (1-5)'),
-            items: const [
-              DropdownMenuItem(value: 5, child: Text('5 - Comfortable')),
-              DropdownMenuItem(value: 4, child: Text('4 - Mild Soreness')),
-              DropdownMenuItem(value: 3, child: Text('3 - Moderate Pain')),
-              DropdownMenuItem(value: 2, child: Text('2 - Strong Pain')),
-              DropdownMenuItem(value: 1, child: Text('1 - Emergency')),
-            ],
-            onChanged: (v) {
-              if (v != null) setState(() => _score = v);
-            },
-          ),
-          CheckboxListTile(
-            value: _pain,
-            title: const Text('Severe Pain'),
-            onChanged: (v) => setState(() => _pain = v ?? false),
-          ),
-          CheckboxListTile(
-            value: _swelling,
-            title: const Text('Swelling'),
-            onChanged: (v) => setState(() => _swelling = v ?? false),
-          ),
-          CheckboxListTile(
-            value: _bleeding,
-            title: const Text('Active Bleeding'),
-            onChanged: (v) => setState(() => _bleeding = v ?? false),
-          ),
-          TextField(
-            controller: _notesCtrl,
-            decoration: const InputDecoration(labelText: 'Patient Notes'),
-          ),
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'Submitting…' : 'Submit Check-In'),
-          ),
-        ],
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Icon(
+                    Icons.fact_check_outlined,
+                    color: scheme.primary,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Post-Op Symptom Check-In',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            DropdownButtonFormField<int>(
+              initialValue: _score,
+              decoration: const InputDecoration(
+                labelText: 'Comfort Score (1-5)',
+              ),
+              items: const [
+                DropdownMenuItem(value: 5, child: Text('5 - Comfortable')),
+                DropdownMenuItem(value: 4, child: Text('4 - Mild Soreness')),
+                DropdownMenuItem(value: 3, child: Text('3 - Moderate Pain')),
+                DropdownMenuItem(value: 2, child: Text('2 - Strong Pain')),
+                DropdownMenuItem(value: 1, child: Text('1 - Emergency')),
+              ],
+              onChanged: (v) {
+                if (v != null) setState(() => _score = v);
+              },
+            ),
+            const SizedBox(height: 12),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: borderColor),
+              ),
+              child: Column(
+                children: [
+                  CheckboxListTile(
+                    value: _pain,
+                    dense: true,
+                    title: const Text('Severe Pain'),
+                    onChanged: (v) => setState(() => _pain = v ?? false),
+                  ),
+                  Divider(height: 1, color: borderColor.withValues(alpha: 0.6)),
+                  CheckboxListTile(
+                    value: _swelling,
+                    dense: true,
+                    title: const Text('Swelling'),
+                    onChanged: (v) => setState(() => _swelling = v ?? false),
+                  ),
+                  Divider(height: 1, color: borderColor.withValues(alpha: 0.6)),
+                  CheckboxListTile(
+                    value: _bleeding,
+                    dense: true,
+                    title: const Text('Active Bleeding'),
+                    onChanged: (v) => setState(() => _bleeding = v ?? false),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _notesCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Patient Notes'),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              onPressed: _saving ? null : _save,
+              icon: const Icon(Icons.check_rounded),
+              label: Text(_saving ? 'Submitting...' : 'Submit Check-In'),
+            ),
+          ],
+        ),
       ),
     );
   }

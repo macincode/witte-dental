@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
+import '../../../../core/theme/app_theme.dart';
 
 class PatientSafetyAlertsBanner extends StatefulWidget {
   const PatientSafetyAlertsBanner({
@@ -101,27 +103,66 @@ class _PatientSafetyAlertsBannerState extends State<PatientSafetyAlertsBanner> {
     var severity = 'critical';
     var saving = false;
 
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: pureDark
+          ? AppTheme.pureDarkSurfaceColor
+          : scheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) => Padding(
           padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            MediaQuery.of(ctx).viewInsets.bottom + 20,
+            20,
+            6,
+            20,
+            MediaQuery.of(ctx).viewInsets.bottom + 24,
           ),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Add Clinical Alert / Drug Allergy',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(
+                          alpha: pureDark ? 0.2 : 0.12,
+                        ),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(
+                        Icons.health_and_safety_outlined,
+                        color: scheme.primary,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Add Clinical Alert / Drug Allergy',
+                        style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 Row(
                   children: [
                     Expanded(
@@ -253,7 +294,9 @@ class _PatientSafetyAlertsBannerState extends State<PatientSafetyAlertsBanner> {
     final scheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final pureDark =
-        theme.scaffoldBackgroundColor == const Color(0xFF000000);
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
     final hasAlerts = _alerts.isNotEmpty;
     final hasCritical = _alerts.any(
       (a) => ['critical', 'high'].contains('${a['severity']}'.toLowerCase()),
@@ -261,13 +304,13 @@ class _PatientSafetyAlertsBannerState extends State<PatientSafetyAlertsBanner> {
 
     final Color accentColor;
     final Color bgColor;
+    final Color borderColor;
     if (!hasAlerts) {
-      accentColor = isDark ? const Color(0xFF34D399) : const Color(0xFF15803D);
-      bgColor = pureDark
-          ? const Color(0xFF06291A)
-          : (isDark
-                ? accentColor.withValues(alpha: 0.14)
-                : const Color(0xFFECFDF5));
+      accentColor = AppTheme.successColor;
+      bgColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+      borderColor = pureDark
+          ? AppTheme.pureDarkBorderColor
+          : scheme.outlineVariant;
     } else if (hasCritical) {
       accentColor = isDark ? const Color(0xFFF87171) : const Color(0xFFB91C1C);
       bgColor = pureDark
@@ -275,6 +318,7 @@ class _PatientSafetyAlertsBannerState extends State<PatientSafetyAlertsBanner> {
           : (isDark
                 ? accentColor.withValues(alpha: 0.15)
                 : const Color(0xFFFEF2F2));
+      borderColor = accentColor.withValues(alpha: isDark ? 0.45 : 0.32);
     } else {
       accentColor = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
       bgColor = pureDark
@@ -282,13 +326,13 @@ class _PatientSafetyAlertsBannerState extends State<PatientSafetyAlertsBanner> {
           : (isDark
                 ? accentColor.withValues(alpha: 0.14)
                 : const Color(0xFFFFFBEB));
+      borderColor = accentColor.withValues(alpha: isDark ? 0.45 : 0.32);
     }
-    final borderColor = accentColor.withValues(alpha: isDark ? 0.4 : 0.3);
 
     return Container(
       width: double.infinity,
-      margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.all(13),
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
       decoration: BoxDecoration(
         color: bgColor,
         borderRadius: BorderRadius.circular(16),
@@ -303,7 +347,7 @@ class _PatientSafetyAlertsBannerState extends State<PatientSafetyAlertsBanner> {
                 width: 30,
                 height: 30,
                 decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.16),
+                  color: accentColor.withValues(alpha: pureDark ? 0.18 : 0.12),
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: Icon(
@@ -323,7 +367,7 @@ class _PatientSafetyAlertsBannerState extends State<PatientSafetyAlertsBanner> {
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w700,
                     fontSize: 12.5,
-                    color: accentColor,
+                    color: hasAlerts ? accentColor : scheme.onSurface,
                   ),
                 ),
               ),

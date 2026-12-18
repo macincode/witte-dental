@@ -67,15 +67,24 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
   final ApiServices _api = Get.find<ApiServices>();
   final AuthController _auth = Get.find<AuthController>();
 
+  final TextEditingController _searchController = TextEditingController();
+
   bool _isLoading = true;
   String? _error;
   List<Map<String, dynamic>> _appointments = [];
   String _statusFilter = 'All';
+  String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   @override
@@ -195,12 +204,19 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
 
+    final query = _searchQuery.trim().toLowerCase();
     final filtered = _appointments.where((item) {
       final statusInfo = formatWebAppointmentStatus(
         item,
         allAppointments: _appointments,
       );
-      return _matchesFilter(statusInfo, _statusFilter);
+      if (!_matchesFilter(statusInfo, _statusFilter)) return false;
+      if (query.isEmpty) return true;
+      final info = extractWebAppointmentInfo(item);
+      final blob =
+          '${info.diagnosisName} ${info.doctorName} ${info.aptId} ${info.branchName} ${info.dateDisplay} ${statusInfo.label}'
+              .toLowerCase();
+      return blob.contains(query);
     }).toList();
 
     final upcomingCount = _appointments.where((item) {
@@ -377,416 +393,382 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                         ),
                       ],
                     )
-                  : Column(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                          decoration: BoxDecoration(
-                            color: cardColor,
-                            border: Border(
-                              bottom: BorderSide(
-                                color: borderColor.withValues(alpha: 0.55),
-                              ),
-                            ),
-                          ),
-                          child: Column(
+                  : () {
+                      final showGrouped =
+                          _statusFilter == 'All' && _searchQuery.trim().isEmpty;
+                      final upcomingList = <Map<String, dynamic>>[];
+                      final pastList = <Map<String, dynamic>>[];
+                      if (showGrouped) {
+                        for (final item in filtered) {
+                          final statusInfo = formatWebAppointmentStatus(
+                            item,
+                            allAppointments: _appointments,
+                          );
+                          if (_matchesFilter(statusInfo, 'Upcoming')) {
+                            upcomingList.add(item);
+                          } else {
+                            pastList.add(item);
+                          }
+                        }
+                      }
+
+                      final splitSections =
+                          showGrouped &&
+                          upcomingList.isNotEmpty &&
+                          pastList.isNotEmpty;
+
+                      return ListView(
+                        physics: const AlwaysScrollableScrollPhysics(
+                          parent: BouncingScrollPhysics(),
+                        ),
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 108),
+                        children: [
+                          Row(
                             children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _PatientMiniKpi(
-                                      label: 'Total Visits',
-                                      value: '${_appointments.length}',
-                                      color: scheme.primary,
-                                      pureDark: pureDark,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: _PatientMiniKpi(
-                                      label: 'Upcoming',
-                                      value: '$upcomingCount',
-                                      color: AppTheme.warningColor,
-                                      pureDark: pureDark,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: _PatientMiniKpi(
-                                      label: 'Completed',
-                                      value: '$completedCount',
-                                      color: AppTheme.successColor,
-                                      pureDark: pureDark,
-                                    ),
-                                  ),
-                                ],
+                              Expanded(
+                                child: _VisitStatPill(
+                                  label: 'Total Visits',
+                                  value: '${_appointments.length}',
+                                  icon: Icons.calendar_month_rounded,
+                                  selected: _statusFilter == 'All',
+                                  cardColor: cardColor,
+                                  borderColor: borderColor,
+                                  pureDark: pureDark,
+                                  onTap: () {
+                                    HapticUtils.selection();
+                                    setState(() => _statusFilter = 'All');
+                                  },
+                                ),
                               ),
-                              const SizedBox(height: 10),
-                              SizedBox(
-                                height: 34,
-                                child: ListView(
-                                  scrollDirection: Axis.horizontal,
-                                  children:
-                                      const [
-                                        'All',
-                                        'Upcoming',
-                                        'Completed',
-                                        'Cancelled',
-                                      ].map((filter) {
-                                        final selected =
-                                            _statusFilter == filter;
-                                        return Padding(
-                                          padding: const EdgeInsets.only(
-                                            right: 8,
-                                          ),
-                                          child: FilterChip(
-                                            label: Text(filter),
-                                            selected: selected,
-                                            showCheckmark: false,
-                                            visualDensity:
-                                                VisualDensity.compact,
-                                            backgroundColor: cardColor,
-                                            selectedColor: scheme.primary
-                                                .withValues(
-                                                  alpha: pureDark ? 0.22 : 0.14,
-                                                ),
-                                            labelStyle: TextStyle(
-                                              color: selected
-                                                  ? scheme.primary
-                                                  : scheme.onSurface,
-                                              fontWeight: selected
-                                                  ? FontWeight.w700
-                                                  : FontWeight.w500,
-                                              fontSize: 12.5,
-                                            ),
-                                            side: BorderSide(
-                                              color: selected
-                                                  ? scheme.primary
-                                                  : borderColor,
-                                            ),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                            ),
-                                            onSelected: (_) {
-                                              HapticUtils.selection();
-                                              setState(
-                                                () => _statusFilter = filter,
-                                              );
-                                            },
-                                          ),
-                                        );
-                                      }).toList(),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _VisitStatPill(
+                                  label: 'Upcoming',
+                                  value: '$upcomingCount',
+                                  icon: Icons.schedule_rounded,
+                                  selected: _statusFilter == 'Upcoming',
+                                  cardColor: cardColor,
+                                  borderColor: borderColor,
+                                  pureDark: pureDark,
+                                  onTap: () {
+                                    HapticUtils.selection();
+                                    setState(() => _statusFilter = 'Upcoming');
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _VisitStatPill(
+                                  label: 'Completed',
+                                  value: '$completedCount',
+                                  icon: Icons.check_circle_outline_rounded,
+                                  selected: _statusFilter == 'Completed',
+                                  cardColor: cardColor,
+                                  borderColor: borderColor,
+                                  pureDark: pureDark,
+                                  onTap: () {
+                                    HapticUtils.selection();
+                                    setState(() => _statusFilter = 'Completed');
+                                  },
                                 ),
                               ),
                             ],
                           ),
-                        ),
-                        Expanded(
-                          child: filtered.isEmpty
-                              ? ListView(
-                                  padding: const EdgeInsets.all(24),
-                                  children: [
-                                    const SizedBox(height: 48),
-                                    HospitalEmptyState(
-                                      icon: Icons.filter_list_off_rounded,
-                                      title: 'No $_statusFilter appointments',
-                                      subtitle: 'Switch filter above to view all recorded visits.',
-                                      action: TextButton(
-                                        onPressed: () => setState(
-                                          () => _statusFilter = 'All',
+                          const SizedBox(height: 12),
+                          HospitalSearchField(
+                            controller: _searchController,
+                            hintText:
+                                'Search visits by treatment, doctor, or ID...',
+                            onChanged: (value) =>
+                                setState(() => _searchQuery = value),
+                          ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            height: 36,
+                            child: ListView(
+                              scrollDirection: Axis.horizontal,
+                              children:
+                                  const [
+                                    'All',
+                                    'Upcoming',
+                                    'Completed',
+                                    'Cancelled',
+                                  ].map((filter) {
+                                    final selected = _statusFilter == filter;
+                                    return Padding(
+                                      padding: const EdgeInsets.only(right: 8),
+                                      child: FilterChip(
+                                        label: Text(filter),
+                                        selected: selected,
+                                        showCheckmark: false,
+                                        visualDensity: VisualDensity.compact,
+                                        backgroundColor: cardColor,
+                                        selectedColor: scheme.primary.withValues(
+                                          alpha: pureDark ? 0.22 : 0.14,
                                         ),
-                                        child: const Text('Show All'),
+                                        labelStyle: TextStyle(
+                                          color: selected
+                                              ? scheme.primary
+                                              : scheme.onSurface,
+                                          fontWeight: selected
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                          fontSize: 12.5,
+                                        ),
+                                        side: BorderSide(
+                                          color: selected
+                                              ? scheme.primary
+                                              : borderColor,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                        ),
+                                        onSelected: (_) {
+                                          HapticUtils.selection();
+                                          setState(
+                                            () => _statusFilter = filter,
+                                          );
+                                        },
                                       ),
-                                    ),
-                                  ],
-                                )
-                              : ListView.separated(
-                                  physics: const AlwaysScrollableScrollPhysics(
-                                    parent: BouncingScrollPhysics(),
-                                  ),
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    14,
-                                    16,
-                                    108,
-                                  ),
-                                  itemCount: filtered.length,
-                                  separatorBuilder: (_, __) =>
-                                      const SizedBox(height: 10),
-                                  itemBuilder: (_, i) {
-                                    final item = filtered[i];
-                                    final info = extractWebAppointmentInfo(
-                                      item,
                                     );
-                                    final statusInfo =
-                                        formatWebAppointmentStatus(
-                                          item,
-                                          allAppointments: _appointments,
-                                        );
-                                    final dateTimeLabel =
-                                        info.timeDisplay.isNotEmpty
-                                        ? '${info.dateDisplay} • ${info.timeDisplay}'
-                                        : info.dateDisplay;
-                                    final isDark =
-                                        theme.brightness == Brightness.dark;
-                                    final accentColor = scheme.primary;
-                                    final innerSurface = pureDark
-                                        ? AppTheme.pureDarkContainerHigh
-                                        : scheme.surfaceContainerHighest
-                                              .withValues(
-                                                alpha: isDark ? 0.35 : 0.45,
-                                              );
+                                  }).toList(),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          if (filtered.isEmpty) ...[
+                            const SizedBox(height: 24),
+                            HospitalEmptyState(
+                              icon: Icons.filter_list_off_rounded,
+                              title: _searchQuery.trim().isNotEmpty
+                                  ? 'No matching appointments'
+                                  : 'No $_statusFilter appointments',
+                              subtitle: _searchQuery.trim().isNotEmpty
+                                  ? 'Try another search term or clear filters.'
+                                  : 'Switch filter above to view all recorded visits.',
+                              action: TextButton(
+                                onPressed: () => setState(() {
+                                  _statusFilter = 'All';
+                                  _searchQuery = '';
+                                  _searchController.clear();
+                                }),
+                                child: const Text('Show All'),
+                              ),
+                            ),
+                          ] else if (splitSections) ...[
+                            HospitalSectionHeader(
+                              title: 'Upcoming Visits (${upcomingList.length})',
+                            ),
+                            const SizedBox(height: 8),
+                            for (final item in upcomingList)
+                              _buildAppointmentCard(
+                                context,
+                                item: item,
+                                cardColor: cardColor,
+                                borderColor: borderColor,
+                                pureDark: pureDark,
+                              ),
+                            const SizedBox(height: 8),
+                            HospitalSectionHeader(
+                              title: 'Past & Other Visits (${pastList.length})',
+                            ),
+                            const SizedBox(height: 8),
+                            for (final item in pastList)
+                              _buildAppointmentCard(
+                                context,
+                                item: item,
+                                cardColor: cardColor,
+                                borderColor: borderColor,
+                                pureDark: pureDark,
+                              ),
+                          ] else
+                            for (final item in filtered)
+                              _buildAppointmentCard(
+                                context,
+                                item: item,
+                                cardColor: cardColor,
+                                borderColor: borderColor,
+                                pureDark: pureDark,
+                              ),
+                        ],
+                      );
+                    }(),
+            ),
+    );
+  }
 
-                                    return Material(
-                                      color: cardColor,
-                                      borderRadius: BorderRadius.circular(18),
-                                      clipBehavior: Clip.antiAlias,
-                                      child: InkWell(
-                                        onTap: () => _openAppointmentDetails(
-                                          context,
-                                          info,
-                                          statusInfo,
-                                        ),
-                                        child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            borderRadius: BorderRadius.circular(
-                                              18,
-                                            ),
-                                            border: Border.all(
-                                              color: borderColor,
-                                            ),
-                                          ),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 14,
-                                                      vertical: 9,
-                                                    ),
-                                                decoration: BoxDecoration(
-                                                  color: accentColor.withValues(
-                                                    alpha: pureDark
-                                                        ? 0.14
-                                                        : (isDark
-                                                              ? 0.12
-                                                              : 0.06),
-                                                  ),
-                                                  border: Border(
-                                                    bottom: BorderSide(
-                                                      color: borderColor
-                                                          .withValues(
-                                                            alpha: 0.6,
-                                                          ),
-                                                    ),
-                                                  ),
-                                                ),
-                                                child: Row(
-                                                  children: [
-                                                    Container(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                            horizontal: 8,
-                                                            vertical: 3,
-                                                          ),
-                                                      decoration: BoxDecoration(
-                                                        color: accentColor
-                                                            .withValues(
-                                                              alpha: pureDark
-                                                                  ? 0.24
-                                                                  : 0.14,
-                                                            ),
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              8,
-                                                            ),
-                                                      ),
-                                                      child: Text(
-                                                        info.aptId,
-                                                        style: TextStyle(
-                                                          color: accentColor,
-                                                          fontSize: 11,
-                                                          fontWeight:
-                                                              FontWeight.w800,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    Expanded(
-                                                      child: Text(
-                                                        dateTimeLabel,
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                        style: theme
-                                                            .textTheme
-                                                            .bodySmall
-                                                            ?.copyWith(
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w700,
-                                                            ),
-                                                      ),
-                                                    ),
-                                                    const SizedBox(width: 6),
-                                                    HospitalStatusBadge(
-                                                      label: statusInfo.label,
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              Padding(
-                                                padding:
-                                                    const EdgeInsets.fromLTRB(
-                                                      14,
-                                                      12,
-                                                      14,
-                                                      14,
-                                                    ),
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    if (statusInfo.subtext !=
-                                                        null)
-                                                      Padding(
-                                                        padding:
-                                                            const EdgeInsets.only(
-                                                              bottom: 4,
-                                                            ),
-                                                        child: Text(
-                                                          statusInfo.subtext!,
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                          style: theme
-                                                              .textTheme
-                                                              .labelSmall
-                                                              ?.copyWith(
-                                                                color:
-                                                                    accentColor,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w700,
-                                                              ),
-                                                        ),
-                                                      ),
-                                                    Row(
-                                                      children: [
-                                                        Expanded(
-                                                          child: Text(
-                                                            info.diagnosisName,
-                                                            maxLines: 2,
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
-                                                            style: theme
-                                                                .textTheme
-                                                                .titleMedium
-                                                                ?.copyWith(
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w800,
-                                                                  fontSize:
-                                                                      15.5,
-                                                                ),
-                                                          ),
-                                                        ),
-                                                        const SizedBox(
-                                                          width: 8,
-                                                        ),
-                                                        Container(
-                                                          width: 28,
-                                                          height: 28,
-                                                          decoration:
-                                                              BoxDecoration(
-                                                                color:
-                                                                    innerSurface,
-                                                                borderRadius:
-                                                                    BorderRadius.circular(
-                                                                      9,
-                                                                    ),
-                                                              ),
-                                                          child: Icon(
-                                                            Icons
-                                                                .chevron_right_rounded,
-                                                            size: 18,
-                                                            color: scheme
-                                                                .onSurfaceVariant,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                    const SizedBox(height: 6),
-                                                    Row(
-                                                      children: [
-                                                        Icon(
-                                                          Icons
-                                                              .person_outline_rounded,
-                                                          size: 14,
-                                                          color: accentColor,
-                                                        ),
-                                                        const SizedBox(
-                                                          width: 5,
-                                                        ),
-                                                        Expanded(
-                                                          child: Text(
-                                                            info.doctorName,
-                                                            maxLines: 1,
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
-                                                            style: theme
-                                                                .textTheme
-                                                                .bodySmall
-                                                                ?.copyWith(
-                                                                  color: scheme
-                                                                      .onSurfaceVariant,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w500,
-                                                                ),
-                                                          ),
-                                                        ),
-                                                        if (info
-                                                            .summaries
-                                                            .isNotEmpty) ...[
-                                                          const SizedBox(
-                                                            width: 8,
-                                                          ),
-                                                          Text(
-                                                            '${info.summaries.length} note${info.summaries.length == 1 ? '' : 's'}',
-                                                            style: theme
-                                                                .textTheme
-                                                                .labelSmall
-                                                                ?.copyWith(
-                                                                  color:
-                                                                      accentColor,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w700,
-                                                                ),
-                                                          ),
-                                                        ],
-                                                      ],
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  },
+  Widget _buildAppointmentCard(
+    BuildContext context, {
+    required Map<String, dynamic> item,
+    required Color cardColor,
+    required Color borderColor,
+    required bool pureDark,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final info = extractWebAppointmentInfo(item);
+    final statusInfo = formatWebAppointmentStatus(
+      item,
+      allAppointments: _appointments,
+    );
+    final rawDate = formatAppointmentDate(item['appointment_date'] ?? item['date']);
+    final parsedDate = DateTime.tryParse(rawDate);
+    final dayText = parsedDate != null ? DateFormat('dd').format(parsedDate) : '';
+    final monthText = parsedDate != null
+        ? DateFormat('MMM').format(parsedDate).toUpperCase()
+        : '';
+    final subtitleParts = <String>[
+      if (parsedDate == null && info.dateDisplay.isNotEmpty) info.dateDisplay,
+      if (info.timeDisplay.isNotEmpty) info.timeDisplay,
+      info.doctorName,
+    ];
+    final dateBoxSurface = scheme.primary.withValues(
+      alpha: pureDark ? 0.18 : (isDark ? 0.16 : 0.08),
+    );
+    final chevronBg = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.35 : 0.45);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            HapticUtils.light();
+            _openAppointmentDetails(context, info, statusInfo);
+          },
+          child: Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: borderColor),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 50,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: dateBoxSurface,
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(
+                      color: scheme.primary.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: dayText.isNotEmpty
+                      ? Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              dayText,
+                              style: TextStyle(
+                                color: scheme.primary,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                height: 1.05,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              monthText,
+                              style: TextStyle(
+                                color: scheme.primary,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ],
+                        )
+                      : Icon(
+                          Icons.calendar_today_rounded,
+                          size: 20,
+                          color: scheme.primary,
+                        ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          HospitalStatusBadge(label: statusInfo.label),
+                          if (info.aptId.isNotEmpty && info.aptId != '-') ...[
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                info.aptId,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
                                 ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        info.diagnosisName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitleParts.join(' • '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      if (statusInfo.subtext != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          statusInfo.subtext!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ],
-                    ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: chevronBg,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -970,16 +952,24 @@ class _PatientPrescriptionsScreenState
     extends State<PatientPrescriptionsScreen> {
   final ApiServices _api = Get.find<ApiServices>();
   final AuthController _auth = Get.find<AuthController>();
+  final TextEditingController _searchController = TextEditingController();
 
   bool _isLoading = true;
   String? _error;
   List<Map<String, dynamic>> _items = [];
   String _statusFilter = 'All';
+  String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -1057,10 +1047,18 @@ class _PatientPrescriptionsScreenState
 
     final paidCount = _items.where((i) => _isPaidStatus(itemStatus(i))).length;
     final unpaidCount = _items.length - paidCount;
+    final query = _searchQuery.trim().toLowerCase();
     final filtered = _items.where((item) {
-      if (_statusFilter == 'All') return true;
       final paid = _isPaidStatus(itemStatus(item));
-      return _statusFilter == 'Paid' ? paid : !paid;
+      if (_statusFilter == 'Paid' && !paid) return false;
+      if (_statusFilter == 'Unpaid' && paid) return false;
+      if (query.isEmpty) return true;
+      final med = (item['sub_name'] ?? item['medicine_name'] ?? 'Medicine')
+          .toString();
+      final date = (item['group_date'] ?? item['created_at'] ?? '').toString();
+      final ref = (item['prescription_payment_id'] ?? '').toString();
+      final status = itemStatus(item);
+      return '$med $date $ref $status'.toLowerCase().contains(query);
     }).toList();
 
     return Scaffold(
@@ -1170,460 +1168,406 @@ class _PatientPrescriptionsScreenState
                         ),
                       ],
                     )
-                  : Column(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                          decoration: BoxDecoration(
-                            color: cardColor,
-                            border: Border(
-                              bottom: BorderSide(
-                                color: borderColor.withValues(alpha: 0.55),
-                              ),
-                            ),
-                          ),
-                          child: Column(
+                  : () {
+                      final showGrouped =
+                          _statusFilter == 'All' && _searchQuery.trim().isEmpty;
+                      final unpaidList = <Map<String, dynamic>>[];
+                      final paidList = <Map<String, dynamic>>[];
+                      if (showGrouped) {
+                        for (final item in filtered) {
+                          if (_isPaidStatus(itemStatus(item))) {
+                            paidList.add(item);
+                          } else {
+                            unpaidList.add(item);
+                          }
+                        }
+                      }
+                      final splitSections =
+                          showGrouped &&
+                          unpaidList.isNotEmpty &&
+                          paidList.isNotEmpty;
+
+                      return ListView(
+                        physics: const AlwaysScrollableScrollPhysics(
+                          parent: BouncingScrollPhysics(),
+                        ),
+                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
+                        children: [
+                          Row(
                             children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _PatientMiniKpi(
-                                      label: 'Total Meds',
-                                      value: '${_items.length}',
-                                      color: scheme.primary,
-                                      pureDark: pureDark,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: _PatientMiniKpi(
-                                      label: 'Recorded / Paid',
-                                      value: '$paidCount',
-                                      color: AppTheme.successColor,
-                                      pureDark: pureDark,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: _PatientMiniKpi(
-                                      label: 'Unpaid',
-                                      value: '$unpaidCount',
-                                      color: unpaidCount > 0
-                                          ? AppTheme.warningColor
-                                          : AppTheme.successColor,
-                                      pureDark: pureDark,
-                                    ),
-                                  ),
-                                ],
+                              Expanded(
+                                child: _VisitStatPill(
+                                  label: 'Total Meds',
+                                  value: '${_items.length}',
+                                  icon: Icons.medication_rounded,
+                                  selected: _statusFilter == 'All',
+                                  cardColor: cardColor,
+                                  borderColor: borderColor,
+                                  pureDark: pureDark,
+                                  onTap: () {
+                                    HapticUtils.selection();
+                                    setState(() => _statusFilter = 'All');
+                                  },
+                                ),
                               ),
-                              const SizedBox(height: 10),
-                              SizedBox(
-                                height: 34,
-                                child: ListView(
-                                  scrollDirection: Axis.horizontal,
-                                  children: const ['All', 'Paid', 'Unpaid'].map(
-                                    (filter) {
-                                      final selected = _statusFilter == filter;
-                                      return Padding(
-                                        padding: const EdgeInsets.only(
-                                          right: 8,
-                                        ),
-                                        child: FilterChip(
-                                          label: Text(filter),
-                                          selected: selected,
-                                          showCheckmark: false,
-                                          visualDensity: VisualDensity.compact,
-                                          backgroundColor: cardColor,
-                                          selectedColor: scheme.primary
-                                              .withValues(
-                                                alpha: pureDark ? 0.22 : 0.14,
-                                              ),
-                                          labelStyle: TextStyle(
-                                            color: selected
-                                                ? scheme.primary
-                                                : scheme.onSurface,
-                                            fontWeight: selected
-                                                ? FontWeight.w700
-                                                : FontWeight.w500,
-                                            fontSize: 12.5,
-                                          ),
-                                          side: BorderSide(
-                                            color: selected
-                                                ? scheme.primary
-                                                : borderColor,
-                                          ),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                          ),
-                                          onSelected: (_) {
-                                            HapticUtils.selection();
-                                            setState(
-                                              () => _statusFilter = filter,
-                                            );
-                                          },
-                                        ),
-                                      );
-                                    },
-                                  ).toList(),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _VisitStatPill(
+                                  label: 'Recorded / Paid',
+                                  value: '$paidCount',
+                                  icon: Icons.check_circle_outline_rounded,
+                                  selected: _statusFilter == 'Paid',
+                                  cardColor: cardColor,
+                                  borderColor: borderColor,
+                                  pureDark: pureDark,
+                                  onTap: () {
+                                    HapticUtils.selection();
+                                    setState(() => _statusFilter = 'Paid');
+                                  },
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _VisitStatPill(
+                                  label: 'Unpaid',
+                                  value: '$unpaidCount',
+                                  icon: Icons.pending_outlined,
+                                  selected: _statusFilter == 'Unpaid',
+                                  cardColor: cardColor,
+                                  borderColor: borderColor,
+                                  pureDark: pureDark,
+                                  onTap: () {
+                                    HapticUtils.selection();
+                                    setState(() => _statusFilter = 'Unpaid');
+                                  },
                                 ),
                               ),
                             ],
                           ),
-                        ),
-                        Expanded(
-                          child: filtered.isEmpty
-                              ? ListView(
-                                  padding: const EdgeInsets.all(24),
-                                  children: [
-                                    const SizedBox(height: 48),
-                                    HospitalEmptyState(
-                                      icon: Icons.medication_outlined,
-                                      title: 'No $_statusFilter prescriptions',
-                                      subtitle: 'Switch filter above to view all prescriptions.',
-                                      action: TextButton(
-                                        onPressed: () => setState(
-                                          () => _statusFilter = 'All',
-                                        ),
-                                        child: const Text('Show All'),
-                                      ),
+                          const SizedBox(height: 12),
+                          HospitalSearchField(
+                            controller: _searchController,
+                            hintText: 'Search medicines, date, or status...',
+                            onChanged: (value) =>
+                                setState(() => _searchQuery = value),
+                          ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            height: 36,
+                            child: ListView(
+                              scrollDirection: Axis.horizontal,
+                              children: const ['All', 'Paid', 'Unpaid'].map((
+                                filter,
+                              ) {
+                                final selected = _statusFilter == filter;
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: FilterChip(
+                                    label: Text(filter),
+                                    selected: selected,
+                                    showCheckmark: false,
+                                    visualDensity: VisualDensity.compact,
+                                    backgroundColor: cardColor,
+                                    selectedColor: scheme.primary.withValues(
+                                      alpha: pureDark ? 0.22 : 0.14,
                                     ),
-                                  ],
-                                )
-                              : ListView.separated(
-                                  physics: const AlwaysScrollableScrollPhysics(
-                                    parent: BouncingScrollPhysics(),
+                                    labelStyle: TextStyle(
+                                      color: selected
+                                          ? scheme.primary
+                                          : scheme.onSurface,
+                                      fontWeight: selected
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      fontSize: 12.5,
+                                    ),
+                                    side: BorderSide(
+                                      color: selected
+                                          ? scheme.primary
+                                          : borderColor,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    onSelected: (_) {
+                                      HapticUtils.selection();
+                                      setState(() => _statusFilter = filter);
+                                    },
                                   ),
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    14,
-                                    16,
-                                    96,
-                                  ),
-                                  itemCount: filtered.length,
-                                  separatorBuilder: (_, __) =>
-                                      const SizedBox(height: 10),
-                                  itemBuilder: (_, i) {
-                                    final item = filtered[i];
-                                    final med =
-                                        (item['sub_name'] ??
-                                                item['medicine_name'] ??
-                                                'Medicine')
-                                            .toString();
-                                    final qty = (item['quantity'] ?? '-')
-                                        .toString();
-                                    final amount = item['total_amt']
-                                        ?.toString();
-                                    final paymentRef =
-                                        item['prescription_payment_id']
-                                            ?.toString();
-                                    final paymentStatus = itemStatus(item);
-                                    final paymentMode =
-                                        (item['payment_mode'] ?? '').toString();
-                                    final paymentChannel =
-                                        (item['payment_channel'] ?? '')
-                                            .toString();
-                                    final paymentDetails =
-                                        item['payment_details'] is Map
-                                        ? Map<String, dynamic>.from(
-                                            item['payment_details'] as Map,
-                                          )
-                                        : <String, dynamic>{};
-                                    final date =
-                                        (item['group_date'] ??
-                                                item['created_at'] ??
-                                                '')
-                                            .toString();
-                                    final slots = <String>[
-                                      if ('${item['morning'] ?? ''}' == '1' ||
-                                          item['morning'] == true)
-                                        'Morning',
-                                      if ('${item['afternoon'] ?? ''}' == '1' ||
-                                          item['afternoon'] == true)
-                                        'Afternoon',
-                                      if ('${item['evening'] ?? ''}' == '1' ||
-                                          item['evening'] == true)
-                                        'Evening',
-                                      if ('${item['night'] ?? ''}' == '1' ||
-                                          item['night'] == true)
-                                        'Night',
-                                    ];
-                                    final schedule = slots.join(', ');
-
-                                    final isDark =
-                                        theme.brightness == Brightness.dark;
-                                    final innerSurface = pureDark
-                                        ? AppTheme.pureDarkContainerHigh
-                                        : scheme.surfaceContainerHighest
-                                              .withValues(
-                                                alpha: isDark ? 0.35 : 0.45,
-                                              );
-                                    final formattedDate = date.isNotEmpty
-                                        ? formatAppointmentDate(date)
-                                        : 'Prescribed';
-
-                                    return Material(
-                                      color: cardColor,
-                                      borderRadius: BorderRadius.circular(18),
-                                      clipBehavior: Clip.antiAlias,
-                                      child: InkWell(
-                                        onTap: () => HospitalDetailSheet.show(
-                                          context,
-                                          title: med,
-                                          subtitle: 'Quantity: $qty',
-                                          badge: paymentStatus,
-                                          icon: Icons.medication_outlined,
-                                          fields: [
-                                            HospitalDetailField(
-                                              label: 'Dosage Schedule',
-                                              value: schedule.isNotEmpty
-                                                  ? schedule
-                                                  : 'As directed by dentist',
-                                              icon: Icons.schedule_rounded,
-                                            ),
-                                            HospitalDetailField(
-                                              label: 'Prescribed Date',
-                                              value: formatAppointmentDate(
-                                                date,
-                                              ),
-                                              icon:
-                                                  Icons.calendar_today_outlined,
-                                            ),
-                                            if (amount != null)
-                                              HospitalDetailField(
-                                                label: 'Prescription Amount',
-                                                value:
-                                                    '${_auth.currencySymbol}$amount',
-                                                icon: Icons.payments_outlined,
-                                              ),
-                                            HospitalDetailField(
-                                              label: 'Payment Status',
-                                              value: paymentStatus,
-                                              icon: Icons.info_outline_rounded,
-                                            ),
-                                            if (paymentMode.isNotEmpty)
-                                              HospitalDetailField(
-                                                label: 'Payment Mode',
-                                                value:
-                                                    '${paymentChannel == 'online' || paymentMode == 'online' ? 'Online' : 'Offline'}${paymentMode == 'online' ? '' : ' · ${paymentMode.replaceAll('_', ' ')}'}',
-                                                icon: Icons.payments_outlined,
-                                              ),
-                                            if (paymentDetails['method'] !=
-                                                null)
-                                              HospitalDetailField(
-                                                label: 'Online Method',
-                                                value:
-                                                    '${paymentDetails['method']}'
-                                                        .toUpperCase(),
-                                                icon:
-                                                    Icons.credit_card_outlined,
-                                              ),
-                                            if (paymentRef != null &&
-                                                paymentRef.isNotEmpty)
-                                              HospitalDetailField(
-                                                label: 'Payment Reference',
-                                                value: paymentRef,
-                                                icon: Icons.tag_rounded,
-                                              ),
-                                          ],
-                                        ),
-                                        child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            borderRadius: BorderRadius.circular(
-                                              18,
-                                            ),
-                                            border: Border.all(
-                                              color: borderColor,
-                                            ),
-                                          ),
-                                          child: Column(
-                                            crossAxisAlignment:
-                                                CrossAxisAlignment.start,
-                                            children: [
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 14,
-                                                      vertical: 9,
-                                                    ),
-                                                decoration: BoxDecoration(
-                                                  color: scheme.primary
-                                                      .withValues(
-                                                        alpha: pureDark
-                                                            ? 0.14
-                                                            : (isDark
-                                                                  ? 0.12
-                                                                  : 0.06),
-                                                      ),
-                                                  border: Border(
-                                                    bottom: BorderSide(
-                                                      color: borderColor
-                                                          .withValues(
-                                                            alpha: 0.6,
-                                                          ),
-                                                    ),
-                                                  ),
-                                                ),
-                                                child: Row(
-                                                  children: [
-                                                    Container(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                            horizontal: 8,
-                                                            vertical: 3,
-                                                          ),
-                                                      decoration: BoxDecoration(
-                                                        color: scheme.primary
-                                                            .withValues(
-                                                              alpha: pureDark
-                                                                  ? 0.24
-                                                                  : 0.14,
-                                                            ),
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              8,
-                                                            ),
-                                                      ),
-                                                      child: Text(
-                                                        'RX',
-                                                        style: TextStyle(
-                                                          color: scheme.primary,
-                                                          fontSize: 11,
-                                                          fontWeight:
-                                                              FontWeight.w800,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                    const SizedBox(width: 8),
-                                                    Expanded(
-                                                      child: Text(
-                                                        formattedDate,
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow
-                                                            .ellipsis,
-                                                        style: theme
-                                                            .textTheme
-                                                            .bodySmall
-                                                            ?.copyWith(
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w700,
-                                                            ),
-                                                      ),
-                                                    ),
-                                                    const SizedBox(width: 6),
-                                                    HospitalStatusBadge(
-                                                      label: paymentStatus,
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              Padding(
-                                                padding:
-                                                    const EdgeInsets.fromLTRB(
-                                                      14,
-                                                      12,
-                                                      14,
-                                                      14,
-                                                    ),
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Row(
-                                                      children: [
-                                                        Expanded(
-                                                          child: Text(
-                                                            med,
-                                                            maxLines: 2,
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
-                                                            style: theme
-                                                                .textTheme
-                                                                .titleMedium
-                                                                ?.copyWith(
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w800,
-                                                                  fontSize:
-                                                                      15.5,
-                                                                ),
-                                                          ),
-                                                        ),
-                                                        const SizedBox(
-                                                          width: 8,
-                                                        ),
-                                                        Container(
-                                                          width: 28,
-                                                          height: 28,
-                                                          decoration:
-                                                              BoxDecoration(
-                                                                color:
-                                                                    innerSurface,
-                                                                borderRadius:
-                                                                    BorderRadius.circular(
-                                                                      9,
-                                                                    ),
-                                                              ),
-                                                          child: Icon(
-                                                            Icons
-                                                                .chevron_right_rounded,
-                                                            size: 18,
-                                                            color: scheme
-                                                                .onSurfaceVariant,
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                    const SizedBox(height: 6),
-                                                    Row(
-                                                      children: [
-                                                        Icon(
-                                                          Icons
-                                                              .medication_outlined,
-                                                          size: 14,
-                                                          color: scheme.primary,
-                                                        ),
-                                                        const SizedBox(
-                                                          width: 5,
-                                                        ),
-                                                        Expanded(
-                                                          child: Text(
-                                                            'Qty: $qty${amount != null ? ' • ${_auth.currencySymbol}$amount' : ''}',
-                                                            maxLines: 1,
-                                                            overflow:
-                                                                TextOverflow
-                                                                    .ellipsis,
-                                                            style: theme
-                                                                .textTheme
-                                                                .bodySmall
-                                                                ?.copyWith(
-                                                                  color: scheme
-                                                                      .onSurfaceVariant,
-                                                                  fontWeight:
-                                                                      FontWeight
-                                                                          .w500,
-                                                                ),
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                        ),
-                      ],
-                    ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          if (filtered.isEmpty) ...[
+                            const SizedBox(height: 24),
+                            HospitalEmptyState(
+                              icon: Icons.medication_outlined,
+                              title: _searchQuery.trim().isNotEmpty
+                                  ? 'No matching prescriptions'
+                                  : 'No $_statusFilter prescriptions',
+                              subtitle: _searchQuery.trim().isNotEmpty
+                                  ? 'Try another search term or clear filters.'
+                                  : 'Switch filter above to view all prescriptions.',
+                              action: TextButton(
+                                onPressed: () => setState(() {
+                                  _statusFilter = 'All';
+                                  _searchQuery = '';
+                                  _searchController.clear();
+                                }),
+                                child: const Text('Show All'),
+                              ),
+                            ),
+                          ] else if (splitSections) ...[
+                            HospitalSectionHeader(
+                              title: 'Unpaid (${unpaidList.length})',
+                            ),
+                            const SizedBox(height: 8),
+                            for (final item in unpaidList)
+                              _buildPrescriptionCard(
+                                context,
+                                item: item,
+                                paymentStatus: itemStatus(item),
+                                cardColor: cardColor,
+                                borderColor: borderColor,
+                                pureDark: pureDark,
+                              ),
+                            const SizedBox(height: 8),
+                            HospitalSectionHeader(
+                              title: 'Recorded & Paid (${paidList.length})',
+                            ),
+                            const SizedBox(height: 8),
+                            for (final item in paidList)
+                              _buildPrescriptionCard(
+                                context,
+                                item: item,
+                                paymentStatus: itemStatus(item),
+                                cardColor: cardColor,
+                                borderColor: borderColor,
+                                pureDark: pureDark,
+                              ),
+                          ] else
+                            for (final item in filtered)
+                              _buildPrescriptionCard(
+                                context,
+                                item: item,
+                                paymentStatus: itemStatus(item),
+                                cardColor: cardColor,
+                                borderColor: borderColor,
+                                pureDark: pureDark,
+                              ),
+                        ],
+                      );
+                    }(),
             ),
+    );
+  }
+
+  Widget _buildPrescriptionCard(
+    BuildContext context, {
+    required Map<String, dynamic> item,
+    required String paymentStatus,
+    required Color cardColor,
+    required Color borderColor,
+    required bool pureDark,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final med = (item['sub_name'] ?? item['medicine_name'] ?? 'Medicine')
+        .toString();
+    final qty = (item['quantity'] ?? '-').toString();
+    final amount = item['total_amt']?.toString();
+    final paymentRef = item['prescription_payment_id']?.toString();
+    final paymentMode = (item['payment_mode'] ?? '').toString();
+    final paymentChannel = (item['payment_channel'] ?? '').toString();
+    final paymentDetails = item['payment_details'] is Map
+        ? Map<String, dynamic>.from(item['payment_details'] as Map)
+        : <String, dynamic>{};
+    final date = (item['group_date'] ?? item['created_at'] ?? '').toString();
+    final slots = <String>[
+      if ('${item['morning'] ?? ''}' == '1' || item['morning'] == true)
+        'Morning',
+      if ('${item['afternoon'] ?? ''}' == '1' || item['afternoon'] == true)
+        'Afternoon',
+      if ('${item['evening'] ?? ''}' == '1' || item['evening'] == true)
+        'Evening',
+      if ('${item['night'] ?? ''}' == '1' || item['night'] == true) 'Night',
+    ];
+    final schedule = slots.join(', ');
+
+    final isoDate = formatAppointmentDate(date);
+    final parsedDate = DateTime.tryParse(isoDate);
+    final dayText = parsedDate != null
+        ? DateFormat('dd').format(parsedDate)
+        : '';
+    final monthText = parsedDate != null
+        ? DateFormat('MMM').format(parsedDate).toUpperCase()
+        : '';
+    final dateBoxSurface = scheme.primary.withValues(
+      alpha: pureDark ? 0.18 : (isDark ? 0.16 : 0.08),
+    );
+    final chevronBg = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.35 : 0.45);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            HapticUtils.light();
+            HospitalDetailSheet.show(
+              context,
+              title: med,
+              subtitle: 'Quantity: $qty',
+              badge: paymentStatus,
+              icon: Icons.medication_outlined,
+              fields: [
+                HospitalDetailField(
+                  label: 'Dosage Schedule',
+                  value: schedule.isNotEmpty
+                      ? schedule
+                      : 'As directed by dentist',
+                  icon: Icons.schedule_rounded,
+                ),
+                HospitalDetailField(
+                  label: 'Prescribed Date',
+                  value: formatAppointmentDate(date),
+                  icon: Icons.calendar_today_outlined,
+                ),
+                if (amount != null)
+                  HospitalDetailField(
+                    label: 'Prescription Amount',
+                    value: '${_auth.currencySymbol}$amount',
+                    icon: Icons.payments_outlined,
+                  ),
+                HospitalDetailField(
+                  label: 'Payment Status',
+                  value: paymentStatus,
+                  icon: Icons.info_outline_rounded,
+                ),
+                if (paymentMode.isNotEmpty)
+                  HospitalDetailField(
+                    label: 'Payment Mode',
+                    value:
+                        '${paymentChannel == 'online' || paymentMode == 'online' ? 'Online' : 'Offline'}${paymentMode == 'online' ? '' : ' · ${paymentMode.replaceAll('_', ' ')}'}',
+                    icon: Icons.payments_outlined,
+                  ),
+                if (paymentDetails['method'] != null)
+                  HospitalDetailField(
+                    label: 'Online Method',
+                    value: '${paymentDetails['method']}'.toUpperCase(),
+                    icon: Icons.credit_card_outlined,
+                  ),
+                if (paymentRef != null && paymentRef.isNotEmpty)
+                  HospitalDetailField(
+                    label: 'Payment Reference',
+                    value: paymentRef,
+                    icon: Icons.tag_rounded,
+                  ),
+              ],
+            );
+          },
+          child: Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: borderColor),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 50,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: dateBoxSurface,
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(
+                      color: scheme.primary.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: dayText.isNotEmpty
+                      ? Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              dayText,
+                              style: TextStyle(
+                                color: scheme.primary,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                height: 1.05,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              monthText,
+                              style: TextStyle(
+                                color: scheme.primary,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ],
+                        )
+                      : Icon(
+                          Icons.medication_rounded,
+                          size: 20,
+                          color: scheme.primary,
+                        ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      HospitalStatusBadge(label: paymentStatus),
+                      const SizedBox(height: 6),
+                      Text(
+                        med,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Qty: $qty${amount != null ? ' • ${_auth.currencySymbol}$amount' : ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: chevronBg,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -2795,53 +2739,87 @@ class _PatientEnquiryScreenState extends State<PatientEnquiryScreen> {
   }
 }
 
-class _PatientMiniKpi extends StatelessWidget {
-  const _PatientMiniKpi({
+class _VisitStatPill extends StatelessWidget {
+  const _VisitStatPill({
     required this.label,
     required this.value,
-    required this.color,
+    required this.icon,
+    required this.selected,
+    required this.cardColor,
+    required this.borderColor,
     required this.pureDark,
+    required this.onTap,
   });
 
   final String label;
   final String value;
-  final Color color;
+  final IconData icon;
+  final bool selected;
+  final Color cardColor;
+  final Color borderColor;
   final bool pureDark;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withValues(
-          alpha: pureDark ? 0.16 : (isDark ? 0.14 : 0.08),
-        ),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: color.withValues(alpha: pureDark ? 0.30 : 0.20),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(fontWeight: FontWeight.w600, fontSize: 10.5),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            value,
-            style: TextStyle(
-              color: isDark ? Color.lerp(color, Colors.white, 0.25) : color,
-              fontSize: 15.5,
-              fontWeight: FontWeight.w800,
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final activeBg = scheme.primary.withValues(alpha: pureDark ? 0.16 : 0.07);
+
+    return Material(
+      color: selected ? activeBg : cardColor,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? scheme.primary : borderColor,
+              width: selected ? 1.3 : 1.0,
             ),
           ),
-        ],
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    icon,
+                    size: 13.5,
+                    color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 10.5,
+                        color: selected
+                            ? scheme.primary
+                            : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                value,
+                style: TextStyle(
+                  color: selected ? scheme.primary : scheme.onSurface,
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

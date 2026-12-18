@@ -211,7 +211,7 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
                       onPressed: () {
                         HapticUtils.light();
                         Get.to(
-                          () => const LoyaltyMembershipScreen(initialTab: 2),
+                          () => const LoyaltyMembershipScreen(initialTab: 1),
                         );
                       },
                       icon: const Icon(Icons.autorenew_rounded, size: 18),

@@ -41,6 +41,7 @@ import '../../features/phase2/presentation/pages/coding_fee_books_screen.dart';
 import '../../features/phase2/presentation/pages/flying_roster_screen.dart';
 import '../../features/phase2/presentation/pages/hq_command_screen.dart';
 import '../../features/phase2/presentation/pages/loyalty_membership_screen.dart';
+import '../../features/phase2/presentation/pages/memberships_screen.dart';
 import '../../features/phase2/presentation/pages/referrals_screen.dart';
 import '../../features/phase2/presentation/pages/specialty_vitals_screen.dart';
 import '../../features/phase2/presentation/pages/supply_chain_screen.dart';
@@ -766,7 +767,7 @@ class AppPages {
     ),
     GetPage(
       name: AppConstants.membershipsRoute,
-      page: () => const LoyaltyMembershipScreen(),
+      page: () => const MembershipsScreen(),
       middlewares: [
         RoleMiddleware(
           allowedRoleIds: const [
@@ -781,7 +782,7 @@ class AppPages {
     ),
     GetPage(
       name: AppConstants.loyaltyWalletRoute,
-      page: () => const LoyaltyMembershipScreen(initialTab: 1),
+      page: () => const LoyaltyMembershipScreen(),
       middlewares: [
         RoleMiddleware(
           allowedRoleIds: const [

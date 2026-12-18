@@ -348,6 +348,10 @@ void main() {
         expect(find.byType(AppBarActionButton), findsNWidgets(2));
         expect(find.text('My Appointments'), findsOneWidget);
         expect(find.text('Total Visits'), findsOneWidget);
+        expect(find.text('Upcoming Visits (1)'), findsOneWidget);
+        expect(find.text('Past & Other Visits (1)'), findsOneWidget);
+        expect(find.text('22'), findsOneWidget);
+        expect(find.text('DEC'), findsNWidgets(2));
         expect(find.text('Root Canal Review'), findsWidgets);
         expect(find.text('Routine Scaling'), findsOneWidget);
         expect(find.byIcon(Icons.chevron_right_rounded), findsNWidgets(2));
@@ -362,15 +366,29 @@ void main() {
         size: const Size(390, 844),
         theme: AppTheme.lightTheme,
       );
+      await tester.tap(find.text('Root Canal Review').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Treatment Method'), findsOneWidget);
+      expect(find.text('Endodontics'), findsOneWidget);
+      Navigator.of(tester.element(find.text('Treatment Method'))).pop();
+      await tester.pumpAndSettle();
+
       await tester.tap(find.widgetWithText(FilterChip, 'Completed'));
       await tester.pumpAndSettle();
       expect(find.text('Routine Scaling'), findsOneWidget);
       expect(find.text('Root Canal Review'), findsNothing);
+
+      await tester.tap(find.text('Total Visits'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Root');
+      await tester.pumpAndSettle();
+      expect(find.text('Root Canal Review'), findsOneWidget);
+      expect(find.text('Routine Scaling'), findsNothing);
     },
   );
 
   testWidgets(
-    'PatientPrescriptionsScreen renders unified lean cards, opens detail sheet on tap, and filters Paid/Unpaid',
+    'PatientPrescriptionsScreen renders calendar date-badge cards, search, detail sheet, and Paid/Unpaid filter',
     (tester) async {
       await pumpPortalScreen(
         tester,
@@ -381,7 +399,9 @@ void main() {
 
       expect(find.text('My Prescriptions'), findsOneWidget);
       expect(find.text('Total Meds'), findsOneWidget);
-      expect(find.text('RX'), findsNWidgets(2));
+      expect(find.text('Recorded / Paid'), findsOneWidget);
+      expect(find.text('10'), findsWidgets);
+      expect(find.text('DEC'), findsWidgets);
       expect(find.text('Amoxicillin 500mg'), findsOneWidget);
       expect(find.text('Ketorolac DT'), findsOneWidget);
       expect(find.text('Morning'), findsNothing);
@@ -398,11 +418,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Ketorolac DT'), findsOneWidget);
       expect(find.text('Amoxicillin 500mg'), findsNothing);
+
+      await tester.tap(find.text('Total Meds'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'Amox');
+      await tester.pumpAndSettle();
+      expect(find.text('Amoxicillin 500mg'), findsOneWidget);
+      expect(find.text('Ketorolac DT'), findsNothing);
     },
   );
 
   testWidgets(
-    'PatientMyDetailsScreen renders modern clinical hero, safety banner, and tabs cleanly',
+    'PatientMyDetailsScreen removes top patient details card, renders safety banner, shortcuts, Demographics, and unified tab cards',
     (tester) async {
       await pumpPortalScreen(
         tester,
@@ -412,19 +439,33 @@ void main() {
       );
 
       expect(find.text('My Clinical Record'), findsOneWidget);
-      expect(find.text('Aarav Kumar'), findsOneWidget);
-      expect(find.text('UHID: UHID-2026-001'), findsNWidgets(2));
+      expect(find.text('Aarav Kumar'), findsNothing);
+      expect(find.text('UHID: UHID-2026-001'), findsOneWidget);
+      expect(find.text('Visits'), findsOneWidget);
+      expect(find.text('Plans'), findsOneWidget);
+      expect(find.text('Reports'), findsOneWidget);
+      expect(find.text('Rx'), findsOneWidget);
       expect(find.text('AI Clinical Summary'), findsOneWidget);
       expect(find.text('Demographics & Emergency Contact'), findsOneWidget);
 
       await tester.tap(find.text('Visits (2)'));
       await tester.pumpAndSettle();
+      expect(find.text('Visit History (2)'), findsOneWidget);
+      expect(find.text('Root Canal Review'), findsOneWidget);
       expect(find.byIcon(Icons.chevron_right_rounded), findsWidgets);
+
+      await tester.ensureVisible(find.text('Prescriptions (2)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Prescriptions (2)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Prescriptions (2)'), findsWidgets);
+      expect(find.text('Amoxicillin 500mg'), findsOneWidget);
+      expect(find.text('Morning'), findsNothing);
     },
   );
 
   testWidgets(
-    'PatientPaymentsScreen renders Cumulative Payments metrics, Visits and Prescriptions tabs',
+    'PatientPaymentsScreen renders Cumulative Payments metrics, calendar payment cards, search/filter, and Visits/Prescriptions tabs',
     (tester) async {
       await pumpPortalScreen(
         tester,
@@ -436,9 +477,11 @@ void main() {
       expect(find.text('My Payments'), findsOneWidget);
       expect(find.text('Cumulative Payments'), findsOneWidget);
       expect(find.text('Billed'), findsOneWidget);
-      expect(find.text('Paid'), findsOneWidget);
-      expect(find.text('Due'), findsOneWidget);
-      expect(find.text('BILL'), findsOneWidget);
+      expect(find.text('Paid'), findsWidgets);
+      expect(find.text('Due'), findsWidgets);
+      expect(find.widgetWithText(FilterChip, 'Paid'), findsOneWidget);
+      expect(find.widgetWithText(FilterChip, 'Due'), findsOneWidget);
+      expect(find.text('Visit Bill'), findsOneWidget);
       expect(find.text('Root Canal Review'), findsWidgets);
 
       await tester.tap(find.text('Root Canal Review').first);
@@ -447,10 +490,28 @@ void main() {
       Navigator.of(tester.element(find.text('Due Balance'))).pop();
       await tester.pumpAndSettle();
 
+      await tester.tap(find.widgetWithText(FilterChip, 'Paid'));
+      await tester.pumpAndSettle();
+      expect(find.text('Visit Bill'), findsNothing);
+      expect(find.text('Receipt'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilterChip, 'Due'));
+      await tester.pumpAndSettle();
+      expect(find.text('Visit Bill'), findsOneWidget);
+      expect(find.text('Receipt'), findsNothing);
+
+      await tester.tap(find.widgetWithText(FilterChip, 'All'));
+      await tester.pumpAndSettle();
+      expect(find.text('Visit Bill'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, 'Root');
+      await tester.pumpAndSettle();
+      expect(find.text('Visit Bill'), findsOneWidget);
+
       await tester.tap(find.text('Prescriptions (1)'));
       await tester.pumpAndSettle();
       expect(find.text('Prescription Billing'), findsOneWidget);
-      expect(find.text('RX BILL'), findsOneWidget);
+      expect(find.text('Rx Bill'), findsOneWidget);
+      expect(find.text('Prescription Bill'), findsOneWidget);
     },
   );
 

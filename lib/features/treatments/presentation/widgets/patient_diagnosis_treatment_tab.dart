@@ -870,6 +870,7 @@ class _PatientDiagnosisTreatmentTabState
         else
           ..._mappings.map((entry) {
             final theme = Theme.of(context);
+            final isDark = theme.brightness == Brightness.dark;
             final pureDark =
                 theme.scaffoldBackgroundColor ==
                 AppTheme.pureDarkBackgroundColor;
@@ -879,150 +880,259 @@ class _PatientDiagnosisTreatmentTabState
             final borderColor = pureDark
                 ? AppTheme.pureDarkBorderColor
                 : scheme.outlineVariant;
-            final statusColor = entry.status.toLowerCase() == 'completed'
-                ? AppTheme.successColor
-                : entry.isBooked
-                ? scheme.primary
-                : AppTheme.warningColor;
+            final statusLabel = entry.status.isNotEmpty
+                ? entry.status.capitalizeFirst!
+                : 'Waiting';
+            final toothTag = entry.type == 'tooth' && entry.tooth.isNotEmpty
+                ? 'Tooth #${entry.tooth}'
+                : 'General';
+            final summaryLine = entry.methodSummary.isNotEmpty
+                ? entry.methodSummary
+                : (entry.procedureNames.isNotEmpty
+                      ? entry.procedureNames.join(', ')
+                      : entry.planNames.join(', '));
+            final chevronBg = pureDark
+                ? AppTheme.pureDarkContainerHigh
+                : scheme.surfaceContainerHighest.withValues(
+                    alpha: isDark ? 0.45 : 0.55,
+                  );
+            final feeDisplay =
+                '${_auth.currencySymbol}${entry.totalPrice.round()}';
 
-            return Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Material(
                 color: cardColor,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: borderColor),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      HospitalStatusBadge(
-                        label: entry.type == 'tooth' && entry.tooth.isNotEmpty
-                            ? 'Tooth #${entry.tooth}'
-                            : 'General',
-                        color: scheme.secondary,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          entry.problemName,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w700,
-                          ),
+                borderRadius: BorderRadius.circular(18),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => HospitalDetailSheet.show(
+                    context,
+                    title: entry.problemName,
+                    subtitle: '$toothTag${entry.treatmentId.isNotEmpty ? ' • ${entry.treatmentId}' : ''}',
+                    badge: statusLabel,
+                    icon: Icons.medical_information_outlined,
+                    fields: [
+                      if (entry.treatmentId.isNotEmpty)
+                        HospitalDetailField(
+                          label: 'Plan ID',
+                          value: entry.treatmentId,
+                          icon: Icons.tag_rounded,
                         ),
+                      HospitalDetailField(
+                        label: 'Area / Tooth',
+                        value: toothTag,
+                        icon: Icons.medical_services_outlined,
                       ),
-                      HospitalStatusBadge(
-                        label: entry.status.isNotEmpty
-                            ? entry.status.capitalizeFirst!
-                            : 'Waiting',
-                        color: statusColor,
+                      if (entry.planNames.isNotEmpty)
+                        HospitalDetailField(
+                          label: 'Plan',
+                          value: entry.planNames.join(', '),
+                          icon: Icons.account_tree_outlined,
+                        ),
+                      if (entry.procedureNames.isNotEmpty)
+                        HospitalDetailField(
+                          label: 'Procedure',
+                          value: entry.procedureNames.join(', '),
+                          icon: Icons.healing_outlined,
+                        ),
+                      if (entry.methodSummary.isNotEmpty)
+                        HospitalDetailField(
+                          label: 'Methods',
+                          value: entry.methodSummary,
+                          icon: Icons.build_outlined,
+                        ),
+                      HospitalDetailField(
+                        label: 'Estimated Cost',
+                        value: feeDisplay,
+                        icon: Icons.payments_outlined,
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 8),
-                  if (entry.treatmentId.isNotEmpty)
-                    Text(
-                      'Plan ID: ${entry.treatmentId}',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  if (entry.planNames.isNotEmpty)
-                    Text(
-                      'Plan: ${entry.planNames.join(', ')}',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  if (entry.procedureNames.isNotEmpty)
-                    Text(
-                      'Procedure: ${entry.procedureNames.join(', ')}',
-                      style: theme.textTheme.bodySmall,
-                    ),
-                  if (entry.methodSummary.isNotEmpty)
-                    Text(
-                      'Methods: ${entry.methodSummary}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: scheme.primary.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          '₹${entry.totalPrice.round()}',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: scheme.primary,
-                          ),
-                        ),
-                      ),
-                      const Spacer(),
-                      if (_canEdit) ...[
-                        if (!entry.isBooked) ...[
-                          IconButton(
-                            tooltip: 'Edit Mapping',
-                            icon: const Icon(Icons.edit_outlined, size: 19),
-                            onPressed: _submitting
-                                ? null
-                                : () => _editMappingEntry(entry),
-                          ),
-                          IconButton(
-                            tooltip: 'Delete Mapping',
-                            icon: const Icon(
-                              Icons.delete_outline_rounded,
-                              size: 19,
-                              color: Colors.redAccent,
-                            ),
-                            onPressed: _submitting
-                                ? null
-                                : () => _deleteMappingEntry(entry),
-                          ),
-                          FilledButton.icon(
-                            onPressed: _submitting
-                                ? null
-                                : () => _bookMappingEntry(entry),
-                            icon: const Icon(
-                              Icons.event_available_rounded,
-                              size: 16,
-                            ),
-                            label: const Text('Book'),
-                          ),
-                        ] else
-                          HospitalStatusBadge(
-                            label: entry.status.capitalizeFirst ?? 'Booked',
-                            color: statusColor,
-                          ),
-                      ] else if (_auth.isPatient && !entry.isBooked) ...[
+                    actions: [
+                      if (!_canEdit && _auth.isPatient && !entry.isBooked)
                         FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
                           onPressed: () {
+                            Navigator.of(context).pop();
                             unawaited(HapticFeedback.selectionClick());
                             _bookMappingEntry(entry);
                           },
-                          icon: const Icon(
-                            Icons.calendar_month_rounded,
-                            size: 16,
-                          ),
+                          icon: const Icon(Icons.calendar_month_rounded),
                           label: const Text('Book Visit'),
                         ),
-                      ],
+                      if (_canEdit && !entry.isBooked)
+                        FilledButton.icon(
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            _bookMappingEntry(entry);
+                          },
+                          icon: const Icon(Icons.event_available_rounded),
+                          label: const Text('Book Appointment'),
+                        ),
                     ],
                   ),
-                ],
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: scheme.primary.withValues(
+                                  alpha: pureDark ? 0.16 : 0.08,
+                                ),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: scheme.primary.withValues(alpha: 0.2),
+                                ),
+                              ),
+                              child: Icon(
+                                entry.type == 'tooth'
+                                    ? Icons.medical_information_outlined
+                                    : Icons.health_and_safety_outlined,
+                                color: scheme.primary,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      HospitalStatusBadge(label: statusLabel),
+                                      const SizedBox(width: 6),
+                                      Flexible(
+                                        child: Text(
+                                          toothTag,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                                color: scheme.onSurfaceVariant,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    entry.problemName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    summaryLine.isNotEmpty
+                                        ? '$summaryLine • $feeDisplay'
+                                        : feeDisplay,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              width: 28,
+                              height: 28,
+                              decoration: BoxDecoration(
+                                color: chevronBg,
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                              child: Icon(
+                                Icons.chevron_right_rounded,
+                                size: 18,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_canEdit || (_auth.isPatient && !entry.isBooked)) ...[
+                          const SizedBox(height: 10),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              if (_canEdit && !entry.isBooked) ...[
+                                IconButton(
+                                  tooltip: 'Edit Mapping',
+                                  icon: const Icon(Icons.edit_outlined, size: 19),
+                                  onPressed: _submitting
+                                      ? null
+                                      : () => _editMappingEntry(entry),
+                                ),
+                                IconButton(
+                                  tooltip: 'Delete Mapping',
+                                  icon: Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 19,
+                                    color: scheme.error,
+                                  ),
+                                  onPressed: _submitting
+                                      ? null
+                                      : () => _deleteMappingEntry(entry),
+                                ),
+                                const SizedBox(width: 4),
+                                FilledButton.tonalIcon(
+                                  style: FilledButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                  onPressed: _submitting
+                                      ? null
+                                      : () => _bookMappingEntry(entry),
+                                  icon: const Icon(
+                                    Icons.event_available_rounded,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Book'),
+                                ),
+                              ] else if (_auth.isPatient && !entry.isBooked) ...[
+                                FilledButton.tonalIcon(
+                                  style: FilledButton.styleFrom(
+                                    visualDensity: VisualDensity.compact,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                  ),
+                                  onPressed: () {
+                                    unawaited(HapticFeedback.selectionClick());
+                                    _bookMappingEntry(entry);
+                                  },
+                                  icon: const Icon(
+                                    Icons.calendar_month_rounded,
+                                    size: 16,
+                                  ),
+                                  label: const Text('Book Visit'),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
               ),
             );
           }),

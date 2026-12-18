@@ -5,11 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
-## [1.0.1+2] — 2026-12-18 — Navigation Refactor, Patient & Admin Role UI/UX Overhaul, and Visit Card Unification
+## [1.0.1+2] — 2026-12-18 — Navigation Refactor, Patient & Admin Role UI/UX Overhaul, and Visit Card Unification (`f8fc4a0`)
 
 ### 🎨 Role-Wide UI/UX Standardization, Visit Timeline & Card Redesign — by @Karthick
 
-**Commit**: *Pending (uncommitted)*. UI/UX, theme consistency, navigation chrome, and widget test suite updates only; no backend, API contract, data model, controller business-logic, permission, or database changes.
+**Commit**: [`f8fc4a0`] UI/UX, theme consistency, navigation chrome, and widget test suite updates only; no backend, API contract, data model, controller business-logic, permission, or database changes.
 
 #### 🧭 Navigation & Shared App Bar Chrome
 - **Context-Aware Drawer vs. Back Navigation** (`lib/features/shared/widgets/role_based_drawer.dart`):
@@ -47,3 +47,35 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Verified Checks**:
   - `flutter analyze`: **0 issues found** across modified Patient, Admin, Shared UI, and test files.
   - `flutter test test/ui`: **52 / 52 tests passed**.
+
+---
+
+## [Unreleased] — 2026-12-18 — Portal Card Unification, Clinical Record Overhaul & Membership/Loyalty Split
+
+### 🎨 Patient Portal, Clinical Record, Tele-Dentistry & Membership/Loyalty Refinement — by @Karthick
+
+**Commit**: *Pending (uncommitted)*. UI/UX, drawer route split, and widget test updates on top of [`f8fc4a0`](https://github.com/macincode/witte-dental/commit/f8fc4a0e03be6a491251312f6d2e4de20736e40f); no backend, API contract, data model, controller business-logic, permission, or database changes.
+
+#### ✨ Added
+- **Standalone Memberships Screen** (`lib/features/phase2/presentation/pages/memberships_screen.dart`):
+  - Created `MembershipsScreen` and wired `AppConstants.membershipsRoute` in `lib/app/routes/app_pages.dart` so Memberships opens as its own drawer destination separate from Loyalty & Refills.
+
+#### 🔄 Changed
+- **Patient Visit Timeline Procedure Wrapping** (`lib/features/patients/patient_visit_timeline_screen.dart`):
+  - Replaced the single-line `Row` ellipsis truncation on `_TimelineVisitCard`'s `Procedure / Treatment:` row with inline `Text.rich` (`TextSpan`) so longer procedure descriptions wrap cleanly.
+- **Unified Calendar Date-Badge Portal Cards across Visits, Prescriptions & Payments** (`lib/features/patients/patient_portal_screens.dart`, `lib/features/patients/patient_payments_content.dart`):
+  - Redesigned `PatientAppointmentsScreen` (`Visits`), `PatientPrescriptionsScreen` (`My Prescriptions`), and `PatientPaymentsContent` (`My Payments`) into scrollable filterable layouts with interactive neutral stat tiles (`_VisitStatPill`, `_SummaryMetricTile`), inline `HospitalSearchField`, `Pure Dark`-aware `FilterChip` bars, section headers, and single-container `50x54` calendar date-badge cards (`dd`/`MMM`, `HospitalStatusBadge`, concise single-line subtitle, and chevron affordance) that open `HospitalDetailSheet.show` on tap.
+- **Clinical Record Overhaul & Embedded Sub-Module Unification** (`lib/features/patients/patient_my_details_screen.dart`, `lib/features/patients/presentation/widgets/patient_safety_alerts_banner.dart`, `lib/features/patients/presentation/widgets/patient_consents_notes_tab.dart`, `lib/features/patients/presentation/widgets/patient_estimates_insurance_tab.dart`, `lib/features/shared/widgets/medical_reports_section.dart`, `lib/features/treatments/presentation/widgets/patient_diagnosis_treatment_tab.dart`, `lib/features/treatments/presentation/widgets/tooth_chart_widget.dart`):
+  - Removed the top patient details hero card (`_HeroPill`) from `PatientMyDetailsScreen`, moved Mobile/Email/Age-Gender details into `Demographics & Emergency Contact`, and added 4 Overview shortcut tiles (`Visits`, `Plans`, `Reports`, `Rx`).
+  - Unified Visits, Prescriptions, DICOM & Labs, Tooth & Plans, Medical Reports, Consents & Notes, and Estimates/Insurance/EMI panels onto neutral bordered single-container cards with detail sheets and `Pure Dark` surface/border parity.
+- **Tele-Dentistry Screen Redesign** (`lib/features/phase2/presentation/pages/tele_dentistry_screen.dart`):
+  - Redesigned `TeleDentistryScreen` with count tabs, `FilterChip` bars (`All`/`Scheduled`/`Completed` and `All`/`Pending`/`Completed`/`Red Flag`), unified `_TeleRecordCard` (`50x54` calendar date badges + `HospitalDetailSheet.show`), and `Pure Dark`-styled triage and check-in modal sheets.
+- **Loyalty & Refills Screen Focus & Deep-Link Routing** (`lib/features/phase2/presentation/pages/loyalty_membership_screen.dart`, `lib/app/routes/app_pages.dart`, `lib/features/admin/presentation/pages/pharmacy_screen.dart`, `lib/features/patients/patient_my_details_screen.dart`):
+  - Focused `LoyaltyMembershipScreen` (`AppConstants.loyaltyWalletRoute`) on 3 dedicated tabs (`Loyalty Wallet`, `Refills` with status filters, and `Receipt Vault`).
+  - Updated `PharmacyScreen` (`initialTab: 1`) and `PatientMyDetailsScreen` (`arguments: const {'tabIndex': 1}`) to deep-link directly to the Refills tab.
+- **Widget Tests** (`test/ui/patient_screens_ui_test.dart`, `test/ui/patient_remaining_screens_ui_test.dart`):
+  - Updated assertions for the calendar date-badge cards and removed Clinical Record hero banner, and added widget coverage for `TeleDentistryScreen`, `MembershipsScreen`, and the 3-tab `LoyaltyMembershipScreen` across `Light`, `Dark`, and `Pure Dark` themes.
+
+#### 🧪 Verified
+- `flutter analyze`: **0 issues found**.
+- `flutter test test/ui`: **54 / 54 tests passed**.

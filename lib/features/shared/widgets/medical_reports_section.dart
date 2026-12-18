@@ -603,9 +603,10 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
             ),
           if (_categories.isNotEmpty) ...[
             const SizedBox(height: 12),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
+            SizedBox(
+              height: 36,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
@@ -613,15 +614,27 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
                       label: Text('All (${_reports.length})'),
                       selected: _selectedCategoryId == null,
                       showCheckmark: false,
+                      visualDensity: VisualDensity.compact,
                       backgroundColor: cardColor,
-                      selectedColor: scheme.primary.withValues(alpha: 0.14),
+                      selectedColor: scheme.primary.withValues(
+                        alpha: pureDark ? 0.22 : 0.14,
+                      ),
+                      labelStyle: TextStyle(
+                        color: _selectedCategoryId == null
+                            ? scheme.primary
+                            : scheme.onSurface,
+                        fontWeight: _selectedCategoryId == null
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        fontSize: 12.5,
+                      ),
                       side: BorderSide(
                         color: _selectedCategoryId == null
                             ? scheme.primary
                             : borderColor,
                       ),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       onSelected: (_) =>
                           setState(() => _selectedCategoryId = null),
@@ -642,13 +655,23 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
                         label: Text('${cat['name'] ?? 'Type'} ($count)'),
                         selected: selected,
                         showCheckmark: false,
+                        visualDensity: VisualDensity.compact,
                         backgroundColor: cardColor,
-                        selectedColor: scheme.primary.withValues(alpha: 0.14),
+                        selectedColor: scheme.primary.withValues(
+                          alpha: pureDark ? 0.22 : 0.14,
+                        ),
+                        labelStyle: TextStyle(
+                          color: selected ? scheme.primary : scheme.onSurface,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          fontSize: 12.5,
+                        ),
                         side: BorderSide(
                           color: selected ? scheme.primary : borderColor,
                         ),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         onSelected: (_) =>
                             setState(() => _selectedCategoryId = cid),
@@ -676,105 +699,138 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
               final category = (r['category_name'] ?? 'Report').toString();
               final note = (r['medical_document'] ?? '').toString().trim();
               final date = formatAppointmentDate(r['created_at']);
+              final isDark = theme.brightness == Brightness.dark;
+              final chevronBg = pureDark
+                  ? AppTheme.pureDarkContainerHigh
+                  : scheme.surfaceContainerHighest.withValues(
+                      alpha: isDark ? 0.45 : 0.55,
+                    );
 
               return Padding(
                 padding: const EdgeInsets.only(bottom: 10),
                 child: Material(
                   color: cardColor,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: borderColor),
-                  ),
+                  borderRadius: BorderRadius.circular(18),
                   clipBehavior: Clip.antiAlias,
-                  child: ListTile(
+                  child: InkWell(
                     onTap: () => _openReportViewer(r),
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    leading: isImg && docUrl.isNotEmpty
-                        ? ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: CachedNetworkImage(
-                              imageUrl: docUrl,
-                              width: 48,
-                              height: 48,
-                              fit: BoxFit.cover,
-                              errorWidget: (_, __, ___) => Container(
-                                width: 48,
-                                height: 48,
-                                decoration: BoxDecoration(
-                                  color: scheme.primary.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Row(
+                        children: [
+                          if (isImg && docUrl.isNotEmpty)
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(13),
+                              child: CachedNetworkImage(
+                                imageUrl: docUrl,
+                                width: 50,
+                                height: 54,
+                                fit: BoxFit.cover,
+                                errorWidget: (_, __, ___) => Container(
+                                  width: 50,
+                                  height: 54,
+                                  decoration: BoxDecoration(
+                                    color: scheme.primary.withValues(
+                                      alpha: pureDark ? 0.16 : 0.08,
+                                    ),
+                                    borderRadius: BorderRadius.circular(13),
+                                    border: Border.all(
+                                      color: scheme.primary.withValues(
+                                        alpha: 0.2,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.description_outlined,
+                                    color: scheme.primary,
+                                  ),
                                 ),
-                                child: Icon(
-                                  Icons.description_outlined,
+                              ),
+                            )
+                          else
+                            Container(
+                              width: 50,
+                              height: 54,
+                              decoration: BoxDecoration(
+                                color: scheme.primary.withValues(
+                                  alpha: pureDark ? 0.16 : 0.08,
+                                ),
+                                borderRadius: BorderRadius.circular(13),
+                                border: Border.all(
+                                  color: scheme.primary.withValues(alpha: 0.2),
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.picture_as_pdf_rounded,
+                                color: scheme.primary,
+                              ),
+                            ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                HospitalStatusBadge(
+                                  label: category,
                                   color: scheme.primary,
                                 ),
-                              ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  note.isNotEmpty ? note : category,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                if (date.isNotEmpty && date != '-') ...[
+                                  const SizedBox(height: 3),
+                                  Text(
+                                    date,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ],
                             ),
-                          )
-                        : Container(
-                            width: 48,
-                            height: 48,
+                          ),
+                          if (widget.canDelete) ...[
+                            const SizedBox(width: 4),
+                            IconButton(
+                              tooltip: 'Delete Report',
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                color: AppTheme.errorColor,
+                                size: 20,
+                              ),
+                              onPressed: () => _deleteReport(r),
+                            ),
+                          ],
+                          const SizedBox(width: 6),
+                          Container(
+                            width: 28,
+                            height: 28,
                             decoration: BoxDecoration(
-                              color: scheme.primary.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(12),
+                              color: chevronBg,
+                              borderRadius: BorderRadius.circular(9),
                             ),
                             child: Icon(
-                              Icons.picture_as_pdf_rounded,
-                              color: scheme.primary,
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
                             ),
                           ),
-                    title: Text(
-                      note.isNotEmpty ? note : category,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 5),
-                      child: Wrap(
-                        spacing: 8,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          HospitalStatusBadge(
-                            label: category,
-                            color: scheme.primary,
-                          ),
-                          if (date.isNotEmpty)
-                            Text(
-                              date,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
                         ],
                       ),
-                    ),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(
-                          tooltip: 'View Report',
-                          icon: Icon(
-                            Icons.visibility_outlined,
-                            color: scheme.primary,
-                          ),
-                          onPressed: () => _openReportViewer(r),
-                        ),
-                        if (widget.canDelete)
-                          IconButton(
-                            tooltip: 'Delete Report',
-                            icon: const Icon(
-                              Icons.delete_outline_rounded,
-                              color: AppTheme.errorColor,
-                            ),
-                            onPressed: () => _deleteReport(r),
-                          ),
-                      ],
                     ),
                   ),
                 ),

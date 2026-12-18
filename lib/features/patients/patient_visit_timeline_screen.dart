@@ -1949,27 +1949,25 @@ class _TimelineVisitCard extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   if (info.treatmentMethod != '-') ...[
-                                    Row(
-                                      children: [
-                                        Text(
-                                          'Procedure / Treatment:',
-                                          overflow: TextOverflow.ellipsis,
-                                           style: theme.textTheme.titleSmall?.copyWith(
-                                                                      fontWeight: FontWeight.w700,
-                                                                      fontSize: 12,
-                                              ),
-                                        ),
-                                        const SizedBox(width: 3),
-                                    Expanded(
-                                      child: Text(
-                                        info.treatmentMethod,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.bodySmall,
+                                    Text.rich(
+                                      TextSpan(
+                                        children: [
+                                          TextSpan(
+                                            text: 'Procedure / Treatment: ',
+                                            style: theme.textTheme.labelSmall
+                                                ?.copyWith(
+                                                  color:
+                                                      scheme.onSurfaceVariant,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                          ),
+                                          TextSpan(
+                                            text: info.treatmentMethod,
+                                            style: theme.textTheme.bodySmall,
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                      ],
-                                    ),
-                                    
                                     const SizedBox(height: 10),
                                   ],
                                   if (info.summaries.isNotEmpty) ...[

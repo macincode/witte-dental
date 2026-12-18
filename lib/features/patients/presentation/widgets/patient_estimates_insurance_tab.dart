@@ -128,16 +128,20 @@ class _PatientEstimatesInsuranceTabState
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
 
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final pureDark =
         (Get.isRegistered<ThemeController>() &&
             Get.find<ThemeController>().isPureDark) ||
-        Theme.of(context).scaffoldBackgroundColor ==
-            AppTheme.pureDarkBackgroundColor;
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
     final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
+    final chevronBg = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.45 : 0.55);
 
     return RefreshIndicator(
       color: scheme.primary,
@@ -145,8 +149,8 @@ class _PatientEstimatesInsuranceTabState
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: [
-          const HospitalSectionHeader(
-            title: 'Treatment Cost Estimates',
+          HospitalSectionHeader(
+            title: 'Treatment Cost Estimates (${_estimates.length})',
             subtitle: 'Transparent care quotes & online approval',
           ),
           const SizedBox(height: 10),
@@ -155,20 +159,32 @@ class _PatientEstimatesInsuranceTabState
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: cardColor,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: borderColor),
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.request_quote_outlined,
-                    color: scheme.onSurfaceVariant,
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(
+                        alpha: pureDark ? 0.16 : 0.08,
+                      ),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      Icons.request_quote_outlined,
+                      color: scheme.primary,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       'No treatment cost estimates created yet.',
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],
@@ -178,103 +194,251 @@ class _PatientEstimatesInsuranceTabState
             ..._estimates.map((est) {
               final status = '${est['status'] ?? 'sent'}';
               final token = '${est['share_token'] ?? ''}';
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(15),
-                decoration: BoxDecoration(
+              final estNo = '${est['estimate_number'] ?? 'Estimate'}';
+              final title = '${est['title'] ?? 'Treatment Estimate'}';
+              final totalDisplay =
+                  '${est['currency_code'] ?? ''} ${est['total_amount'] ?? 0}'
+                      .trim();
+              final taxAmt = double.tryParse('${est['tax_amount'] ?? 0}') ?? 0;
+              final taxMode = (est['tax_mode'] ?? 'inclusive').toString();
+              final modeLabel =
+                  taxMode == 'exclusive' ? 'Excl. GST' : 'Incl. GST';
+              final cgst =
+                  double.tryParse('${est['cgst_amount'] ?? taxAmt / 2}') ??
+                  (taxAmt / 2);
+              final sgst =
+                  double.tryParse('${est['sgst_amount'] ?? taxAmt - cgst}') ??
+                  (taxAmt - cgst);
+              final gstBreakdown = taxAmt <= 0
+                  ? '0% Exempt (SAC 9993) • $modeLabel'
+                  : '$modeLabel • CGST ${cgst.toStringAsFixed(2)} + SGST ${sgst.toStringAsFixed(2)}';
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Material(
                   color: cardColor,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '${est['title'] ?? 'Estimate'}',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 15,
-                            ),
-                          ),
+                  borderRadius: BorderRadius.circular(18),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => HospitalDetailSheet.show(
+                      context,
+                      title: title,
+                      subtitle: estNo,
+                      badge: status.toUpperCase(),
+                      icon: Icons.request_quote_outlined,
+                      fields: [
+                        HospitalDetailField(
+                          label: 'Estimate Number',
+                          value: estNo,
+                          icon: Icons.tag_rounded,
                         ),
-                        const SizedBox(width: 8),
-                        HospitalStatusBadge(label: status.toUpperCase()),
+                        HospitalDetailField(
+                          label: 'Total Estimate',
+                          value: totalDisplay,
+                          icon: Icons.payments_outlined,
+                        ),
+                        HospitalDetailField(
+                          label: 'Tax / GST Details',
+                          value: gstBreakdown,
+                          icon: Icons.calculate_outlined,
+                        ),
+                        HospitalDetailField(
+                          label: 'Approval Status',
+                          value: status.toUpperCase(),
+                          icon: Icons.info_outline_rounded,
+                        ),
+                      ],
+                      actions: [
+                        if (token.isNotEmpty)
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              Clipboard.setData(
+                                ClipboardData(
+                                  text:
+                                      'https://witte.macincode.com/estimate/$token',
+                                ),
+                              );
+                              Get.snackbar(
+                                'Copied',
+                                'Approval link copied to clipboard.',
+                                snackPosition: SnackPosition.BOTTOM,
+                              );
+                            },
+                            icon: const Icon(Icons.copy, size: 16),
+                            label: const Text('Copy Link'),
+                          ),
+                        if (widget.canApproveEstimate && status != 'approved')
+                          FilledButton.icon(
+                            onPressed: () {
+                              Navigator.of(context).pop();
+                              _approveEstimate(est);
+                            },
+                            icon: const Icon(
+                              Icons.check_circle_outline,
+                              size: 16,
+                            ),
+                            label: const Text('Approve Plan'),
+                          ),
                       ],
                     ),
-                    const SizedBox(height: 4),
-                    Text(() {
-                      final base =
-                          '${est['estimate_number']} • Total: ${est['currency_code']} ${est['total_amount']}';
-                      final taxAmt =
-                          double.tryParse('${est['tax_amount'] ?? 0}') ?? 0;
-                      final taxMode = (est['tax_mode'] ?? 'inclusive')
-                          .toString();
-                      final modeLabel = taxMode == 'exclusive'
-                          ? 'Excl. GST'
-                          : 'Incl. GST';
-                      if (taxAmt <= 0) {
-                        return '$base • 0% Exempt (SAC 9993) · $modeLabel';
-                      }
-                      final cgst =
-                          double.tryParse(
-                            '${est['cgst_amount'] ?? taxAmt / 2}',
-                          ) ??
-                          (taxAmt / 2);
-                      final sgst =
-                          double.tryParse(
-                            '${est['sgst_amount'] ?? taxAmt - cgst}',
-                          ) ??
-                          (taxAmt - cgst);
-                      return '$base ($modeLabel • CGST ${cgst.toStringAsFixed(2)} + SGST ${sgst.toStringAsFixed(2)})';
-                    }(), style: Theme.of(context).textTheme.bodySmall),
-                    if (token.isNotEmpty ||
-                        (widget.canApproveEstimate &&
-                            status != 'approved')) ...[
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (token.isNotEmpty)
-                            OutlinedButton.icon(
-                              onPressed: () {
-                                Clipboard.setData(
-                                  ClipboardData(
-                                    text:
-                                        'https://witte.macincode.com/estimate/$token',
+                          Row(
+                            children: [
+                              Container(
+                                width: 44,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  color: scheme.primary.withValues(
+                                    alpha: pureDark ? 0.16 : 0.08,
                                   ),
-                                );
-                                Get.snackbar(
-                                  'Copied',
-                                  'Approval link copied to clipboard.',
-                                  snackPosition: SnackPosition.BOTTOM,
-                                );
-                              },
-                              icon: const Icon(Icons.copy, size: 15),
-                              label: const Text('Copy Link'),
-                            ),
-                          if (widget.canApproveEstimate && status != 'approved')
-                            FilledButton.icon(
-                              onPressed: () => _approveEstimate(est),
-                              icon: const Icon(
-                                Icons.check_circle_outline,
-                                size: 15,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: scheme.primary.withValues(alpha: 0.2),
+                                  ),
+                                ),
+                                child: Icon(
+                                  Icons.request_quote_outlined,
+                                  color: scheme.primary,
+                                  size: 20,
+                                ),
                               ),
-                              label: const Text('Approve Plan'),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        HospitalStatusBadge(
+                                          label: status.toUpperCase(),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Flexible(
+                                          child: Text(
+                                            estNo,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.labelSmall
+                                                ?.copyWith(
+                                                  color:
+                                                      scheme.onSurfaceVariant,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w800,
+                                            fontSize: 15,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      'Total $totalDisplay • $modeLabel',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                width: 28,
+                                height: 28,
+                                decoration: BoxDecoration(
+                                  color: chevronBg,
+                                  borderRadius: BorderRadius.circular(9),
+                                ),
+                                child: Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 18,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (token.isNotEmpty ||
+                              (widget.canApproveEstimate &&
+                                  status != 'approved')) ...[
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                if (token.isNotEmpty)
+                                  OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                    ),
+                                    onPressed: () {
+                                      Clipboard.setData(
+                                        ClipboardData(
+                                          text:
+                                              'https://witte.macincode.com/estimate/$token',
+                                        ),
+                                      );
+                                      Get.snackbar(
+                                        'Copied',
+                                        'Approval link copied to clipboard.',
+                                        snackPosition: SnackPosition.BOTTOM,
+                                      );
+                                    },
+                                    icon: const Icon(Icons.copy, size: 15),
+                                    label: const Text('Copy Link'),
+                                  ),
+                                if (widget.canApproveEstimate &&
+                                    status != 'approved')
+                                  FilledButton.tonalIcon(
+                                    style: FilledButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                    ),
+                                    onPressed: () => _approveEstimate(est),
+                                    icon: const Icon(
+                                      Icons.check_circle_outline,
+                                      size: 15,
+                                    ),
+                                    label: const Text('Approve Plan'),
+                                  ),
+                              ],
                             ),
+                          ],
                         ],
                       ),
-                    ],
-                  ],
+                    ),
+                  ),
                 ),
               );
             }),
-          const SizedBox(height: 18),
-          const HospitalSectionHeader(
-            title: 'Insurance Policies & Claims',
+          const SizedBox(height: 16),
+          HospitalSectionHeader(
+            title:
+                'Insurance Policies & Claims (${_policies.length + _claims.length})',
             subtitle: 'Linked coverage and claim statuses',
           ),
           const SizedBox(height: 10),
@@ -283,17 +447,29 @@ class _PatientEstimatesInsuranceTabState
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: cardColor,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: borderColor),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.shield_outlined, color: scheme.onSurfaceVariant),
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(
+                        alpha: pureDark ? 0.16 : 0.08,
+                      ),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(Icons.shield_outlined, color: scheme.primary),
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       'No insurance policies or claims linked.',
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],
@@ -306,19 +482,22 @@ class _PatientEstimatesInsuranceTabState
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: cardColor,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: borderColor),
                 ),
                 child: Row(
                   children: [
                     Container(
-                      width: 38,
-                      height: 38,
+                      width: 44,
+                      height: 44,
                       decoration: BoxDecoration(
                         color: scheme.primary.withValues(
-                          alpha: pureDark ? 0.22 : 0.12,
+                          alpha: pureDark ? 0.16 : 0.08,
                         ),
-                        borderRadius: BorderRadius.circular(11),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: scheme.primary.withValues(alpha: 0.2),
+                        ),
                       ),
                       child: Icon(
                         Icons.shield_outlined,
@@ -333,12 +512,20 @@ class _PatientEstimatesInsuranceTabState
                         children: [
                           Text(
                             '${pol['payer_name'] ?? 'Insurance Payer'}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 3),
                           Text(
                             'Policy #${pol['policy_number']} • Co-pay ${pol['copay_pct']}%',
-                            style: Theme.of(context).textTheme.bodySmall,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
@@ -347,61 +534,138 @@ class _PatientEstimatesInsuranceTabState
                 ),
               ),
             ),
-            ..._claims.map(
-              (c) => Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
+            ..._claims.map((c) {
+              final claimStatus = '${c['status'] ?? 'pending'}'.toUpperCase();
+              final claimNo = '${c['claim_number'] ?? 'Claim'}';
+              final payer = '${c['payer_name'] ?? 'Insurance Claim'}';
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Material(
                   color: cardColor,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: AppTheme.tealAccent.withValues(
-                          alpha: pureDark ? 0.22 : 0.12,
+                  borderRadius: BorderRadius.circular(18),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => HospitalDetailSheet.show(
+                      context,
+                      title: payer,
+                      subtitle: 'Claim #$claimNo',
+                      badge: claimStatus,
+                      icon: Icons.assignment_turned_in_outlined,
+                      fields: [
+                        HospitalDetailField(
+                          label: 'Total Billed',
+                          value: '${c['total_billed'] ?? 0}',
+                          icon: Icons.receipt_long_outlined,
                         ),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: const Icon(
-                        Icons.assignment_turned_in_outlined,
-                        color: AppTheme.tealAccent,
-                        size: 20,
-                      ),
+                        HospitalDetailField(
+                          label: 'Insurer Share',
+                          value: '${c['insurer_share'] ?? 0}',
+                          icon: Icons.shield_outlined,
+                        ),
+                        HospitalDetailField(
+                          label: 'Patient Co-pay',
+                          value: '${c['patient_share'] ?? 0}',
+                          icon: Icons.account_balance_wallet_outlined,
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Row(
                         children: [
-                          Text(
-                            '${c['claim_number']} • ${c['payer_name'] ?? ''}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          Container(
+                            width: 44,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: scheme.primary.withValues(
+                                alpha: pureDark ? 0.16 : 0.08,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: scheme.primary.withValues(alpha: 0.2),
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.assignment_turned_in_outlined,
+                              color: scheme.primary,
+                              size: 20,
+                            ),
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Billed: ${c['total_billed']} (Insurer: ${c['insurer_share']} / Co-pay: ${c['patient_share']})',
-                            style: Theme.of(context).textTheme.bodySmall,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    HospitalStatusBadge(label: claimStatus),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        claimNo,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color: scheme.onSurfaceVariant,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  payer,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'Billed ${c['total_billed']} • Co-pay ${c['patient_share']}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: chevronBg,
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    HospitalStatusBadge(
-                      label: '${c['status']}'.toUpperCase(),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            }),
           ],
-          const SizedBox(height: 18),
-          const HospitalSectionHeader(
-            title: 'EMI Installment Plans',
+          const SizedBox(height: 16),
+          HospitalSectionHeader(
+            title: 'EMI Installment Plans (${_emiPlans.length})',
             subtitle: 'Scheduled care payment installments',
           ),
           const SizedBox(height: 10),
@@ -410,20 +674,32 @@ class _PatientEstimatesInsuranceTabState
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: cardColor,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: borderColor),
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.calendar_view_month_rounded,
-                    color: scheme.onSurfaceVariant,
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(
+                        alpha: pureDark ? 0.16 : 0.08,
+                      ),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      Icons.calendar_view_month_rounded,
+                      color: scheme.primary,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       'No EMI installment plans active.',
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],
@@ -437,53 +713,96 @@ class _PatientEstimatesInsuranceTabState
                 padding: const EdgeInsets.all(15),
                 decoration: BoxDecoration(
                   color: cardColor,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: borderColor),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      '${plan['plan_title']}',
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Total: ${plan['total_amount']} • ${plan['installment_count']} installments (${plan['frequency']})',
-                      style: Theme.of(context).textTheme.bodySmall,
+                    Row(
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: scheme.primary.withValues(
+                              alpha: pureDark ? 0.16 : 0.08,
+                            ),
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: Icon(
+                            Icons.calendar_view_month_rounded,
+                            color: scheme.primary,
+                            size: 19,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${plan['plan_title']}',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              Text(
+                                'Total: ${plan['total_amount']} • ${plan['installment_count']} (${plan['frequency']})',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
                     Divider(
-                      height: 18,
+                      height: 20,
                       color: borderColor.withValues(alpha: 0.7),
                     ),
                     ...installments.whereType<Map>().map((inst) {
                       final paid = inst['status'] == 'paid';
                       final instId = int.tryParse('${inst['id']}') ?? 0;
-                      return ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          'Installment #${inst['installment_no']} • ${inst['due_date']}',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: Text('Amount: ${inst['amount']}'),
-                        trailing: paid
-                            ? const HospitalStatusBadge(
-                                label: 'PAID',
-                                color: AppTheme.successColor,
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Installment #${inst['installment_no']} • ${inst['due_date']}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 13.5,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Amount: ${inst['amount']}',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            if (paid)
+                              const HospitalStatusBadge(label: 'PAID')
+                            else if (widget.canManageBilling && instId > 0)
+                              FilledButton.tonal(
+                                style: FilledButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                ),
+                                onPressed: () => _payInstallment(instId),
+                                child: const Text('Pay'),
                               )
-                            : (widget.canManageBilling && instId > 0
-                                  ? FilledButton(
-                                      onPressed: () => _payInstallment(instId),
-                                      child: const Text('Pay'),
-                                    )
-                                  : const HospitalStatusBadge(
-                                      label: 'PENDING',
-                                      color: AppTheme.warningColor,
-                                    )),
+                            else
+                              const HospitalStatusBadge(label: 'PENDING'),
+                          ],
+                        ),
                       );
                     }),
                   ],

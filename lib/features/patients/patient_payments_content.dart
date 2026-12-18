@@ -4,12 +4,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/constants/api_endpoints.dart';
 import '../../core/controllers/theme_controller.dart';
 import '../../core/services/dio_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/gst_calculator.dart';
+import '../../core/utils/haptic_utils.dart';
 import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../payments/razorpay_payment_helper.dart';
@@ -19,7 +21,7 @@ import '../treatments/presentation/widgets/clinic_payment_sheet.dart';
 
 /// Shared Payment Summary, Clinic Treatment Dues (`/list_payment_trans`),
 /// and Online Payment Receipts view for Patient Portal and Patient Details.
-class PatientPaymentsContent extends StatelessWidget {
+class PatientPaymentsContent extends StatefulWidget {
   const PatientPaymentsContent({
     required this.treatmentPayments,
     required this.onlineReceipts,
@@ -42,6 +44,54 @@ class PatientPaymentsContent extends StatelessWidget {
   final String? patientEmail;
   final int hospitalId;
   final VoidCallback onPaymentSuccess;
+
+  @override
+  State<PatientPaymentsContent> createState() => _PatientPaymentsContentState();
+}
+
+class _PatientPaymentsContentState extends State<PatientPaymentsContent> {
+  final TextEditingController _visitSearchController = TextEditingController();
+  final TextEditingController _rxSearchController = TextEditingController();
+
+  String _visitFilter = 'All';
+  String _visitQuery = '';
+  String _rxFilter = 'All';
+  String _rxQuery = '';
+
+  @override
+  void dispose() {
+    _visitSearchController.dispose();
+    _rxSearchController.dispose();
+    super.dispose();
+  }
+
+  ({String day, String month})? _parsePaymentDayMonth(String raw) {
+    final clean = raw.trim();
+    if (clean.isEmpty || clean == '-') return null;
+    var parsed = DateTime.tryParse(clean);
+    if (parsed == null && clean.contains(' ')) {
+      parsed = DateTime.tryParse(clean.split(' ').first);
+    }
+    if (parsed == null) {
+      for (final pattern in const [
+        'dd MMM yyyy',
+        'd MMM yyyy',
+        'dd-MM-yyyy',
+        'dd/MM/yyyy',
+        'yyyy/MM/dd',
+      ]) {
+        try {
+          parsed = DateFormat(pattern).parseStrict(clean);
+          break;
+        } catch (_) {}
+      }
+    }
+    if (parsed == null) return null;
+    return (
+      day: DateFormat('dd').format(parsed),
+      month: DateFormat('MMM').format(parsed).toUpperCase(),
+    );
+  }
 
   String _currencySymbol() => Get.isRegistered<AuthController>()
       ? Get.find<AuthController>().currencySymbol
@@ -179,7 +229,7 @@ class PatientPaymentsContent extends StatelessWidget {
     final borderColor = isPureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
-    final visitReceipts = onlineReceipts.where((receipt) {
+    final visitReceipts = widget.onlineReceipts.where((receipt) {
       final source = '${receipt['source'] ?? ''}'.toLowerCase();
       if (source == 'clinic' || source == 'pharmacy') {
         return false;
@@ -196,7 +246,7 @@ class PatientPaymentsContent extends StatelessWidget {
 
     final clinicHistoryReceipts = <Map<String, dynamic>>[];
     final seenHistoryKeys = <String>{};
-    for (final item in treatmentPayments) {
+    for (final item in widget.treatmentPayments) {
       for (final h in item.paymentHistory) {
         final invoice = '${h['invoice'] ?? ''}'.trim();
         final id = '${h['id'] ?? ''}'.trim();
@@ -227,12 +277,12 @@ class PatientPaymentsContent extends StatelessWidget {
       clinicHistoryReceipts.add(r);
     }
 
-    final visitBilled = treatmentPayments.fold<double>(
+    final visitBilled = widget.treatmentPayments.fold<double>(
       0,
       (sum, item) => sum + item.discountedTotal,
     );
-    final visitPaid = treatmentPayments.isNotEmpty
-        ? treatmentPayments.fold<double>(
+    final visitPaid = widget.treatmentPayments.isNotEmpty
+        ? widget.treatmentPayments.fold<double>(
             0,
             (sum, item) => sum + item.paidAmount,
           )
@@ -245,11 +295,11 @@ class PatientPaymentsContent extends StatelessWidget {
                     ) ??
                     0),
           );
-    final prescriptionBilled = prescriptionPaymentGroups.fold<double>(
+    final prescriptionBilled = widget.prescriptionPaymentGroups.fold<double>(
       0,
       (sum, group) => sum + (_prescriptionSummary(group)['billed'] as double),
     );
-    final prescriptionPaid = prescriptionPaymentGroups.fold<double>(
+    final prescriptionPaid = widget.prescriptionPaymentGroups.fold<double>(
       0,
       (sum, group) => sum + (_prescriptionSummary(group)['paid'] as double),
     );
@@ -267,13 +317,14 @@ class PatientPaymentsContent extends StatelessWidget {
     final canManageClinicPay =
         auth != null && ClinicalAccessPolicy.canManageClinicPayments(auth);
     final canInitiatePayment =
-        patientId > 0 && ((auth?.isPatient ?? false) || canManageClinicPay);
+        widget.patientId > 0 &&
+        ((auth?.isPatient ?? false) || canManageClinicPay);
     return DefaultTabController(
       length: 2,
       child: Column(
         children: [
           Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             decoration: BoxDecoration(
               color: cardColor,
               border: Border(
@@ -297,7 +348,6 @@ class PatientPaymentsContent extends StatelessWidget {
                       child: _SummaryMetricTile(
                         label: 'Billed',
                         value: _formatInr(totalBilled),
-                        color: scheme.primary,
                         icon: Icons.receipt_long_rounded,
                         pureDark: isPureDark,
                       ),
@@ -307,7 +357,6 @@ class PatientPaymentsContent extends StatelessWidget {
                       child: _SummaryMetricTile(
                         label: 'Paid',
                         value: _formatInr(totalPaid),
-                        color: AppTheme.successColor,
                         icon: Icons.check_circle_outline_rounded,
                         pureDark: isPureDark,
                       ),
@@ -317,9 +366,6 @@ class PatientPaymentsContent extends StatelessWidget {
                       child: _SummaryMetricTile(
                         label: 'Due',
                         value: _formatInr(totalDue),
-                        color: totalDue > 0.01
-                            ? AppTheme.errorColor
-                            : AppTheme.successColor,
                         icon: Icons.account_balance_wallet_outlined,
                         pureDark: isPureDark,
                       ),
@@ -344,10 +390,11 @@ class PatientPaymentsContent extends StatelessWidget {
               tabs: [
                 Tab(
                   text:
-                      'Visits (${treatmentPayments.length + visitReceipts.length})',
+                      'Visits (${widget.treatmentPayments.length + visitReceipts.length})',
                 ),
                 Tab(
-                  text: 'Prescriptions (${prescriptionPaymentGroups.length})',
+                  text:
+                      'Prescriptions (${widget.prescriptionPaymentGroups.length})',
                 ),
               ],
             ),
@@ -380,7 +427,7 @@ class PatientPaymentsContent extends StatelessWidget {
     bool canManageClinicPay,
     List<Map<String, dynamic>> clinicHistoryReceipts,
   ) {
-    if (treatmentPayments.isEmpty && clinicHistoryReceipts.isEmpty) {
+    if (widget.treatmentPayments.isEmpty && clinicHistoryReceipts.isEmpty) {
       return const Center(
         child: HospitalEmptyState(
           icon: Icons.event_note_outlined,
@@ -390,446 +437,193 @@ class PatientPaymentsContent extends StatelessWidget {
       );
     }
 
+    final query = _visitQuery.trim().toLowerCase();
+    final filteredBills = widget.treatmentPayments.where((item) {
+      final hasDue = item.dueAmount > 0.01;
+      if (_visitFilter == 'Due' && !hasDue) return false;
+      if (_visitFilter == 'Paid' && hasDue) return false;
+      if (query.isEmpty) return true;
+      final hay = [
+        item.title,
+        item.dateDisplay,
+        item.doctorName,
+        item.statusLabel,
+        item.typeOrTooth,
+      ].join(' ').toLowerCase();
+      return hay.contains(query);
+    }).toList();
+
+    final filteredReceipts = clinicHistoryReceipts.where((p) {
+      if (_visitFilter == 'Due') return false;
+      if (query.isEmpty) return true;
+      final hay = [
+        p['description'],
+        p['status'],
+        p['invoice_no'],
+        p['invoice_number'],
+        p['created_at'],
+        p['paid_at'],
+      ].join(' ').toLowerCase();
+      return hay.contains(query);
+    }).toList();
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
       children: [
-        if (treatmentPayments.isNotEmpty) ...[
+        HospitalSearchField(
+          controller: _visitSearchController,
+          hintText: 'Search bills, dates, or receipts...',
+          onChanged: (value) => setState(() => _visitQuery = value),
+        ),
+        const SizedBox(height: 10),
+        _PaymentFilterRow(
+          selected: _visitFilter,
+          onSelected: (value) => setState(() => _visitFilter = value),
+        ),
+        const SizedBox(height: 14),
+        if (filteredBills.isEmpty && filteredReceipts.isEmpty)
+          HospitalEmptyState(
+            icon: Icons.payments_outlined,
+            title: query.isNotEmpty
+                ? 'No matching visit payments'
+                : 'No $_visitFilter visit payments',
+            subtitle: query.isNotEmpty
+                ? 'Try another search term or clear filters.'
+                : 'Switch filter above to view all visit billing records.',
+          ),
+        if (filteredBills.isNotEmpty) ...[
           const HospitalSectionHeader(
             title: 'Appointment & Visit Billing',
             subtitle: 'Treatment charges, paid amounts, and outstanding dues',
           ),
           const SizedBox(height: 10),
-          ...treatmentPayments.map((item) {
-            final theme = Theme.of(context);
-            final scheme = theme.colorScheme;
-            final isDark = theme.brightness == Brightness.dark;
-            final pureDark =
-                theme.scaffoldBackgroundColor ==
-                AppTheme.pureDarkBackgroundColor;
-            final cardColor = pureDark
-                ? AppTheme.pureDarkSurfaceColor
-                : scheme.surface;
-            final borderColor = pureDark
-                ? AppTheme.pureDarkBorderColor
-                : scheme.outlineVariant;
-            final innerSurface = pureDark
-                ? AppTheme.pureDarkContainerHigh
-                : scheme.surfaceContainerHighest.withValues(
-                    alpha: isDark ? 0.35 : 0.45,
-                  );
+          ...filteredBills.map((item) {
             final hasDue = item.dueAmount > 0.01;
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Material(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(18),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => HospitalDetailSheet.show(
-                    context,
-                    title: item.title,
-                    subtitle: '${item.dateDisplay} • ${item.doctorName}',
-                    badge: item.statusLabel,
-                    icon: Icons.receipt_long_rounded,
-                    fields: [
-                      HospitalDetailField(
-                        label: 'Type / Tooth No.',
-                        value: item.typeOrTooth,
-                        icon: Icons.medical_services_outlined,
-                      ),
-                      HospitalDetailField(
-                        label: 'Treatment Method',
-                        value: item.methodSummary,
-                        icon: Icons.healing_outlined,
-                      ),
-                      HospitalDetailField(
-                        label: 'Total Fee',
-                        value: _formatInr(item.totalAmount),
-                        icon: Icons.payments_outlined,
-                      ),
-                      if (item.discountAmount > 0)
-                        HospitalDetailField(
-                          label: 'Discount',
-                          value: '-${_formatInr(item.discountAmount)}',
-                          icon: Icons.discount_outlined,
-                        ),
-                      HospitalDetailField(
-                        label: 'Paid Amount',
-                        value: _formatInr(item.paidAmount),
-                        icon: Icons.check_circle_outline_rounded,
-                      ),
-                      HospitalDetailField(
-                        label: 'Due Balance',
-                        value: _formatInr(item.dueAmount),
-                        icon: Icons.account_balance_wallet_outlined,
-                      ),
-                    ],
-                    actions: [
-                      if (hasDue && canInitiatePayment)
-                        FilledButton.icon(
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                            _handleItemPayAction(
-                              context,
-                              item: item,
-                              canManageClinicPay: canManageClinicPay,
-                            );
-                          },
-                          icon: const Icon(Icons.credit_card_rounded),
-                          label: Text(
-                            canManageClinicPay
-                                ? 'Collect ${_formatInr(item.dueAmount)}'
-                                : 'Pay Due ${_formatInr(item.dueAmount)}',
-                          ),
-                        ),
-                    ],
+            return _PaymentRecordCard(
+              dateParts: _parsePaymentDayMonth(item.dateDisplay),
+              fallbackIcon: Icons.receipt_long_rounded,
+              status: item.statusLabel,
+              kindLabel: 'Visit Bill',
+              title: item.title,
+              subtitle: hasDue
+                  ? 'Total ${_formatInr(item.discountedTotal)} • Due ${_formatInr(item.dueAmount)}'
+                  : 'Total ${_formatInr(item.discountedTotal)}',
+              actionLabel: hasDue && canInitiatePayment
+                  ? (canManageClinicPay ? 'Collect' : 'Pay Due')
+                  : null,
+              onAction: hasDue && canInitiatePayment
+                  ? () => _handleItemPayAction(
+                      context,
+                      item: item,
+                      canManageClinicPay: canManageClinicPay,
+                    )
+                  : null,
+              onTap: () => HospitalDetailSheet.show(
+                context,
+                title: item.title,
+                subtitle: '${item.dateDisplay} • ${item.doctorName}',
+                badge: item.statusLabel,
+                icon: Icons.receipt_long_rounded,
+                fields: [
+                  HospitalDetailField(
+                    label: 'Type / Tooth No.',
+                    value: item.typeOrTooth,
+                    icon: Icons.medical_services_outlined,
                   ),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: borderColor),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 9,
-                          ),
-                          decoration: BoxDecoration(
-                            color: scheme.primary.withValues(
-                              alpha: pureDark ? 0.14 : (isDark ? 0.12 : 0.06),
-                            ),
-                            border: Border(
-                              bottom: BorderSide(
-                                color: borderColor.withValues(alpha: 0.6),
-                              ),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: scheme.primary.withValues(
-                                    alpha: pureDark ? 0.24 : 0.14,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  'BILL',
-                                  style: TextStyle(
-                                    color: scheme.primary,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  item.dateDisplay,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              HospitalStatusBadge(label: item.statusLabel),
-                            ],
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      item.title,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.titleMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 15.5,
-                                          ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    width: 28,
-                                    height: 28,
-                                    decoration: BoxDecoration(
-                                      color: innerSurface,
-                                      borderRadius: BorderRadius.circular(9),
-                                    ),
-                                    child: Icon(
-                                      Icons.chevron_right_rounded,
-                                      size: 18,
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.payments_outlined,
-                                    size: 14,
-                                    color: scheme.primary,
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Expanded(
-                                    child: Text(
-                                      hasDue
-                                          ? 'Total ${_formatInr(item.discountedTotal)} • Due ${_formatInr(item.dueAmount)}'
-                                          : 'Total ${_formatInr(item.discountedTotal)}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                            color: scheme.onSurfaceVariant,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    ),
-                                  ),
-                                  if (hasDue && canInitiatePayment) ...[
-                                    const SizedBox(width: 8),
-                                    FilledButton.tonal(
-                                      style: FilledButton.styleFrom(
-                                        visualDensity: VisualDensity.compact,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 6,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            10,
-                                          ),
-                                        ),
-                                      ),
-                                      onPressed: () => _handleItemPayAction(
-                                        context,
-                                        item: item,
-                                        canManageClinicPay: canManageClinicPay,
-                                      ),
-                                      child: Text(
-                                        canManageClinicPay
-                                            ? 'Collect'
-                                            : 'Pay Due',
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                  HospitalDetailField(
+                    label: 'Treatment Method',
+                    value: item.methodSummary,
+                    icon: Icons.healing_outlined,
                   ),
-                ),
+                  HospitalDetailField(
+                    label: 'Total Fee',
+                    value: _formatInr(item.totalAmount),
+                    icon: Icons.payments_outlined,
+                  ),
+                  if (item.discountAmount > 0)
+                    HospitalDetailField(
+                      label: 'Discount',
+                      value: '-${_formatInr(item.discountAmount)}',
+                      icon: Icons.discount_outlined,
+                    ),
+                  HospitalDetailField(
+                    label: 'Paid Amount',
+                    value: _formatInr(item.paidAmount),
+                    icon: Icons.check_circle_outline_rounded,
+                  ),
+                  HospitalDetailField(
+                    label: 'Due Balance',
+                    value: _formatInr(item.dueAmount),
+                    icon: Icons.account_balance_wallet_outlined,
+                  ),
+                ],
+                actions: [
+                  if (hasDue && canInitiatePayment)
+                    FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        _handleItemPayAction(
+                          context,
+                          item: item,
+                          canManageClinicPay: canManageClinicPay,
+                        );
+                      },
+                      icon: const Icon(Icons.credit_card_rounded),
+                      label: Text(
+                        canManageClinicPay
+                            ? 'Collect ${_formatInr(item.dueAmount)}'
+                            : 'Pay Due ${_formatInr(item.dueAmount)}',
+                      ),
+                    ),
+                ],
               ),
             );
           }),
         ],
-        if (clinicHistoryReceipts.isNotEmpty) ...[
-          const SizedBox(height: 12),
+        if (filteredReceipts.isNotEmpty) ...[
+          if (filteredBills.isNotEmpty) const SizedBox(height: 10),
           const HospitalSectionHeader(
             title: 'Payment Receipts & History',
             subtitle: 'Clinic & online visit transactions',
           ),
-          const SizedBox(height: 8),
-          ...clinicHistoryReceipts.map((p) {
-            final theme = Theme.of(context);
-            final scheme = theme.colorScheme;
-            final isDark = theme.brightness == Brightness.dark;
-            final pureDark =
-                theme.scaffoldBackgroundColor ==
-                AppTheme.pureDarkBackgroundColor;
-            final cardColor = pureDark
-                ? AppTheme.pureDarkSurfaceColor
-                : scheme.surface;
-            final borderColor = pureDark
-                ? AppTheme.pureDarkBorderColor
-                : scheme.outlineVariant;
-            final innerSurface = pureDark
-                ? AppTheme.pureDarkContainerHigh
-                : scheme.surfaceContainerHighest.withValues(
-                    alpha: isDark ? 0.35 : 0.45,
-                  );
+          const SizedBox(height: 10),
+          ...filteredReceipts.map((p) {
             final amount = (p['amount'] ?? p['paid_amt'] ?? 0).toString();
             final desc = (p['description'] ?? 'Dental Payment').toString();
             final status = (p['status'] ?? 'paid').toString();
-            final date = formatDisplayDate(p['created_at'] ?? p['paid_at']);
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Material(
-                color: cardColor,
-                borderRadius: BorderRadius.circular(18),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => HospitalDetailSheet.show(
-                    context,
-                    title: desc,
-                    subtitle: date.isNotEmpty ? date : 'Payment receipt',
-                    badge: status,
-                    icon: Icons.receipt_long_rounded,
-                    fields: [
-                      HospitalDetailField(
-                        label: 'Amount',
-                        value: '${_currencySymbol()}$amount',
-                        icon: Icons.payments_outlined,
-                      ),
-                      HospitalDetailField(
-                        label: 'Payment mode and details',
-                        value: _receiptMethodDetails(p).join(' · '),
-                        icon: Icons.credit_card_outlined,
-                      ),
-                      if ((p['invoice_no'] ?? p['invoice_number']) != null)
-                        HospitalDetailField(
-                          label: 'Receipt reference',
-                          value: '${p['invoice_no'] ?? p['invoice_number']}',
-                          icon: Icons.tag_rounded,
-                        ),
-                    ],
+            final rawDate = (p['created_at'] ?? p['paid_at'] ?? '').toString();
+            final date = formatDisplayDate(rawDate);
+            return _PaymentRecordCard(
+              dateParts: _parsePaymentDayMonth(rawDate),
+              fallbackIcon: Icons.receipt_long_rounded,
+              status: status,
+              kindLabel: 'Receipt',
+              title: desc,
+              subtitle: 'Paid ${_currencySymbol()}$amount',
+              onTap: () => HospitalDetailSheet.show(
+                context,
+                title: desc,
+                subtitle: date.isNotEmpty ? date : 'Payment receipt',
+                badge: status,
+                icon: Icons.receipt_long_rounded,
+                fields: [
+                  HospitalDetailField(
+                    label: 'Amount',
+                    value: '${_currencySymbol()}$amount',
+                    icon: Icons.payments_outlined,
                   ),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: borderColor),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 9,
-                          ),
-                          decoration: BoxDecoration(
-                            color: scheme.primary.withValues(
-                              alpha: pureDark ? 0.14 : (isDark ? 0.12 : 0.06),
-                            ),
-                            border: Border(
-                              bottom: BorderSide(
-                                color: borderColor.withValues(alpha: 0.6),
-                              ),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: scheme.primary.withValues(
-                                    alpha: pureDark ? 0.24 : 0.14,
-                                  ),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  'RECEIPT',
-                                  style: TextStyle(
-                                    color: scheme.primary,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  date.isNotEmpty ? date : 'Payment receipt',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              HospitalStatusBadge(label: status),
-                            ],
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      desc,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.titleMedium
-                                          ?.copyWith(
-                                            fontWeight: FontWeight.w800,
-                                            fontSize: 15.5,
-                                          ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    width: 28,
-                                    height: 28,
-                                    decoration: BoxDecoration(
-                                      color: innerSurface,
-                                      borderRadius: BorderRadius.circular(9),
-                                    ),
-                                    child: Icon(
-                                      Icons.chevron_right_rounded,
-                                      size: 18,
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 6),
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.payments_outlined,
-                                    size: 14,
-                                    color: scheme.primary,
-                                  ),
-                                  const SizedBox(width: 5),
-                                  Expanded(
-                                    child: Text(
-                                      'Amount: ${_currencySymbol()}$amount',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                            color: scheme.onSurfaceVariant,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                  HospitalDetailField(
+                    label: 'Payment mode and details',
+                    value: _receiptMethodDetails(p).join(' · '),
+                    icon: Icons.credit_card_outlined,
                   ),
-                ),
+                  if ((p['invoice_no'] ?? p['invoice_number']) != null)
+                    HospitalDetailField(
+                      label: 'Receipt reference',
+                      value: '${p['invoice_no'] ?? p['invoice_number']}',
+                      icon: Icons.tag_rounded,
+                    ),
+                ],
               ),
             );
           }),
@@ -930,7 +724,7 @@ class PatientPaymentsContent extends StatelessWidget {
     bool canInitiatePayment,
     bool canManageClinicPay,
   ) {
-    if (prescriptionPaymentGroups.isEmpty) {
+    if (widget.prescriptionPaymentGroups.isEmpty) {
       return const Center(
         child: HospitalEmptyState(
           icon: Icons.medication_outlined,
@@ -940,355 +734,234 @@ class PatientPaymentsContent extends StatelessWidget {
       );
     }
 
+    final query = _rxQuery.trim().toLowerCase();
+    final filteredGroups = widget.prescriptionPaymentGroups.where((group) {
+      final summary = _prescriptionSummary(group);
+      final due = summary['due'] as double;
+      final items = summary['items'] as List<Map<String, dynamic>>;
+      final status = summary['status'] as String;
+      final date = (group['date'] ?? '').toString();
+      final hasDue = due > 0.01;
+      if (_rxFilter == 'Due' && !hasDue) return false;
+      if (_rxFilter == 'Paid' && hasDue) return false;
+      if (query.isEmpty) return true;
+      final hay = [
+        date,
+        formatDisplayDate(date),
+        status,
+        ...items.map((item) => '${item['sub_name'] ?? ''}'),
+      ].join(' ').toLowerCase();
+      return hay.contains(query);
+    }).toList();
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
       children: [
-        Row(
-          children: [
-            const Expanded(
-              child: HospitalSectionHeader(
-                title: 'Prescription Billing',
-                subtitle: 'Medication charges and recorded payments',
-              ),
-            ),
-            IconButton(
-              tooltip: 'Hospital GST Rules',
-              icon: const Icon(Icons.help_outline_rounded, size: 20),
-              onPressed: () => _showHospitalGstHelpSheet(context),
-            ),
-          ],
+        HospitalSearchField(
+          controller: _rxSearchController,
+          hintText: 'Search prescription bills or medicines...',
+          onChanged: (value) => setState(() => _rxQuery = value),
         ),
-        const SizedBox(height: 8),
-        ...prescriptionPaymentGroups.map((group) {
-          final summary = _prescriptionSummary(group);
-          final items = summary['items'] as List<Map<String, dynamic>>;
-          final payment = summary['payment'] as Map<String, dynamic>?;
-          final billed = summary['billed'] as double;
-          final paid = summary['paid'] as double;
-          final due = summary['due'] as double;
-          final status = summary['status'] as String;
-          final date = (group['date'] ?? '').toString();
-          final billPatientId = items.isNotEmpty
-              ? int.tryParse('${items.first['patient_id'] ?? ''}')
-              : null;
-          final medicines = items
-              .map(
-                (item) =>
-                    '${item['sub_name'] ?? 'Medicine'} × ${item['quantity'] ?? '-'}',
-              )
-              .join(', ');
-          final prescriptionIds = items
-              .map((item) => int.tryParse('${item['id'] ?? ''}'))
-              .whereType<int>()
-              .toSet()
-              .toList();
-          final authCtrl = Get.isRegistered<AuthController>()
-              ? Get.find<AuthController>()
-              : null;
-          final rxGst = GstCalculator.aggregate(
-            items: items
-                .map(
-                  (e) => <String, dynamic>{
-                    'name': e['sub_name'] ?? 'Medicine',
-                    'qty': e['quantity'] ?? 1,
-                    'total': e['total_amt'],
-                    'price': e['price'] ?? 0,
-                    'hsn_code': e['hsn_code'],
-                    'gst_rate': e['gst_rate'],
-                  },
-                )
-                .toList(),
-            isPharmacy: true,
-            taxMode: authCtrl?.taxCalculationMode ?? 'inclusive',
-            taxLabel: authCtrl?.taxLabel ?? 'GST',
-            applyIndianRules: authCtrl?.indianHealthcareGstRules ?? true,
-            defaultPharmacyGstRate: authCtrl?.defaultPharmacyGstRate ?? 5.0,
-          );
-
-          final theme = Theme.of(context);
-          final scheme = theme.colorScheme;
-          final isDark = theme.brightness == Brightness.dark;
-          final pureDark =
-              theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
-          final cardColor = pureDark
-              ? AppTheme.pureDarkSurfaceColor
-              : scheme.surface;
-          final borderColor = pureDark
-              ? AppTheme.pureDarkBorderColor
-              : scheme.outlineVariant;
-          final innerSurface = pureDark
-              ? AppTheme.pureDarkContainerHigh
-              : scheme.surfaceContainerHighest.withValues(
-                  alpha: isDark ? 0.35 : 0.45,
-                );
-          final dateLabel = date.isNotEmpty
-              ? formatDisplayDate(date)
-              : 'Prescription bill';
-
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Material(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(18),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: () => HospitalDetailSheet.show(
-                  context,
-                  title: 'Prescription Payment',
-                  subtitle: date.isNotEmpty
-                      ? formatDisplayDate(date)
-                      : 'Prescription bill',
-                  badge: status,
-                  icon: Icons.medication_liquid_rounded,
-                  fields: [
-                    HospitalDetailField(
-                      label: 'Prescriptions',
-                      value: medicines.isNotEmpty ? medicines : 'Medicine',
-                      icon: Icons.medication_outlined,
-                    ),
-                    HospitalDetailField(
-                      label:
-                          'Total Amount (${rxGst.taxMode == 'exclusive' ? 'Excl.' : 'Incl.'} ${rxGst.taxLabel})',
-                      value: _formatInr(
-                        rxGst.grandTotal > 0 ? rxGst.grandTotal : billed,
-                      ),
-                      icon: Icons.receipt_long_outlined,
-                    ),
-                    if (rxGst.taxableBaseTotal > 0)
-                      HospitalDetailField(
-                        label: 'Taxable Base (Excl. ${rxGst.taxLabel})',
-                        value: _formatInr(rxGst.taxableBaseTotal),
-                        icon: Icons.calculate_outlined,
-                      ),
-                    if (rxGst.totalTax > 0) ...[
-                      HospitalDetailField(
-                        label: 'CGST Split',
-                        value: _formatInr(rxGst.totalCgst),
-                        icon: Icons.account_balance_outlined,
-                      ),
-                      HospitalDetailField(
-                        label: 'SGST Split',
-                        value: _formatInr(rxGst.totalSgst),
-                        icon: Icons.account_balance_outlined,
-                      ),
-                    ],
-                    HospitalDetailField(
-                      label: 'Paid Amount',
-                      value: _formatInr(paid),
-                      icon: Icons.check_circle_outline_rounded,
-                    ),
-                    HospitalDetailField(
-                      label: 'Balance Due',
-                      value: _formatInr(due),
-                      icon: Icons.account_balance_wallet_outlined,
-                    ),
-                    HospitalDetailField(
-                      label: 'Payment Status',
-                      value: status,
-                      icon: Icons.info_outline_rounded,
-                    ),
-                    if (payment != null)
-                      HospitalDetailField(
-                        label: 'Payment mode and method',
-                        value: _receiptMethodDetails(payment).join(' · '),
-                        icon: Icons.payments_outlined,
-                      ),
-                    if (payment?['prescription_payment_id'] != null)
-                      HospitalDetailField(
-                        label: 'Payment Reference',
-                        value: payment!['prescription_payment_id'].toString(),
-                        icon: Icons.tag_rounded,
-                      ),
-                  ],
-                  actions: [
-                    if (due > 0.01 &&
-                        canInitiatePayment &&
-                        prescriptionIds.isNotEmpty &&
-                        date.isNotEmpty)
-                      FilledButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                          _openPrescriptionPaySheet(
-                            context,
-                            amount: due,
-                            prescriptionIds: prescriptionIds,
-                            prescriptionDate: date,
-                            billPatientId: billPatientId,
-                            canManageClinicPay: canManageClinicPay,
-                            description:
-                                'Prescription bill ${formatDisplayDate(date)}',
-                          );
-                        },
-                        icon: const Icon(Icons.credit_card_rounded),
-                        label: Text(
-                          'Pay Prescription Due ${_formatInr(due)}',
-                        ),
-                      ),
-                  ],
-                ),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: borderColor),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 9,
-                        ),
-                        decoration: BoxDecoration(
-                          color: scheme.primary.withValues(
-                            alpha: pureDark ? 0.14 : (isDark ? 0.12 : 0.06),
-                          ),
-                          border: Border(
-                            bottom: BorderSide(
-                              color: borderColor.withValues(alpha: 0.6),
-                            ),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: scheme.primary.withValues(
-                                  alpha: pureDark ? 0.24 : 0.14,
-                                ),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                'RX BILL',
-                                style: TextStyle(
-                                  color: scheme.primary,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                dateLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            HospitalStatusBadge(label: status),
-                          ],
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    'Prescription Bill',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 15.5,
-                                        ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  width: 28,
-                                  height: 28,
-                                  decoration: BoxDecoration(
-                                    color: innerSurface,
-                                    borderRadius: BorderRadius.circular(9),
-                                  ),
-                                  child: Icon(
-                                    Icons.chevron_right_rounded,
-                                    size: 18,
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Row(
-                              children: [
-                                Icon(
-                                  Icons.medication_outlined,
-                                  size: 14,
-                                  color: scheme.primary,
-                                ),
-                                const SizedBox(width: 5),
-                                Expanded(
-                                  child: Text(
-                                    due > 0.01
-                                        ? '${items.length} item${items.length == 1 ? '' : 's'} • Total ${_formatInr(billed)} • Due ${_formatInr(due)}'
-                                        : '${items.length} item${items.length == 1 ? '' : 's'} • Total ${_formatInr(billed)}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                                if (due > 0.01 &&
-                                    canInitiatePayment &&
-                                    prescriptionIds.isNotEmpty &&
-                                    date.isNotEmpty) ...[
-                                  const SizedBox(width: 8),
-                                  FilledButton.tonal(
-                                    style: FilledButton.styleFrom(
-                                      visualDensity: VisualDensity.compact,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 6,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                    ),
-                                    onPressed: () => _openPrescriptionPaySheet(
-                                      context,
-                                      amount: due,
-                                      prescriptionIds: prescriptionIds,
-                                      prescriptionDate: date,
-                                      billPatientId: billPatientId,
-                                      canManageClinicPay: canManageClinicPay,
-                                      description:
-                                          'Prescription bill ${formatDisplayDate(date)}',
-                                    ),
-                                    child: Text(
-                                      canManageClinicPay
-                                          ? 'Collect'
-                                          : 'Pay Due',
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+        const SizedBox(height: 10),
+        _PaymentFilterRow(
+          selected: _rxFilter,
+          onSelected: (value) => setState(() => _rxFilter = value),
+        ),
+        const SizedBox(height: 14),
+        if (filteredGroups.isEmpty)
+          HospitalEmptyState(
+            icon: Icons.medication_outlined,
+            title: query.isNotEmpty
+                ? 'No matching prescription bills'
+                : 'No $_rxFilter prescription bills',
+            subtitle: query.isNotEmpty
+                ? 'Try another search term or clear filters.'
+                : 'Switch filter above to view all prescription bills.',
+          ),
+        if (filteredGroups.isNotEmpty) ...[
+          Row(
+            children: [
+              const Expanded(
+                child: HospitalSectionHeader(
+                  title: 'Prescription Billing',
+                  subtitle: 'Medication charges and recorded payments',
                 ),
               ),
-            ),
-          );
-        }),
+              IconButton(
+                tooltip: 'Hospital GST Rules',
+                icon: const Icon(Icons.help_outline_rounded, size: 20),
+                onPressed: () => _showHospitalGstHelpSheet(context),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ...filteredGroups.map((group) {
+            final summary = _prescriptionSummary(group);
+            final items = summary['items'] as List<Map<String, dynamic>>;
+            final payment = summary['payment'] as Map<String, dynamic>?;
+            final billed = summary['billed'] as double;
+            final paid = summary['paid'] as double;
+            final due = summary['due'] as double;
+            final status = summary['status'] as String;
+            final date = (group['date'] ?? '').toString();
+            final billPatientId = items.isNotEmpty
+                ? int.tryParse('${items.first['patient_id'] ?? ''}')
+                : null;
+            final medicines = items
+                .map(
+                  (item) =>
+                      '${item['sub_name'] ?? 'Medicine'} × ${item['quantity'] ?? '-'}',
+                )
+                .join(', ');
+            final prescriptionIds = items
+                .map((item) => int.tryParse('${item['id'] ?? ''}'))
+                .whereType<int>()
+                .toSet()
+                .toList();
+            final authCtrl = Get.isRegistered<AuthController>()
+                ? Get.find<AuthController>()
+                : null;
+            final rxGst = GstCalculator.aggregate(
+              items: items
+                  .map(
+                    (e) => <String, dynamic>{
+                      'name': e['sub_name'] ?? 'Medicine',
+                      'qty': e['quantity'] ?? 1,
+                      'total': e['total_amt'],
+                      'price': e['price'] ?? 0,
+                      'hsn_code': e['hsn_code'],
+                      'gst_rate': e['gst_rate'],
+                    },
+                  )
+                  .toList(),
+              isPharmacy: true,
+              taxMode: authCtrl?.taxCalculationMode ?? 'inclusive',
+              taxLabel: authCtrl?.taxLabel ?? 'GST',
+              applyIndianRules: authCtrl?.indianHealthcareGstRules ?? true,
+              defaultPharmacyGstRate: authCtrl?.defaultPharmacyGstRate ?? 5.0,
+            );
+            final canPayRx =
+                due > 0.01 &&
+                canInitiatePayment &&
+                prescriptionIds.isNotEmpty &&
+                date.isNotEmpty;
+
+            return _PaymentRecordCard(
+              dateParts: _parsePaymentDayMonth(date),
+              fallbackIcon: Icons.medication_liquid_rounded,
+              status: status,
+              kindLabel: 'Rx Bill',
+              title: 'Prescription Bill',
+              subtitle: due > 0.01
+                  ? '${items.length} item${items.length == 1 ? '' : 's'} • Total ${_formatInr(billed)} • Due ${_formatInr(due)}'
+                  : '${items.length} item${items.length == 1 ? '' : 's'} • Total ${_formatInr(billed)}',
+              actionLabel: canPayRx
+                  ? (canManageClinicPay ? 'Collect' : 'Pay Due')
+                  : null,
+              onAction: canPayRx
+                  ? () => _openPrescriptionPaySheet(
+                      context,
+                      amount: due,
+                      prescriptionIds: prescriptionIds,
+                      prescriptionDate: date,
+                      billPatientId: billPatientId,
+                      canManageClinicPay: canManageClinicPay,
+                      description:
+                          'Prescription bill ${formatDisplayDate(date)}',
+                    )
+                  : null,
+              onTap: () => HospitalDetailSheet.show(
+                context,
+                title: 'Prescription Payment',
+                subtitle: date.isNotEmpty
+                    ? formatDisplayDate(date)
+                    : 'Prescription bill',
+                badge: status,
+                icon: Icons.medication_liquid_rounded,
+                fields: [
+                  HospitalDetailField(
+                    label: 'Prescriptions',
+                    value: medicines.isNotEmpty ? medicines : 'Medicine',
+                    icon: Icons.medication_outlined,
+                  ),
+                  HospitalDetailField(
+                    label:
+                        'Total Amount (${rxGst.taxMode == 'exclusive' ? 'Excl.' : 'Incl.'} ${rxGst.taxLabel})',
+                    value: _formatInr(
+                      rxGst.grandTotal > 0 ? rxGst.grandTotal : billed,
+                    ),
+                    icon: Icons.receipt_long_outlined,
+                  ),
+                  if (rxGst.taxableBaseTotal > 0)
+                    HospitalDetailField(
+                      label: 'Taxable Base (Excl. ${rxGst.taxLabel})',
+                      value: _formatInr(rxGst.taxableBaseTotal),
+                      icon: Icons.calculate_outlined,
+                    ),
+                  if (rxGst.totalTax > 0) ...[
+                    HospitalDetailField(
+                      label: 'CGST Split',
+                      value: _formatInr(rxGst.totalCgst),
+                      icon: Icons.account_balance_outlined,
+                    ),
+                    HospitalDetailField(
+                      label: 'SGST Split',
+                      value: _formatInr(rxGst.totalSgst),
+                      icon: Icons.account_balance_outlined,
+                    ),
+                  ],
+                  HospitalDetailField(
+                    label: 'Paid Amount',
+                    value: _formatInr(paid),
+                    icon: Icons.check_circle_outline_rounded,
+                  ),
+                  HospitalDetailField(
+                    label: 'Balance Due',
+                    value: _formatInr(due),
+                    icon: Icons.account_balance_wallet_outlined,
+                  ),
+                  HospitalDetailField(
+                    label: 'Payment Status',
+                    value: status,
+                    icon: Icons.info_outline_rounded,
+                  ),
+                  if (payment != null)
+                    HospitalDetailField(
+                      label: 'Payment mode and method',
+                      value: _receiptMethodDetails(payment).join(' · '),
+                      icon: Icons.payments_outlined,
+                    ),
+                  if (payment?['prescription_payment_id'] != null)
+                    HospitalDetailField(
+                      label: 'Payment Reference',
+                      value: payment!['prescription_payment_id'].toString(),
+                      icon: Icons.tag_rounded,
+                    ),
+                ],
+                actions: [
+                  if (canPayRx)
+                    FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        _openPrescriptionPaySheet(
+                          context,
+                          amount: due,
+                          prescriptionIds: prescriptionIds,
+                          prescriptionDate: date,
+                          billPatientId: billPatientId,
+                          canManageClinicPay: canManageClinicPay,
+                          description:
+                              'Prescription bill ${formatDisplayDate(date)}',
+                        );
+                      },
+                      icon: const Icon(Icons.credit_card_rounded),
+                      label: Text('Pay Prescription Due ${_formatInr(due)}'),
+                    ),
+                ],
+              ),
+            );
+          }),
+        ],
       ],
     );
   }
@@ -1301,16 +974,16 @@ class PatientPaymentsContent extends StatelessWidget {
     if (canManageClinicPay && item.appointmentId != null) {
       final paid = await ClinicPaymentSheet.show(
         context,
-        patientId: item.patientId ?? patientId,
-        patientName: patientName,
-        hospitalId: hospitalId,
+        patientId: item.patientId ?? widget.patientId,
+        patientName: widget.patientName,
+        hospitalId: widget.hospitalId,
         item: item,
-        patientPhone: patientPhone,
-        patientEmail: patientEmail,
-        onSuccess: onPaymentSuccess,
+        patientPhone: widget.patientPhone,
+        patientEmail: widget.patientEmail,
+        onSuccess: widget.onPaymentSuccess,
       );
       if (paid == true) {
-        onPaymentSuccess();
+        widget.onPaymentSuccess();
       }
       return;
     }
@@ -1341,11 +1014,11 @@ class PatientPaymentsContent extends StatelessWidget {
   }) {
     RazorpayPaymentSheet.show(
       context,
-      patientId: billPatientId ?? patientId,
-      patientName: patientName,
-      patientPhone: patientPhone,
-      patientEmail: patientEmail,
-      hospitalId: hospitalId,
+      patientId: billPatientId ?? widget.patientId,
+      patientName: widget.patientName,
+      patientPhone: widget.patientPhone,
+      patientEmail: widget.patientEmail,
+      hospitalId: widget.hospitalId,
       initialAmount: amount,
       initialDescription: description,
       treatmentId: treatmentId,
@@ -1353,7 +1026,7 @@ class PatientPaymentsContent extends StatelessWidget {
       serviceId: serviceId,
       paymentTransactionId: paymentTransactionId,
       fixedAmount: amount != null,
-      onSuccess: onPaymentSuccess,
+      onSuccess: widget.onPaymentSuccess,
     );
   }
 
@@ -1370,16 +1043,16 @@ class PatientPaymentsContent extends StatelessWidget {
       unawaited(
         _ClinicPrescriptionPaymentSheet.show(
           context,
-          patientId: billPatientId ?? patientId,
-          patientName: patientName,
-          patientPhone: patientPhone,
-          patientEmail: patientEmail,
-          hospitalId: hospitalId,
+          patientId: billPatientId ?? widget.patientId,
+          patientName: widget.patientName,
+          patientPhone: widget.patientPhone,
+          patientEmail: widget.patientEmail,
+          hospitalId: widget.hospitalId,
           dueAmount: amount,
           prescriptionIds: prescriptionIds,
           prescriptionDate: prescriptionDate,
           description: description,
-          onSuccess: onPaymentSuccess,
+          onSuccess: widget.onPaymentSuccess,
         ),
       );
       return;
@@ -1387,17 +1060,17 @@ class PatientPaymentsContent extends StatelessWidget {
 
     RazorpayPaymentSheet.show(
       context,
-      patientId: billPatientId ?? patientId,
-      patientName: patientName,
-      patientPhone: patientPhone,
-      patientEmail: patientEmail,
-      hospitalId: hospitalId,
+      patientId: billPatientId ?? widget.patientId,
+      patientName: widget.patientName,
+      patientPhone: widget.patientPhone,
+      patientEmail: widget.patientEmail,
+      hospitalId: widget.hospitalId,
       initialAmount: amount,
       initialDescription: description,
       prescriptionIds: prescriptionIds,
       prescriptionDate: prescriptionDate,
       fixedAmount: true,
-      onSuccess: onPaymentSuccess,
+      onSuccess: widget.onPaymentSuccess,
     );
   }
 }
@@ -1406,61 +1079,313 @@ class _SummaryMetricTile extends StatelessWidget {
   const _SummaryMetricTile({
     required this.label,
     required this.value,
-    required this.color,
     required this.icon,
     required this.pureDark,
   });
 
   final String label;
   final String value;
-  final Color color;
   final IconData icon;
   final bool pureDark;
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final cardColor = pureDark
+        ? AppTheme.pureDarkSurfaceColor
+        : scheme.surfaceContainerLowest;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant.withValues(alpha: 0.75);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
       decoration: BoxDecoration(
-        color: color.withValues(
-          alpha: pureDark ? 0.16 : (isDark ? 0.15 : 0.08),
-        ),
+        color: cardColor,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: color.withValues(alpha: pureDark ? 0.30 : 0.22),
-        ),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(icon, size: 13, color: color),
-              const SizedBox(width: 4),
+              Container(
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(
+                    alpha: pureDark ? 0.16 : 0.10,
+                  ),
+                  borderRadius: BorderRadius.circular(7),
+                ),
+                child: Icon(icon, size: 13, color: scheme.primary),
+              ),
+              const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall
-                      ?.copyWith(fontWeight: FontWeight.w600),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             value,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: isDark ? Color.lerp(color, Colors.white, 0.25) : color,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: scheme.onSurface,
               fontSize: 15,
               fontWeight: FontWeight.w800,
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PaymentFilterRow extends StatelessWidget {
+  const _PaymentFilterRow({
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String selected;
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
+    return SizedBox(
+      height: 36,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: const ['All', 'Due', 'Paid'].map((filter) {
+          final isSelected = selected == filter;
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: FilterChip(
+              label: Text(filter),
+              selected: isSelected,
+              showCheckmark: false,
+              visualDensity: VisualDensity.compact,
+              backgroundColor: cardColor,
+              selectedColor: scheme.primary.withValues(
+                alpha: pureDark ? 0.22 : 0.14,
+              ),
+              labelStyle: TextStyle(
+                color: isSelected ? scheme.primary : scheme.onSurface,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                fontSize: 12.5,
+              ),
+              side: BorderSide(
+                color: isSelected ? scheme.primary : borderColor,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              onSelected: (_) {
+                HapticUtils.selection();
+                onSelected(filter);
+              },
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
+
+class _PaymentRecordCard extends StatelessWidget {
+  const _PaymentRecordCard({
+    required this.dateParts,
+    required this.fallbackIcon,
+    required this.status,
+    required this.kindLabel,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final ({String day, String month})? dateParts;
+  final IconData fallbackIcon;
+  final String status;
+  final String kindLabel;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark =
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+    final dateBoxSurface = scheme.primary.withValues(
+      alpha: pureDark ? 0.16 : 0.08,
+    );
+    final chevronBg = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.45 : 0.55);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: borderColor),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 50,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: dateBoxSurface,
+                    borderRadius: BorderRadius.circular(13),
+                    border: Border.all(
+                      color: scheme.primary.withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: dateParts != null
+                      ? Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              dateParts!.day,
+                              style: TextStyle(
+                                color: scheme.primary,
+                                fontSize: 17,
+                                fontWeight: FontWeight.w800,
+                                height: 1.05,
+                              ),
+                            ),
+                            const SizedBox(height: 1),
+                            Text(
+                              dateParts!.month,
+                              style: TextStyle(
+                                color: scheme.primary,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ],
+                        )
+                      : Icon(fallbackIcon, size: 20, color: scheme.primary),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          HospitalStatusBadge(label: status),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              kindLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      if (actionLabel != null && onAction != null) ...[
+                        const SizedBox(height: 8),
+                        FilledButton.tonal(
+                          style: FilledButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 4,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                          onPressed: onAction,
+                          child: Text(actionLabel!),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: chevronBg,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

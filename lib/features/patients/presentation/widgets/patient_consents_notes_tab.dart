@@ -100,27 +100,66 @@ class _PatientConsentsNotesTabState extends State<PatientConsentsNotesTab> {
     final strokes = <List<Offset>>[];
     var saving = false;
 
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: pureDark
+          ? AppTheme.pureDarkSurfaceColor
+          : scheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) => Padding(
           padding: EdgeInsets.fromLTRB(
-            16,
-            16,
-            16,
-            MediaQuery.of(ctx).viewInsets.bottom + 20,
+            20,
+            6,
+            20,
+            MediaQuery.of(ctx).viewInsets.bottom + 24,
           ),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Capture Digital Consent Signature',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(
+                          alpha: pureDark ? 0.2 : 0.12,
+                        ),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(
+                        Icons.draw_rounded,
+                        color: scheme.primary,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'Capture Digital Consent Signature',
+                        style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 if (_templates.isNotEmpty)
                   DropdownButtonFormField<int?>(
                     initialValue: templateId,
@@ -397,16 +436,20 @@ class _PatientConsentsNotesTabState extends State<PatientConsentsNotesTab> {
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
 
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final pureDark =
         (Get.isRegistered<ThemeController>() &&
             Get.find<ThemeController>().isPureDark) ||
-        Theme.of(context).scaffoldBackgroundColor ==
-            AppTheme.pureDarkBackgroundColor;
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
     final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
+    final mutedSurface = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.45 : 0.55);
 
     return RefreshIndicator(
       color: scheme.primary,
@@ -417,9 +460,9 @@ class _PatientConsentsNotesTabState extends State<PatientConsentsNotesTab> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Expanded(
+              Expanded(
                 child: HospitalSectionHeader(
-                  title: 'Digital Consents',
+                  title: 'Digital Consents (${_consents.length})',
                   subtitle: 'Signed procedure consent forms',
                 ),
               ),
@@ -431,6 +474,7 @@ class _PatientConsentsNotesTabState extends State<PatientConsentsNotesTab> {
                     _openSignConsentSheet();
                   },
                   style: FilledButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -450,81 +494,177 @@ class _PatientConsentsNotesTabState extends State<PatientConsentsNotesTab> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: cardColor,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: borderColor),
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.verified_user_outlined,
-                    color: scheme.onSurfaceVariant,
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(
+                        alpha: pureDark ? 0.16 : 0.08,
+                      ),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      Icons.verified_user_outlined,
+                      color: scheme.primary,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       'No signed consent forms archived yet.',
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],
               ),
             )
           else
-            ..._consents.map(
-              (c) => Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
+            ..._consents.map((c) {
+              final title = '${c['procedure_title'] ?? 'Consent Form'}';
+              final signer = '${c['signer_name'] ?? 'Patient'}';
+              final role = '${c['signer_role'] ?? 'patient'}';
+              final signedAt = '${c['signed_at'] ?? ''}';
+              final bodySnapshot = '${c['body_snapshot'] ?? ''}'.trim();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Material(
                   color: cardColor,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: AppTheme.successColor.withValues(
-                          alpha: pureDark ? 0.22 : 0.12,
+                  borderRadius: BorderRadius.circular(18),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => HospitalDetailSheet.show(
+                      context,
+                      title: title,
+                      subtitle: signedAt.isNotEmpty
+                          ? 'Signed $signedAt'
+                          : 'Archived digital consent',
+                      badge: 'Signed',
+                      icon: Icons.verified_outlined,
+                      fields: [
+                        HospitalDetailField(
+                          label: 'Signed By',
+                          value: '$signer ($role)',
+                          icon: Icons.person_outline_rounded,
                         ),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: const Icon(
-                        Icons.verified_outlined,
-                        color: AppTheme.successColor,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${c['procedure_title'] ?? 'Consent Form'}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                        if (signedAt.isNotEmpty)
+                          HospitalDetailField(
+                            label: 'Timestamp',
+                            value: signedAt,
+                            icon: Icons.schedule_rounded,
                           ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Signed by ${c['signer_name']} (${c['signer_role']}) • ${c['signed_at'] ?? ''}',
-                            style: Theme.of(context).textTheme.bodySmall,
+                        if (bodySnapshot.isNotEmpty)
+                          HospitalDetailField(
+                            label: 'Consent Statement',
+                            value: bodySnapshot,
+                            icon: Icons.description_outlined,
+                          ),
+                      ],
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: scheme.primary.withValues(
+                                alpha: pureDark ? 0.16 : 0.08,
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: scheme.primary.withValues(alpha: 0.2),
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.verified_outlined,
+                              color: scheme.primary,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    const HospitalStatusBadge(label: 'Signed'),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        role.capitalizeFirst ?? role,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color: scheme.onSurfaceVariant,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  signedAt.isNotEmpty
+                                      ? '$signer • $signedAt'
+                                      : signer,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              color: mutedSurface,
+                              borderRadius: BorderRadius.circular(9),
+                            ),
+                            child: Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: scheme.onSurfaceVariant,
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    const HospitalStatusBadge(
-                      label: 'Signed',
-                      color: AppTheme.successColor,
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
+              );
+            }),
           const SizedBox(height: 18),
-          const HospitalSectionHeader(
-            title: 'Clinical Notes & Addendums',
+          HospitalSectionHeader(
+            title: 'Clinical Notes & Addendums (${_notes.length})',
             subtitle: 'Visit summaries & 24h integrity lock',
           ),
           const SizedBox(height: 10),
@@ -533,17 +673,29 @@ class _PatientConsentsNotesTabState extends State<PatientConsentsNotesTab> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: cardColor,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: borderColor),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.notes_rounded, color: scheme.onSurfaceVariant),
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(
+                        alpha: pureDark ? 0.16 : 0.08,
+                      ),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(Icons.notes_rounded, color: scheme.primary),
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       'No clinical visit notes recorded yet.',
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],
@@ -560,7 +712,7 @@ class _PatientConsentsNotesTabState extends State<PatientConsentsNotesTab> {
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: cardColor,
-                  borderRadius: BorderRadius.circular(16),
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(color: borderColor),
                 ),
                 child: Column(
@@ -568,48 +720,71 @@ class _PatientConsentsNotesTabState extends State<PatientConsentsNotesTab> {
                   children: [
                     Row(
                       children: [
-                        Icon(
-                          locked
-                              ? Icons.lock_rounded
-                              : Icons.lock_open_rounded,
-                          size: 16,
-                          color: locked
-                              ? AppTheme.successColor
-                              : AppTheme.warningColor,
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            '${n['appointment_code'] ?? '#AP'} ${n['stage_name'] != null ? '• ${n['stage_name']}' : ''}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: scheme.primary.withValues(
+                              alpha: pureDark ? 0.16 : 0.08,
+                            ),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            locked
+                                ? Icons.lock_rounded
+                                : Icons.lock_open_rounded,
+                            size: 16,
+                            color: scheme.primary,
                           ),
                         ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            '${n['appointment_code'] ?? '#AP'}${n['stage_name'] != null ? ' • ${n['stage_name']}' : ''}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         HospitalStatusBadge(
                           label: locked ? 'Locked' : 'Editable',
-                          color: locked
-                              ? AppTheme.successColor
-                              : AppTheme.warningColor,
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    Text('${n['summary'] ?? ''}'),
+                    const SizedBox(height: 10),
+                    HospitalFormattedSummary(
+                      rawSummary: '${n['summary'] ?? ''}',
+                    ),
                     if (addendums.isNotEmpty) ...[
-                      Divider(
-                        height: 18,
-                        color: borderColor.withValues(alpha: 0.7),
-                      ),
-                      ...addendums.map(
-                        (a) => Padding(
-                          padding: const EdgeInsets.only(bottom: 4),
-                          child: Text(
-                            'Addendum (${a['author_name']} • ${a['signed_at']}): ${a['addendum_text']}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: scheme.primary,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(11),
+                        decoration: BoxDecoration(
+                          color: mutedSurface,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: addendums
+                              .map(
+                                (a) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text(
+                                    'Addendum (${a['author_name']} • ${a['signed_at']}): ${a['addendum_text']}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: scheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              )
+                              .toList(),
                         ),
                       ),
                     ],
