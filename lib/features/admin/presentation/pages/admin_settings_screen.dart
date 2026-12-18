@@ -3,9 +3,11 @@ import 'package:get/get.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
 import '../../../../core/services/security_service.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/haptic_utils.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
 import '../../../shared/widgets/admin_bottom_nav.dart';
@@ -169,15 +171,29 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
       selectedModel = models.first;
     }
 
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final sheetColor = pureDark
+        ? AppTheme.pureDarkSurfaceColor
+        : scheme.surface;
+
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
+      backgroundColor: sheetColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => Padding(
           padding: EdgeInsets.fromLTRB(
             20,
-            8,
+            6,
             20,
             MediaQuery.of(ctx).viewInsets.bottom + 24,
           ),
@@ -185,16 +201,44 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'AI Clinical Summary Settings',
-                style: Theme.of(ctx).textTheme.titleLarge,
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppTheme.tertiaryColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(
+                      Icons.auto_awesome_rounded,
+                      color: AppTheme.tertiaryColor,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'AI Clinical Summary Settings',
+                          style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          'Configure Gemini API key and model for structured clinical reports.',
+                          style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                            color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Configure the Gemini API key used to generate structured patient clinical reports.',
-                style: Theme.of(ctx).textTheme.bodySmall,
-              ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               TextField(
                 controller: keyCtrl,
                 obscureText: obscureKey,
@@ -213,6 +257,7 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
                 initialValue: selectedModel,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Gemini Model'),
                 items: models
                     .map((m) => DropdownMenuItem(value: m, child: Text(m)))
@@ -221,9 +266,16 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                   if (v != null) setModalState(() => selectedModel = v);
                 },
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
                 onPressed: () async {
+                  HapticUtils.light();
                   final res = await _api.put(
                     ApiEndpoints.updateAiSettings,
                     data: {
@@ -293,27 +345,60 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
     final paymentConfigured = _hospitalSettings['payment_settings'] != null;
     final waConfigured =
         _hospitalSettings['whatsapp_settings'] != null ||
         _hospitalSettings['whatsapp_env_configured'] == true;
     final aiConfigured = _geminiKey.trim().isNotEmpty;
 
+    Widget buildSettingsGroup(Widget child) {
+      return Material(
+        color: cardColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: borderColor),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: child,
+      );
+    }
+
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       bottomNavigationBar: AdminBottomNavBar.forCurrentUser(),
       appBar: AppBar(
+        backgroundColor: cardColor,
         surfaceTintColor: Colors.transparent,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Hospital Settings'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 0.8,
+            color: borderColor.withValues(alpha: 0.65),
+          ),
+        ),
         actions: [
           AppBarActionButton(
             tooltip: 'Refresh',
             icon: Icons.refresh_rounded,
-            onPressed: _loadHospitalSettings,
+            onPressed: () {
+              HapticUtils.light();
+              _loadHospitalSettings();
+            },
           ),
           const SizedBox(width: 12),
         ],
@@ -323,38 +408,49 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            // Branch & Clinic Profile Card
             const _SettingsSectionTitle('Clinic & Branch Configuration'),
             const SizedBox(height: 8),
-            Card(
-              child: Column(
+            buildSettingsGroup(
+              Column(
                 children: [
                   ListTile(
                     leading: _LeadingIcon(
                       icon: Icons.business_rounded,
                       color: scheme.primary,
                     ),
-                    title: const Text('Business Profile'),
+                    title: const Text(
+                      'Business Profile',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     subtitle: const Text(
                       'Clinic identity, UHID prefix & location coordinates',
                     ),
                     trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => Get.toNamed(AppConstants.businessProfileRoute),
+                    onTap: () {
+                      HapticUtils.selection();
+                      Get.toNamed(AppConstants.businessProfileRoute);
+                    },
                   ),
-                  const Divider(height: 1),
+                  Divider(height: 1, color: borderColor),
                   ListTile(
                     leading: const _LeadingIcon(
                       icon: Icons.local_hospital_rounded,
                       color: AppTheme.tealAccent,
                     ),
-                    title: const Text('Hospital Branches'),
+                    title: const Text(
+                      'Hospital Branches',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     subtitle: Obx(
                       () => Text(
                         'Active: ${_auth.currentHospital?['name'] ?? 'Default Branch'}',
                       ),
                     ),
                     trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => Get.toNamed(AppConstants.hospitalsListRoute),
+                    onTap: () {
+                      HapticUtils.selection();
+                      Get.toNamed(AppConstants.hospitalsListRoute);
+                    },
                   ),
                 ],
               ),
@@ -364,22 +460,25 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             const _SettingsSectionTitle('Integrations & Clinical AI'),
             const SizedBox(height: 8),
             if (_loadingSettings)
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(20),
+              buildSettingsGroup(
+                const Padding(
+                  padding: EdgeInsets.all(24),
                   child: Center(child: CircularProgressIndicator()),
                 ),
               )
             else
-              Card(
-                child: Column(
+              buildSettingsGroup(
+                Column(
                   children: [
                     ListTile(
                       leading: const _LeadingIcon(
                         icon: Icons.auto_awesome_rounded,
                         color: AppTheme.tertiaryColor,
                       ),
-                      title: const Text('AI Clinical Summary (Gemini)'),
+                      title: const Text(
+                        'AI Clinical Summary (Gemini)',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                       subtitle: Text(
                         aiConfigured
                             ? 'Configured • Model: $_geminiModel'
@@ -387,16 +486,25 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                       ),
                       trailing: HospitalStatusBadge(
                         label: aiConfigured ? 'Active' : 'Pending',
+                        color: aiConfigured
+                            ? AppTheme.successColor
+                            : AppTheme.warningColor,
                       ),
-                      onTap: _openAiConfigDialog,
+                      onTap: () {
+                        HapticUtils.selection();
+                        _openAiConfigDialog();
+                      },
                     ),
-                    const Divider(height: 1),
+                    Divider(height: 1, color: borderColor),
                     ListTile(
                       leading: const _LeadingIcon(
                         icon: Icons.credit_card_rounded,
                         color: AppTheme.successColor,
                       ),
-                      title: const Text('Payment Gateway (Razorpay)'),
+                      title: const Text(
+                        'Payment Gateway (Razorpay)',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                       subtitle: Text(
                         _razorpayKeyId.isNotEmpty || paymentConfigured
                             ? '${_razorpaySource == 'backend_env' ? 'Managed by Backend' : 'Branch Override'} • ${_razorpayLive ? 'Live' : 'Sandbox'}'
@@ -406,22 +514,35 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                         label: _razorpayKeyId.isNotEmpty || paymentConfigured
                             ? (_razorpayLive ? 'Live' : 'Active')
                             : 'Backend',
+                        color: AppTheme.successColor,
                       ),
                     ),
-                    const Divider(height: 1),
+                    Divider(height: 1, color: borderColor),
                     ListTile(
                       leading: const _LeadingIcon(
                         icon: Icons.chat_rounded,
                         color: Color(0xFF16A34A),
                       ),
-                      title: const Text('WhatsApp Business API'),
+                      title: const Text(
+                        'WhatsApp Business API',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                       subtitle: Text(
                         waConfigured
                             ? 'Ready to send automated patient alerts'
                             : 'Credentials not configured',
                       ),
-                      trailing: TextButton(
-                        onPressed: _testWhatsapp,
+                      trailing: FilledButton.tonal(
+                        style: FilledButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        onPressed: () {
+                          HapticUtils.selection();
+                          _testWhatsapp();
+                        },
                         child: const Text('Verify'),
                       ),
                     ),
@@ -436,27 +557,27 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                   : 'Automated Notifications',
             ),
             const SizedBox(height: 8),
-            Card(
-              child: Column(
+            buildSettingsGroup(
+              Column(
                 children: [
                   _notifTile(
                     'Appointment Reminders',
-                    'reminder for upcoming clinic visits',
+                    'Reminder for upcoming clinic visits',
                     'appointment_reminders',
                   ),
-                  const Divider(height: 1),
+                  Divider(height: 1, color: borderColor),
                   _notifTile(
                     'Welcome Messages',
                     'Greet newly registered patients',
                     'welcome_messages',
                   ),
-                  const Divider(height: 1),
+                  Divider(height: 1, color: borderColor),
                   _notifTile(
                     'Report Notifications',
                     'Alert patients when lab/scan reports arrive',
                     'report_notifications',
                   ),
-                  const Divider(height: 1),
+                  Divider(height: 1, color: borderColor),
                   _notifTile(
                     'Billing & Payment Confirmations',
                     'Send invoice & receipt confirmations',
@@ -469,15 +590,17 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             const SizedBox(height: 20),
             const _SettingsSectionTitle('App Preferences & Appearance'),
             const SizedBox(height: 8),
-            Card(
-              child: Padding(
+            buildSettingsGroup(
+              Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       'Hospital Theme Mode',
-                      style: Theme.of(context).textTheme.titleSmall,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     const HospitalThemeModePicker(),
@@ -487,19 +610,25 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             ),
 
             const SizedBox(height: 10),
-            Card(
-              child: Obx(
+            buildSettingsGroup(
+              Obx(
                 () => SwitchListTile(
                   secondary: _LeadingIcon(
                     icon: Icons.radar_rounded,
                     color: scheme.primary,
                   ),
-                  title: const Text('Witte Scanner Bottom Bar'),
+                  title: const Text(
+                    'Witte Scanner Bottom Bar',
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
                   subtitle: const Text(
                     'Show quick branch scanner dock on dashboard bottom',
                   ),
                   value: WitteScannerPrefs.isDockEnabled,
-                  onChanged: WitteScannerPrefs.setDockEnabled,
+                  onChanged: (v) {
+                    HapticUtils.selection();
+                    WitteScannerPrefs.setDockEnabled(v);
+                  },
                 ),
               ),
             ),
@@ -507,8 +636,8 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             const SizedBox(height: 20),
             const _SettingsSectionTitle('Security & Privacy'),
             const SizedBox(height: 8),
-            Card(
-              child: Column(
+            buildSettingsGroup(
+              Column(
                 children: [
                   Obx(
                     () => SwitchListTile(
@@ -516,25 +645,37 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                         icon: Icons.fingerprint_rounded,
                         color: scheme.primary,
                       ),
-                      title: const Text('Biometric Unlock'),
+                      title: const Text(
+                        'Biometric Unlock',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                       subtitle: Text(_security.biometricLabel),
                       value: _security.biometricEnabled,
-                      onChanged: _security.setBiometricEnabled,
+                      onChanged: (v) {
+                        HapticUtils.selection();
+                        _security.setBiometricEnabled(v);
+                      },
                     ),
                   ),
-                  const Divider(height: 1),
+                  Divider(height: 1, color: borderColor),
                   Obx(
                     () => SwitchListTile(
                       secondary: const _LeadingIcon(
                         icon: Icons.screenshot_monitor_outlined,
                         color: AppTheme.tertiaryColor,
                       ),
-                      title: const Text('Screenshot Restriction'),
+                      title: const Text(
+                        'Screenshot Restriction',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
                       subtitle: const Text(
                         'Prevent screenshots & hide preview in app switcher',
                       ),
                       value: _security.screenshotRestricted,
-                      onChanged: _security.setScreenshotRestricted,
+                      onChanged: (v) {
+                        HapticUtils.selection();
+                        _security.setScreenshotRestricted(v);
+                      },
                     ),
                   ),
                 ],
@@ -544,31 +685,43 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             const SizedBox(height: 20),
             const _SettingsSectionTitle('Account & Governance'),
             const SizedBox(height: 8),
-            Card(
-              child: Column(
+            buildSettingsGroup(
+              Column(
                 children: [
                   ListTile(
                     leading: _LeadingIcon(
                       icon: Icons.manage_accounts_rounded,
                       color: scheme.primary,
                     ),
-                    title: const Text('Profile & Security'),
+                    title: const Text(
+                      'Profile & Security',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     subtitle: Text(_auth.currentUser?.email ?? ''),
                     trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => Get.toNamed(AppConstants.profileSecurityRoute),
+                    onTap: () {
+                      HapticUtils.selection();
+                      Get.toNamed(AppConstants.profileSecurityRoute);
+                    },
                   ),
-                  const Divider(height: 1),
+                  Divider(height: 1, color: borderColor),
                   ListTile(
                     leading: const _LeadingIcon(
                       icon: Icons.fact_check_rounded,
                       color: AppTheme.warningColor,
                     ),
-                    title: const Text('Audit Trail Logs'),
+                    title: const Text(
+                      'Audit Trail Logs',
+                      style: TextStyle(fontWeight: FontWeight.w600),
+                    ),
                     subtitle: const Text('Inspect clinical & admin actions'),
                     trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => Get.toNamed(AppConstants.auditLogsRoute),
+                    onTap: () {
+                      HapticUtils.selection();
+                      Get.toNamed(AppConstants.auditLogsRoute);
+                    },
                   ),
-                  const Divider(height: 1),
+                  Divider(height: 1, color: borderColor),
                   ListTile(
                     leading: _LeadingIcon(
                       icon: Icons.logout_rounded,
@@ -582,7 +735,10 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                       ),
                     ),
                     subtitle: const Text('Sign out of this device'),
-                    onTap: _auth.logout,
+                    onTap: () {
+                      HapticUtils.medium();
+                      _auth.logout();
+                    },
                   ),
                 ],
               ),

@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/haptic_utils.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
+import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class CodingFeeBooksScreen extends StatefulWidget {
   const CodingFeeBooksScreen({super.key});
@@ -112,29 +115,58 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
   @override
   Widget build(BuildContext context) {
     final sym = _auth.currencySymbol;
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
     final canEdit = _auth.isSuperAdmin || _auth.isAdmin || _auth.isStaff;
 
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Coding & Fee Books'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loadOverview,
+          AppBarActionButton(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh',
+            onPressed: () {
+              HapticUtils.light();
+              _loadOverview();
+            },
           ),
+          const SizedBox(width: 12),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: const [
-            Tab(text: 'Codes'),
-            Tab(text: 'Fee Books'),
-            Tab(text: 'Mapping'),
-          ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(kTextTabBarHeight + 1),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TabBar(
+                controller: _tabController,
+                tabs: const [
+                  Tab(text: 'Codes'),
+                  Tab(text: 'Fee Books'),
+                  Tab(text: 'Mapping'),
+                ],
+              ),
+              Divider(
+                height: 1,
+                thickness: 0.8,
+                color: borderColor.withValues(alpha: 0.65),
+              ),
+            ],
+          ),
         ),
       ),
       floatingActionButton: canEdit
@@ -178,23 +210,40 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
                       ),
                     ),
                     SizedBox(
-                      height: 40,
+                      height: 44,
                       child: ListView(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         children: ['ALL', 'CDT', 'ICD-10', 'SNODENT']
                             .map(
-                              (sys) => Padding(
-                                padding: const EdgeInsets.only(right: 8),
-                                child: ChoiceChip(
-                                  label: Text(sys),
-                                  selected: _systemFilter == sys,
-                                  onSelected: (_) {
-                                    setState(() => _systemFilter = sys);
-                                    _loadOverview();
-                                  },
-                                ),
-                              ),
+                              (sys) {
+                                final selected = _systemFilter == sys;
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: ChoiceChip(
+                                    label: Text(sys),
+                                    selected: selected,
+                                    showCheckmark: false,
+                                    backgroundColor: cardColor,
+                                    selectedColor: scheme.primary.withValues(
+                                      alpha: 0.14,
+                                    ),
+                                    side: BorderSide(
+                                      color: selected
+                                          ? scheme.primary
+                                          : borderColor,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    onSelected: (_) {
+                                      HapticUtils.selection();
+                                      setState(() => _systemFilter = sys);
+                                      _loadOverview();
+                                    },
+                                  ),
+                                );
+                              },
                             )
                             .toList(),
                       ),
@@ -215,39 +264,58 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
                                       '${c['default_fee'] ?? 0}',
                                     ) ??
                                     0;
-                                return Card(
-                                  margin: const EdgeInsets.only(bottom: 8),
-                                  child: ListTile(
-                                    leading: CircleAvatar(
-                                      backgroundColor: scheme.primaryContainer,
-                                      child: Text(
-                                        '${c['code_system'] ?? 'CDT'}'
-                                            .substring(0, 3),
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w800,
-                                          color: scheme.onPrimaryContainer,
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Material(
+                                    color: cardColor,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                      side: BorderSide(color: borderColor),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: ListTile(
+                                      leading: Container(
+                                        width: 42,
+                                        height: 42,
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: scheme.primary.withValues(
+                                            alpha: 0.12,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            11,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '${c['code_system'] ?? 'CDT'}'
+                                              .substring(0, 3),
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: scheme.primary,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    title: Text(
-                                      '${c['code']} · ${c['title']}',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 13,
+                                      title: Text(
+                                        '${c['code']} · ${c['title']}',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13.5,
+                                        ),
                                       ),
+                                      subtitle: Text(
+                                        '${c['category'] ?? ''} • SAC ${c['gst_sac'] ?? '999312'} • ${(c['gst_exempt'] == true || c['gst_exempt'] == 1) ? 'Exempt 0%' : 'Taxable'}',
+                                      ),
+                                      trailing: fee > 0
+                                          ? Text(
+                                              '$sym${fee.round()}',
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w800,
+                                                color: scheme.primary,
+                                              ),
+                                            )
+                                          : null,
                                     ),
-                                    subtitle: Text(
-                                      '${c['category'] ?? ''} • SAC ${c['gst_sac'] ?? '999312'} • ${(c['gst_exempt'] == true || c['gst_exempt'] == 1) ? 'Exempt 0%' : 'Taxable'}',
-                                    ),
-                                    trailing: fee > 0
-                                        ? Text(
-                                            '$sym${fee.round()}',
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          )
-                                        : null,
                                   ),
                                 );
                               },
@@ -271,9 +339,16 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
                       final items = (b['items'] is List)
                           ? (b['items'] as List).whereType<Map>().toList()
                           : const <Map>[];
-                      return Card(
+                      return Container(
                         margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          color: cardColor,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: borderColor),
+                        ),
                         child: ExpansionTile(
+                          shape: const Border(),
+                          collapsedShape: const Border(),
                           title: Text(
                             '${b['name'] ?? 'Schedule'}',
                             style: const TextStyle(fontWeight: FontWeight.w700),
@@ -324,22 +399,38 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
                     itemCount: _procedures.length,
                     itemBuilder: (_, idx) {
                       final p = _procedures[idx];
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 8),
-                        child: ListTile(
-                          title: Text(
-                            '${p['treatment_procedure'] ?? 'Procedure'}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Material(
+                          color: cardColor,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: BorderSide(color: borderColor),
                           ),
-                          subtitle: Text(
-                            'CDT: ${p['cdt_code'] ?? '—'} • ICD-10: ${p['icd10_code'] ?? '—'} • SNODENT: ${p['snodent_code'] ?? '—'}',
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            title: Text(
+                              '${p['treatment_procedure'] ?? 'Procedure'}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: Text(
+                              'CDT: ${p['cdt_code'] ?? '—'} • ICD-10: ${p['icd10_code'] ?? '—'} • SNODENT: ${p['snodent_code'] ?? '—'}',
+                            ),
+                            trailing: canEdit
+                                ? IconButton(
+                                    icon: Icon(
+                                      Icons.edit_rounded,
+                                      color: scheme.primary,
+                                    ),
+                                    onPressed: () {
+                                      HapticUtils.light();
+                                      _openMapProcedureSheet(p);
+                                    },
+                                  )
+                                : null,
                           ),
-                          trailing: canEdit
-                              ? IconButton(
-                                  icon: const Icon(Icons.edit_rounded),
-                                  onPressed: () => _openMapProcedureSheet(p),
-                                )
-                              : null,
                         ),
                       );
                     },

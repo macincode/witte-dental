@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
+import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
+import 'package:witte_dental_pms/core/utils/haptic_utils.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
+import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
 import '../../../shared/widgets/network_aware_widget.dart';
 
@@ -133,6 +136,16 @@ class _InquiryScreenState extends State<InquiryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
     final roleField = '${_roleKey()}_status';
     final pendingCount = _inquiries
         .where(
@@ -147,22 +160,42 @@ class _InquiryScreenState extends State<InquiryScreen> {
       child: Scaffold(
         drawer: widget.embedded ? null : const RoleBasedDrawer(),
         appBar: AppBar(
+          backgroundColor: cardColor,
+          surfaceTintColor: Colors.transparent,
           leadingWidth: AppLogoDrawerButton.barLeadingWidth,
           titleSpacing: AppLogoDrawerButton.barTitleSpacing,
           leading: widget.embedded
               ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
               : AppLogoDrawerButton.auto(context),
           title: const Text('Inquiries'),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Divider(
+              height: 1,
+              thickness: 0.8,
+              color: borderColor.withValues(alpha: 0.65),
+            ),
+          ),
           actions: [
-            IconButton(
-              icon: const Icon(Icons.list_alt_rounded),
+            AppBarActionButton(
+              icon: Icons.list_alt_rounded,
               tooltip: 'Full Inquiry List',
-              onPressed: () => Get.toNamed(AppConstants.inquiryListManagement),
+              isAccent: true,
+              onPressed: () {
+                HapticUtils.light();
+                Get.toNamed(AppConstants.inquiryListManagement);
+              },
             ),
-            IconButton(
-              icon: const Icon(Icons.refresh_rounded),
-              onPressed: _loadData,
+            const SizedBox(width: 8),
+            AppBarActionButton(
+              icon: Icons.refresh_rounded,
+              tooltip: 'Refresh',
+              onPressed: () {
+                HapticUtils.light();
+                _loadData();
+              },
             ),
+            const SizedBox(width: 12),
           ],
         ),
         body: RefreshIndicator(
@@ -175,8 +208,15 @@ class _InquiryScreenState extends State<InquiryScreen> {
                 'Patient Inquiries',
                 'Review incoming questions, follow-ups, and branch triage',
                 actionButton: ElevatedButton.icon(
-                  onPressed: () =>
-                      Get.toNamed(AppConstants.inquiryListManagement),
+                  style: ElevatedButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: () {
+                    HapticUtils.light();
+                    Get.toNamed(AppConstants.inquiryListManagement);
+                  },
                   icon: const Icon(Icons.forum_outlined, size: 18),
                   label: const Text('Open Full Inquiry Queue'),
                 ),
@@ -240,41 +280,60 @@ class _InquiryScreenState extends State<InquiryScreen> {
                         '${item['first_name'] ?? ''} ${item['surname'] ?? ''}'
                             .trim();
                     final status = (item[roleField] ?? 'waiting').toString();
-                    final badgeLabel = status.toLowerCase() == 'waiting'
-                        ? 'Waiting'
-                        : 'Processed';
+                    final isWaiting = status.toLowerCase() == 'waiting';
+                    final badgeLabel = isWaiting ? 'Waiting' : 'Processed';
 
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: Card(
+                      child: Material(
+                        color: cardColor,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(color: borderColor),
+                        ),
+                        clipBehavior: Clip.antiAlias,
                         child: ListTile(
-                          onTap: () => _openDetail(item),
+                          onTap: () {
+                            HapticUtils.light();
+                            _openDetail(item);
+                          },
                           contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
+                            horizontal: 14,
                             vertical: 8,
                           ),
-                          leading: CircleAvatar(
-                            backgroundColor: Theme.of(context)
-                                .colorScheme
-                                .primary
-                                .withValues(alpha: 0.12),
+                          leading: Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              color: scheme.primary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                             child: Icon(
                               Icons.support_agent_rounded,
-                              color: Theme.of(context).colorScheme.primary,
+                              color: scheme.primary,
+                              size: 21,
                             ),
                           ),
                           title: Text(
                             name.isNotEmpty ? name : 'Patient',
-                            style: const TextStyle(fontWeight: FontWeight.w600),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          subtitle: Text(
-                            (item['enquiry'] ?? 'No message').toString(),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                          subtitle: Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              (item['enquiry'] ?? 'No message').toString(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                          trailing: HospitalStatusBadge(label: badgeLabel),
+                          trailing: HospitalStatusBadge(
+                            label: badgeLabel,
+                            color: isWaiting
+                                ? AppTheme.warningColor
+                                : AppTheme.successColor,
+                          ),
                         ),
                       ),
                     );

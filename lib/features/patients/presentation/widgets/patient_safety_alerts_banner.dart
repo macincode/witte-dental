@@ -159,7 +159,6 @@ class _PatientSafetyAlertsBannerState extends State<PatientSafetyAlertsBanner> {
                         initialValue: severity,
                         decoration: const InputDecoration(
                           labelText: 'Severity',
-                          border: OutlineInputBorder(),
                         ),
                         items: const [
                           DropdownMenuItem(
@@ -179,35 +178,38 @@ class _PatientSafetyAlertsBannerState extends State<PatientSafetyAlertsBanner> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 TextField(
                   controller: titleCtrl,
                   decoration: const InputDecoration(
                     labelText: 'Alert Title *',
                     hintText: 'e.g. Penicillin Allergy',
-                    border: OutlineInputBorder(),
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 TextField(
                   controller: keywordsCtrl,
                   decoration: const InputDecoration(
                     labelText: 'Drug Trigger Keywords (comma-separated)',
                     hintText: 'penicillin, amoxicillin, augmentin',
-                    border: OutlineInputBorder(),
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 TextField(
                   controller: notesCtrl,
                   maxLines: 2,
                   decoration: const InputDecoration(
                     labelText: 'Reaction / Clinical Notes',
-                    border: OutlineInputBorder(),
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 FilledButton(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
                   onPressed: saving
                       ? null
                       : () async {
@@ -247,32 +249,49 @@ class _PatientSafetyAlertsBannerState extends State<PatientSafetyAlertsBanner> {
   @override
   Widget build(BuildContext context) {
     if (_loading) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark =
+        theme.scaffoldBackgroundColor == const Color(0xFF000000);
     final hasAlerts = _alerts.isNotEmpty;
     final hasCritical = _alerts.any(
       (a) => ['critical', 'high'].contains('${a['severity']}'.toLowerCase()),
     );
 
-    final bgColor = !hasAlerts
-        ? Colors.green.withValues(alpha: 0.08)
-        : (hasCritical
-              ? Colors.red.withValues(alpha: 0.12)
-              : Colors.amber.withValues(alpha: 0.12));
-    final borderColor = !hasAlerts
-        ? Colors.green.withValues(alpha: 0.35)
-        : (hasCritical
-              ? Colors.red.withValues(alpha: 0.45)
-              : Colors.amber.withValues(alpha: 0.45));
-    final textColor = !hasAlerts
-        ? Colors.green.shade800
-        : (hasCritical ? Colors.red.shade800 : Colors.amber.shade900);
+    final Color accentColor;
+    final Color bgColor;
+    if (!hasAlerts) {
+      accentColor = isDark ? const Color(0xFF34D399) : const Color(0xFF15803D);
+      bgColor = pureDark
+          ? const Color(0xFF06291A)
+          : (isDark
+                ? accentColor.withValues(alpha: 0.14)
+                : const Color(0xFFECFDF5));
+    } else if (hasCritical) {
+      accentColor = isDark ? const Color(0xFFF87171) : const Color(0xFFB91C1C);
+      bgColor = pureDark
+          ? const Color(0xFF2B0B0E)
+          : (isDark
+                ? accentColor.withValues(alpha: 0.15)
+                : const Color(0xFFFEF2F2));
+    } else {
+      accentColor = isDark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+      bgColor = pureDark
+          ? const Color(0xFF2A1805)
+          : (isDark
+                ? accentColor.withValues(alpha: 0.14)
+                : const Color(0xFFFFFBEB));
+    }
+    final borderColor = accentColor.withValues(alpha: isDark ? 0.4 : 0.3);
 
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.only(top: 10),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: borderColor),
       ),
       child: Column(
@@ -280,68 +299,142 @@ class _PatientSafetyAlertsBannerState extends State<PatientSafetyAlertsBanner> {
         children: [
           Row(
             children: [
-              Icon(
-                hasAlerts
-                    ? Icons.warning_amber_rounded
-                    : Icons.verified_user_rounded,
-                color: textColor,
-                size: 18,
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Icon(
+                  hasAlerts
+                      ? Icons.warning_amber_rounded
+                      : Icons.verified_user_rounded,
+                  color: accentColor,
+                  size: 17,
+                ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   hasAlerts
                       ? 'Clinical Safety Alerts (${_alerts.length} Active)'
                       : 'No Active Drug Allergies or Medical Alerts',
-                  style: TextStyle(
+                  style: theme.textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w700,
                     fontSize: 12.5,
-                    color: textColor,
+                    color: accentColor,
                   ),
                 ),
               ),
               if (widget.canManage)
                 TextButton.icon(
                   onPressed: _openAddSheet,
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text(
+                  icon: Icon(Icons.add_rounded, size: 16, color: accentColor),
+                  label: Text(
                     'Add Alert',
-                    style: TextStyle(fontSize: 12),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: accentColor,
+                    ),
                   ),
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    backgroundColor: accentColor.withValues(alpha: 0.12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
                   ),
                 ),
             ],
           ),
           if (hasAlerts) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: 8,
+              runSpacing: 8,
               children: _alerts.map((a) {
                 final isDerived = a['is_derived'] == true;
-                return InputChip(
-                  label: Text(
-                    '[${(a['severity'] ?? 'high').toString().toUpperCase()}] ${a['title'] ?? ''}',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
+                final severityText = (a['severity'] ?? 'high')
+                    .toString()
+                    .toUpperCase();
+                final titleText = (a['title'] ?? '').toString();
+                final isItemCritical = [
+                  'critical',
+                  'high',
+                ].contains('${a['severity']}'.toLowerCase());
+                final pillColor = isItemCritical
+                    ? (isDark
+                          ? const Color(0xFFF87171)
+                          : const Color(0xFFB91C1C))
+                    : (isDark
+                          ? const Color(0xFFFBBF24)
+                          : const Color(0xFFB45309));
+
+                return Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: pureDark
+                        ? Colors.black.withValues(alpha: 0.45)
+                        : scheme.surface.withValues(alpha: isDark ? 0.55 : 0.9),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: pillColor.withValues(alpha: 0.35),
                     ),
                   ),
-                  deleteIcon: (!isDerived && widget.canManage)
-                      ? const Icon(Icons.check_circle_outline, size: 15)
-                      : null,
-                  onDeleted: (!isDerived && widget.canManage)
-                      ? () async {
-                          await _api.put(
-                            ApiEndpoints.resolvePatientAlert,
-                            data: {'id': a['id'], 'is_active': false},
-                          );
-                          await _loadAlerts();
-                        }
-                      : null,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: pillColor,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          '[$severityText] $titleText',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                      ),
+                      if (!isDerived && widget.canManage) ...[
+                        const SizedBox(width: 6),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () async {
+                            await _api.put(
+                              ApiEndpoints.resolvePatientAlert,
+                              data: {'id': a['id'], 'is_active': false},
+                            );
+                            await _loadAlerts();
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(2),
+                            child: Icon(
+                              Icons.check_circle_outline_rounded,
+                              size: 16,
+                              color: pillColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 );
               }).toList(),
             ),

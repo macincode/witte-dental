@@ -5,12 +5,14 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/haptic_utils.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
+import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class SupplyChainScreen extends StatefulWidget {
   const SupplyChainScreen({super.key});
@@ -205,26 +207,57 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Supply Chain & FEFO'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loadOverview,
+          AppBarActionButton(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh',
+            onPressed: () {
+              HapticUtils.light();
+              _loadOverview();
+            },
           ),
+          const SizedBox(width: 12),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: [
-            Tab(text: 'FEFO (${_batches.length})'),
-            Tab(text: 'Transfers (${_requisitions.length})'),
-            Tab(text: 'Warehouses (${_warehouses.length})'),
-          ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(kTextTabBarHeight + 1),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TabBar(
+                controller: _tabController,
+                tabs: [
+                  Tab(text: 'FEFO (${_batches.length})'),
+                  Tab(text: 'Transfers (${_requisitions.length})'),
+                  Tab(text: 'Warehouses (${_warehouses.length})'),
+                ],
+              ),
+              Divider(
+                height: 1,
+                thickness: 0.8,
+                color: borderColor.withValues(alpha: 0.65),
+              ),
+            ],
+          ),
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
@@ -253,7 +286,8 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
           ? const Center(child: CircularProgressIndicator())
           : Column(
               children: [
-                Padding(
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
                   child: Row(
                     children: [
@@ -262,7 +296,21 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
                           'Expiring (${_summary['expiring_soon_30d'] ?? 0})',
                         ),
                         selected: _alertFilter == 'expiring',
+                        showCheckmark: false,
+                        backgroundColor: cardColor,
+                        selectedColor: AppTheme.warningColor.withValues(
+                          alpha: 0.14,
+                        ),
+                        side: BorderSide(
+                          color: _alertFilter == 'expiring'
+                              ? AppTheme.warningColor
+                              : borderColor,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
                         onSelected: (v) {
+                          HapticUtils.selection();
                           setState(() => _alertFilter = v ? 'expiring' : '');
                           _loadOverview();
                         },
@@ -273,7 +321,21 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
                           'Expired (${_summary['expired_batches'] ?? 0})',
                         ),
                         selected: _alertFilter == 'expired',
+                        showCheckmark: false,
+                        backgroundColor: cardColor,
+                        selectedColor: AppTheme.errorColor.withValues(
+                          alpha: 0.14,
+                        ),
+                        side: BorderSide(
+                          color: _alertFilter == 'expired'
+                              ? AppTheme.errorColor
+                              : borderColor,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
                         onSelected: (v) {
+                          HapticUtils.selection();
                           setState(() => _alertFilter = v ? 'expired' : '');
                           _loadOverview();
                         },
@@ -301,36 +363,59 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
                                 int.tryParse('${b['qty_remaining'] ?? 0}') ?? 0;
                             final recd =
                                 int.tryParse('${b['qty_received'] ?? 0}') ?? 0;
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              child: ListTile(
-                                leading: CircleAvatar(
-                                  backgroundColor: st == 'expired'
-                                      ? AppTheme.errorColor.withValues(
-                                          alpha: 0.15,
-                                        )
-                                      : Colors.blue.withValues(alpha: 0.12),
-                                  child: const Icon(Icons.qr_code_2_rounded),
+                            final badgeColor = st == 'expired'
+                                ? AppTheme.errorColor
+                                : scheme.primary;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Material(
+                                color: cardColor,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  side: BorderSide(color: borderColor),
                                 ),
-                                title: Text(
-                                  (b['item_name'] ?? 'Item').toString(),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
+                                clipBehavior: Clip.antiAlias,
+                                child: ListTile(
+                                  leading: Container(
+                                    width: 42,
+                                    height: 42,
+                                    decoration: BoxDecoration(
+                                      color: badgeColor.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Icon(
+                                      Icons.qr_code_2_rounded,
+                                      color: badgeColor,
+                                      size: 20,
+                                    ),
                                   ),
-                                ),
-                                subtitle: Text(
-                                  'Batch: ${b['batch_number'] ?? '-'} • Exp: ${b['expiry_date'] ?? '-'}\nRem: $rem/$recd • ${b['hospital_name'] ?? b['warehouse_name'] ?? 'Central'}',
-                                ),
-                                isThreeLine: true,
-                                trailing: st == 'active' && rem > 0
-                                    ? IconButton(
-                                        icon: const Icon(
-                                          Icons.remove_circle_outline,
+                                  title: Text(
+                                    (b['item_name'] ?? 'Item').toString(),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    'Batch: ${b['batch_number'] ?? '-'} • Exp: ${b['expiry_date'] ?? '-'}\nRem: $rem/$recd • ${b['hospital_name'] ?? b['warehouse_name'] ?? 'Central'}',
+                                  ),
+                                  isThreeLine: true,
+                                  trailing: st == 'active' && rem > 0
+                                      ? IconButton(
+                                          icon: Icon(
+                                            Icons.remove_circle_outline,
+                                            color: scheme.primary,
+                                          ),
+                                          tooltip: 'Dispense 1 (FEFO)',
+                                          onPressed: () {
+                                            HapticUtils.light();
+                                            _dispenseFefo(b);
+                                          },
+                                        )
+                                      : HospitalStatusBadge(
+                                          label: st,
+                                          color: badgeColor,
                                         ),
-                                        tooltip: 'Dispense 1 (FEFO)',
-                                        onPressed: () => _dispenseFefo(b),
-                                      )
-                                    : HospitalStatusBadge(label: st),
+                                ),
                               ),
                             );
                           },
@@ -358,65 +443,76 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
                                         r['source_hospital_name'] ??
                                         'Central')
                                     .toString();
-                            return Card(
+                            return Container(
                               margin: const EdgeInsets.only(bottom: 10),
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            (r['transfer_code'] ??
-                                                    'REQ-${r['id']}')
-                                                .toString(),
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w700,
-                                            ),
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: cardColor,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: borderColor),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          (r['transfer_code'] ??
+                                                  'REQ-${r['id']}')
+                                              .toString(),
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
                                           ),
                                         ),
-                                        HospitalStatusBadge(label: st),
+                                      ),
+                                      HospitalStatusBadge(label: st),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    '$src → ${r['target_hospital_name'] ?? 'Branch'}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  if (next != null ||
+                                      st == 'requested' ||
+                                      st == 'approved') ...[
+                                    const SizedBox(height: 10),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: [
+                                        if (st == 'requested' ||
+                                            st == 'approved')
+                                          TextButton(
+                                            onPressed: () => _transitionReq(
+                                              int.parse('${r['id']}'),
+                                              'cancelled',
+                                            ),
+                                            child: const Text('Cancel'),
+                                          ),
+                                        if (next != null)
+                                          FilledButton.tonal(
+                                            style: FilledButton.styleFrom(
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                            ),
+                                            onPressed: () => _transitionReq(
+                                              int.parse('${r['id']}'),
+                                              next,
+                                            ),
+                                            child: Text(
+                                              'Mark ${next.toUpperCase()}',
+                                            ),
+                                          ),
                                       ],
                                     ),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      '$src → ${r['target_hospital_name'] ?? 'Branch'}',
-                                      style: const TextStyle(fontSize: 12),
-                                    ),
-                                    if (next != null ||
-                                        st == 'requested' ||
-                                        st == 'approved') ...[
-                                      const SizedBox(height: 8),
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.end,
-                                        children: [
-                                          if (st == 'requested' ||
-                                              st == 'approved')
-                                            TextButton(
-                                              onPressed: () => _transitionReq(
-                                                int.parse('${r['id']}'),
-                                                'cancelled',
-                                              ),
-                                              child: const Text('Cancel'),
-                                            ),
-                                          if (next != null)
-                                            FilledButton.tonal(
-                                              onPressed: () => _transitionReq(
-                                                int.parse('${r['id']}'),
-                                                next,
-                                              ),
-                                              child: Text(
-                                                'Mark ${next.toUpperCase()}',
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ],
                                   ],
-                                ),
+                                ],
                               ),
                             );
                           },
@@ -432,20 +528,40 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
                           itemCount: _warehouses.length,
                           itemBuilder: (_, idx) {
                             final w = _warehouses[idx];
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              child: ListTile(
-                                leading: const CircleAvatar(
-                                  child: Icon(Icons.warehouse_rounded),
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Material(
+                                color: cardColor,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  side: BorderSide(color: borderColor),
                                 ),
-                                title: Text(
-                                  (w['name'] ?? 'Warehouse').toString(),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
+                                clipBehavior: Clip.antiAlias,
+                                child: ListTile(
+                                  leading: Container(
+                                    width: 42,
+                                    height: 42,
+                                    decoration: BoxDecoration(
+                                      color: scheme.primary.withValues(
+                                        alpha: 0.12,
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Icon(
+                                      Icons.warehouse_rounded,
+                                      color: scheme.primary,
+                                      size: 20,
+                                    ),
                                   ),
-                                ),
-                                subtitle: Text(
-                                  'Code: ${w['code'] ?? '-'} • ${w['location'] ?? 'Central Hub'}',
+                                  title: Text(
+                                    (w['name'] ?? 'Warehouse').toString(),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  subtitle: Text(
+                                    'Code: ${w['code'] ?? '-'} • ${w['location'] ?? 'Central Hub'}',
+                                  ),
                                 ),
                               ),
                             );

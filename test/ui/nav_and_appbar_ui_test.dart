@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -25,15 +27,17 @@ class _NavTestAuthRepo extends AuthRepository {
 }
 
 class _NavTestAuthController extends AuthController {
-  _NavTestAuthController(this._admin) : super(_NavTestAuthRepo());
+  _NavTestAuthController(this._admin, {this.patient = false})
+      : super(_NavTestAuthRepo());
 
   final bool _admin;
-  final User _user = User.fromJson({
+  final bool patient;
+  late final User _user = User.fromJson({
     'id': 1,
     'first_name': 'Dr. Karthik',
     'surname': 'Rao',
     'email': 'admin@wittedental.test',
-    'role_id': AppConstants.roleIdAdmin,
+    'role_id': patient ? AppConstants.roleIdPatient : AppConstants.roleIdAdmin,
     'hospital_id': 1,
     'role_permissions': ['*'],
     'permissions': ['*'],
@@ -44,6 +48,9 @@ class _NavTestAuthController extends AuthController {
 
   @override
   bool get isAdmin => _admin;
+
+  @override
+  bool get isPatient => patient;
 
   @override
   bool get isAdminStaff => false;
@@ -102,6 +109,20 @@ void main() {
         expect(find.text('Clinic Operations'), findsOneWidget);
         expect(find.text('Witte Main Clinic'), findsOneWidget);
         expect(find.byTooltip('Open menu'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(AppLogoDrawerButton),
+            matching: find.byType(Image),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: find.byType(AppLogoDrawerButton),
+            matching: find.byType(CustomPaint),
+          ),
+          findsOneWidget,
+        );
         expect(find.byTooltip('Switch theme'), findsOneWidget);
         expect(find.byType(AppBarActionButton), findsOneWidget);
 
@@ -320,4 +341,136 @@ void main() {
       }
     }
   });
+
+  testWidgets(
+    'AppLogoDrawerButton.auto shows Back button on pushed non-navbar Patient screens and pops back',
+    (tester) async {
+      Get.put<AuthController>(_NavTestAuthController(false, patient: true));
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          initialRoute: AppConstants.patientDashboard,
+          getPages: [
+            GetPage(
+              name: AppConstants.patientDashboard,
+              page: () => Builder(
+                builder: (context) => Scaffold(
+                  drawer: RoleBasedDrawer.forScreen(context),
+                  appBar: AppBar(
+                    leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+                    titleSpacing: AppLogoDrawerButton.barTitleSpacing,
+                    leading: AppLogoDrawerButton.auto(context),
+                    title: const Text('Patient Home'),
+                  ),
+                ),
+              ),
+            ),
+            GetPage(
+              name: AppConstants.patientEnquiryRoute,
+              page: () => Builder(
+                builder: (context) => Scaffold(
+                  drawer: RoleBasedDrawer.forScreen(context),
+                  appBar: AppBar(
+                    leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+                    titleSpacing: AppLogoDrawerButton.barTitleSpacing,
+                    leading: AppLogoDrawerButton.auto(context),
+                    title: const Text('Clinic Enquiry'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Root navbar route keeps the drawer button and Scaffold drawer.
+      expect(find.byType(AppLogoDrawerButton), findsOneWidget);
+      expect(find.byType(AppBarBackButton), findsNothing);
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).drawer,
+        isNotNull,
+      );
+
+      // Pushing a non-navbar patient screen switches to AppBarBackButton.
+      unawaited(Get.toNamed(AppConstants.patientEnquiryRoute));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Clinic Enquiry'), findsOneWidget);
+      expect(find.byType(AppBarBackButton), findsOneWidget);
+      expect(find.byType(AppLogoDrawerButton), findsNothing);
+      expect(
+        tester.widget<Scaffold>(find.byType(Scaffold)).drawer,
+        isNull,
+      );
+
+      // Tapping Back pops to the root navbar screen.
+      await tester.tap(find.byType(AppBarBackButton));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Patient Home'), findsOneWidget);
+      expect(find.byType(AppLogoDrawerButton), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Admin navbar routes keep drawer button while non-navbar pushed routes show Back button',
+    (tester) async {
+      Get.put<AuthController>(_NavTestAuthController(true));
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          initialRoute: AppConstants.adminHomeScreen,
+          getPages: [
+            GetPage(
+              name: AppConstants.adminHomeScreen,
+              page: () => Builder(
+                builder: (context) => Scaffold(
+                  appBar: AppBar(
+                    leading: AppLogoDrawerButton.auto(context),
+                    title: const Text('Admin Home'),
+                  ),
+                ),
+              ),
+            ),
+            GetPage(
+              name: AppConstants.appointmentScreen,
+              page: () => Builder(
+                builder: (context) => Scaffold(
+                  appBar: AppBar(
+                    leading: AppLogoDrawerButton.auto(context),
+                    title: const Text('Appointments'),
+                  ),
+                ),
+              ),
+            ),
+            GetPage(
+              name: AppConstants.profileSecurityRoute,
+              page: () => Builder(
+                builder: (context) => Scaffold(
+                  appBar: AppBar(
+                    leading: AppLogoDrawerButton.auto(context),
+                    title: const Text('Profile & Security'),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Navbar route pushed from Admin Home keeps the drawer button.
+      unawaited(Get.toNamed(AppConstants.appointmentScreen));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppLogoDrawerButton), findsOneWidget);
+      expect(find.byType(AppBarBackButton), findsNothing);
+
+      // Non-navbar route pushed from Admin shows AppBarBackButton.
+      unawaited(Get.toNamed(AppConstants.profileSecurityRoute));
+      await tester.pumpAndSettle();
+      expect(find.byType(AppBarBackButton), findsOneWidget);
+      expect(find.byType(AppLogoDrawerButton), findsNothing);
+    },
+  );
 }

@@ -2,11 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
+import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
+import 'package:witte_dental_pms/core/theme/app_theme.dart';
+import 'package:witte_dental_pms/core/utils/haptic_utils.dart';
 import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_doctor_controller.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/phase2/presentation/widgets/doctor_credentials_sheet.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
+import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
+import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
 class DoctorlistManagement extends StatefulWidget {
   const DoctorlistManagement({super.key});
@@ -231,34 +236,69 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
+        leading: AppLogoDrawerButton.auto(context),
         title: Text(_screenTitle),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 0.8,
+            color: borderColor.withValues(alpha: 0.65),
+          ),
+        ),
         actions: [
-          IconButton(
+          AppBarActionButton(
             tooltip: _showDepartmentBar
                 ? 'Hide Departments'
                 : 'Filter by Department',
-            icon: Icon(
-              _showDepartmentBar
-                  ? Icons.local_hospital_rounded
-                  : Icons.local_hospital_outlined,
-            ),
-            onPressed: () =>
-                setState(() => _showDepartmentBar = !_showDepartmentBar),
+            icon: _showDepartmentBar
+                ? Icons.local_hospital_rounded
+                : Icons.local_hospital_outlined,
+            isAccent: _showDepartmentBar,
+            onPressed: () {
+              HapticUtils.selection();
+              setState(() => _showDepartmentBar = !_showDepartmentBar);
+            },
           ),
-
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
+          const SizedBox(width: 6),
+          AppBarActionButton(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh',
             onPressed: () async {
+              HapticUtils.light();
               await _doctorController.getDoctorListData();
               _filterDoctors(_searchController.text);
             },
           ),
-          IconButton(
-            icon: const Icon(Icons.person_add_rounded),
-            onPressed: () => AddDoctorHelper.addDoctorSheet(context),
+          const SizedBox(width: 6),
+          AppBarActionButton(
+            icon: Icons.person_add_rounded,
+            tooltip: 'Add Doctor',
+            isAccent: true,
+            onPressed: () {
+              HapticUtils.light();
+              AddDoctorHelper.addDoctorSheet(context);
+            },
           ),
+          const SizedBox(width: 12),
         ],
       ),
       body: Column(
@@ -269,39 +309,10 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
             child: Row(
               children: [
                 Expanded(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.05),
-                          blurRadius: 10,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
-                    ),
-                    child: TextField(
-                      controller: _searchController,
-                      onChanged: _filterDoctors,
-                      decoration: InputDecoration(
-                        hintText: 'Search by doctor name,mobile...',
-                        hintStyle: TextStyle(
-                          color: Colors.grey[400],
-                          fontSize: 14,
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide.none,
-                        ),
-                        filled: true,
-                        fillColor: Theme.of(context).colorScheme.surface,
-                        prefixIcon: Icon(Icons.search, color: Colors.grey[400]),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                      ),
-                    ),
+                  child: HospitalSearchField(
+                    controller: _searchController,
+                    hintText: 'Search by doctor name or mobile...',
+                    onChanged: _filterDoctors,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -552,75 +563,94 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                             ? cleanForInitial[0].toUpperCase()
                             : 'D';
 
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(16),
-                            onTap: () => _openDoctorDetail(
-                              context,
-                              Map<String, dynamic>.from(doctor as Map),
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Material(
+                            color: cardColor,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: BorderSide(color: borderColor),
                             ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.all(18),
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: categoryColor.withValues(
-                                            alpha: 0.12,
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () {
+                                HapticUtils.light();
+                                _openDoctorDetail(
+                                  context,
+                                  Map<String, dynamic>.from(doctor as Map),
+                                );
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.all(16),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          width: 48,
+                                          height: 48,
+                                          alignment: Alignment.center,
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                              14,
+                                            ),
+                                            color: categoryColor.withValues(
+                                              alpha: 0.14,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            initial,
+                                            style: TextStyle(
+                                              color: categoryColor,
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 18,
+                                            ),
                                           ),
                                         ),
-                                        child: Text(
-                                          initial,
-                                          style: TextStyle(
-                                            color: categoryColor,
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 18,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            Text(
-                                              doctorName,
-                                              style: Theme.of(context)
-                                                  .textTheme
-                                                  .titleMedium
-                                                  ?.copyWith(
-                                                    fontWeight: FontWeight.w600,
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            children: [
+                                              Text(
+                                                doctorName,
+                                                style: theme
+                                                    .textTheme
+                                                    .titleMedium
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                              ),
+                                              Row(
+                                                children: [
+                                                  Icon(
+                                                    Icons.phone_outlined,
+                                                    size: 14,
+                                                    color:
+                                                        scheme.onSurfaceVariant,
                                                   ),
-                                            ),
-                                            // const SizedBox(height: 2),
-                                            Row(
-                                              children: [
-                                                Icon(
-                                                  Icons.phone,
-                                                  size: 14,
-                                                  color: Colors.grey[600],
-                                                ),
-                                                const SizedBox(width: 4),
-                                                Text(
-                                                  phone,
-                                                  style: Theme.of(context)
-                                                      .textTheme
-                                                      .bodyMedium
-                                                      ?.copyWith(
-                                                        color: Colors.grey[600],
-                                                      ),
-                                                ),
-                                              ],
-                                            ),
+                                                  const SizedBox(width: 4),
+                                                  Flexible(
+                                                    child: Text(
+                                                      phone,
+                                                      style: theme
+                                                          .textTheme
+                                                          .bodySmall
+                                                          ?.copyWith(
+                                                            color: scheme
+                                                                .onSurfaceVariant,
+                                                          ),
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
                                             if (doctor['bookable'] == false)
                                               Padding(
                                                 padding: const EdgeInsets.only(
@@ -637,25 +667,32 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                                                   ),
                                                 ),
                                               )
-                                            else if ((int.tryParse(
-                                                      '${doctor['expiring_credentials_count'] ?? 0}',
-                                                    ) ??
-                                                    0) >
-                                                0)
-                                              Padding(
-                                                padding: const EdgeInsets.only(
-                                                  top: 4,
-                                                ),
-                                                child: Text(
-                                                  '${doctor['expiring_credentials_count']} Credential Expiring Soon',
-                                                  style: TextStyle(
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w600,
-                                                    color:
-                                                        Colors.amber.shade800,
+                                              else if ((int.tryParse(
+                                                        '${doctor['expiring_credentials_count'] ?? 0}',
+                                                      ) ??
+                                                      0) >
+                                                  0)
+                                                Padding(
+                                                  padding:
+                                                      const EdgeInsets.only(
+                                                        top: 4,
+                                                      ),
+                                                  child: Text(
+                                                    '${doctor['expiring_credentials_count']} Credential Expiring Soon',
+                                                    style: TextStyle(
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: isDark
+                                                          ? const Color(
+                                                              0xFFFBBF24,
+                                                            )
+                                                          : const Color(
+                                                              0xFFB45309,
+                                                            ),
+                                                    ),
                                                   ),
-                                                ),
-                                              )
+                                                )
                                             else
                                               const SizedBox(height: 4),
                                           ],
@@ -1021,16 +1058,17 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                               ),
                             ),
                           ),
-                        );
-                      },
-                    ),
-            ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
-  }
-}
+        );
+      }
+    }
 
 class AddDoctorHelper {
   static void addDoctorSheet(
@@ -1096,6 +1134,15 @@ class AddDoctorHelper {
     var selectedGender = doctorData?['gender']?.toString();
     var submitting = false;
 
+    final hostTheme = Theme.of(context);
+    final hostPureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        hostTheme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final sheetColor = hostPureDark
+        ? AppTheme.pureDarkSurfaceColor
+        : hostTheme.colorScheme.surface;
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -1108,11 +1155,16 @@ class AddDoctorHelper {
           child: Container(
             height: MediaQuery.of(context).size.height * 0.85,
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
+              color: sheetColor,
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(24),
                 topRight: Radius.circular(24),
               ),
+              border: hostPureDark
+                  ? const Border(
+                      top: BorderSide(color: AppTheme.pureDarkBorderColor),
+                    )
+                  : null,
             ),
             child: Padding(
               padding: const EdgeInsets.all(20),
@@ -1122,7 +1174,10 @@ class AddDoctorHelper {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: Colors.grey[300],
+                      color: Theme.of(context)
+                          .colorScheme
+                          .onSurfaceVariant
+                          .withValues(alpha: 0.35),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -1961,38 +2016,40 @@ class AddDoctorHelper {
     String? label,
     IconData? icon,
   ]) {
+    final scheme = Theme.of(context).colorScheme;
+    final pureDark =
+        Theme.of(context).scaffoldBackgroundColor ==
+        AppTheme.pureDarkBackgroundColor;
+    final fieldBorder = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
     return InputDecoration(
       hintText: label,
       hintStyle: label != null
           ? TextStyle(
-              color: Theme.of(context).colorScheme.onSecondary
-                  .withValues(alpha: 0.5),
+              color: scheme.onSurfaceVariant.withValues(alpha: 0.7),
               fontSize: 14,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
             )
           : null,
       prefixIcon: icon != null
-          ? Icon(
-              icon,
-              color: Theme.of(context).colorScheme.onSecondary
-                  .withValues(alpha: 0.7),
-            )
+          ? Icon(icon, color: scheme.onSurfaceVariant)
           : null,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.grey[300]!),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: fieldBorder),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.grey[300]!),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: fieldBorder),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Theme.of(context).colorScheme.primary),
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: scheme.primary, width: 1.5),
       ),
       filled: true,
-      fillColor: Theme.of(context).colorScheme.surface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      fillColor: pureDark ? AppTheme.pureDarkContainerHigh : scheme.surface,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
     );
   }
 }

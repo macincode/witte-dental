@@ -5,10 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/haptic_utils.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
+import '../../../shared/widgets/theme_aware_app_bar.dart';
 import '../widgets/witte_copilot_scanner_widgets.dart';
 
 class WitteScannerScreen extends StatefulWidget {
@@ -186,16 +189,30 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final actionable = _items
         .where(
           (i) => i['action_type'] != null && i['action_type'] != 'open_module',
         )
         .toList();
 
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+    final tealColor = isDark ? AppTheme.tealAccent : Colors.teal.shade700;
+
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
@@ -212,12 +229,25 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Re-Scan',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loading ? null : () => unawaited(_runScan()),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 0.8,
+            color: borderColor.withValues(alpha: 0.65),
           ),
+        ),
+        actions: [
+          AppBarActionButton(
+            tooltip: 'Re-Scan',
+            icon: Icons.refresh_rounded,
+            onPressed: () {
+              if (_loading) return;
+              HapticUtils.light();
+              unawaited(_runScan());
+            },
+          ),
+          const SizedBox(width: 12),
         ],
       ),
       floatingActionButton: const Padding(
@@ -248,7 +278,7 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
                   label: 'At-Risk Value',
                   value:
                       '$_currency${((_summary['value_at_risk'] ?? 0) as num).toStringAsFixed(0)}',
-                  color: Colors.teal.shade700,
+                  color: tealColor,
                 ),
               ],
             ),
@@ -260,8 +290,9 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
               margin: const EdgeInsets.fromLTRB(14, 2, 14, 4),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: Colors.teal.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
+                color: tealColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: tealColor.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
@@ -271,7 +302,7 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: Colors.teal.shade700,
+                        color: tealColor,
                       ),
                     ),
                   ),
@@ -324,12 +355,16 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
                         final est = ((item['estimated_value'] ?? 0) as num)
                             .toDouble();
 
-                        return Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
+                        return Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: cardColor,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                                 Row(
                                   children: [
                                     if (canAct)
@@ -382,7 +417,7 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
                                         style: TextStyle(
                                           fontSize: 12.5,
                                           fontWeight: FontWeight.w700,
-                                          color: Colors.teal.shade700,
+                                          color: tealColor,
                                         ),
                                       ),
                                   ],
@@ -423,7 +458,6 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
                                 ],
                               ],
                             ),
-                          ),
                         );
                       },
                     ),

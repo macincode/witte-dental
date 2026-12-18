@@ -2,8 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
+import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
+import 'package:witte_dental_pms/core/theme/app_theme.dart';
+import 'package:witte_dental_pms/core/utils/haptic_utils.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_staff_controller.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
+import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
+import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
 class StafflistManagement extends StatefulWidget {
   const StafflistManagement({super.key});
@@ -114,31 +119,67 @@ class _StafflistManagementState extends State<StafflistManagement> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
+        leading: AppLogoDrawerButton.auto(context),
         title: Text(_screenTitle),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 0.8,
+            color: borderColor.withValues(alpha: 0.65),
+          ),
+        ),
         actions: [
-          IconButton(
+          AppBarActionButton(
             tooltip: _showCategoryBar
                 ? 'Hide Role Categories'
                 : 'Filter by Role Category',
-            icon: Icon(
-              _showCategoryBar
-                  ? Icons.category_rounded
-                  : Icons.category_outlined,
-            ),
-            onPressed: () =>
-                setState(() => _showCategoryBar = !_showCategoryBar),
+            icon: _showCategoryBar
+                ? Icons.category_rounded
+                : Icons.category_outlined,
+            isAccent: _showCategoryBar,
+            onPressed: () {
+              HapticUtils.selection();
+              setState(() => _showCategoryBar = !_showCategoryBar);
+            },
           ),
-
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _staffController.getStaffListData,
+          const SizedBox(width: 6),
+          AppBarActionButton(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh',
+            onPressed: () {
+              HapticUtils.light();
+              _staffController.getStaffListData();
+            },
           ),
-          IconButton(
-            icon: const Icon(Icons.person_add_rounded),
-            onPressed: () => AddStaffHelper.addStaffSheet(context),
+          const SizedBox(width: 6),
+          AppBarActionButton(
+            icon: Icons.person_add_rounded,
+            tooltip: 'Add Staff',
+            isAccent: true,
+            onPressed: () {
+              HapticUtils.light();
+              AddStaffHelper.addStaffSheet(context);
+            },
           ),
+          const SizedBox(width: 12),
         ],
       ),
       body: Column(
@@ -149,27 +190,10 @@ class _StafflistManagementState extends State<StafflistManagement> {
             child: Row(
               children: [
                 Expanded(
-                  child: TextField(
+                  child: HospitalSearchField(
                     controller: _searchController,
+                    hintText: 'Search by staff name, phone, category...',
                     onChanged: (val) => _searchQuery.value = val,
-                    decoration: InputDecoration(
-                      hintText: 'Search by staff name, phone, category...',
-                      hintStyle: TextStyle(
-                        color: Colors.grey[400],
-                        fontSize: 14,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                      filled: true,
-                      fillColor: Theme.of(context).colorScheme.surface,
-                      prefixIcon: Icon(Icons.search, color: Colors.grey[400]),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                    ),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -346,108 +370,153 @@ class _StafflistManagementState extends State<StafflistManagement> {
                         .toString();
                     final isActive = staff['status'] == 1;
 
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: () => _openStaffDetail(context, staff),
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  CircleAvatar(
-                                    backgroundColor: Theme.of(context)
-                                        .colorScheme
-                                        .primary
-                                        .withValues(alpha: 0.12),
-                                    child: Text(
-                                      staffName.isNotEmpty
-                                          ? staffName[0].toUpperCase()
-                                          : 'S',
-                                      style: TextStyle(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .primary,
-                                        fontWeight: FontWeight.bold,
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Material(
+                        color: cardColor,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(color: borderColor),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () {
+                            HapticUtils.light();
+                            _openStaffDetail(context, staff);
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 44,
+                                      height: 44,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: scheme.primary.withValues(
+                                          alpha: 0.12,
+                                        ),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Text(
+                                        staffName.isNotEmpty
+                                            ? staffName[0].toUpperCase()
+                                            : 'S',
+                                        style: TextStyle(
+                                          color: scheme.primary,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 16,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          staffName,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 16,
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            staffName,
+                                            style: theme.textTheme.titleMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                ),
                                           ),
-                                        ),
-                                        Text(
-                                          '$category • $empNo',
-                                          style: TextStyle(
-                                            color: Colors.grey[600],
-                                            fontSize: 12,
+                                          Text(
+                                            '$category • $empNo',
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color:
+                                                      scheme.onSurfaceVariant,
+                                                ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  HospitalStatusBadge(
-                                    label: isActive ? 'Active' : 'Inactive',
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Phone: $phone  •  Email: $email',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: OutlinedButton.icon(
-                                      onPressed: () {
-                                        AddStaffHelper.addStaffSheet(
-                                          context,
-                                          staffData: staff,
-                                        );
-                                      },
-                                      icon: const Icon(Icons.edit, size: 16),
-                                      label: const Text('Edit'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: OutlinedButton.icon(
-                                      onPressed: () {
-                                        final id =
-                                            int.tryParse(
-                                              staff['id']?.toString() ?? '',
-                                            ) ??
-                                            0;
-                                        if (id > 0) {
-                                          _staffController.deleteStaffData(id);
-                                        }
-                                      },
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor: Theme.of(context)
-                                            .colorScheme
-                                            .error,
+                                        ],
                                       ),
-                                      icon: const Icon(Icons.delete, size: 16),
-                                      label: const Text('Delete'),
                                     ),
+                                    HospitalStatusBadge(
+                                      label: isActive ? 'Active' : 'Inactive',
+                                      color: isActive
+                                          ? AppTheme.successColor
+                                          : AppTheme.warningColor,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Phone: $phone  •  Email: $email',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
                                   ),
-                                ],
-                              ),
-                            ],
+                                ),
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: FilledButton.tonalIcon(
+                                        style: FilledButton.styleFrom(
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
+                                        ),
+                                        onPressed: () {
+                                          HapticUtils.light();
+                                          AddStaffHelper.addStaffSheet(
+                                            context,
+                                            staffData: staff,
+                                          );
+                                        },
+                                        icon: const Icon(
+                                          Icons.edit_rounded,
+                                          size: 16,
+                                        ),
+                                        label: const Text('Edit'),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: OutlinedButton.icon(
+                                        onPressed: () {
+                                          HapticUtils.medium();
+                                          final id =
+                                              int.tryParse(
+                                                staff['id']?.toString() ?? '',
+                                              ) ??
+                                              0;
+                                          if (id > 0) {
+                                            _staffController.deleteStaffData(
+                                              id,
+                                            );
+                                          }
+                                        },
+                                        style: OutlinedButton.styleFrom(
+                                          foregroundColor: scheme.error,
+                                          side: BorderSide(
+                                            color: scheme.error.withValues(
+                                              alpha: 0.35,
+                                            ),
+                                          ),
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              12,
+                                            ),
+                                          ),
+                                        ),
+                                        icon: const Icon(
+                                          Icons.delete_outline_rounded,
+                                          size: 16,
+                                        ),
+                                        label: const Text('Delete'),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -508,6 +577,15 @@ class AddStaffHelper {
     var selectedGender = (staffData?['gender'] ?? 'Male').toString();
     var submitting = false;
 
+    final hostTheme = Theme.of(context);
+    final hostPureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        hostTheme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final sheetColor = hostPureDark
+        ? AppTheme.pureDarkSurfaceColor
+        : hostTheme.colorScheme.surface;
+
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -521,10 +599,15 @@ class AddStaffHelper {
             height: MediaQuery.of(ctx).size.height * 0.85,
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: Theme.of(ctx).colorScheme.surface,
+              color: sheetColor,
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(24),
               ),
+              border: hostPureDark
+                  ? const Border(
+                      top: BorderSide(color: AppTheme.pureDarkBorderColor),
+                    )
+                  : null,
             ),
             child: Column(
               children: [

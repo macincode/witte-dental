@@ -6,11 +6,14 @@ import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/haptic_utils.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
+import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class TeleDentistryScreen extends StatefulWidget {
   const TeleDentistryScreen({super.key});
@@ -150,154 +153,318 @@ class _TeleDentistryScreenState extends State<TeleDentistryScreen>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
+      backgroundColor: theme.scaffoldBackgroundColor,
+      drawer: RoleBasedDrawer.forScreen(context),
       appBar: AppBar(
+        surfaceTintColor: Colors.transparent,
+        backgroundColor: cardColor,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
-        title: const Text('Tele-Dentistry & Journeys'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loadData,
-          ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: const [
-            Tab(text: 'Video Consults'),
-            Tab(text: 'Post-Op & Recalls'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Tele-Dentistry & Recalls',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: scheme.onSurface,
+                fontSize: 17.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+              ),
+            ),
+            Text(
+              'Video consults & post-visit check-ins',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+                fontSize: 11,
+              ),
+            ),
           ],
+        ),
+        actions: [
+          AppBarActionButton(
+            tooltip: 'Refresh',
+            icon: Icons.refresh_rounded,
+            onPressed: () {
+              HapticUtils.light();
+              _loadData();
+            },
+          ),
+          const SizedBox(width: 12),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(kTextTabBarHeight + 1),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Divider(
+                height: 1,
+                thickness: 0.8,
+                color: borderColor.withValues(alpha: 0.65),
+              ),
+              TabBar(
+                controller: _tabController,
+                tabs: const [
+                  Tab(text: 'Video Consults'),
+                  Tab(text: 'Post-Op & Recalls'),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openCreateConsultSheet,
+        onPressed: () {
+          HapticUtils.medium();
+          _openCreateConsultSheet();
+        },
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         icon: const Icon(Icons.videocam_rounded),
-        label: const Text('New Video Consult'),
+        label: const Text(
+          'New Video Consult',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : TabBarView(
               controller: _tabController,
               children: [
-                if (_consults.isEmpty)
-                  const HospitalEmptyState(
-                    icon: Icons.videocam_outlined,
-                    title: 'No video consults scheduled yet',
-                  )
-                else
-                  ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 84),
-                    itemCount: _consults.length,
-                    itemBuilder: (_, idx) {
-                      final c = _consults[idx];
-                      final url = (c['meeting_url'] ?? '').toString();
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      '${c['meeting_code'] ?? 'ROOM'} • ${c['patient_name'] ?? 'Patient'}',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                  HospitalStatusBadge(
-                                    label: (c['status'] ?? 'scheduled')
-                                        .toString(),
-                                  ),
-                                ],
+                RefreshIndicator(
+                  color: scheme.primary,
+                  onRefresh: _loadData,
+                  child: _consults.isEmpty
+                      ? ListView(
+                          padding: const EdgeInsets.all(32),
+                          children: const [
+                            SizedBox(height: 72),
+                            HospitalEmptyState(
+                              icon: Icons.videocam_outlined,
+                              title: 'No video consults scheduled yet',
+                              subtitle:
+                                  'Tap New Video Consult below to request an online dental consultation.',
+                            ),
+                          ],
+                        )
+                      : ListView.builder(
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: BouncingScrollPhysics(),
+                          ),
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
+                          itemCount: _consults.length,
+                          itemBuilder: (_, idx) {
+                            final c = _consults[idx];
+                            final url = (c['meeting_url'] ?? '').toString();
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.all(15),
+                              decoration: BoxDecoration(
+                                color: cardColor,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: borderColor),
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '${c['doctor_name'] != null ? 'Dr. ${c['doctor_name']} • ' : ''}${c['scheduled_at'] ?? ''}',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                              if ((c['chief_complaint'] ?? '')
-                                  .toString()
-                                  .isNotEmpty) ...[
-                                const SizedBox(height: 6),
-                                Text('${c['chief_complaint']}'),
-                              ],
-                              const SizedBox(height: 8),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  TextButton.icon(
-                                    onPressed: () {
-                                      unawaited(
-                                        Clipboard.setData(
-                                          ClipboardData(text: url),
+                                  Row(
+                                    children: [
+                                      Container(
+                                        width: 38,
+                                        height: 38,
+                                        decoration: BoxDecoration(
+                                          color: scheme.primary.withValues(
+                                            alpha: pureDark ? 0.22 : 0.12,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            11,
+                                          ),
                                         ),
-                                      );
-                                      Get.snackbar(
-                                        'Copied',
-                                        'Meeting URL copied.',
-                                      );
-                                    },
-                                    icon: const Icon(Icons.copy, size: 16),
-                                    label: const Text('Copy URL'),
+                                        child: Icon(
+                                          Icons.videocam_rounded,
+                                          color: scheme.primary,
+                                          size: 20,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          '${c['meeting_code'] ?? 'ROOM'} • ${c['patient_name'] ?? 'Patient'}',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      HospitalStatusBadge(
+                                        label: (c['status'] ?? 'scheduled')
+                                            .toString(),
+                                      ),
+                                    ],
                                   ),
-                                  FilledButton.icon(
-                                    onPressed: () => _launchRoom(url),
-                                    icon: const Icon(
-                                      Icons.video_call_rounded,
-                                      size: 18,
-                                    ),
-                                    label: const Text('Join Room'),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    '${c['doctor_name'] != null ? 'Dr. ${c['doctor_name']} • ' : ''}${c['scheduled_at'] ?? ''}',
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                  if ((c['chief_complaint'] ?? '')
+                                      .toString()
+                                      .isNotEmpty) ...[
+                                    const SizedBox(height: 6),
+                                    Text('${c['chief_complaint']}'),
+                                  ],
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      TextButton.icon(
+                                        onPressed: () {
+                                          HapticUtils.selection();
+                                          unawaited(
+                                            Clipboard.setData(
+                                              ClipboardData(text: url),
+                                            ),
+                                          );
+                                          Get.snackbar(
+                                            'Copied',
+                                            'Meeting URL copied.',
+                                          );
+                                        },
+                                        icon: const Icon(Icons.copy, size: 16),
+                                        label: const Text('Copy URL'),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      FilledButton.icon(
+                                        onPressed: () => _launchRoom(url),
+                                        icon: const Icon(
+                                          Icons.video_call_rounded,
+                                          size: 18,
+                                        ),
+                                        label: const Text('Join Room'),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
-                            ],
-                          ),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
-                if (_journeys.isEmpty)
-                  const HospitalEmptyState(
-                    icon: Icons.favorite_outline_rounded,
-                    title: 'No post-op or recall check-ins queued',
-                  )
-                else
-                  ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 84),
-                    itemCount: _journeys.length,
-                    itemBuilder: (_, idx) {
-                      final j = _journeys[idx];
-                      final redFlag =
-                          j['pain_flag'] == true ||
-                          j['pain_flag'] == 1 ||
-                          j['swelling_flag'] == true ||
-                          j['swelling_flag'] == 1 ||
-                          j['bleeding_flag'] == true ||
-                          j['bleeding_flag'] == 1;
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: ListTile(
-                          title: Text(
-                            '${j['patient_name'] ?? 'Patient'} • ${j['journey_type'] ?? ''}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                RefreshIndicator(
+                  color: scheme.primary,
+                  onRefresh: _loadData,
+                  child: _journeys.isEmpty
+                      ? ListView(
+                          padding: const EdgeInsets.all(32),
+                          children: const [
+                            SizedBox(height: 72),
+                            HospitalEmptyState(
+                              icon: Icons.favorite_outline_rounded,
+                              title: 'No post-op or recall check-ins queued',
+                              subtitle:
+                                  'Follow-up recovery check-ins from your dentist will appear here.',
+                            ),
+                          ],
+                        )
+                      : ListView.builder(
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: BouncingScrollPhysics(),
                           ),
-                          subtitle: Text(
-                            'Due: ${j['due_at'] ?? ''} • Status: ${j['status'] ?? 'pending'}${j['symptom_score'] != null ? ' • Comfort: ${j['symptom_score']}/5' : ''}${redFlag ? ' • RED FLAG' : ''}',
-                          ),
-                          trailing: FilledButton.tonal(
-                            onPressed: () => _openRespondSheet(j),
-                            child: const Text('Check-In'),
-                          ),
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
+                          itemCount: _journeys.length,
+                          itemBuilder: (_, idx) {
+                            final j = _journeys[idx];
+                            final redFlag =
+                                j['pain_flag'] == true ||
+                                j['pain_flag'] == 1 ||
+                                j['swelling_flag'] == true ||
+                                j['swelling_flag'] == 1 ||
+                                j['bleeding_flag'] == true ||
+                                j['bleeding_flag'] == 1;
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: cardColor,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: redFlag
+                                      ? scheme.error.withValues(alpha: 0.45)
+                                      : borderColor,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 38,
+                                    height: 38,
+                                    decoration: BoxDecoration(
+                                      color:
+                                          (redFlag
+                                                  ? scheme.error
+                                                  : AppTheme.tealAccent)
+                                              .withValues(
+                                                alpha: pureDark ? 0.22 : 0.12,
+                                              ),
+                                      borderRadius: BorderRadius.circular(11),
+                                    ),
+                                    child: Icon(
+                                      Icons.favorite_outline_rounded,
+                                      color: redFlag
+                                          ? scheme.error
+                                          : AppTheme.tealAccent,
+                                      size: 20,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '${j['patient_name'] ?? 'Patient'} • ${j['journey_type'] ?? ''}',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'Due: ${j['due_at'] ?? ''} • Status: ${j['status'] ?? 'pending'}${j['symptom_score'] != null ? ' • Comfort: ${j['symptom_score']}/5' : ''}${redFlag ? ' • RED FLAG' : ''}',
+                                          style: theme.textTheme.bodySmall,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  FilledButton.tonal(
+                                    onPressed: () => _openRespondSheet(j),
+                                    child: const Text('Check-In'),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
+                ),
               ],
             ),
     );

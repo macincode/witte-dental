@@ -72,38 +72,42 @@ class AnimatedTimelineStep extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SizedBox(
-                width: 44,
+                width: 36,
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 18),
+                  padding: const EdgeInsets.only(top: 16),
                   child: Center(
                     child: GestureDetector(
                       onTap: onToggle,
                       child: AnimatedScale(
                         duration: const Duration(milliseconds: 220),
-                        scale: isExpanded ? 1.15 : 1.0,
+                        scale: isExpanded ? 1.12 : 1.0,
                         child: Container(
-                          width: 24,
-                          height: 24,
+                          width: 22,
+                          height: 22,
                           decoration: BoxDecoration(
                             color: dotColor,
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: Theme.of(context).colorScheme.surface,
-                              width: 2.5,
+                              color: Theme.of(context).scaffoldBackgroundColor,
+                              width: 2.2,
                             ),
                             boxShadow: [
                               BoxShadow(
                                 color: dotColor.withValues(
                                   alpha: isExpanded || isActiveNode
-                                      ? 0.45
-                                      : 0.2,
+                                      ? 0.42
+                                      : 0.18,
                                 ),
-                                blurRadius: isExpanded ? 10 : 6,
-                                spreadRadius: isExpanded ? 2 : 0,
+                                blurRadius: isExpanded ? 9 : 5,
+                                spreadRadius: isExpanded ? 1.5 : 0,
                               ),
                             ],
                           ),
-                          child: Icon(dotIcon, size: 12.5, color: Colors.white),
+                          child: Icon(
+                            dotIcon,
+                            size: 11.5,
+                            color: Colors.white,
+                          ),
                         ),
                       ),
                     ),
@@ -113,7 +117,7 @@ class AnimatedTimelineStep extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.only(bottom: 14),
                   child: card,
                 ),
               ),
@@ -150,19 +154,19 @@ class AnimatedTimelineRailPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Center of the 44px-wide timeline gutter & top:18 + 12px dot radius.
-    const centerX = 22.0;
-    const dotCenterY = 30.0;
+    // Center of the 36px-wide timeline gutter & top:16 + 11px dot radius.
+    const centerX = 18.0;
+    const dotCenterY = 27.0;
 
     // 1. Expanding radar pulse ring around upcoming/active or selected dot.
     if (isActiveNode || isExpanded) {
       final phase = (pulseValue + index * 0.17) % 1.0;
-      final haloRadius = 12.0 + phase * 11.0;
-      final haloAlpha = (1.0 - phase) * (isExpanded ? 0.45 : 0.34);
+      final haloRadius = 11.0 + phase * 6.5;
+      final haloAlpha = (1.0 - phase) * (isExpanded ? 0.42 : 0.32);
       final haloPaint = Paint()
         ..color = dotColor.withValues(alpha: haloAlpha)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0;
+        ..strokeWidth = 1.8;
       canvas.drawCircle(
         const Offset(centerX, dotCenterY),
         haloRadius,
@@ -178,14 +182,14 @@ class AnimatedTimelineRailPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round;
       canvas.drawLine(
         const Offset(centerX, 0),
-        Offset(centerX, (dotCenterY - 14) * progress.clamp(0.0, 1.0)),
+        Offset(centerX, (dotCenterY - 13) * progress.clamp(0.0, 1.0)),
         topPaint,
       );
     }
 
     // 3. Bottom outgoing dashed connector + animated traveling dot pulse.
     if (!isLast && progress > 0.12) {
-      const startY = dotCenterY + 14;
+      const startY = dotCenterY + 13;
       final fullBottom = size.height;
       final currentBottom = startY + (fullBottom - startY) * progress;
 

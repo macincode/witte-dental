@@ -8,10 +8,12 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/haptic_utils.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../shared/widgets/hospital_ui.dart';
 
 class DoctorCredentialsSheet {
   static Future<void> show(
@@ -19,10 +21,21 @@ class DoctorCredentialsSheet {
     required Map<String, dynamic> doctor,
     VoidCallback? onUpdated,
   }) {
+    final theme = Theme.of(context);
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      backgroundColor: pureDark
+          ? AppTheme.pureDarkSurfaceColor
+          : theme.colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) =>
           _DoctorCredentialsContent(doctor: doctor, onUpdated: onUpdated),
     );
@@ -189,6 +202,18 @@ class _DoctorCredentialsContentState extends State<_DoctorCredentialsContent> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surfaceContainerLowest;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
     final canManage = _auth.isSuperAdmin || _auth.isAdmin || _auth.isAdminStaff;
     final docName =
         (widget.doctor['name'] ??
@@ -201,22 +226,57 @@ class _DoctorCredentialsContentState extends State<_DoctorCredentialsContent> {
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           16,
-          14,
+          10,
           16,
           MediaQuery.of(context).viewInsets.bottom + 16,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 12),
+                decoration: BoxDecoration(
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
             Row(
               children: [
-                const Icon(Icons.verified_user_rounded),
-                const SizedBox(width: 8),
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.verified_user_rounded,
+                    color: scheme.primary,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    'Credentials — Dr. $docName',
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Doctor Credentials',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        'Dr. $docName',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 IconButton(
@@ -225,7 +285,7 @@ class _DoctorCredentialsContentState extends State<_DoctorCredentialsContent> {
                 ),
               ],
             ),
-            const Divider(),
+            Divider(height: 20, color: borderColor),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
@@ -234,8 +294,11 @@ class _DoctorCredentialsContentState extends State<_DoctorCredentialsContent> {
                         if (_credentials.isEmpty)
                           const Padding(
                             padding: EdgeInsets.symmetric(vertical: 16),
-                            child: Center(
-                              child: Text('No credentials uploaded yet.'),
+                            child: HospitalEmptyState(
+                              icon: Icons.verified_user_outlined,
+                              title: 'No credentials uploaded yet',
+                              subtitle:
+                                  'Add dental council registrations, safety certs, or indemnity files.',
                             ),
                           )
                         else
@@ -244,72 +307,96 @@ class _DoctorCredentialsContentState extends State<_DoctorCredentialsContent> {
                                 c['privilege_locked'] == true ||
                                 c['privilege_locked'] == 1;
                             final expired = c['is_expired'] == true;
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              child: ListTile(
-                                leading: CircleAvatar(
-                                  backgroundColor:
-                                      (locked || expired
-                                              ? AppTheme.errorColor
-                                              : AppTheme.successColor)
-                                          .withValues(alpha: 0.14),
-                                  child: Icon(
-                                    locked
-                                        ? Icons.lock_rounded
-                                        : Icons.shield_rounded,
-                                    color: locked || expired
-                                        ? AppTheme.errorColor
-                                        : AppTheme.successColor,
+                            final accent = locked || expired
+                                ? AppTheme.errorColor
+                                : AppTheme.successColor;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Material(
+                                color: cardColor,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  side: BorderSide(color: borderColor),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: ListTile(
+                                  leading: Container(
+                                    width: 42,
+                                    height: 42,
+                                    decoration: BoxDecoration(
+                                      color: accent.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Icon(
+                                      locked
+                                          ? Icons.lock_rounded
+                                          : Icons.shield_rounded,
+                                      color: accent,
+                                      size: 20,
+                                    ),
                                   ),
-                                ),
-                                title: Text(
-                                  '${c['credential_type'] ?? 'License'} • ${c['license_number'] ?? '-'}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
+                                  title: Text(
+                                    '${c['credential_type'] ?? 'License'} • ${c['license_number'] ?? '-'}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
-                                ),
-                                subtitle: Text(
-                                  'Authority: ${c['issuing_authority'] ?? '-'} • Exp: ${c['expiry_date'] ?? '-'}',
-                                ),
-                                trailing: Wrap(
-                                  spacing: 4,
-                                  children: [
-                                    if ((c['document_path'] ?? '')
-                                        .toString()
-                                        .isNotEmpty)
-                                      IconButton(
-                                        icon: const Icon(
-                                          Icons.download_rounded,
+                                  subtitle: Text(
+                                    'Authority: ${c['issuing_authority'] ?? '-'} • Exp: ${c['expiry_date'] ?? '-'}',
+                                  ),
+                                  trailing: Wrap(
+                                    spacing: 4,
+                                    children: [
+                                      if ((c['document_path'] ?? '')
+                                          .toString()
+                                          .isNotEmpty)
+                                        IconButton(
+                                          tooltip: 'Download',
+                                          icon: Icon(
+                                            Icons.download_rounded,
+                                            color: scheme.primary,
+                                          ),
+                                          onPressed: () {
+                                            HapticUtils.selection();
+                                            _downloadDoc(c);
+                                          },
                                         ),
-                                        onPressed: () => _downloadDoc(c),
-                                      ),
-                                    if (canManage)
-                                      IconButton(
-                                        icon: Icon(
-                                          locked
-                                              ? Icons.lock_open_rounded
-                                              : Icons.lock_outline_rounded,
-                                          color: locked
-                                              ? AppTheme.successColor
-                                              : AppTheme.errorColor,
+                                      if (canManage)
+                                        IconButton(
+                                          tooltip: locked
+                                              ? 'Unlock Privileges'
+                                              : 'Lock Privileges',
+                                          icon: Icon(
+                                            locked
+                                                ? Icons.lock_open_rounded
+                                                : Icons.lock_outline_rounded,
+                                            color: locked
+                                                ? AppTheme.successColor
+                                                : AppTheme.errorColor,
+                                          ),
+                                          onPressed: () {
+                                            HapticUtils.medium();
+                                            _toggleLock(c);
+                                          },
                                         ),
-                                        onPressed: () => _toggleLock(c),
-                                      ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                               ),
                             );
                           }),
                         if (canManage) ...[
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
                           Text(
                             'Add / Renew License',
-                            style: Theme.of(context).textTheme.titleSmall
-                                ?.copyWith(fontWeight: FontWeight.w700),
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
                           DropdownButtonFormField<String>(
                             initialValue: _credType,
+                            isExpanded: true,
                             decoration: const InputDecoration(
                               labelText: 'Credential Type',
                             ),
@@ -335,25 +422,32 @@ class _DoctorCredentialsContentState extends State<_DoctorCredentialsContent> {
                               () => _credType = v ?? 'dental_council',
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
                           TextField(
                             controller: _licenseCtrl,
                             decoration: const InputDecoration(
                               labelText: 'License / Reg Number *',
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
                           TextField(
                             controller: _authorityCtrl,
                             decoration: const InputDecoration(
                               labelText: 'Issuing Authority',
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 10),
                           Row(
                             children: [
                               Expanded(
                                 child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size.fromHeight(46),
+                                    side: BorderSide(color: borderColor),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
                                   onPressed: () async {
                                     final d = await showDatePicker(
                                       context: context,
@@ -374,6 +468,13 @@ class _DoctorCredentialsContentState extends State<_DoctorCredentialsContent> {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size.fromHeight(46),
+                                    side: BorderSide(color: borderColor),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
                                   onPressed: () async {
                                     final picked = await FilePicker.pickFiles(
                                       type: FileType.custom,
@@ -399,8 +500,14 @@ class _DoctorCredentialsContentState extends State<_DoctorCredentialsContent> {
                               ),
                             ],
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 14),
                           FilledButton(
+                            style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(48),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
                             onPressed: _saving ? null : _addCredential,
                             child: Text(
                               _saving ? 'Saving...' : 'Save Credential',

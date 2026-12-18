@@ -504,26 +504,52 @@ class _PatientDiagnosisTreatmentTabState
         if (catalog.generalDiagnoses.isNotEmpty) ...[
           const HospitalSectionHeader(title: 'General Dentistry Findings'),
           const SizedBox(height: 8),
-          Card(
-            margin: EdgeInsets.zero,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: catalog.generalDiagnoses.map((diag) {
-                  final selected = _selectedGeneralIds.contains(diag.id);
-                  return FilterChip(
-                    selected: selected,
-                    label: Text(
-                      diag.name,
-                      style: const TextStyle(fontSize: 12),
-                    ),
-                    onSelected: (_) => _toggleGeneralDiagnosis(diag),
-                  );
-                }).toList(),
-              ),
-            ),
+          Builder(
+            builder: (context) {
+              final theme = Theme.of(context);
+              final scheme = theme.colorScheme;
+              final pureDark =
+                  theme.scaffoldBackgroundColor ==
+                  AppTheme.pureDarkBackgroundColor;
+              final cardColor = pureDark
+                  ? AppTheme.pureDarkSurfaceColor
+                  : scheme.surface;
+              final borderColor = pureDark
+                  ? AppTheme.pureDarkBorderColor
+                  : scheme.outlineVariant;
+
+              return Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: catalog.generalDiagnoses.map((diag) {
+                    final selected = _selectedGeneralIds.contains(diag.id);
+                    return FilterChip(
+                      selected: selected,
+                      showCheckmark: false,
+                      backgroundColor: pureDark
+                          ? AppTheme.pureDarkContainerHigh
+                          : scheme.surface,
+                      selectedColor: scheme.primary.withValues(alpha: 0.14),
+                      side: BorderSide(
+                        color: selected ? scheme.primary : borderColor,
+                      ),
+                      label: Text(
+                        diag.name,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      onSelected: (_) => _toggleGeneralDiagnosis(diag),
+                    );
+                  }).toList(),
+                ),
+              );
+            },
           ),
           const SizedBox(height: 14),
         ],
@@ -564,55 +590,77 @@ class _PatientDiagnosisTreatmentTabState
 
         if (_draftItems.isNotEmpty) ...[
           const SizedBox(height: 16),
-          Card(
-            margin: EdgeInsets.zero,
-            color: Theme.of(context).colorScheme.primary
-                .withValues(alpha: 0.07),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Selected Diagnoses (${_draftItems.length})',
-                    style: Theme.of(context).textTheme.titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: _draftItems.map((item) {
-                      final label = item.type == 'tooth'
-                          ? 'Tooth #${item.tooth}: ${item.problem.name}'
-                          : 'General: ${item.problem.name}';
-                      return InputChip(
-                        label: Text(
-                          label,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        onDeleted: () {
-                          if (item.type == 'general') {
-                            _toggleGeneralDiagnosis(item.problem);
-                          } else {
-                            _toggleToothDiagnosis(item.tooth, item.problem);
-                          }
-                        },
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () => setState(() => _stage = 1),
-                      icon: const Icon(Icons.arrow_forward_rounded),
-                      label: const Text('Proceed to Treatment Plan Mapping'),
+          Builder(
+            builder: (context) {
+              final theme = Theme.of(context);
+              final scheme = theme.colorScheme;
+              final pureDark =
+                  theme.scaffoldBackgroundColor ==
+                  AppTheme.pureDarkBackgroundColor;
+              final borderColor = pureDark
+                  ? AppTheme.pureDarkBorderColor
+                  : scheme.primary.withValues(alpha: 0.25);
+
+              return Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: pureDark
+                      ? AppTheme.pureDarkSurfaceColor
+                      : scheme.primary.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Selected Diagnoses (${_draftItems.length})',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: _draftItems.map((item) {
+                        final label = item.type == 'tooth'
+                            ? 'Tooth #${item.tooth}: ${item.problem.name}'
+                            : 'General: ${item.problem.name}';
+                        return InputChip(
+                          label: Text(
+                            label,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          onDeleted: () {
+                            if (item.type == 'general') {
+                              _toggleGeneralDiagnosis(item.problem);
+                            } else {
+                              _toggleToothDiagnosis(item.tooth, item.problem);
+                            }
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(46),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () => setState(() => _stage = 1),
+                        icon: const Icon(Icons.arrow_forward_rounded),
+                        label: const Text('Proceed to Treatment Plan Mapping'),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
         ],
       ],
@@ -622,31 +670,32 @@ class _PatientDiagnosisTreatmentTabState
   Widget _buildPlanMappingStage(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     if (_draftItems.isEmpty) {
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              const Icon(Icons.account_tree_outlined, size: 42),
-              const SizedBox(height: 10),
-              Text(
-                _selectedToothIds.isEmpty
-                    ? 'No diagnoses selected yet.'
-                    : 'Selected teeth: ${_selectedToothIds.map((tooth) => '#$tooth').join(', ')}. Choose a diagnosis for the active tooth.',
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: () => setState(() => _stage = 0),
-                icon: const Icon(Icons.add),
-                label: const Text('Select Findings in Diagnosis'),
-              ),
-            ],
+      return Column(
+        children: [
+          HospitalEmptyState(
+            icon: Icons.account_tree_outlined,
+            title: 'No diagnoses selected yet',
+            subtitle: _selectedToothIds.isEmpty
+                ? 'Select findings in Stage 1 Diagnosis before mapping treatment plans.'
+                : 'Selected teeth: ${_selectedToothIds.map((tooth) => '#$tooth').join(', ')}. Choose a diagnosis for the active tooth.',
           ),
-        ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: () => setState(() => _stage = 0),
+            icon: const Icon(Icons.arrow_back_rounded, size: 18),
+            label: const Text('Select Findings in Diagnosis'),
+          ),
+        ],
       );
     }
 
+    final theme = Theme.of(context);
+    final pureDark =
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
     final totalEstimate = _draftItems.fold<double>(
       0,
       (sum, item) => sum + item.totalPrice,
@@ -656,75 +705,83 @@ class _PatientDiagnosisTreatmentTabState
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (var i = 0; i < _draftItems.length; i++)
-          Card(
+          Container(
             margin: const EdgeInsets.only(bottom: 10),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      HospitalStatusBadge(
-                        label: _draftItems[i].type == 'tooth'
-                            ? 'Tooth #${_draftItems[i].tooth}'
-                            : 'General',
-                        color: scheme.primary,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          _draftItems[i].problem.name,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                      Text(
-                        '₹${_draftItems[i].totalPrice.round()}',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          color: scheme.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (_draftItems[i].isMapped) ...[
-                    const SizedBox(height: 8),
-                    if (_draftItems[i].plans.isNotEmpty)
-                      Text(
-                        'Plan: ${_draftItems[i].plans.map((p) => p.name).join(', ')}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    if (_draftItems[i].procedures.isNotEmpty)
-                      Text(
-                        'Procedure: ${_draftItems[i].procedures.map((p) => p.name).join(', ')}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    if (_draftItems[i].methods.isNotEmpty)
-                      Text(
-                        'Methods: ${_draftItems[i].methods.map((m) => '${m.name} (₹${m.price.round()})').join(', ')}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                  ],
-                  const SizedBox(height: 10),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: OutlinedButton.icon(
-                      onPressed: () => _openTreatmentMapperForDraft(i),
-                      icon: Icon(
-                        _draftItems[i].isMapped
-                            ? Icons.edit_outlined
-                            : Icons.add_link_rounded,
-                        size: 16,
-                      ),
-                      label: Text(
-                        _draftItems[i].isMapped
-                            ? 'Edit Mapping'
-                            : 'Map Plan / Method',
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: borderColor),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    HospitalStatusBadge(
+                      label: _draftItems[i].type == 'tooth'
+                          ? 'Tooth #${_draftItems[i].tooth}'
+                          : 'General',
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _draftItems[i].problem.name,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
-                  ),
+                    Text(
+                      '₹${_draftItems[i].totalPrice.round()}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: scheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+                if (_draftItems[i].isMapped) ...[
+                  const SizedBox(height: 8),
+                  if (_draftItems[i].plans.isNotEmpty)
+                    Text(
+                      'Plan: ${_draftItems[i].plans.map((p) => p.name).join(', ')}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  if (_draftItems[i].procedures.isNotEmpty)
+                    Text(
+                      'Procedure: ${_draftItems[i].procedures.map((p) => p.name).join(', ')}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  if (_draftItems[i].methods.isNotEmpty)
+                    Text(
+                      'Methods: ${_draftItems[i].methods.map((m) => '${m.name} (₹${m.price.round()})').join(', ')}',
+                      style: theme.textTheme.bodySmall,
+                    ),
                 ],
-              ),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: () => _openTreatmentMapperForDraft(i),
+                    icon: Icon(
+                      _draftItems[i].isMapped
+                          ? Icons.edit_outlined
+                          : Icons.add_link_rounded,
+                      size: 16,
+                    ),
+                    label: Text(
+                      _draftItems[i].isMapped
+                          ? 'Edit Mapping'
+                          : 'Map Plan / Method',
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         const SizedBox(height: 8),
@@ -812,132 +869,160 @@ class _PatientDiagnosisTreatmentTabState
           )
         else
           ..._mappings.map((entry) {
+            final theme = Theme.of(context);
+            final pureDark =
+                theme.scaffoldBackgroundColor ==
+                AppTheme.pureDarkBackgroundColor;
+            final cardColor = pureDark
+                ? AppTheme.pureDarkSurfaceColor
+                : scheme.surface;
+            final borderColor = pureDark
+                ? AppTheme.pureDarkBorderColor
+                : scheme.outlineVariant;
             final statusColor = entry.status.toLowerCase() == 'completed'
                 ? AppTheme.successColor
                 : entry.isBooked
                 ? scheme.primary
-                : Colors.orange;
+                : AppTheme.warningColor;
 
-            return Card(
+            return Container(
               margin: const EdgeInsets.only(bottom: 10),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        HospitalStatusBadge(
-                          label: entry.type == 'tooth' && entry.tooth.isNotEmpty
-                              ? 'Tooth #${entry.tooth}'
-                              : 'General',
-                          color: scheme.secondary,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            entry.problemName,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: borderColor),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      HospitalStatusBadge(
+                        label: entry.type == 'tooth' && entry.tooth.isNotEmpty
+                            ? 'Tooth #${entry.tooth}'
+                            : 'General',
+                        color: scheme.secondary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          entry.problemName,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        HospitalStatusBadge(
-                          label: entry.status.isNotEmpty
-                              ? entry.status.capitalizeFirst!
-                              : 'Waiting',
-                          color: statusColor,
-                        ),
-                      ],
+                      ),
+                      HospitalStatusBadge(
+                        label: entry.status.isNotEmpty
+                            ? entry.status.capitalizeFirst!
+                            : 'Waiting',
+                        color: statusColor,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  if (entry.treatmentId.isNotEmpty)
+                    Text(
+                      'Plan ID: ${entry.treatmentId}',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
-                    const SizedBox(height: 6),
-                    if (entry.treatmentId.isNotEmpty)
-                      Text(
-                        'Plan ID: ${entry.treatmentId}',
-                        style: Theme.of(context).textTheme.labelSmall
-                            ?.copyWith(color: scheme.onSurfaceVariant),
+                  if (entry.planNames.isNotEmpty)
+                    Text(
+                      'Plan: ${entry.planNames.join(', ')}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  if (entry.procedureNames.isNotEmpty)
+                    Text(
+                      'Procedure: ${entry.procedureNames.join(', ')}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  if (entry.methodSummary.isNotEmpty)
+                    Text(
+                      'Methods: ${entry.methodSummary}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
                       ),
-                    if (entry.planNames.isNotEmpty)
-                      Text(
-                        'Plan: ${entry.planNames.join(', ')}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    if (entry.procedureNames.isNotEmpty)
-                      Text(
-                        'Procedure: ${entry.procedureNames.join(', ')}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    if (entry.methodSummary.isNotEmpty)
-                      Text(
-                        'Methods: ${entry.methodSummary}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Text(
-                          '₹${entry.totalPrice.round()}',
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                color: scheme.primary,
-                              ),
+                    ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
                         ),
-                        const Spacer(),
-                        if (_canEdit) ...[
-                          if (!entry.isBooked) ...[
-                            IconButton(
-                              tooltip: 'Edit Mapping',
-                              icon: const Icon(Icons.edit_outlined, size: 19),
-                              onPressed: _submitting
-                                  ? null
-                                  : () => _editMappingEntry(entry),
-                            ),
-                            IconButton(
-                              tooltip: 'Delete Mapping',
-                              icon: const Icon(
-                                Icons.delete_outline_rounded,
-                                size: 19,
-                                color: Colors.redAccent,
-                              ),
-                              onPressed: _submitting
-                                  ? null
-                                  : () => _deleteMappingEntry(entry),
-                            ),
-                            FilledButton.icon(
-                              onPressed: _submitting
-                                  ? null
-                                  : () => _bookMappingEntry(entry),
-                              icon: const Icon(
-                                Icons.event_available_rounded,
-                                size: 16,
-                              ),
-                              label: const Text('Book'),
-                            ),
-                          ] else
-                            Chip(
-                              avatar: Icon(
-                                Icons.check_circle_outline,
-                                size: 16,
-                                color: statusColor,
-                              ),
-                              label: Text(
-                                entry.status.capitalizeFirst ?? 'Booked',
-                                style: const TextStyle(fontSize: 11),
-                              ),
-                            ),
-                        ] else if (_auth.isPatient && !entry.isBooked) ...[
-                          FilledButton.icon(
-                            onPressed: () => _bookMappingEntry(entry),
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '₹${entry.totalPrice.round()}',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: scheme.primary,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      if (_canEdit) ...[
+                        if (!entry.isBooked) ...[
+                          IconButton(
+                            tooltip: 'Edit Mapping',
+                            icon: const Icon(Icons.edit_outlined, size: 19),
+                            onPressed: _submitting
+                                ? null
+                                : () => _editMappingEntry(entry),
+                          ),
+                          IconButton(
+                            tooltip: 'Delete Mapping',
                             icon: const Icon(
-                              Icons.calendar_month_rounded,
+                              Icons.delete_outline_rounded,
+                              size: 19,
+                              color: Colors.redAccent,
+                            ),
+                            onPressed: _submitting
+                                ? null
+                                : () => _deleteMappingEntry(entry),
+                          ),
+                          FilledButton.icon(
+                            onPressed: _submitting
+                                ? null
+                                : () => _bookMappingEntry(entry),
+                            icon: const Icon(
+                              Icons.event_available_rounded,
                               size: 16,
                             ),
-                            label: const Text('Book Visit'),
+                            label: const Text('Book'),
                           ),
-                        ],
+                        ] else
+                          HospitalStatusBadge(
+                            label: entry.status.capitalizeFirst ?? 'Booked',
+                            color: statusColor,
+                          ),
+                      ] else if (_auth.isPatient && !entry.isBooked) ...[
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: () {
+                            unawaited(HapticFeedback.selectionClick());
+                            _bookMappingEntry(entry);
+                          },
+                          icon: const Icon(
+                            Icons.calendar_month_rounded,
+                            size: 16,
+                          ),
+                          label: const Text('Book Visit'),
+                        ),
                       ],
-                    ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               ),
             );
           }),

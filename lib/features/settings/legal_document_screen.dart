@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/controllers/theme_controller.dart';
 import '../../core/services/app_config.dart' as app_cfg;
-
-// import '../shared/widgets/hospital_ui.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/haptic_utils.dart';
+import '../shared/widgets/theme_aware_app_bar.dart';
 
 enum LegalDocumentType { privacy, terms, deleteAccount }
 
@@ -260,23 +262,50 @@ class _LegalDocumentScreenState extends State<LegalDocumentScreen> {
     final doc = _legalDocuments[_selectedType]!;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(doc.title),
+      appBar: ThemeAwareAppBar(
+        title: doc.title,
+        showDrawerLogo: true,
+        centerTitle: false,
         actions: [
-          IconButton(
+          AppBarActionButton(
+            icon: Icons.open_in_new_rounded,
             tooltip: 'Open in Browser',
-            icon: const Icon(Icons.open_in_new_rounded),
-            onPressed: () => _openInBrowser(doc.externalUrl),
+            onPressed: () {
+              HapticUtils.selection();
+              _openInBrowser(doc.externalUrl);
+            },
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
         children: [
           SegmentedButton<LegalDocumentType>(
             showSelectedIcon: false,
+            style: SegmentedButton.styleFrom(
+              backgroundColor: cardColor,
+              selectedBackgroundColor: pureDark
+                  ? AppTheme.pureDarkContainerHigh
+                  : scheme.primary.withValues(alpha: 0.14),
+              selectedForegroundColor: scheme.primary,
+              side: BorderSide(color: borderColor),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              padding: const EdgeInsets.symmetric(vertical: 10),
+            ),
             segments: const [
               ButtonSegment(
                 value: LegalDocumentType.privacy,
@@ -293,26 +322,39 @@ class _LegalDocumentScreenState extends State<LegalDocumentScreen> {
             ],
             selected: {_selectedType},
             onSelectionChanged: (sel) {
+              HapticUtils.selection();
               setState(() => _selectedType = sel.first);
             },
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: scheme.primaryContainer.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: scheme.primary.withValues(alpha: 0.25)),
+              color: pureDark
+                  ? AppTheme.pureDarkSurfaceColor
+                  : (isDark
+                        ? scheme.primaryContainer.withValues(alpha: 0.35)
+                        : scheme.primaryContainer.withValues(alpha: 0.45)),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: pureDark
+                    ? AppTheme.pureDarkBorderColor
+                    : scheme.primary.withValues(alpha: 0.25),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    CircleAvatar(
-                      radius: 20,
-                      backgroundColor: scheme.primary.withValues(alpha: 0.14),
-                      child: Icon(doc.icon, color: scheme.primary),
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                      child: Icon(doc.icon, color: scheme.primary, size: 22),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -322,7 +364,7 @@ class _LegalDocumentScreenState extends State<LegalDocumentScreen> {
                           Text(
                             doc.title,
                             style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -337,15 +379,22 @@ class _LegalDocumentScreenState extends State<LegalDocumentScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
-                    vertical: 4,
+                    vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: scheme.surface.withValues(alpha: 0.8),
+                    color: pureDark
+                        ? AppTheme.pureDarkContainerHigh
+                        : scheme.surface.withValues(alpha: 0.9),
                     borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: pureDark
+                          ? AppTheme.pureDarkBorderColor
+                          : scheme.primary.withValues(alpha: 0.2),
+                    ),
                   ),
                   child: Text(
                     doc.badge,
@@ -355,73 +404,92 @@ class _LegalDocumentScreenState extends State<LegalDocumentScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 Text(
                   doc.summary,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurface,
+                    height: 1.45,
                   ),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           ...doc.sections.map(
-            (section) => Card(
+            (section) => Container(
               margin: const EdgeInsets.only(bottom: 12),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      section.heading,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: scheme.primary,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: borderColor),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 4,
+                        height: 16,
+                        decoration: BoxDecoration(
+                          color: scheme.primary,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      section.body,
-                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
-                    ),
-                    if (section.bullets.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      ...section.bullets.map(
-                        (bullet) => Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.only(top: 6),
-                                child: Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: BoxDecoration(
-                                    color: scheme.primary,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  bullet,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    height: 1.4,
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ),
-                            ],
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          section.heading,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: scheme.primary,
                           ),
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    section.body,
+                    style: theme.textTheme.bodyMedium?.copyWith(height: 1.48),
+                  ),
+                  if (section.bullets.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    ...section.bullets.map(
+                      (bullet) => Padding(
+                        padding: const EdgeInsets.only(bottom: 7),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.only(top: 7),
+                              child: Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: scheme.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                bullet,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  height: 1.42,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ],
-                ),
+                ],
               ),
             ),
           ),
@@ -432,8 +500,13 @@ class _LegalDocumentScreenState extends State<LegalDocumentScreen> {
               style: FilledButton.styleFrom(
                 backgroundColor: scheme.error,
                 foregroundColor: scheme.onError,
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
               onPressed: () {
+                HapticUtils.medium();
                 Navigator.of(context).pop();
                 widget.onRequestAccountDeletion?.call();
               },
@@ -443,7 +516,17 @@ class _LegalDocumentScreenState extends State<LegalDocumentScreen> {
           ],
           const SizedBox(height: 10),
           OutlinedButton.icon(
-            onPressed: () => _openInBrowser(doc.externalUrl),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              side: BorderSide(color: borderColor),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            onPressed: () {
+              HapticUtils.selection();
+              _openInBrowser(doc.externalUrl);
+            },
             icon: const Icon(Icons.open_in_new_rounded, size: 18),
             label: const Text('Open Hosted Version in Browser'),
           ),

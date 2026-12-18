@@ -3,11 +3,13 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/constants/api_endpoints.dart';
+import '../../core/controllers/theme_controller.dart';
 import '../../core/services/dio_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/haptic_utils.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
-// import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
+import '../shared/widgets/theme_aware_app_bar.dart';
 import '../treatments/data/treatment_workflow_service.dart';
 
 class PatientBookAppointmentScreen extends StatefulWidget {
@@ -59,6 +61,15 @@ class _PatientBookAppointmentScreenState
 
     _loadDoctors();
     _loadPendingTreatments();
+  }
+
+  bool _isPureDark(BuildContext context) {
+    if (Get.isRegistered<ThemeController>() &&
+        Get.find<ThemeController>().isPureDark) {
+      return true;
+    }
+    return Theme.of(context).scaffoldBackgroundColor ==
+        AppTheme.pureDarkBackgroundColor;
   }
 
   Future<void> _loadPendingTreatments() async {
@@ -184,6 +195,23 @@ class _PatientBookAppointmentScreenState
     return null;
   }
 
+  String? _workingHoursSummaryForSelectedDay() {
+    final sched = _doctorSchedule;
+    if (sched == null) return null;
+    final dayName = DateFormat('EEEE').format(_selectedDate);
+    final weekly = sched['schedule'];
+    if (weekly is Map && weekly[dayName] is Map) {
+      final daySched = Map<String, dynamic>.from(weekly[dayName] as Map);
+      if (daySched['isWorking'] == false) return null;
+      final start = (daySched['startTime'] ?? '').toString();
+      final end = (daySched['endTime'] ?? '').toString();
+      if (start.isNotEmpty && end.isNotEmpty) {
+        return 'Available $dayName • $start – $end';
+      }
+    }
+    return null;
+  }
+
   Future<void> _submitBooking() async {
     if (_selectedPatientMemberId == null || _selectedPatientMemberId! <= 0) {
       Get.snackbar(
@@ -260,6 +288,7 @@ class _PatientBookAppointmentScreenState
 
       final body = res.data;
       if (body is Map && body['status'] == true) {
+        HapticUtils.medium();
         if (mounted) {
           Get.back(result: true);
         }
@@ -288,313 +317,527 @@ class _PatientBookAppointmentScreenState
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark = _isPureDark(context);
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+    final mutedSurface = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.5 : 0.45);
+
     final members = _auth.patientMembers;
     final consultationFee =
         int.tryParse('${_selectedDoctor?['consultation_fee'] ?? 0}') ?? 0;
+    final activeBranch = (_auth.currentHospital?['name'] ?? '')
+        .toString()
+        .trim();
+    final scheduleError = _selectedDoctor != null ? _validateSchedule() : null;
+    final workingSummary = _selectedDoctor != null
+        ? _workingHoursSummaryForSelectedDay()
+        : null;
 
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
-      appBar: AppBar(
-        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
-        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
-        leading: AppLogoDrawerButton.auto(context),
-        title: const Text('Book Appointment'),
+      backgroundColor: theme.scaffoldBackgroundColor,
+      drawer: RoleBasedDrawer.forScreen(context),
+      appBar: ThemeAwareAppBar(
+        title: 'Book Appointment',
+        subtitle: activeBranch.isNotEmpty
+            ? activeBranch
+            : 'Schedule your clinic visit',
+        showDrawerLogo: true,
+        actions: [
+          AppBarActionButton(
+            tooltip: 'Refresh doctors',
+            icon: Icons.refresh_rounded,
+            onPressed: () {
+              HapticUtils.light();
+              _loadDoctors();
+            },
+          ),
+        ],
       ),
       body: _loadingDoctors
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.all(16),
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
+              ),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
               children: [
-                // Booking Profile
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Booking For',
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 8),
-                        if (members.length > 1)
-                          DropdownButtonFormField<int>(
-                            isExpanded: true,
-                            initialValue: _selectedPatientMemberId,
-                            decoration: const InputDecoration(
-                              labelText: 'Select Family Member',
-                            ),
-                            items: members.whereType<Map>().map((m) {
-                              final mid = int.tryParse('${m['id'] ?? 0}') ?? 0;
-                              final name =
-                                  '${m['first_name'] ?? ''} ${m['surname'] ?? ''}'
-                                      .trim();
-                              final uhid =
-                                  (m['global_patient_id'] ??
-                                          m['patient_reg_no'] ??
-                                          '')
-                                      .toString();
-                              return DropdownMenuItem<int>(
-                                value: mid,
-                                child: Text(
-                                  uhid.isNotEmpty ? '$name ($uhid)' : name,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              );
-                            }).toList(),
-                            onChanged: (v) {
-                              setState(() => _selectedPatientMemberId = v);
-                              _loadPendingTreatments();
-                            },
-                          )
-                        else
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: CircleAvatar(
-                              backgroundColor: scheme.primary.withValues(
-                                alpha: 0.14,
-                              ),
-                              child: Icon(
-                                Icons.person_outline,
-                                color: scheme.primary,
-                              ),
-                            ),
-                            title: Text(
-                              '${_auth.selectedMember?['first_name'] ?? _auth.currentUser?.name ?? 'Patient'} ${_auth.selectedMember?['surname'] ?? ''}'
-                                  .trim(),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            subtitle: Text(
-                              'UHID: ${_auth.selectedMember?['global_patient_id'] ?? _auth.currentUser?.globalPatientId ?? _auth.currentUser?.patientRegNo ?? '-'}',
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                // Doctor Selection
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Doctor & Reason',
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 12),
-                        DropdownButtonFormField<int>(
+                // Step 1: Booking Profile
+                _BookingSectionCard(
+                  stepNumber: '1',
+                  title: 'Booking For',
+                  subtitle: 'Select the patient profile for this visit',
+                  cardColor: cardColor,
+                  borderColor: borderColor,
+                  pureDark: pureDark,
+                  child: members.length > 1
+                      ? DropdownButtonFormField<int>(
                           isExpanded: true,
-                          initialValue: int.tryParse(
-                            '${_selectedDoctor?['id'] ?? ''}',
-                          ),
+                          initialValue: _selectedPatientMemberId,
                           decoration: const InputDecoration(
-                            labelText: 'Select Doctor *',
-                            prefixIcon: Icon(Icons.medical_services_outlined),
+                            labelText: 'Select Family Member',
+                            prefixIcon: Icon(Icons.family_restroom_rounded),
                           ),
-                          items: _doctors.map((d) {
-                            final id = int.tryParse('${d['id'] ?? 0}') ?? 0;
+                          items: members.whereType<Map>().map((m) {
+                            final mid = int.tryParse('${m['id'] ?? 0}') ?? 0;
                             final name =
-                                (d['name'] ?? d['first_name'] ?? 'Doctor')
+                                '${m['first_name'] ?? ''} ${m['surname'] ?? ''}'
+                                    .trim();
+                            final uhid =
+                                (m['global_patient_id'] ??
+                                        m['patient_reg_no'] ??
+                                        '')
                                     .toString();
-                            final dept = (d['department_name'] ?? '')
-                                .toString();
-                            final locked = d['bookable'] == false;
                             return DropdownMenuItem<int>(
-                              value: id,
-                              enabled: !locked,
+                              value: mid,
                               child: Text(
-                                '${dept.isNotEmpty ? 'Dr. $name ($dept)' : 'Dr. $name'}${locked ? ' — [Locked]' : ''}',
+                                uhid.isNotEmpty ? '$name ($uhid)' : name,
                                 overflow: TextOverflow.ellipsis,
-                                style: locked
-                                    ? TextStyle(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .error,
-                                      )
-                                    : null,
                               ),
                             );
                           }).toList(),
-                          onChanged: (docId) {
-                            final match = _doctors.firstWhereOrNull(
-                              (d) => int.tryParse('${d['id'] ?? 0}') == docId,
-                            );
+                          onChanged: (v) {
+                            HapticUtils.selection();
+                            setState(() => _selectedPatientMemberId = v);
+                            _loadPendingTreatments();
+                          },
+                        )
+                      : Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: mutedSurface,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: scheme.primary.withValues(
+                                    alpha: pureDark ? 0.22 : 0.12,
+                                  ),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  Icons.person_outline_rounded,
+                                  color: scheme.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${_auth.selectedMember?['first_name'] ?? _auth.currentUser?.name ?? 'Patient'} ${_auth.selectedMember?['surname'] ?? ''}'
+                                          .trim(),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'UHID: ${_auth.selectedMember?['global_patient_id'] ?? _auth.currentUser?.globalPatientId ?? _auth.currentUser?.patientRegNo ?? '-'}',
+                                      style: theme.textTheme.bodySmall,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                ),
+                const SizedBox(height: 14),
+
+                // Step 2: Doctor & Reason
+                _BookingSectionCard(
+                  stepNumber: '2',
+                  title: 'Dentist & Visit Reason',
+                  subtitle: 'Choose your doctor and purpose of visit',
+                  cardColor: cardColor,
+                  borderColor: borderColor,
+                  pureDark: pureDark,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      DropdownButtonFormField<int>(
+                        isExpanded: true,
+                        initialValue: int.tryParse(
+                          '${_selectedDoctor?['id'] ?? ''}',
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'Select Doctor *',
+                          prefixIcon: Icon(Icons.medical_services_outlined),
+                        ),
+                        items: _doctors.map((d) {
+                          final id = int.tryParse('${d['id'] ?? 0}') ?? 0;
+                          final name =
+                              (d['name'] ?? d['first_name'] ?? 'Doctor')
+                                  .toString();
+                          final dept = (d['department_name'] ?? '').toString();
+                          final locked = d['bookable'] == false;
+                          return DropdownMenuItem<int>(
+                            value: id,
+                            enabled: !locked,
+                            child: Text(
+                              '${dept.isNotEmpty ? 'Dr. $name ($dept)' : 'Dr. $name'}${locked ? ' — [Locked]' : ''}',
+                              overflow: TextOverflow.ellipsis,
+                              style: locked
+                                  ? TextStyle(color: scheme.error)
+                                  : null,
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (docId) {
+                          HapticUtils.selection();
+                          final match = _doctors.firstWhereOrNull(
+                            (d) => int.tryParse('${d['id'] ?? 0}') == docId,
+                          );
+                          setState(() {
+                            _selectedDoctor = match;
+                            _doctorSchedule = null;
+                          });
+                          if (docId != null) {
+                            _loadDoctorSchedule(docId);
+                          }
+                        },
+                      ),
+                      if (_selectedTreatment == null &&
+                          _selectedDoctor != null) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (consultationFee > 0
+                                    ? scheme.primary
+                                    : scheme.error)
+                                .withValues(alpha: pureDark ? 0.16 : 0.08),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: (consultationFee > 0
+                                      ? scheme.primary
+                                      : scheme.error)
+                                  .withValues(alpha: 0.28),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                consultationFee > 0
+                                    ? Icons.payments_outlined
+                                    : Icons.info_outline_rounded,
+                                size: 17,
+                                color: consultationFee > 0
+                                    ? scheme.primary
+                                    : scheme.error,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  consultationFee > 0
+                                      ? 'Consultation fee: ${_auth.currencySymbol}${_selectedDoctor!['consultation_fee']} · Treatment charges are billed separately.'
+                                      : 'This doctor’s consultation fee is not configured. The clinic must set it before booking.',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: consultationFee > 0
+                                        ? scheme.onSurface
+                                        : scheme.error,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      if (_pendingTreatments.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<int?>(
+                          initialValue: _selectedTreatment?.id,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Planned Treatment (Optional)',
+                            prefixIcon: Icon(
+                              Icons.medical_information_outlined,
+                            ),
+                          ),
+                          items: [
+                            const DropdownMenuItem<int?>(
+                              child: Text('Routine Visit / New Consultation'),
+                            ),
+                            ..._pendingTreatments.map((t) {
+                              final toothTag = t.tooth.isNotEmpty
+                                  ? 'Tooth #${t.tooth} • '
+                                  : '';
+                              return DropdownMenuItem<int?>(
+                                value: t.id,
+                                child: Text(
+                                  '$toothTag${t.problemName} (${_auth.currencySymbol}${t.totalPrice.round()})',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              );
+                            }),
+                          ],
+                          onChanged: (mappingId) {
+                            HapticUtils.selection();
                             setState(() {
-                              _selectedDoctor = match;
-                              _doctorSchedule = null;
+                              _selectedTreatment = mappingId == null
+                                  ? null
+                                  : _pendingTreatments.firstWhereOrNull(
+                                      (e) => e.id == mappingId,
+                                    );
                             });
-                            if (docId != null) {
-                              _loadDoctorSchedule(docId);
-                            }
                           },
                         ),
-                        if (_selectedTreatment == null &&
-                            _selectedDoctor != null) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            consultationFee > 0
-                                ? 'General consultation fee: ₹${_selectedDoctor!['consultation_fee']} · Treatment plan charges are billed separately.'
-                                : 'This doctor’s consultation fee is not configured. The clinic must set it before booking.',
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: consultationFee > 0
-                                      ? scheme.onSurfaceVariant
-                                      : scheme.error,
-                                ),
+                      ],
+                      if (_selectedTreatment == null) ...[
+                        const SizedBox(height: 14),
+                        Text(
+                          'Visit Reason',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onSurfaceVariant,
                           ),
-                        ],
-                        const SizedBox(height: 12),
-                        if (_pendingTreatments.isNotEmpty) ...[
-                          DropdownButtonFormField<int?>(
-                            initialValue: _selectedTreatment?.id,
-                            isExpanded: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Planned Treatment (Optional)',
-                              prefixIcon: Icon(
-                                Icons.medical_information_outlined,
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: _reasons.map((r) {
+                            final selected = _visitReason == r;
+                            return ChoiceChip(
+                              label: Text(r),
+                              selected: selected,
+                              showCheckmark: false,
+                              onSelected: (_) {
+                                HapticUtils.selection();
+                                setState(() => _visitReason = r);
+                              },
+                            );
+                          }).toList(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+
+                // Step 3: Date & Time
+                _BookingSectionCard(
+                  stepNumber: '3',
+                  title: 'Preferred Date & Time',
+                  subtitle: 'Tap to pick your convenient slot',
+                  cardColor: cardColor,
+                  borderColor: borderColor,
+                  pureDark: pureDark,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _PickerTile(
+                              icon: Icons.calendar_today_rounded,
+                              label: DateFormat('EEEE').format(_selectedDate),
+                              value: DateFormat('dd MMM yyyy').format(
+                                _selectedDate,
                               ),
-                            ),
-                            items: [
-                              const DropdownMenuItem<int?>(
-                                child: Text('Routine Visit / New Consultation'),
-                              ),
-                              ..._pendingTreatments.map((t) {
-                                final toothTag = t.tooth.isNotEmpty
-                                    ? 'Tooth #${t.tooth} • '
-                                    : '';
-                                return DropdownMenuItem<int?>(
-                                  value: t.id,
-                                  child: Text(
-                                    '$toothTag${t.problemName} (${_auth.currencySymbol}${t.totalPrice.round()})',
-                                    overflow: TextOverflow.ellipsis,
+                              color: scheme.primary,
+                              mutedSurface: mutedSurface,
+                              borderColor: borderColor,
+                              pureDark: pureDark,
+                              onTap: () async {
+                                HapticUtils.selection();
+                                final picked = await showDatePicker(
+                                  context: context,
+                                  initialDate: _selectedDate,
+                                  firstDate: DateTime.now(),
+                                  lastDate: DateTime.now().add(
+                                    const Duration(days: 180),
                                   ),
                                 );
-                              }),
-                            ],
-                            onChanged: (mappingId) {
-                              setState(() {
-                                _selectedTreatment = mappingId == null
-                                    ? null
-                                    : _pendingTreatments.firstWhereOrNull(
-                                        (e) => e.id == mappingId,
-                                      );
-                              });
-                            },
+                                if (picked != null) {
+                                  setState(() => _selectedDate = picked);
+                                }
+                              },
+                            ),
                           ),
-                          const SizedBox(height: 12),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _PickerTile(
+                              icon: Icons.schedule_rounded,
+                              label: 'Time Slot',
+                              value: _selectedTime.format(context),
+                              color: AppTheme.tealAccent,
+                              mutedSurface: mutedSurface,
+                              borderColor: borderColor,
+                              pureDark: pureDark,
+                              onTap: () async {
+                                HapticUtils.selection();
+                                final picked = await showTimePicker(
+                                  context: context,
+                                  initialTime: _selectedTime,
+                                );
+                                if (picked != null) {
+                                  setState(() => _selectedTime = picked);
+                                }
+                              },
+                            ),
+                          ),
                         ],
-                        if (_selectedTreatment == null)
-                          DropdownButtonFormField<String>(
-                            isExpanded: true,
-                            initialValue: _visitReason,
-                            decoration: const InputDecoration(
-                              labelText: 'Visit Reason',
-                              prefixIcon: Icon(Icons.healing_outlined),
-                            ),
-                            items: _reasons
-                                .map(
-                                  (r) => DropdownMenuItem<String>(
-                                    value: r,
-                                    child: Text(
-                                      r,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: (v) {
-                              if (v != null) setState(() => _visitReason = v);
-                            },
+                      ),
+                      if (scheduleError != null) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
                           ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.warningColor.withValues(
+                              alpha: pureDark ? 0.18 : 0.10,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: AppTheme.warningColor.withValues(
+                                alpha: 0.35,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.warning_amber_rounded,
+                                size: 18,
+                                color: AppTheme.warningColor,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  scheduleError,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ] else if (workingSummary != null) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 9,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.successColor.withValues(
+                              alpha: pureDark ? 0.18 : 0.10,
+                            ),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: AppTheme.successColor.withValues(
+                                alpha: 0.35,
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.check_circle_outline_rounded,
+                                size: 17,
+                                color: AppTheme.successColor,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  workingSummary,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ],
-                    ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 12),
 
-                // Date & Time
-                Card(
-                  child: Padding(
+                if (_selectedDoctor != null) ...[
+                  const SizedBox(height: 14),
+                  Container(
                     padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(
+                        alpha: pureDark ? 0.14 : 0.06,
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: scheme.primary.withValues(alpha: 0.25),
+                      ),
+                    ),
+                    child: Row(
                       children: [
-                        Text(
-                          'Preferred Date & Time',
-                          style: Theme.of(context).textTheme.titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
+                        Icon(
+                          Icons.event_available_rounded,
+                          color: scheme.primary,
+                          size: 20,
                         ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () async {
-                                  final picked = await showDatePicker(
-                                    context: context,
-                                    initialDate: _selectedDate,
-                                    firstDate: DateTime.now(),
-                                    lastDate: DateTime.now().add(
-                                      const Duration(days: 180),
-                                    ),
-                                  );
-                                  if (picked != null) {
-                                    setState(() => _selectedDate = picked);
-                                  }
-                                },
-                                icon: const Icon(Icons.calendar_today_rounded),
-                                label: Text(
-                                  DateFormat('dd MMM yyyy')
-                                      .format(_selectedDate),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Dr. ${_selectedDoctor!['name'] ?? _selectedDoctor!['first_name'] ?? 'Doctor'}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13.5,
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () async {
-                                  final picked = await showTimePicker(
-                                    context: context,
-                                    initialTime: _selectedTime,
-                                  );
-                                  if (picked != null) {
-                                    setState(() => _selectedTime = picked);
-                                  }
-                                },
-                                icon: const Icon(Icons.schedule_rounded),
-                                label: Text(
-                                  _selectedTime.format(context),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
+                              Text(
+                                '${DateFormat('EEE, dd MMM').format(_selectedDate)} at ${_selectedTime.format(context)} • ${_selectedTreatment?.problemName ?? _visitReason}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall,
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 20),
+                ],
+                const SizedBox(height: 18),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
                     onPressed: _submitting ? null : _submitBooking,
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
                     icon: _submitting
                         ? const SizedBox(
-                            width: 16,
-                            height: 16,
+                            width: 17,
+                            height: 17,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
                               color: Colors.white,
@@ -603,11 +846,177 @@ class _PatientBookAppointmentScreenState
                         : const Icon(Icons.check_circle_outline_rounded),
                     label: Text(
                       _submitting ? 'Booking...' : 'Confirm Appointment',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 15,
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
+    );
+  }
+}
+
+class _BookingSectionCard extends StatelessWidget {
+  const _BookingSectionCard({
+    required this.stepNumber,
+    required this.title,
+    required this.subtitle,
+    required this.cardColor,
+    required this.borderColor,
+    required this.pureDark,
+    required this.child,
+  });
+
+  final String stepNumber;
+  final String title;
+  final String subtitle;
+  final Color cardColor;
+  final Color borderColor;
+  final bool pureDark;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(
+                    alpha: pureDark ? 0.24 : 0.12,
+                  ),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Center(
+                  child: Text(
+                    stepNumber,
+                    style: TextStyle(
+                      color: scheme.primary,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _PickerTile extends StatelessWidget {
+  const _PickerTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.color,
+    required this.mutedSurface,
+    required this.borderColor,
+    required this.pureDark,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color color;
+  final Color mutedSurface;
+  final Color borderColor;
+  final bool pureDark;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: mutedSurface,
+      borderRadius: BorderRadius.circular(14),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: borderColor),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: pureDark ? 0.22 : 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, size: 17, color: color),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

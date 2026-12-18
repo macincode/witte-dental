@@ -5,12 +5,14 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/haptic_utils.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
+import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class ReferralsScreen extends StatefulWidget {
   const ReferralsScreen({super.key});
@@ -182,20 +184,45 @@ class _ReferralsScreenState extends State<ReferralsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
     final canCreate = _auth.isAdmin || _auth.isDoctor || _auth.isStaff;
 
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Inter-Branch Referrals'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loadAll,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 0.8,
+            color: borderColor.withValues(alpha: 0.65),
           ),
+        ),
+        actions: [
+          AppBarActionButton(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh',
+            onPressed: () {
+              HapticUtils.light();
+              _loadAll();
+            },
+          ),
+          const SizedBox(width: 12),
         ],
       ),
       floatingActionButton: canCreate
@@ -218,7 +245,17 @@ class _ReferralsScreenState extends State<ReferralsScreen> {
                     child: ChoiceChip(
                       label: Text(dir.toUpperCase()),
                       selected: _direction == dir,
+                      showCheckmark: false,
+                      backgroundColor: cardColor,
+                      selectedColor: scheme.primary.withValues(alpha: 0.14),
+                      side: BorderSide(
+                        color: _direction == dir ? scheme.primary : borderColor,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
                       onSelected: (_) {
+                        HapticUtils.selection();
                         setState(() => _direction = dir);
                         _loadAll();
                       },
@@ -231,7 +268,19 @@ class _ReferralsScreenState extends State<ReferralsScreen> {
                     child: FilterChip(
                       label: Text(st.toUpperCase()),
                       selected: _statusFilter == st,
+                      showCheckmark: false,
+                      backgroundColor: cardColor,
+                      selectedColor: scheme.primary.withValues(alpha: 0.14),
+                      side: BorderSide(
+                        color: _statusFilter == st
+                            ? scheme.primary
+                            : borderColor,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
                       onSelected: (_) {
+                        HapticUtils.selection();
                         setState(() => _statusFilter = st);
                         _loadAll();
                       },
@@ -270,12 +319,16 @@ class _ReferralsScreenState extends State<ReferralsScreen> {
                               child: child,
                             ),
                           ),
-                          child: Card(
+                          child: Container(
                             margin: const EdgeInsets.only(bottom: 10),
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: cardColor,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: borderColor),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Row(
                                     children: [
@@ -404,7 +457,6 @@ class _ReferralsScreenState extends State<ReferralsScreen> {
                                 ],
                               ),
                             ),
-                          ),
                         );
                       },
                     ),

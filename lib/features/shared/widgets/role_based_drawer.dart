@@ -14,6 +14,15 @@ import '../../auth/presentation/controllers/auth_controller.dart';
 class RoleBasedDrawer extends StatelessWidget {
   const RoleBasedDrawer({super.key});
 
+  /// Returns `null` when [context] is displaying a pushed non-navbar screen
+  /// (so the AppBar back button governs navigation without edge-swipe drawer
+  /// interference), and returns [RoleBasedDrawer] otherwise.
+  static Widget? forScreen(BuildContext context) {
+    return AppLogoDrawerButton.shouldShowBackButton(context)
+        ? null
+        : const RoleBasedDrawer();
+  }
+
   String _sectionTitleForAdminRoute(String route) {
     if (route == AppConstants.adminHomeScreen ||
         route == AppConstants.adminDashboard ||
@@ -951,10 +960,53 @@ class AppLogoDrawerButton extends StatelessWidget {
 
   final VoidCallback? onPressed;
 
-  /// Returns [AppLogoDrawerButton] for any drawer-enabled screen across all
-  /// role logins, regardless of navigation stack depth.
+  /// Whether [route] is a primary bottom-navigation destination for the
+  /// currently signed-in role.
+  static bool isNavbarRouteForCurrentUser(String? route) {
+    if (route == null || route.isEmpty) return false;
+    final auth = Get.isRegistered<AuthController>()
+        ? Get.find<AuthController>()
+        : null;
+    if (auth == null) return false;
+
+    if (auth.isPatient) {
+      return route == AppConstants.patientDashboard;
+    }
+    if (auth.isDoctor) {
+      return route == AppConstants.doctorDashboard;
+    }
+    if (auth.isStaff && !auth.isAdminStaff) {
+      return route == AppConstants.staffDashboard;
+    }
+    if (auth.isAdmin || auth.isAdminStaff) {
+      return route == AppConstants.adminHomeScreen ||
+          route == AppConstants.adminDashboard ||
+          route == AppConstants.appointmentScreen ||
+          route == AppConstants.patientScreen ||
+          route == AppConstants.billings ||
+          route == AppConstants.adminSettingsRoute ||
+          (auth.isAdminStaff && route == AppConstants.staffDashboard);
+    }
+    if (auth.isSuperAdmin) {
+      return route == AppConstants.superAdminDashboard;
+    }
+    return false;
+  }
+
+  /// Returns true when [context] belongs to a pushed screen outside the role's
+  /// bottom navbar that can pop back to its parent screen.
+  static bool shouldShowBackButton(BuildContext context) {
+    final navigator = Navigator.maybeOf(context);
+    if (navigator == null || !navigator.canPop()) return false;
+    final routeName = ModalRoute.of(context)?.settings.name;
+    return !isNavbarRouteForCurrentUser(routeName);
+  }
+
+  /// Returns [AppLogoDrawerButton] for root/navbar screens and [AppBarBackButton]
+  /// for non-navbar screens pushed onto the navigation stack.
   static Widget auto(BuildContext context, {VoidCallback? onPressed}) {
     if (onPressed != null) return AppLogoDrawerButton(onPressed: onPressed);
+    if (shouldShowBackButton(context)) return const AppBarBackButton();
     return const AppLogoDrawerButton();
   }
 
@@ -985,6 +1037,123 @@ class AppLogoDrawerButton extends StatelessWidget {
                     onPressed!();
                   } else {
                     Scaffold.maybeOf(context)?.openDrawer();
+                  }
+                },
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                          color: isPureDark
+                              ? AppTheme.pureDarkBorderColor
+                              : scheme.outlineVariant.withValues(
+                                  alpha: isDark ? 0.85 : 0.9,
+                                ),
+                        ),
+                        boxShadow: isDark
+                            ? null
+                            : [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.06),
+                                  blurRadius: 6,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.asset(
+                          AppAssets.logo,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      right: -4,
+                      bottom: -3,
+                      child: Container(
+                        width: 17,
+                        height: 17,
+                        decoration: BoxDecoration(
+                          color: isPureDark
+                              ? AppTheme.pureDarkSurfaceColor
+                              : scheme.surface,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: isPureDark
+                                ? AppTheme.pureDarkBorderColor
+                                : scheme.outlineVariant,
+                            width: 1.2,
+                          ),
+                          boxShadow: isDark
+                              ? null
+                              : [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.08),
+                                    blurRadius: 4,
+                                    offset: const Offset(0, 1),
+                                  ),
+                                ],
+                        ),
+                        child: Center(
+                          child: CustomPaint(
+                            size: const Size(9, 7),
+                            painter: _StaggeredMenuPainter(
+                              color: scheme.onSurface,
+                              accentColor: scheme.primary,
+                              strokeWidth: 1.35,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class AppBarBackButton extends StatelessWidget {
+  const AppBarBackButton({this.onPressed, super.key});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final isPureDark =
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+
+    return Tooltip(
+      message: 'Back',
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(start: 14),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: Semantics(
+            button: true,
+            label: 'Back',
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(13),
+                onTap: () {
+                  HapticUtils.light();
+                  if (onPressed != null) {
+                    onPressed!();
+                  } else {
+                    Navigator.of(context).maybePop();
                   }
                 },
                 child: Container(
@@ -1018,14 +1187,10 @@ class AppLogoDrawerButton extends StatelessWidget {
                             ),
                           ],
                   ),
-                  child: Center(
-                    child: CustomPaint(
-                      size: const Size(18, 13),
-                      painter: _StaggeredMenuPainter(
-                        color: scheme.onSurface,
-                        accentColor: scheme.primary,
-                      ),
-                    ),
+                  child: Icon(
+                    Icons.arrow_back_rounded,
+                    size: 19,
+                    color: scheme.onSurface,
                   ),
                 ),
               ),
@@ -1119,22 +1284,27 @@ class _DrawerContextSelector extends StatelessWidget {
 }
 
 class _StaggeredMenuPainter extends CustomPainter {
-  const _StaggeredMenuPainter({required this.color, required this.accentColor});
+  const _StaggeredMenuPainter({
+    required this.color,
+    required this.accentColor,
+    this.strokeWidth = 2.0,
+  });
 
   final Color color;
   final Color accentColor;
+  final double strokeWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
     final barPaint = Paint()
       ..color = color
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = 2.0;
+      ..strokeWidth = strokeWidth;
 
     final accentPaint = Paint()
       ..color = accentColor
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = 2.0;
+      ..strokeWidth = strokeWidth;
 
     final midY = size.height / 2;
     canvas
@@ -1142,12 +1312,14 @@ class _StaggeredMenuPainter extends CustomPainter {
       ..drawLine(Offset(1, midY), Offset(size.width * 0.62, midY), accentPaint)
       ..drawLine(
         Offset(1, size.height - 1),
-        Offset(size.width - 3, size.height - 1),
+        Offset(size.width - 2, size.height - 1),
         barPaint,
       );
   }
 
   @override
   bool shouldRepaint(covariant _StaggeredMenuPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.accentColor != accentColor;
+      oldDelegate.color != color ||
+      oldDelegate.accentColor != accentColor ||
+      oldDelegate.strokeWidth != strokeWidth;
 }

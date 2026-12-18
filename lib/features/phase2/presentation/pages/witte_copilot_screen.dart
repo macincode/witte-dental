@@ -6,10 +6,13 @@ import 'package:get/get.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/haptic_utils.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
+import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class WitteCopilotScreen extends StatefulWidget {
   const WitteCopilotScreen({super.key});
@@ -331,14 +334,25 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        Theme.of(context).scaffoldBackgroundColor ==
+            AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
     final isByok =
         _aiConfig['ai_mode'] == 'byok_hybrid' &&
         (_aiConfig['provider'] ?? 'none') != 'none';
     final canOpenScanner = !_auth.isPatient && !_auth.isSuperAdmin;
 
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
+      drawer: RoleBasedDrawer.forScreen(context),
       appBar: AppBar(
+        surfaceTintColor: Colors.transparent,
+        backgroundColor: cardColor,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
@@ -347,7 +361,7 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
           children: [
             Text(
               _auth.isPatient ? 'AI Care Assistant' : 'AI Clinical Co-Pilot',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
             ),
             Text(
               isByok
@@ -361,18 +375,35 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
             ),
           ],
         ),
-        actions: [
-          if (canOpenScanner)
-            IconButton(
-              tooltip: 'Witte Scanner',
-              icon: const Icon(Icons.radar_rounded),
-              onPressed: () => Get.toNamed(AppConstants.witteScannerRoute),
-            ),
-          IconButton(
-            tooltip: 'History & New Chat',
-            icon: const Icon(Icons.history_rounded),
-            onPressed: _openSessionsSheet,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 0.8,
+            color: borderColor.withValues(alpha: 0.65),
           ),
+        ),
+        actions: [
+          if (canOpenScanner) ...[
+            AppBarActionButton(
+              tooltip: 'Witte Scanner',
+              icon: Icons.radar_rounded,
+              onPressed: () {
+                HapticUtils.light();
+                Get.toNamed(AppConstants.witteScannerRoute);
+              },
+            ),
+            const SizedBox(width: 8),
+          ],
+          AppBarActionButton(
+            tooltip: 'History & New Chat',
+            icon: Icons.history_rounded,
+            onPressed: () {
+              HapticUtils.light();
+              _openSessionsSheet();
+            },
+          ),
+          const SizedBox(width: 12),
         ],
       ),
       body: Column(
@@ -419,12 +450,12 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
                     padding: const EdgeInsets.all(16),
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: scheme.primaryContainer.withValues(
-                            alpha: 0.45,
+                          color: scheme.primary.withValues(
+                            alpha: pureDark ? 0.14 : 0.08,
                           ),
-                          borderRadius: BorderRadius.circular(14),
+                          borderRadius: BorderRadius.circular(18),
                           border: Border.all(
                             color: scheme.primary.withValues(alpha: 0.25),
                           ),
@@ -432,16 +463,24 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Row(
+                            Row(
                               children: [
-                                Icon(Icons.verified_user_rounded, size: 18),
-                                SizedBox(width: 8),
+                                Icon(
+                                  _auth.isPatient
+                                      ? Icons.auto_awesome_rounded
+                                      : Icons.verified_user_rounded,
+                                  size: 19,
+                                  color: scheme.primary,
+                                ),
+                                const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    'Zero-AI Clinical Telemetry',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 14,
+                                    _auth.isPatient
+                                        ? 'Your Private Care Assistant'
+                                        : 'Zero-AI Clinical Telemetry',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 14.5,
                                     ),
                                   ),
                                 ),
@@ -449,7 +488,9 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Tap any command below or ask in plain English (e.g., "pending dues", "weekly summary", or "UHID-2026-12-0004"). Works 100% locally with no external AI access.',
+                              _auth.isPatient
+                                  ? 'Tap any quick action below or ask in plain English about your upcoming visits, prescriptions, or pending payments.'
+                                  : 'Tap any command below or ask in plain English (e.g., "pending dues", "weekly summary", or "UHID-2026-12-0004"). Works 100% locally with no external AI access.',
                               style: TextStyle(
                                 fontSize: 12.5,
                                 color: scheme.onSurfaceVariant,
@@ -462,27 +503,38 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
                       ..._commands
                           .take(6)
                           .map(
-                            (cmd) => Card(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              child: ListTile(
-                                dense: true,
-                                title: Text(
-                                  '${cmd['command']} — ${cmd['label']}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13,
+                            (cmd) => Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Material(
+                                color: cardColor,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  side: BorderSide(color: borderColor),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: ListTile(
+                                  dense: true,
+                                  title: Text(
+                                    '${cmd['command']} — ${cmd['label']}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                    ),
                                   ),
-                                ),
-                                subtitle: Text(
-                                  (cmd['description'] ?? '').toString(),
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                                trailing: const Icon(
-                                  Icons.north_east_rounded,
-                                  size: 16,
-                                ),
-                                onTap: () => unawaited(
-                                  _sendQuery((cmd['command'] ?? '').toString()),
+                                  subtitle: Text(
+                                    (cmd['description'] ?? '').toString(),
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                  trailing: Icon(
+                                    Icons.north_east_rounded,
+                                    size: 16,
+                                    color: scheme.primary,
+                                  ),
+                                  onTap: () => unawaited(
+                                    _sendQuery(
+                                      (cmd['command'] ?? '').toString(),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),

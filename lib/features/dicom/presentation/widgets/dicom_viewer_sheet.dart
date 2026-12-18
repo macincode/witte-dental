@@ -632,6 +632,7 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     final modality = (widget.file['modality'] ?? 'OT').toString();
     final date = formatAppointmentDate(
       widget.file['study_date'] ?? widget.file['created_at'],
@@ -646,12 +647,74 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: Text(_displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
+        surfaceTintColor: Colors.transparent,
+        leading: IconButton(
+          tooltip: 'Back',
+          icon: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: Colors.white12),
+            ),
+            child: const Icon(
+              Icons.arrow_back_ios_new_rounded,
+              size: 16,
+              color: Colors.white,
+            ),
+          ),
+          onPressed: () {
+            HapticUtils.selection();
+            Navigator.of(context).maybePop();
+          },
+        ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _displayName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            Text(
+              [
+                modality,
+                if (date.isNotEmpty) date,
+              ].join(' • '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 11.5,
+                color: Colors.white60,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Invert Radiograph',
-            icon: Icon(
-              _invertColors ? Icons.invert_colors : Icons.invert_colors_off,
+            icon: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: _invertColors
+                    ? scheme.primary.withValues(alpha: 0.28)
+                    : Colors.white.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: _invertColors
+                      ? scheme.primary.withValues(alpha: 0.7)
+                      : Colors.white12,
+                ),
+              ),
+              child: Icon(
+                _invertColors ? Icons.invert_colors : Icons.invert_colors_off,
+                size: 18,
+                color: _invertColors ? scheme.primary : Colors.white,
+              ),
             ),
             onPressed: () {
               HapticUtils.selection();
@@ -660,7 +723,20 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
           ),
           IconButton(
             tooltip: 'Reset View',
-            icon: const Icon(Icons.refresh_rounded),
+            icon: Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: Colors.white12),
+              ),
+              child: const Icon(
+                Icons.refresh_rounded,
+                size: 18,
+                color: Colors.white,
+              ),
+            ),
             onPressed: () {
               HapticUtils.selection();
               setState(() {
@@ -671,64 +747,152 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
               _loadDicomImage();
             },
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: Column(
         children: [
           Expanded(
             child: _loading
-                ? const Center(
-                    child: CircularProgressIndicator(color: Colors.white),
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircularProgressIndicator(color: scheme.primary),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'Loading radiograph...',
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
                   )
                 : _error != null || _imageBytes == null
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.broken_image_outlined,
-                            color: Colors.white54,
-                            size: 56,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            _error ?? 'Preview unavailable',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.white70),
-                          ),
-                          const SizedBox(height: 16),
-                          FilledButton.icon(
-                            onPressed: _loadDicomImage,
-                            icon: const Icon(Icons.refresh_rounded),
-                            label: const Text('Retry'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : InteractiveViewer(
-                    minScale: 0.5,
-                    maxScale: 6,
-                    child: Center(
-                      child: ColorFiltered(
-                        colorFilter: ColorFilter.matrix(_buildColorMatrix()),
-                        child: Image.memory(
-                          _imageBytes!,
-                          fit: BoxFit.contain,
-                          gaplessPlayback: true,
+                      child: Container(
+                        constraints: const BoxConstraints(maxWidth: 340),
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0E131B),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: Colors.white12),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 56,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                color: Colors.redAccent.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: const Icon(
+                                Icons.broken_image_outlined,
+                                color: Colors.redAccent,
+                                size: 30,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            const Text(
+                              'Radiograph Unavailable',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              _error ?? 'Preview unavailable',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white70,
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(150, 44),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              onPressed: () {
+                                HapticUtils.selection();
+                                _loadDicomImage();
+                              },
+                              icon: const Icon(Icons.refresh_rounded, size: 18),
+                              label: const Text('Retry'),
+                            ),
+                          ],
                         ),
                       ),
                     ),
+                  )
+                : Stack(
+                    children: [
+                      InteractiveViewer(
+                        minScale: 0.5,
+                        maxScale: 6,
+                        child: Center(
+                          child: ColorFiltered(
+                            colorFilter: ColorFilter.matrix(_buildColorMatrix()),
+                            child: Image.memory(
+                              _imageBytes!,
+                              fit: BoxFit.contain,
+                              gaplessPlayback: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 10,
+                        left: 0,
+                        right: 0,
+                        child: Center(
+                          child: IgnorePointer(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.65),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: Colors.white12),
+                              ),
+                              child: const Text(
+                                'Pinch to zoom • Drag to pan',
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
           ),
           SafeArea(
             top: false,
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-              color: const Color(0xFF111827),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+              decoration: const BoxDecoration(
+                color: Color(0xFF0E131B),
+                border: Border(top: BorderSide(color: Colors.white12)),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
@@ -741,9 +905,16 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
                         size: 18,
                       ),
                       const SizedBox(width: 8),
-                      const Text(
-                        'Brightness',
-                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                      const SizedBox(
+                        width: 68,
+                        child: Text(
+                          'Brightness',
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                       Expanded(
                         child: Slider(
@@ -751,6 +922,18 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
                           min: -0.4,
                           max: 0.4,
                           onChanged: (v) => setState(() => _brightness = v),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 42,
+                        child: Text(
+                          '${(_brightness * 100).round()}%',
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
@@ -763,9 +946,16 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
                         size: 18,
                       ),
                       const SizedBox(width: 8),
-                      const Text(
-                        'Contrast',
-                        style: TextStyle(color: Colors.white70, fontSize: 12),
+                      const SizedBox(
+                        width: 68,
+                        child: Text(
+                          'Contrast',
+                          style: TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ),
                       Expanded(
                         child: Slider(
@@ -775,15 +965,55 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
                           onChanged: (v) => setState(() => _contrast = v),
                         ),
                       ),
+                      SizedBox(
+                        width: 42,
+                        child: Text(
+                          '${_contrast.toStringAsFixed(1)}x',
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
                     ],
                   ),
-                  Text(
-                    [
-                      'Modality: $modality',
-                      if (date.isNotEmpty) 'Study: $date',
-                      if (sizeLabel.isNotEmpty) sizeLabel,
-                    ].join(' • '),
-                    style: const TextStyle(color: Colors.white60, fontSize: 12),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          modality,
+                          style: TextStyle(
+                            color: scheme.primary,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          [
+                            if (date.isNotEmpty) 'Study: $date',
+                            if (sizeLabel.isNotEmpty) sizeLabel,
+                          ].join(' • '),
+                          style: const TextStyle(
+                            color: Colors.white60,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

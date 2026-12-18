@@ -5,12 +5,16 @@ import 'package:intl/intl.dart';
 
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/controllers/theme_controller.dart';
 import '../../core/services/dio_service.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/haptic_utils.dart';
 import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../shared/widgets/animated_timeline_widgets.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
+import '../shared/widgets/theme_aware_app_bar.dart';
 
 enum _TimelineFilter { all, upcoming, completed, cancelled }
 
@@ -428,10 +432,25 @@ class _PatientVisitTimelineContentState
     _replayEntrance();
   }
 
+  bool _isPureDark(BuildContext context) {
+    if (Get.isRegistered<ThemeController>() &&
+        Get.find<ThemeController>().isPureDark) {
+      return true;
+    }
+    return Theme.of(context).scaffoldBackgroundColor ==
+        AppTheme.pureDarkBackgroundColor;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark = _isPureDark(context);
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
     final visible = _visibleItems;
     final capped = widget.embedded
         ? visible.take(8).toList()
@@ -475,10 +494,23 @@ class _PatientVisitTimelineContentState
             ),
             const SizedBox(height: 10),
           ] else ...[
-            _buildEmbeddedSectionHeader(context, scheme),
+            _buildEmbeddedSectionHeader(
+              context,
+              scheme: scheme,
+              cardColor: cardColor,
+              borderColor: borderColor,
+              completed: completedCount,
+              upcoming: upcomingCount,
+            ),
             const SizedBox(height: 10),
           ],
-          _buildFilterChips(scheme, isDark),
+          _buildFilterChips(
+            scheme,
+            isDark: isDark,
+            pureDark: pureDark,
+            cardColor: cardColor,
+            borderColor: borderColor,
+          ),
           if (!widget.embedded && visible.length > capped.length) ...[
             const SizedBox(height: 6),
             Text(
@@ -570,13 +602,39 @@ class _PatientVisitTimelineContentState
 
     if (widget.embedded) {
       if (_isLoading) {
-        return const Padding(
-          padding: EdgeInsets.symmetric(vertical: 28),
-          child: Center(child: CircularProgressIndicator()),
+        return Container(
+          padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 16),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: borderColor),
+          ),
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2.4),
+              ),
+              SizedBox(width: 12),
+              Flexible(
+                child: Text(
+                  'Loading visit timeline...',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
         );
       }
       if (_error != null) {
-        return _buildErrorState(scheme);
+        return _buildErrorState(
+          scheme,
+          cardColor: cardColor,
+          borderColor: borderColor,
+        );
       }
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -584,16 +642,24 @@ class _PatientVisitTimelineContentState
         children: [
           buildHeaderBlock(),
           if (capped.isEmpty)
-            _buildEmptyState(context, scheme)
+            _buildEmptyState(
+              context,
+              scheme,
+              cardColor: cardColor,
+              borderColor: borderColor,
+              pureDark: pureDark,
+            )
           else ...[
             ...List.generate(capped.length, (i) => buildVisitStep(i, capped)),
             if (visible.length > capped.length)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Center(
-                  child: OutlinedButton.icon(
-                    onPressed: () =>
-                        Get.toNamed(AppConstants.patientVisitTimelineRoute),
+                  child: FilledButton.tonalIcon(
+                    onPressed: () {
+                      HapticUtils.light();
+                      Get.toNamed(AppConstants.patientVisitTimelineRoute);
+                    },
                     icon: const Icon(Icons.timeline_rounded, size: 17),
                     label: Text('View Full Visit Timeline (${visible.length})'),
                   ),
@@ -605,37 +671,48 @@ class _PatientVisitTimelineContentState
     }
 
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
+      backgroundColor: theme.scaffoldBackgroundColor,
+      drawer: RoleBasedDrawer.forScreen(context),
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: _primaryBlue,
         foregroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         onPressed: _openBookFollowUp,
         icon: const Icon(Icons.calendar_month_rounded),
         label: const Text(
           'Book Visit',
-          style: TextStyle(fontWeight: FontWeight.w600),
+          style: TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
-      appBar: AppBar(
-        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
-        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
-        leading: AppLogoDrawerButton.auto(context),
-        title: const Text('Visit Timeline'),
+      appBar: ThemeAwareAppBar(
+        title: 'Visit Timeline',
+        subtitle: _rawVisits.isEmpty
+            ? 'Care journey & clinical history'
+            : '${_rawVisits.length} visit${_rawVisits.length == 1 ? '' : 's'} recorded',
+        showDrawerLogo: true,
         actions: [
-          Tooltip(
-            message: _newestFirst
+          AppBarActionButton(
+            tooltip: _newestFirst
                 ? 'Newest First'
                 : 'Chronological (Oldest First)',
-            child: IconButton(
-              icon: Icon(
-                _newestFirst
-                    ? Icons.vertical_align_top_rounded
-                    : Icons.vertical_align_bottom_rounded,
-              ),
-              onPressed: _toggleSortOrder,
-            ),
+            icon: _newestFirst
+                ? Icons.vertical_align_top_rounded
+                : Icons.vertical_align_bottom_rounded,
+            isAccent: true,
+            onPressed: () {
+              HapticUtils.selection();
+              _toggleSortOrder();
+            },
           ),
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _loadTimeline),
+          const SizedBox(width: 8),
+          AppBarActionButton(
+            tooltip: 'Refresh',
+            icon: Icons.refresh_rounded,
+            onPressed: () {
+              HapticUtils.light();
+              _loadTimeline();
+            },
+          ),
         ],
       ),
       body: RefreshIndicator(
@@ -652,7 +729,13 @@ class _PatientVisitTimelineContentState
             : _error != null
             ? ListView(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 100),
-                children: [_buildErrorState(scheme)],
+                children: [
+                  _buildErrorState(
+                    scheme,
+                    cardColor: cardColor,
+                    borderColor: borderColor,
+                  ),
+                ],
               )
             : ListView.builder(
                 controller: _scrollController,
@@ -664,7 +747,15 @@ class _PatientVisitTimelineContentState
                           (capped.length < visible.length ? 1 : 0),
                 itemBuilder: (context, idx) {
                   if (idx == 0) return buildHeaderBlock();
-                  if (capped.isEmpty) return _buildEmptyState(context, scheme);
+                  if (capped.isEmpty) {
+                    return _buildEmptyState(
+                      context,
+                      scheme,
+                      cardColor: cardColor,
+                      borderColor: borderColor,
+                      pureDark: pureDark,
+                    );
+                  }
                   final itemIdx = idx - 1;
                   if (itemIdx >= capped.length) {
                     return Padding(
@@ -694,14 +785,26 @@ class _PatientVisitTimelineContentState
     );
   }
 
-  Widget _buildEmbeddedSectionHeader(BuildContext context, ColorScheme scheme) {
+  Widget _buildEmbeddedSectionHeader(
+    BuildContext context, {
+    required ColorScheme scheme,
+    required Color cardColor,
+    required Color borderColor,
+    required int completed,
+    required int upcoming,
+  }) {
+    final pureDark = _isPureDark(context);
+    final subtleText = _rawVisits.isEmpty
+        ? 'Care progression & clinical records'
+        : '$completed completed • $upcoming upcoming';
+
     return Row(
       children: [
         Container(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.all(9),
           decoration: BoxDecoration(
-            color: _primaryBlue.withValues(alpha: 0.12),
-            borderRadius: BorderRadius.circular(10),
+            color: _primaryBlue.withValues(alpha: pureDark ? 0.2 : 0.12),
+            borderRadius: BorderRadius.circular(11),
           ),
           child: const Icon(
             Icons.timeline_rounded,
@@ -716,10 +819,15 @@ class _PatientVisitTimelineContentState
             children: [
               Row(
                 children: [
-                  Text(
-                    'Visit Timeline',
-                    style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.bold),
+                  Flexible(
+                    child: Text(
+                      'Visit Timeline',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 8),
                   Container(
@@ -728,7 +836,9 @@ class _PatientVisitTimelineContentState
                       vertical: 2,
                     ),
                     decoration: BoxDecoration(
-                      color: _primaryBlue.withValues(alpha: 0.1),
+                      color: _primaryBlue.withValues(
+                        alpha: pureDark ? 0.2 : 0.1,
+                      ),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
@@ -736,41 +846,100 @@ class _PatientVisitTimelineContentState
                       style: const TextStyle(
                         color: _primaryBlue,
                         fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
                 ],
               ),
+              const SizedBox(height: 1),
               Text(
-                _newestFirst
-                    ? 'Latest visits at top • Tap any visit to expand'
-                    : 'Visit #1 → Latest • Tap any visit to expand',
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: scheme.onSurfaceVariant, fontSize: 11.5),
+                subtleText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontSize: 11.5,
+                ),
               ),
             ],
           ),
         ),
-        ActionChip(
-          avatar: Icon(
-            _newestFirst
-                ? Icons.vertical_align_top_rounded
-                : Icons.vertical_align_bottom_rounded,
-            size: 16,
-            color: _primaryBlue,
+        const SizedBox(width: 8),
+        Material(
+          color: cardColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(color: borderColor),
           ),
-          label: Text(
-            _newestFirst ? 'Newest' : 'Oldest',
-            style: const TextStyle(
-              color: _primaryBlue,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              HapticUtils.selection();
+              _toggleSortOrder();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _newestFirst
+                        ? Icons.vertical_align_top_rounded
+                        : Icons.vertical_align_bottom_rounded,
+                    size: 14,
+                    color: _primaryBlue,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    _newestFirst ? 'Newest' : 'Oldest',
+                    style: const TextStyle(
+                      color: _primaryBlue,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          backgroundColor: _primaryBlue.withValues(alpha: 0.08),
-          side: BorderSide(color: _primaryBlue.withValues(alpha: 0.2)),
-          onPressed: _toggleSortOrder,
+        ),
+        const SizedBox(width: 6),
+        Material(
+          color: _primaryBlue.withValues(alpha: pureDark ? 0.2 : 0.1),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(color: _primaryBlue.withValues(alpha: 0.28)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              HapticUtils.light();
+              Get.toNamed(AppConstants.patientVisitTimelineRoute);
+            },
+            child: const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Full',
+                    style: TextStyle(
+                      color: _primaryBlue,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  SizedBox(width: 2),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 13,
+                    color: _primaryBlue,
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ],
     );
@@ -783,22 +952,32 @@ class _PatientVisitTimelineContentState
     required int upcoming,
     required int branches,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pureDark = _isPureDark(context);
+
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [_primaryBlue, _lightBlue],
+        gradient: LinearGradient(
+          colors: isDark
+              ? const [Color(0xFF0A1D45), Color(0xFF145BD9), Color(0xFF0284C7)]
+              : const [Color(0xFF0F2D6B), _primaryBlue, _lightBlue],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: _primaryBlue.withValues(alpha: 0.24),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
+        border: pureDark
+            ? Border.all(color: Colors.white.withValues(alpha: 0.12))
+            : null,
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: _primaryBlue.withValues(alpha: 0.24),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -808,8 +987,11 @@ class _PatientVisitTimelineContentState
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.18),
+                  color: Colors.white.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.2),
+                  ),
                 ),
                 child: const Icon(
                   Icons.timeline_rounded,
@@ -824,10 +1006,12 @@ class _PatientVisitTimelineContentState
                   children: [
                     Text(
                       "$_patientDisplayName's Care Journey",
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -837,8 +1021,10 @@ class _PatientVisitTimelineContentState
                           : (_newestFirst
                                 ? 'Newest → Oldest visits'
                                 : 'Chronological care progression'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.85),
+                        color: Colors.white.withValues(alpha: 0.86),
                         fontSize: 12,
                       ),
                     ),
@@ -866,7 +1052,13 @@ class _PatientVisitTimelineContentState
     );
   }
 
-  Widget _buildFilterChips(ColorScheme scheme, bool isDark) {
+  Widget _buildFilterChips(
+    ColorScheme scheme, {
+    required bool isDark,
+    required bool pureDark,
+    required Color cardColor,
+    required Color borderColor,
+  }) {
     final items = [
       (_TimelineFilter.all, 'All', _rawVisits.length),
       (
@@ -904,20 +1096,26 @@ class _PatientVisitTimelineContentState
             padding: const EdgeInsets.only(right: 8),
             child: ChoiceChip(
               selected: selected,
+              showCheckmark: false,
+              visualDensity: VisualDensity.compact,
               label: Text('$label ($count)'),
-              selectedColor: _primaryBlue.withValues(alpha: 0.16),
-              backgroundColor: isDark
-                  ? scheme.surfaceContainerHigh
-                  : scheme.surfaceContainerLow,
+              selectedColor: _primaryBlue.withValues(
+                alpha: pureDark ? 0.22 : (isDark ? 0.2 : 0.14),
+              ),
+              backgroundColor: cardColor,
               labelStyle: TextStyle(
                 color: selected ? _primaryBlue : scheme.onSurface,
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 fontSize: 12.5,
               ),
               side: BorderSide(
-                color: selected ? _primaryBlue : scheme.outlineVariant,
+                color: selected ? _primaryBlue : borderColor,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
               ),
               onSelected: (_) {
+                HapticUtils.selection();
                 setState(() {
                   _filter = filter;
                   _expandedIndices
@@ -933,67 +1131,98 @@ class _PatientVisitTimelineContentState
     );
   }
 
-  Widget _buildErrorState(ColorScheme scheme) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.cloud_off_rounded, size: 52, color: scheme.outline),
-            const SizedBox(height: 12),
-            Text(
-              _error!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 14),
+  Widget _buildErrorState(
+    ColorScheme scheme, {
+    required Color cardColor,
+    required Color borderColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: scheme.error.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
             ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _loadTimeline,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Try Again'),
-            ),
-          ],
-        ),
+            child: Icon(Icons.cloud_off_rounded, size: 32, color: scheme.error),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            _error!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 13.5),
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: _loadTimeline,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('Try Again'),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildEmptyState(BuildContext context, ColorScheme scheme) {
+  Widget _buildEmptyState(
+    BuildContext context,
+    ColorScheme scheme, {
+    required Color cardColor,
+    required Color borderColor,
+    required bool pureDark,
+  }) {
     return Container(
-      margin: const EdgeInsets.only(top: 32),
-      padding: const EdgeInsets.all(28),
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerLow,
+        color: cardColor,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: scheme.outlineVariant),
+        border: Border.all(color: borderColor),
       ),
       child: Column(
         children: [
-          Icon(
-            Icons.timeline_rounded,
-            size: 56,
-            color: _primaryBlue.withValues(alpha: 0.75),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: _primaryBlue.withValues(alpha: pureDark ? 0.2 : 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.timeline_rounded,
+              size: 32,
+              color: _primaryBlue,
+            ),
           ),
           const SizedBox(height: 14),
           Text(
             _filter == _TimelineFilter.all
                 ? 'No dental visits recorded yet'
                 : 'No visits in this category',
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.bold),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 6),
           Text(
             'Your consultations, treatment progress notes, and follow-up visits will appear along this timeline.',
-            style: Theme.of(context).textTheme.bodySmall,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              height: 1.4,
+            ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 18),
           FilledButton.icon(
             onPressed: _openBookFollowUp,
-            icon: const Icon(Icons.calendar_month_rounded),
+            icon: const Icon(Icons.calendar_month_rounded, size: 18),
             label: const Text('Book Appointment'),
           ),
         ],
@@ -1009,105 +1238,381 @@ class _PatientVisitTimelineContentState
     WebAppointmentStatus statusInfo,
     List<Map<String, dynamic>> prescriptions,
   ) {
-    final notesBuffer = StringBuffer();
-    for (final s in info.summaries) {
-      final stage = (s['stage'] ?? s['treatment_stage'] ?? '')
-          .toString()
-          .trim();
-      final text = (s['summary'] ?? s['notes'] ?? '').toString().trim();
-      if (stage.isNotEmpty || text.isNotEmpty) {
-        if (notesBuffer.isNotEmpty) notesBuffer.writeln('\n');
-        if (stage.isNotEmpty) notesBuffer.write('[$stage] ');
-        notesBuffer.write(text);
-      }
-    }
-    if (prescriptions.isNotEmpty) {
-      if (notesBuffer.isNotEmpty) notesBuffer.writeln('\n');
-      notesBuffer.writeln('Prescriptions (${prescriptions.length}):');
-      for (final p in prescriptions) {
-        final med =
-            (p['medicine_name'] ??
-                    p['subcategory_name'] ??
-                    p['prescription_name'] ??
-                    p['medicine'] ??
-                    'Medication')
-                .toString()
-                .trim();
-        final dosage = (p['dosage'] ?? p['timing'] ?? '').toString().trim();
-        notesBuffer.writeln(dosage.isNotEmpty ? '• $med — $dosage' : '• $med');
-      }
-    }
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark = _isPureDark(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final sheetBg = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final tileColor = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.35 : 0.45);
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
 
-    HospitalDetailSheet.show(
-      context,
-      title: 'Visit #$visitNumber • ${info.diagnosisName}',
-      subtitle: '${info.aptId} • ${info.dateDisplay}',
-      icon: Icons.medical_services_rounded,
-      badge: statusInfo.label,
-      fields: [
-        HospitalDetailField(
-          label: 'Visit Date & Time',
-          value: info.timeDisplay.isNotEmpty
-              ? '${info.dateDisplay} at ${info.timeDisplay}'
-              : info.dateDisplay,
-          icon: Icons.calendar_today_outlined,
-        ),
-        HospitalDetailField(
-          label: 'Consulting Doctor',
-          value: info.doctorName,
-          icon: Icons.person_outline_rounded,
-        ),
-        HospitalDetailField(
-          label: 'Procedure / Method',
-          value: info.treatmentMethod,
-          icon: Icons.healing_outlined,
-        ),
-        HospitalDetailField(
-          label: 'Area / Tooth',
-          value: info.typeOrTooth,
-          icon: Icons.biotech_outlined,
-        ),
-        if (info.branchName.isNotEmpty)
-          HospitalDetailField(
-            label: 'Clinic Branch',
-            value: info.branchName,
-            icon: Icons.local_hospital_outlined,
+    final fields = <(IconData, String, String)>[
+      (
+        Icons.calendar_today_outlined,
+        'Visit Date & Time',
+        info.timeDisplay.isNotEmpty
+            ? '${info.dateDisplay} at ${info.timeDisplay}'
+            : info.dateDisplay,
+      ),
+      (Icons.person_outline_rounded, 'Consulting Doctor', info.doctorName),
+      if (info.treatmentMethod != '-')
+        (Icons.healing_outlined, 'Procedure / Method', info.treatmentMethod),
+      (Icons.biotech_outlined, 'Area / Tooth', info.typeOrTooth),
+      if (info.branchName.isNotEmpty)
+        (Icons.local_hospital_outlined, 'Clinic Branch', info.branchName),
+      if (info.totalDisplay != '-')
+        (Icons.payments_outlined, 'Treatment Value', info.totalDisplay),
+    ];
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: sheetBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        final maxHeight = MediaQuery.of(sheetCtx).size.height * 0.88;
+        return SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 2, 20, 14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(11),
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(
+                            alpha: pureDark ? 0.2 : 0.12,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(
+                          Icons.medical_services_rounded,
+                          color: scheme.primary,
+                          size: 22,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Visit #$visitNumber • ${info.diagnosisName}',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${info.aptId} • ${info.dateDisplay}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      HospitalStatusBadge(label: statusInfo.label),
+                    ],
+                  ),
+                ),
+                Divider(height: 1, color: borderColor.withValues(alpha: 0.7)),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (fields.isNotEmpty)
+                          LayoutBuilder(
+                            builder: (_, constraints) {
+                              const spacing = 8.0;
+                              final twoCol = constraints.maxWidth >= 320;
+                              final tileW = twoCol
+                                  ? (constraints.maxWidth - spacing) / 2
+                                  : constraints.maxWidth;
+                              return Wrap(
+                                spacing: spacing,
+                                runSpacing: spacing,
+                                children: fields.map((f) {
+                                  final isLong = f.$3.length > 26;
+                                  return Container(
+                                    width: isLong ? constraints.maxWidth : tileW,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: tileColor,
+                                      borderRadius: BorderRadius.circular(13),
+                                      border: Border.all(
+                                        color: borderColor.withValues(
+                                          alpha: 0.65,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 2,
+                                          ),
+                                          child: Icon(
+                                            f.$1,
+                                            size: 16,
+                                            color: scheme.primary,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                f.$2,
+                                                style: theme
+                                                    .textTheme
+                                                    .labelSmall
+                                                    ?.copyWith(
+                                                      color: scheme
+                                                          .onSurfaceVariant,
+                                                    ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                f.$3,
+                                                style: theme
+                                                    .textTheme
+                                                    .bodyMedium
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      fontSize: 13.5,
+                                                    ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                }).toList(),
+                              );
+                            },
+                          ),
+                        if (info.summaries.isNotEmpty) ...[
+                          const SizedBox(height: 14),
+                          Text(
+                            'Clinical Visit Notes (${info.summaries.length})',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          ...info.summaries.map((s) {
+                            final stage =
+                                (s['stage'] ?? s['treatment_stage'] ?? '')
+                                    .toString()
+                                    .trim();
+                            final rawNote = (s['summary'] ?? s['notes'] ?? '')
+                                .toString()
+                                .trim();
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: tileColor,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: borderColor.withValues(alpha: 0.7),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (stage.isNotEmpty) ...[
+                                    Text(
+                                      stage,
+                                      style: TextStyle(
+                                        color: scheme.primary,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                  ],
+                                  if (rawNote.isNotEmpty)
+                                    HospitalFormattedSummary(
+                                      rawSummary: rawNote,
+                                    ),
+                                ],
+                              ),
+                            );
+                          }),
+                        ],
+                        if (prescriptions.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            'Prescribed Medications (${prescriptions.length})',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          ...prescriptions.map((p) {
+                            final med =
+                                (p['medicine_name'] ??
+                                        p['subcategory_name'] ??
+                                        p['prescription_name'] ??
+                                        p['medicine'] ??
+                                        'Medication')
+                                    .toString()
+                                    .trim();
+                            final dosage = (p['dosage'] ?? p['timing'] ?? '')
+                                .toString()
+                                .trim();
+                            final qty = (p['quantity'] ?? '').toString().trim();
+                            final medColor = isDark
+                                ? const Color(0xFF34D399)
+                                : const Color(0xFF047857);
+                            return Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: tileColor,
+                                borderRadius: BorderRadius.circular(13),
+                                border: Border.all(
+                                  color: borderColor.withValues(alpha: 0.65),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.all(8),
+                                    decoration: BoxDecoration(
+                                      color: medColor.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Icon(
+                                      Icons.medication_rounded,
+                                      size: 16,
+                                      color: medColor,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          med,
+                                          style: theme.textTheme.bodyMedium
+                                              ?.copyWith(
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                        ),
+                                        if (dosage.isNotEmpty)
+                                          Text(
+                                            dosage,
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color:
+                                                      scheme.onSurfaceVariant,
+                                                ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (qty.isNotEmpty && qty != 'null')
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: medColor.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        'x$qty',
+                                        style: TextStyle(
+                                          color: medColor,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            );
+                          }),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+                Divider(height: 1, color: borderColor.withValues(alpha: 0.7)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.of(sheetCtx).pop();
+                          _openBookFollowUp(rawVisit);
+                        },
+                        icon: const Icon(Icons.event_repeat_rounded, size: 17),
+                        label: const Text('Book Follow-up'),
+                      ),
+                      if (prescriptions.isNotEmpty)
+                        FilledButton.tonalIcon(
+                          onPressed: () {
+                            Navigator.of(sheetCtx).pop();
+                            Get.toNamed(AppConstants.patientPrescriptionsRoute);
+                          },
+                          icon: const Icon(Icons.medication_rounded, size: 17),
+                          label: const Text('Prescriptions'),
+                        ),
+                      TextButton.icon(
+                        onPressed: () {
+                          Navigator.of(sheetCtx).pop();
+                          Get.toNamed(AppConstants.patientPaymentsRoute);
+                        },
+                        icon: const Icon(Icons.payments_outlined, size: 17),
+                        label: const Text('Payments'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-        if (info.totalDisplay != '-')
-          HospitalDetailField(
-            label: 'Treatment Value',
-            value: info.totalDisplay,
-            icon: Icons.payments_outlined,
-          ),
-      ],
-      notes: notesBuffer.toString().trim(),
-      actions: [
-        OutlinedButton.icon(
-          onPressed: () {
-            Navigator.of(context).pop();
-            _openBookFollowUp(rawVisit);
-          },
-          icon: const Icon(Icons.event_repeat_rounded, size: 17),
-          label: const Text('Book Follow-up'),
-        ),
-        if (prescriptions.isNotEmpty)
-          FilledButton.tonalIcon(
-            onPressed: () {
-              Navigator.of(context).pop();
-              Get.toNamed(AppConstants.patientPrescriptionsRoute);
-            },
-            icon: const Icon(Icons.medication_rounded, size: 17),
-            label: const Text('Prescriptions'),
-          ),
-        TextButton.icon(
-          onPressed: () {
-            Navigator.of(context).pop();
-            Get.toNamed(AppConstants.patientPaymentsRoute);
-          },
-          icon: const Icon(Icons.payments_outlined, size: 17),
-          label: const Text('Payments'),
-        ),
-      ],
+        );
+      },
     );
   }
 }
@@ -1195,357 +1700,491 @@ class _TimelineVisitCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+    final innerSurface = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.35 : 0.45);
+    final medColor = isDark
+        ? const Color(0xFF34D399)
+        : const Color(0xFF047857);
+
     final dateText = _prettyDate(info.dateDisplay);
     final dateTimeLabel = info.timeDisplay.isNotEmpty
         ? '$dateText • ${info.timeDisplay}'
         : dateText;
 
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: isExpanded ? 3 : 1,
+    return Material(
+      color: cardColor,
+      borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(
-          color: isExpanded
-              ? accentColor.withValues(alpha: 0.45)
-              : scheme.outlineVariant.withValues(alpha: 0.65),
-          width: isExpanded ? 1.4 : 1,
-        ),
-      ),
       child: InkWell(
         onTap: onToggle,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: isExpanded
+                  ? scheme.primary.withValues(alpha: pureDark ? 0.45 : 0.35)
+                  : borderColor,
+              width: isExpanded ? 1.3 : 1.0,
+            ),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 4,
+              // Subtle top header band
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 13,
+                  vertical: 9,
+                ),
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(
+                    alpha: pureDark ? 0.14 : (isDark ? 0.12 : 0.06),
+                  ),
+                  border: Border(
+                    bottom: BorderSide(
+                      color: borderColor.withValues(alpha: 0.6),
                     ),
-                    decoration: BoxDecoration(
-                      color: accentColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      'Visit #$visitNumber',
-                      style: TextStyle(
-                        color: accentColor,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
                       ),
-                    ),
-                  ),
-                  if (info.aptId.isNotEmpty && info.aptId != '-') ...[
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 3,
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(
+                          alpha: pureDark ? 0.24 : 0.14,
                         ),
-                        decoration: BoxDecoration(
-                          color: scheme.surfaceContainerHighest.withValues(
-                            alpha: 0.65,
-                          ),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          info.aptId,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                    ),
-                  ],
-                  const Spacer(),
-                  const SizedBox(width: 6),
-                  Flexible(child: HospitalStatusBadge(label: statusLabel)),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Icon(
-                    Icons.schedule_rounded,
-                    size: 13,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: Text(
-                      dateTimeLabel,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodySmall
-                          ?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  if (statusSubtext != null) ...[
-                    const SizedBox(width: 8),
-                    Flexible(
                       child: Text(
-                        statusSubtext!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.end,
-                        style: Theme.of(context).textTheme.labelSmall
-                            ?.copyWith(color: scheme.onSurfaceVariant),
+                        'Visit #$visitNumber',
+                        style: TextStyle(
+                          color: scheme.primary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
+                    if (info.aptId.isNotEmpty && info.aptId != '-') ...[
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: cardColor.withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: borderColor.withValues(alpha: 0.6),
+                            ),
+                          ),
+                          child: Text(
+                            info.aptId,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                    const Spacer(),
+                    const SizedBox(width: 6),
+                    HospitalStatusBadge(label: statusLabel),
                   ],
-                ],
+                ),
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      info.diagnosisName,
-                      style: Theme.of(context).textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  AnimatedRotation(
-                    turns: isExpanded ? 0.5 : 0.0,
-                    duration: const Duration(milliseconds: 220),
-                    child: Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 12,
-                runSpacing: 4,
-                children: [
-                  _chip(context, Icons.person_outline_rounded, info.doctorName),
-                  _chip(
-                    context,
-                    Icons.medical_services_outlined,
-                    info.typeOrTooth,
-                  ),
-                  if (info.branchName.isNotEmpty)
-                    _chip(
-                      context,
-                      Icons.local_hospital_outlined,
-                      info.branchName,
-                    ),
-                ],
-              ),
-              AnimatedSize(
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOutCubic,
-                alignment: Alignment.topCenter,
-                child: isExpanded
-                    ? Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Divider(
-                              height: 1,
-                              color: scheme.outlineVariant.withValues(
-                                alpha: 0.6,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(13, 12, 13, 13),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.calendar_today_rounded,
+                          size: 13,
+                          color: scheme.primary,
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            dateTimeLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (statusSubtext != null) ...[
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              statusSubtext!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: scheme.primary,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                            const SizedBox(height: 10),
-                            if (info.treatmentMethod != '-') ...[
-                              Text(
-                                'Procedure / Treatment',
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                info.treatmentMethod,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                              const SizedBox(height: 10),
-                            ],
-                            if (info.summaries.isNotEmpty) ...[
-                              Text(
-                                'Doctor Visit Notes (${info.summaries.length})',
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                              ),
-                              const SizedBox(height: 6),
-                              ...info.summaries.map((s) {
-                                final stage =
-                                    (s['stage'] ?? s['treatment_stage'] ?? '')
-                                        .toString()
-                                        .trim();
-                                final note = (s['summary'] ?? s['notes'] ?? '')
-                                    .toString()
-                                    .trim();
-                                return Container(
-                                  width: double.infinity,
-                                  margin: const EdgeInsets.only(bottom: 6),
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: scheme.surfaceContainerLow,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      if (stage.isNotEmpty)
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            info.diagnosisName,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15,
+                              height: 1.25,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: innerSurface,
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                          child: AnimatedRotation(
+                            turns: isExpanded ? 0.5 : 0.0,
+                            duration: const Duration(milliseconds: 220),
+                            child: Icon(
+                              Icons.keyboard_arrow_down_rounded,
+                              size: 19,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: innerSurface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: borderColor.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Wrap(
+                        spacing: 12,
+                        runSpacing: 6,
+                        children: [
+                          _chip(
+                            context,
+                            Icons.person_outline_rounded,
+                            info.doctorName,
+                            scheme.primary,
+                          ),
+                          _chip(
+                            context,
+                            Icons.medical_services_outlined,
+                            info.typeOrTooth,
+                            scheme.primary,
+                          ),
+                          if (info.branchName.isNotEmpty)
+                            _chip(
+                              context,
+                              Icons.local_hospital_outlined,
+                              info.branchName,
+                              scheme.primary,
+                            ),
+                          if (!isExpanded && info.totalDisplay != '-')
+                            _chip(
+                              context,
+                              Icons.payments_outlined,
+                              info.totalDisplay,
+                              scheme.primary,
+                            ),
+                        ],
+                      ),
+                    ),
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 260),
+                      curve: Curves.easeOutCubic,
+                      alignment: Alignment.topCenter,
+                      child: isExpanded
+                          ? Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  if (info.treatmentMethod != '-') ...[
+                                    Row(
+                                      children: [
                                         Text(
-                                          stage,
-                                          style: TextStyle(
-                                            color: accentColor,
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w700,
+                                          'Procedure / Treatment:',
+                                          overflow: TextOverflow.ellipsis,
+                                           style: theme.textTheme.titleSmall?.copyWith(
+                                                                      fontWeight: FontWeight.w700,
+                                                                      fontSize: 12,
+                                              ),
+                                        ),
+                                        const SizedBox(width: 3),
+                                    Expanded(
+                                      child: Text(
+                                        info.treatmentMethod,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall,
+                                      ),
+                                    ),
+                                      ],
+                                    ),
+                                    
+                                    const SizedBox(height: 10),
+                                  ],
+                                  if (info.summaries.isNotEmpty) ...[
+                                    Text(
+                                      'Doctor Visit Notes (${info.summaries.length}):',
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    ...info.summaries.map((s) {
+                                      final stage =
+                                          (s['stage'] ??
+                                                  s['treatment_stage'] ??
+                                                  '')
+                                              .toString()
+                                              .trim();
+                                      final note =
+                                          (s['summary'] ?? s['notes'] ?? '')
+                                              .toString()
+                                              .trim();
+                                      return Container(
+                                        width: double.infinity,
+                                        margin: const EdgeInsets.only(
+                                          bottom: 6,
+                                        ),
+                                        padding: const EdgeInsets.all(10),
+                                        decoration: BoxDecoration(
+                                          color: innerSurface,
+                                          borderRadius: BorderRadius.circular(
+                                            11,
+                                          ),
+                                          border: Border.all(
+                                            color: borderColor.withValues(
+                                              alpha: 0.6,
+                                            ),
                                           ),
                                         ),
-                                      if (note.isNotEmpty)
-                                        Text(
-                                          note,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall,
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            if (stage.isNotEmpty) ...[
+                                              Text(
+                                                stage,
+                                                style: TextStyle(
+                                                  color: scheme.primary,
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                            ],
+                                            if (note.isNotEmpty)
+                                              HospitalFormattedSummary(
+                                                rawSummary: note,
+                                              ),
+                                          ],
                                         ),
-                                    ],
-                                  ),
-                                );
-                              }),
-                              const SizedBox(height: 4),
-                            ],
-                            if (prescriptions.isNotEmpty) ...[
-                              Text(
-                                'Prescribed Medications',
-                                style: Theme.of(context).textTheme.labelSmall
-                                    ?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                      fontWeight: FontWeight.w700,
+                                      );
+                                    }),
+                                    const SizedBox(height: 4),
+                                  ],
+                                  if (prescriptions.isNotEmpty) ...[
+                                    Text(
+                                      'Prescribed Medications',
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                            fontWeight: FontWeight.w800,
+                                          ),
                                     ),
-                              ),
-                              const SizedBox(height: 6),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 6,
-                                children: prescriptions.take(4).map((p) {
-                                  final med =
-                                      (p['medicine_name'] ??
-                                              p['subcategory_name'] ??
-                                              p['prescription_name'] ??
-                                              p['medicine'] ??
-                                              'Medication')
-                                          .toString()
-                                          .trim();
-                                  return Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF10B981)
-                                          .withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text(
-                                      med,
-                                      style: const TextStyle(
-                                        color: Color(0xFF047857),
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  );
-                                }).toList(),
-                              ),
-                              const SizedBox(height: 10),
-                            ],
-                            SizedBox(
-                              width: double.infinity,
-                              child: Wrap(
-                                alignment: WrapAlignment.spaceBetween,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 8,
-                                runSpacing: 6,
-                                children: [
-                                  if (info.totalDisplay != '-')
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: scheme.primary.withValues(
-                                          alpha: 0.08,
-                                        ),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: Text(
-                                        info.totalDisplay,
-                                        style: TextStyle(
-                                          color: scheme.primary,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  Wrap(
-                                    spacing: 6,
-                                    runSpacing: 4,
-                                    children: [
-                                      TextButton.icon(
-                                        style: TextButton.styleFrom(
-                                          visualDensity: VisualDensity.compact,
+                                    const SizedBox(height: 6),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      children: prescriptions.take(4).map((p) {
+                                        final med =
+                                            (p['medicine_name'] ??
+                                                    p['subcategory_name'] ??
+                                                    p['prescription_name'] ??
+                                                    p['medicine'] ??
+                                                    'Medication')
+                                                .toString()
+                                                .trim();
+                                        return Container(
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 8,
-                                            vertical: 6,
+                                            vertical: 4,
                                           ),
-                                        ),
-                                        onPressed: onOpenDetails,
-                                        icon: const Icon(
-                                          Icons.open_in_new_rounded,
-                                          size: 16,
-                                        ),
-                                        label: const Text('Details'),
-                                      ),
-                                      FilledButton.tonalIcon(
-                                        style: FilledButton.styleFrom(
-                                          visualDensity: VisualDensity.compact,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 6,
+                                          decoration: BoxDecoration(
+                                            color: const Color(
+                                              0xFF10B981,
+                                            ).withValues(alpha: 0.14),
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                            border: Border.all(
+                                              color: const Color(
+                                                0xFF10B981,
+                                              ).withValues(alpha: 0.28),
+                                            ),
                                           ),
+                                          child: Text(
+                                            med,
+                                            style: TextStyle(
+                                              color: medColor,
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        );
+                                      }).toList(),
+                                    ),
+                                    const SizedBox(height: 10),
+                                  ],
+                                  Divider(
+                                    height: 1,
+                                    color: borderColor.withValues(alpha: 0.6),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: Wrap(
+                                      alignment: WrapAlignment.spaceBetween,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        if (info.totalDisplay != '-')
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 5,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: scheme.primary.withValues(
+                                                alpha: pureDark ? 0.2 : 0.1,
+                                              ),
+                                              borderRadius:
+                                                  BorderRadius.circular(9),
+                                            ),
+                                            child: Text(
+                                              info.totalDisplay,
+                                              style: TextStyle(
+                                                color: scheme.primary,
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                          ),
+                                        Wrap(
+                                          spacing: 6,
+                                          runSpacing: 6,
+                                          children: [
+                                            OutlinedButton.icon(
+                                              style: OutlinedButton.styleFrom(
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                side: BorderSide(
+                                                  color: borderColor,
+                                                ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 6,
+                                                    ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                ),
+                                              ),
+                                              onPressed: onOpenDetails,
+                                              icon: const Icon(
+                                                Icons.open_in_new_rounded,
+                                                size: 15,
+                                              ),
+                                              label: const Text('Details'),
+                                            ),
+                                            FilledButton.tonalIcon(
+                                              style: FilledButton.styleFrom(
+                                                visualDensity:
+                                                    VisualDensity.compact,
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 6,
+                                                    ),
+                                                shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(10),
+                                                ),
+                                              ),
+                                              onPressed: onBookFollowUp,
+                                              icon: const Icon(
+                                                Icons.event_repeat_rounded,
+                                                size: 15,
+                                              ),
+                                              label: const Text('Follow-up'),
+                                            ),
+                                          ],
                                         ),
-                                        onPressed: onBookFollowUp,
-                                        icon: const Icon(
-                                          Icons.event_repeat_rounded,
-                                          size: 16,
-                                        ),
-                                        label: const Text('Follow-up'),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ],
                               ),
-                            ),
-                          ],
-                        ),
-                      )
-                    : const SizedBox.shrink(),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -1554,16 +2193,23 @@ class _TimelineVisitCard extends StatelessWidget {
     );
   }
 
-  Widget _chip(BuildContext context, IconData icon, String text) {
+  Widget _chip(
+    BuildContext context,
+    IconData icon,
+    String text,
+    Color iconColor,
+  ) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 14, color: Theme.of(context).colorScheme.primary),
+        Icon(icon, size: 13.5, color: iconColor),
         const SizedBox(width: 4),
         Flexible(
           child: Text(
             text,
-            style: Theme.of(context).textTheme.bodySmall,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              fontWeight: FontWeight.w500,
+            ),
             overflow: TextOverflow.ellipsis,
           ),
         ),

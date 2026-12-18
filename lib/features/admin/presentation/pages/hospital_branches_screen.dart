@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../../core/controllers/theme_controller.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/haptic_utils.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../dashboard/presentation/screens/hospital_dashboard_screen.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
+import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class HospitalBranchesScreen extends StatefulWidget {
   const HospitalBranchesScreen({super.key});
@@ -21,20 +25,44 @@ class _HospitalBranchesScreenState extends State<HospitalBranchesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
 
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Hospital Branches'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _refresh,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 0.8,
+            color: borderColor.withValues(alpha: 0.65),
           ),
+        ),
+        actions: [
+          AppBarActionButton(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh',
+            onPressed: () {
+              HapticUtils.light();
+              _refresh();
+            },
+          ),
+          const SizedBox(width: 12),
         ],
       ),
       body: Obx(() {
@@ -119,10 +147,22 @@ class _HospitalBranchesScreenState extends State<HospitalBranchesScreen> {
 
                           final isActiveBranch = _auth.activeHospitalId == id;
 
-                          return Card(
+                          return Material(
+                            color: cardColor,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: BorderSide(
+                                color: isActiveBranch
+                                    ? scheme.primary.withValues(alpha: 0.55)
+                                    : borderColor,
+                                width: isActiveBranch ? 1.4 : 1,
+                              ),
+                            ),
+                            clipBehavior: Clip.antiAlias,
                             child: ListTile(
                               contentPadding: const EdgeInsets.all(14),
                               onTap: () async {
+                                HapticUtils.light();
                                 final switched = await _auth.switchHospital(
                                   h is Map
                                       ? Map<String, dynamic>.from(h)
@@ -142,7 +182,8 @@ class _HospitalBranchesScreenState extends State<HospitalBranchesScreen> {
                                 );
                               },
                               leading: Container(
-                                padding: const EdgeInsets.all(10),
+                                width: 44,
+                                height: 44,
                                 decoration: BoxDecoration(
                                   color: scheme.primary.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(12),
@@ -150,6 +191,7 @@ class _HospitalBranchesScreenState extends State<HospitalBranchesScreen> {
                                 child: Icon(
                                   Icons.local_hospital_rounded,
                                   color: scheme.primary,
+                                  size: 22,
                                 ),
                               ),
                               title: Row(
@@ -170,18 +212,21 @@ class _HospitalBranchesScreenState extends State<HospitalBranchesScreen> {
                                   ],
                                 ],
                               ),
-                              subtitle: Text(
-                                [
-                                  if (location.isNotEmpty) location,
-                                  if (code.isNotEmpty) 'Code: $code',
-                                  if (isActiveBranch) 'Active Branch',
-                                ].join(' • '),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
+                              subtitle: Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  [
+                                    if (location.isNotEmpty) location,
+                                    if (code.isNotEmpty) 'Code: $code',
+                                    if (isActiveBranch) 'Active Branch',
+                                  ].join(' • '),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                              trailing: const Icon(
-                                Icons.arrow_forward_ios_rounded,
-                                size: 16,
+                              trailing: Icon(
+                                Icons.chevron_right_rounded,
+                                color: scheme.onSurfaceVariant,
                               ),
                             ),
                           );

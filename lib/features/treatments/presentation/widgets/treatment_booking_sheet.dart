@@ -41,11 +41,20 @@ class TreatmentBookingSheet extends StatefulWidget {
     String? tooth,
     int? initialDoctorId,
   }) {
+    final theme = Theme.of(context);
+    final pureDark =
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
     return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
+      backgroundColor: pureDark
+          ? AppTheme.pureDarkSurfaceColor
+          : theme.colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => TreatmentBookingSheet(
         patientId: patientId,
         patientName: patientName,
@@ -180,11 +189,18 @@ class _TreatmentBookingSheetState extends State<TreatmentBookingSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark =
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 4, 16, 16 + bottomInset),
+      padding: EdgeInsets.fromLTRB(16, 4, 16, 18 + bottomInset),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -192,29 +208,44 @@ class _TreatmentBookingSheetState extends State<TreatmentBookingSheet> {
           children: [
             Row(
               children: [
-                Icon(Icons.event_available_rounded, color: scheme.primary),
-                const SizedBox(width: 8),
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.event_available_rounded,
+                    color: scheme.primary,
+                    size: 21,
+                  ),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Book Treatment Appointment',
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
+                      const SizedBox(height: 2),
                       Text(
                         '${widget.patientName} • ${widget.treatmentLabel}'
                         '${(widget.tooth ?? '').isNotEmpty ? ' (Tooth #${widget.tooth})' : ''}',
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: scheme.onSurfaceVariant),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
             if (_loadingDoctors)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 28),
@@ -223,6 +254,7 @@ class _TreatmentBookingSheetState extends State<TreatmentBookingSheet> {
             else ...[
               DropdownButtonFormField<int>(
                 initialValue: _selectedDoctorId,
+                isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Select Doctor *',
                   prefixIcon: Icon(Icons.medical_services_outlined),
@@ -254,6 +286,13 @@ class _TreatmentBookingSheetState extends State<TreatmentBookingSheet> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(46),
+                        side: BorderSide(color: borderColor),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
                       onPressed: () async {
                         final picked = await showDatePicker(
                           context: context,
@@ -279,6 +318,13 @@ class _TreatmentBookingSheetState extends State<TreatmentBookingSheet> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(46),
+                        side: BorderSide(color: borderColor),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
                       onPressed: () async {
                         final picked = await showTimePicker(
                           context: context,
@@ -303,22 +349,40 @@ class _TreatmentBookingSheetState extends State<TreatmentBookingSheet> {
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
-                    vertical: 8,
+                    vertical: 10,
                   ),
                   decoration: BoxDecoration(
-                    color: AppTheme.warningColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(10),
+                    color: pureDark
+                        ? const Color(0xFF2A1805)
+                        : AppTheme.warningColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: AppTheme.warningColor.withValues(alpha: 0.45),
                     ),
                   ),
-                  child: Text(
-                    _validationWarning!,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.warningColor,
-                    ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        size: 18,
+                        color: isDark
+                            ? const Color(0xFFFBBF24)
+                            : const Color(0xFFB45309),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _validationWarning!,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isDark
+                                ? const Color(0xFFFBBF24)
+                                : const Color(0xFFB45309),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -326,6 +390,12 @@ class _TreatmentBookingSheetState extends State<TreatmentBookingSheet> {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
                   onPressed: _submitting ? null : _submit,
                   icon: _submitting
                       ? const SizedBox(

@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
+import 'package:witte_dental_pms/core/theme/app_theme.dart';
+import 'package:witte_dental_pms/core/utils/haptic_utils.dart';
 import 'package:witte_dental_pms/features/inventory/data/api/inventory_api_service.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
+import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
+import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
 class InventorylistManagement extends StatefulWidget {
   const InventorylistManagement({super.key});
@@ -121,21 +126,53 @@ class _InventorylistManagementState extends State<InventorylistManagement> {
       return matchesSearch && matchesCat;
     }).toList();
 
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
+        leading: AppLogoDrawerButton.auto(context),
         title: const Text('Inventory List'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 0.8,
+            color: borderColor.withValues(alpha: 0.65),
+          ),
+        ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loadData,
+          AppBarActionButton(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh',
+            onPressed: () {
+              HapticUtils.light();
+              _loadData();
+            },
           ),
-          IconButton(
-            icon: const Icon(Icons.add_rounded),
-            onPressed: () => AddInventoryHelper.addInventorySheet(
-              context,
-              onSaved: _loadData,
-            ),
+          const SizedBox(width: 8),
+          AppBarActionButton(
+            icon: Icons.add_rounded,
+            tooltip: 'Add Item',
+            isAccent: true,
+            onPressed: () {
+              HapticUtils.light();
+              AddInventoryHelper.addInventorySheet(context, onSaved: _loadData);
+            },
           ),
+          const SizedBox(width: 12),
         ],
       ),
       body: Column(
@@ -156,10 +193,23 @@ class _InventorylistManagementState extends State<InventorylistManagement> {
               separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (_, idx) {
                 final c = categoryNames[idx];
+                final selected = _selectedCategory == c;
                 return ChoiceChip(
                   label: Text(c),
-                  selected: _selectedCategory == c,
-                  onSelected: (_) => setState(() => _selectedCategory = c),
+                  selected: selected,
+                  showCheckmark: false,
+                  backgroundColor: cardColor,
+                  selectedColor: scheme.primary.withValues(alpha: 0.14),
+                  side: BorderSide(
+                    color: selected ? scheme.primary : borderColor,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  onSelected: (_) {
+                    HapticUtils.selection();
+                    setState(() => _selectedCategory = c);
+                  },
                 );
               },
             ),
@@ -188,103 +238,130 @@ class _InventorylistManagementState extends State<InventorylistManagement> {
                             ) ??
                             0;
 
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(16),
-                            onTap: () => _openDetail(item, avail),
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          (item['material_name'] ?? '')
-                                              .toString(),
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleSmall,
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Material(
+                            color: cardColor,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: BorderSide(color: borderColor),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () {
+                                HapticUtils.light();
+                                _openDetail(item, avail);
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            (item['material_name'] ?? '')
+                                                .toString(),
+                                            style: theme.textTheme.titleSmall
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                          ),
                                         ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      HospitalStatusBadge(
-                                        label: 'Avail: $avail',
-                                        color: avail <= 0
-                                            ? Theme.of(context)
-                                                  .colorScheme
-                                                  .error
-                                            : (avail <= 10
-                                                  ? Colors.orange
-                                                  : Colors.green),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Category: ${item['category_name'] ?? 'Uncategorized'} • Make: ${item['make'] ?? 'N/A'}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall,
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Stock In: ${item['stock_in'] ?? 0}  •  Stock Out: ${item['stock_out'] ?? 0}  •  Condition: ${item['condition_status'] ?? 'Good'}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall,
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: OutlinedButton.icon(
-                                          onPressed: () =>
+                                        const SizedBox(width: 8),
+                                        HospitalStatusBadge(
+                                          label: 'Avail: $avail',
+                                          color: avail <= 0
+                                              ? AppTheme.errorColor
+                                              : (avail <= 10
+                                                    ? AppTheme.warningColor
+                                                    : AppTheme.successColor),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Category: ${item['category_name'] ?? 'Uncategorized'} • Make: ${item['make'] ?? 'N/A'}',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Stock In: ${item['stock_in'] ?? 0}  •  Stock Out: ${item['stock_out'] ?? 0}  •  Condition: ${item['condition_status'] ?? 'Good'}',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 12),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: FilledButton.tonalIcon(
+                                            style: FilledButton.styleFrom(
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                            ),
+                                            onPressed: () {
+                                              HapticUtils.light();
                                               AddInventoryHelper.addInventorySheet(
                                                 context,
                                                 itemData: item,
                                                 onSaved: _loadData,
-                                              ),
-                                          icon: const Icon(
-                                            Icons.edit_rounded,
-                                            size: 16,
-                                          ),
-                                          label: const Text('Update Stock'),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: OutlinedButton.icon(
-                                          style: OutlinedButton.styleFrom(
-                                            foregroundColor: Theme.of(context)
-                                                .colorScheme
-                                                .error,
-                                          ),
-                                          onPressed: () async {
-                                            final id =
-                                                int.tryParse(
-                                                  item['id'].toString(),
-                                                ) ??
-                                                0;
-                                            if (id > 0) {
-                                              await _api.deleteInventoryItem(
-                                                id,
                                               );
-                                              await _loadData();
-                                            }
-                                          },
-                                          icon: const Icon(
-                                            Icons.delete_outline_rounded,
-                                            size: 16,
+                                            },
+                                            icon: const Icon(
+                                              Icons.edit_rounded,
+                                              size: 16,
+                                            ),
+                                            label: const Text('Update Stock'),
                                           ),
-                                          label: const Text('Delete'),
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: OutlinedButton.icon(
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: scheme.error,
+                                              side: BorderSide(
+                                                color: scheme.error.withValues(
+                                                  alpha: 0.35,
+                                                ),
+                                              ),
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                            ),
+                                            onPressed: () async {
+                                              HapticUtils.medium();
+                                              final id =
+                                                  int.tryParse(
+                                                    item['id'].toString(),
+                                                  ) ??
+                                                  0;
+                                              if (id > 0) {
+                                                await _api.deleteInventoryItem(
+                                                  id,
+                                                );
+                                                await _loadData();
+                                              }
+                                            },
+                                            icon: const Icon(
+                                              Icons.delete_outline_rounded,
+                                              size: 16,
+                                            ),
+                                            label: const Text('Delete'),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -342,6 +419,13 @@ class AddInventoryHelper {
     var condition = (itemData?['condition_status'] ?? 'Good').toString();
     var submitting = false;
 
+    final hostTheme = Theme.of(context);
+    final pureDark =
+        hostTheme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final sheetColor = pureDark
+        ? AppTheme.pureDarkSurfaceColor
+        : hostTheme.colorScheme.surface;
+
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -354,10 +438,15 @@ class AddInventoryHelper {
           child: Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: Theme.of(ctx).colorScheme.surface,
+              color: sheetColor,
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(24),
               ),
+              border: pureDark
+                  ? const Border(
+                      top: BorderSide(color: AppTheme.pureDarkBorderColor),
+                    )
+                  : null,
             ),
             child: SingleChildScrollView(
               child: Column(
@@ -387,6 +476,7 @@ class AddInventoryHelper {
                         child: mutableCategories.isNotEmpty
                             ? DropdownButtonFormField<int>(
                                 initialValue: selectedCategoryId,
+                                isExpanded: true,
                                 decoration: const InputDecoration(
                                   labelText: 'Category *',
                                 ),

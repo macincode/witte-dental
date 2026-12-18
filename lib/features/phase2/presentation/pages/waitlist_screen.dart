@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/haptic_utils.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
+import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class WaitlistScreen extends StatefulWidget {
   const WaitlistScreen({super.key});
@@ -107,93 +110,165 @@ class _WaitlistScreenState extends State<WaitlistScreen> {
   @override
   Widget build(BuildContext context) {
     final isClinic = !_auth.isPatient;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
-      appBar: AppBar(
-        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
-        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
-        leading: AppLogoDrawerButton.auto(context),
-        title: const Text('Standby Waitlist'),
+      backgroundColor: theme.scaffoldBackgroundColor,
+      drawer: RoleBasedDrawer.forScreen(context),
+      appBar: ThemeAwareAppBar(
+        title: 'Standby Waitlist',
+        subtitle: _entries.isEmpty
+            ? 'Priority slot notifications'
+            : '${_entries.length} waitlist entr${_entries.length == 1 ? 'y' : 'ies'}',
+        showDrawerLogo: true,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loadData,
+          AppBarActionButton(
+            tooltip: 'Refresh',
+            icon: Icons.refresh_rounded,
+            onPressed: () {
+              HapticUtils.light();
+              _loadData();
+            },
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openAddSheet,
+        onPressed: () {
+          HapticUtils.medium();
+          _openAddSheet();
+        },
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         icon: const Icon(Icons.add_rounded),
-        label: const Text('Add Waitlist'),
+        label: const Text(
+          'Join Waitlist',
+          style: TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : _entries.isEmpty
-          ? const HospitalEmptyState(
-              icon: Icons.hourglass_empty_rounded,
-              title: 'Standby waitlist is empty',
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 84),
-              itemCount: _entries.length,
-              itemBuilder: (_, idx) {
-                final w = _entries[idx];
-                final st = (w['status'] ?? 'waiting').toString();
-                final id = int.tryParse('${w['id']}') ?? 0;
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '${w['patient_name'] ?? 'Patient'} • ${(w['priority'] ?? 'normal').toString().toUpperCase()}',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            HospitalStatusBadge(label: st),
-                          ],
+          : RefreshIndicator(
+              color: scheme.primary,
+              onRefresh: _loadData,
+              child: _entries.isEmpty
+                  ? ListView(
+                      padding: const EdgeInsets.all(32),
+                      children: const [
+                        SizedBox(height: 72),
+                        HospitalEmptyState(
+                          icon: Icons.hourglass_empty_rounded,
+                          title: 'Standby waitlist is empty',
+                          subtitle:
+                              'Join the standby list to get notified if an earlier appointment opens up.',
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${w['preferred_date'] ?? 'Flexible'} • ${w['preferred_slot'] ?? 'Any Slot'}${w['doctor_name'] != null ? ' • Dr. ${w['doctor_name']}' : ''}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        if (isClinic && (st == 'waiting' || st == 'notified'))
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
+                      ],
+                    )
+                  : ListView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
+                      itemCount: _entries.length,
+                      itemBuilder: (_, idx) {
+                        final w = _entries[idx];
+                        final st = (w['status'] ?? 'waiting').toString();
+                        final priority = (w['priority'] ?? 'normal')
+                            .toString()
+                            .toLowerCase();
+                        final priorityColor = priority == 'urgent'
+                            ? scheme.error
+                            : priority == 'vip'
+                            ? AppTheme.tertiaryColor
+                            : scheme.primary;
+                        final id = int.tryParse('${w['id']}') ?? 0;
+
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(15),
+                          decoration: BoxDecoration(
+                            color: cardColor,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (st == 'waiting')
-                                TextButton.icon(
-                                  onPressed: () =>
-                                      _updateStatus(id, 'notified'),
-                                  icon: const Icon(
-                                    Icons.notifications_active_outlined,
-                                    size: 16,
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 38,
+                                    height: 38,
+                                    decoration: BoxDecoration(
+                                      color: priorityColor.withValues(
+                                        alpha: pureDark ? 0.22 : 0.12,
+                                      ),
+                                      borderRadius: BorderRadius.circular(11),
+                                    ),
+                                    child: Icon(
+                                      Icons.hourglass_top_rounded,
+                                      color: priorityColor,
+                                      size: 20,
+                                    ),
                                   ),
-                                  label: const Text('Notify Slot'),
-                                ),
-                              FilledButton.tonalIcon(
-                                onPressed: () => _updateStatus(id, 'booked'),
-                                icon: const Icon(
-                                  Icons.check_circle_outline,
-                                  size: 16,
-                                ),
-                                label: const Text('Mark Booked'),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      '${w['patient_name'] ?? 'Patient'} • ${priority.toUpperCase()}',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  HospitalStatusBadge(label: st),
+                                ],
                               ),
+                              const SizedBox(height: 8),
+                              Text(
+                                '${w['preferred_date'] ?? 'Flexible'} • ${w['preferred_slot'] ?? 'Any Slot'}${w['doctor_name'] != null ? ' • Dr. ${w['doctor_name']}' : ''}',
+                                style: theme.textTheme.bodySmall,
+                              ),
+                              if (isClinic &&
+                                  (st == 'waiting' || st == 'notified')) ...[
+                                const SizedBox(height: 8),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    if (st == 'waiting')
+                                      TextButton.icon(
+                                        onPressed: () =>
+                                            _updateStatus(id, 'notified'),
+                                        icon: const Icon(
+                                          Icons.notifications_active_outlined,
+                                          size: 16,
+                                        ),
+                                        label: const Text('Notify Slot'),
+                                      ),
+                                    FilledButton.tonalIcon(
+                                      onPressed: () =>
+                                          _updateStatus(id, 'booked'),
+                                      icon: const Icon(
+                                        Icons.check_circle_outline,
+                                        size: 16,
+                                      ),
+                                      label: const Text('Mark Booked'),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ],
                           ),
-                      ],
+                        );
+                      },
                     ),
-                  ),
-                );
-              },
             ),
     );
   }

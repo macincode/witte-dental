@@ -91,9 +91,13 @@ class _StubPatientAuthController extends AuthController {
 }
 
 class _StubPatientApiServices extends ApiServices {
-  _StubPatientApiServices({this.emptyAppointments = false});
+  _StubPatientApiServices({
+    this.emptyAppointments = false,
+    this.mixedAppointments = false,
+  });
 
   final bool emptyAppointments;
+  final bool mixedAppointments;
 
   @override
   Future<Response> get(
@@ -134,6 +138,30 @@ class _StubPatientApiServices extends ApiServices {
           'status': true,
           'data': emptyAppointments
               ? []
+              : mixedAppointments
+              ? [
+                  {
+                    'id': 99,
+                    'treatment_name': 'Completed Checkup',
+                    'doctor_name': 'Dr. Karthik Rao',
+                    'appointment_date': '2026-12-01 09:00:00',
+                    'appointment_status': 'Completed',
+                  },
+                  {
+                    'id': 102,
+                    'treatment_name': 'Crown Fitting',
+                    'doctor_name': 'Dr. Priya Nair',
+                    'appointment_date': '2026-12-28 11:00:00',
+                    'appointment_status': 'Scheduled',
+                  },
+                  {
+                    'id': 101,
+                    'treatment_name': 'Root Canal Review',
+                    'doctor_name': 'Dr. Priya Nair',
+                    'appointment_date': '2026-12-22 10:30:00',
+                    'appointment_status': 'Scheduled',
+                  },
+                ]
               : [
                   {
                     'id': 101,
@@ -240,6 +268,33 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('UHID: UHID-2026-002'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'PatientDashboard filters out completed visits and shows earliest upcoming appointment',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      Get
+        ..put<ApiServices>(_StubPatientApiServices(mixedAppointments: true))
+        ..put<AuthController>(_StubPatientAuthController());
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const PatientDashboard(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('NEXT APPOINTMENT'), findsOneWidget);
+      expect(find.text('Root Canal Review'), findsOneWidget);
+      expect(find.text('Completed Checkup'), findsNothing);
+      expect(find.text('Active Visits'), findsOneWidget);
+      expect(find.text('2'), findsNWidgets(2));
     },
   );
 }

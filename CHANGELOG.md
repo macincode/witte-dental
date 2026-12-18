@@ -1,0 +1,49 @@
+# CHANGELOG
+
+All notable changes to **Witte Dental PMS** (`witte_dental_pms`) are documented here.
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
+
+---
+
+## [1.0.1+2] — 2026-12-18 — Navigation Refactor, Patient & Admin Role UI/UX Overhaul, and Visit Card Unification
+
+### 🎨 Role-Wide UI/UX Standardization, Visit Timeline & Card Redesign — by @Karthick
+
+**Commit**: *Pending (uncommitted)*. UI/UX, theme consistency, navigation chrome, and widget test suite updates only; no backend, API contract, data model, controller business-logic, permission, or database changes.
+
+#### 🧭 Navigation & Shared App Bar Chrome
+- **Context-Aware Drawer vs. Back Navigation** (`lib/features/shared/widgets/role_based_drawer.dart`):
+  - Added `AppLogoDrawerButton.isNavbarRouteForCurrentUser`, `AppLogoDrawerButton.shouldShowBackButton`, `AppLogoDrawerButton.auto(context)`, `AppBarBackButton`, and `RoleBasedDrawer.forScreen(context)` across pushed/non-navbar routes while attaching the Witte Dental app logo beside the drawer affordance on navbar/root destinations.
+- **Shared Timeline Rail & Step Node** (`lib/features/shared/widgets/animated_timeline_widgets.dart`):
+  - Narrowed the `AnimatedTimelineStep` gutter (`36px` rail + `8px` spacing) to give timeline cards more horizontal room on `360dp` viewports and aligned the node ring border to `Theme.of(context).scaffoldBackgroundColor` for `Pure Dark` OLED contrast.
+- **Dedicated Activity Timeline & Medical Reports** (`lib/features/shared/screens/dedicated_timeline_screen.dart`, `lib/features/shared/widgets/medical_reports_section.dart`):
+  - Applied `AppLogoDrawerButton.auto(context)`, `AppBarActionButton` actions, and `Pure Dark` (`#000000` / `AppTheme.pureDarkSurfaceColor` / `AppTheme.pureDarkBorderColor`) surface and hairline border tokens.
+
+#### 🩺 Patient Role Flow, Visit Timeline & Unified Portal Cards
+- **Patient Dashboard Hero, Next Appointment & Embedded Visit Timeline** (`lib/features/patients/patient_dashboard.dart`, `lib/features/patients/patient_visit_timeline_screen.dart`):
+  - Upgraded `_buildNextAppointmentCard` with a primary-tinted header band (`NEXT APPOINTMENT` + `HospitalStatusBadge`), multi-line diagnosis title, and bordered metadata strip displaying date/time, doctor, tooth/area, and branch.
+  - Upgraded the embedded `PatientVisitTimelineContent` header with completed/upcoming counts, bordered sort toggle (`Newest`/`Oldest`), `Full` screen trigger, `Pure Dark`-aware filter chips (`showCheckmark: false`), loading/empty/error cards, and redesigned `_TimelineVisitCard` using `scheme.primary` accents, `HospitalFormattedSummary` for doctor notes, and adaptive dark-mode medication tags.
+  - Upgraded the standalone `PatientVisitTimelineScreen` (`_buildJourneyHeader` gradient & stat pills) and replaced plain concatenated sheet notes in `_showVisitDetailSheet` with a structured modal bottom sheet showing two-column clinical fields, stage-grouped formatted notes, individual medication cards, and pinned follow-up/prescriptions/payments actions.
+- **Unified Lean Cards Across Visits, Prescriptions & Payments** (`lib/features/patients/patient_portal_screens.dart`, `lib/features/patients/patient_payments_content.dart`):
+  - Aligned `PatientAppointmentsScreen`, `PatientPrescriptionsScreen`, and `PatientPaymentsContent` (`BILL`, `RECEIPT`, `RX BILL`) onto one consistent card pattern: neutral `cardColor` + `borderColor`, `scheme.primary`-tinted header band (`APT-ID`/`RX`/`BILL`/`RECEIPT`/`RX BILL`, date, `HospitalStatusBadge`), bold title + chevron affordance, and a single concise summary line on the closed card, keeping detailed breakdowns (tooth, treatment method, dosage schedule, payment mode, GST CGST/SGST splits, and references) inside the tap-to-open `HospitalDetailSheet.show` modal.
+  - Applied `Pure Dark`-aware `FilterChip` styling on both `PatientAppointmentsScreen` and `PatientPrescriptionsScreen`.
+- **Patient Clinical Record, Profile & Portal Sub-Screens** (`lib/features/patients/patient_my_details_screen.dart`, `lib/features/patients/patient_profile_edit_sheet.dart`, `lib/features/patients/patient_book_appointment_screen.dart`, `lib/features/patients/presentation/widgets/patient_consents_notes_tab.dart`, `lib/features/patients/presentation/widgets/patient_estimates_insurance_tab.dart`, `lib/features/patients/presentation/widgets/patient_safety_alerts_banner.dart`, `lib/features/treatments/presentation/widgets/patient_diagnosis_treatment_tab.dart`, `lib/features/treatments/presentation/widgets/treatment_booking_sheet.dart`):
+  - Refined `Demographics & Emergency Contact` layout and `Pure Dark` / `Dark` / `Light` surface/border parity across booking steps, safety banners, consents/notes, estimates/insurance, and treatment booking sheets; updated empty state navigation in `patient_diagnosis_treatment_tab.dart`.
+- **Profile & Security, Legal, Imaging & Phase-2 Patient Modules** (`lib/features/settings/profile_security_screen.dart`, `lib/features/settings/legal_document_screen.dart`, `lib/features/dicom/presentation/widgets/dicom_viewer_sheet.dart`, `lib/features/phase2/presentation/widgets/lab_case_attachments_sheet.dart`, `lib/features/clinical_ops/presentation/pages/clinical_ops_screen.dart`, `lib/features/phase2/presentation/pages/loyalty_membership_screen.dart`, `lib/features/phase2/presentation/pages/tele_dentistry_screen.dart`, `lib/features/phase2/presentation/pages/waitlist_screen.dart`, `lib/features/phase2/presentation/pages/witte_copilot_screen.dart`):
+  - Modernized the Profile & Security UI and emergency contact/profile sections; updated `DicomViewerSheet` app bar actions and loading state; standardized cards, chips, bottom sheets, and `Pure Dark` OLED contrast across all remaining patient-accessible modules.
+
+#### 🏥 Admin Role Flow & Clinical Management Screens
+- **Admin Settings, Branches, Profile & Icons** (`lib/features/admin/presentation/pages/admin_settings_screen.dart`, `lib/features/admin/presentation/pages/hospital_branches_screen.dart`, `lib/features/settings/business_profile_screen.dart`, `lib/features/settings/app_icon_settings_page.dart`):
+  - Applied `Pure Dark` AppBar surfaces, hairline dividers, `AppLogoDrawerButton.auto` / `AppBarActionButton` controls, and bordered selection/settings card groups.
+- **Directory, Staff, Inquiries, Inventory & Pharmacy Modules** (`doctor_screen.dart`, `doctor_list_management.dart`, `doctor_credentials_sheet.dart`, `staff_screen.dart`, `staff_list_management.dart`, `staff_details_screen.dart`, `inquiries_screen.dart`, `inquiry_list_management.dart`, `inventory_screen.dart`, `inventory_list_management.dart`, `pharmacy_screen.dart`, `pharmacy_list_management.dart`):
+  - Unified preview cards, `ChoiceChip` filters, bordered list cards, and `Pure Dark` modal sheets across all Admin directory and catalog management screens.
+- **Admin Patient Details, Enterprise Phase-2, Clinical Ops & Payroll** (`admin_patient_detail_screen.dart`, `clinic_payment_sheet.dart`, `hq_command_screen.dart`, `referrals_screen.dart`, `specialty_vitals_screen.dart`, `flying_roster_screen.dart`, `supply_chain_screen.dart`, `coding_fee_books_screen.dart`, `witte_scanner_screen.dart`, `chairside_queue_screen.dart`, `payslip_screen.dart`):
+  - Upgraded multi-tab scorecards, filter chip bars (including horizontal `SingleChildScrollView` overflow fix on `supply_chain_screen.dart`), queue/roster/FEFO/coding cards, credential/vitals sheets, and payslip AppBar actions.
+
+#### 🧪 Verification & Widget Tests
+- **Expanded UI Test Coverage**:
+  - Updated `test/ui/nav_and_appbar_ui_test.dart`, `test/ui/patient_dashboard_ui_test.dart`, and `test/ui/patient_screens_ui_test.dart`.
+  - Added `test/ui/profile_security_ui_test.dart`, `test/ui/patient_remaining_screens_ui_test.dart`, `test/ui/patient_visit_timeline_ui_test.dart`, and `test/ui/admin_remaining_screens_ui_test.dart` covering `Light`, `Dark`, and `Pure Dark` themes.
+- **Verified Checks**:
+  - `flutter analyze`: **0 issues found** across modified Patient, Admin, Shared UI, and test files.
+  - `flutter test test/ui`: **52 / 52 tests passed**.

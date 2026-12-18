@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/haptic_utils.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
+import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class FlyingRosterScreen extends StatefulWidget {
   const FlyingRosterScreen({super.key});
@@ -124,27 +127,57 @@ class _FlyingRosterScreenState extends State<FlyingRosterScreen>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
     final canAssign = _auth.isSuperAdmin || _auth.isAdmin || _auth.isStaff;
 
     return Scaffold(
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Flying Roster & Attendance'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loadData,
+          AppBarActionButton(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh',
+            onPressed: () {
+              HapticUtils.light();
+              _loadData();
+            },
           ),
+          const SizedBox(width: 12),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: const [
-            Tab(text: 'Specialist Roster'),
-            Tab(text: 'Clock-In / Hours'),
-          ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(kTextTabBarHeight + 1),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TabBar(
+                controller: _tabController,
+                tabs: const [
+                  Tab(text: 'Specialist Roster'),
+                  Tab(text: 'Clock-In / Hours'),
+                ],
+              ),
+              Divider(
+                height: 1,
+                thickness: 0.8,
+                color: borderColor.withValues(alpha: 0.65),
+              ),
+            ],
+          ),
         ),
       ),
       floatingActionButton: canAssign
@@ -170,18 +203,38 @@ class _FlyingRosterScreenState extends State<FlyingRosterScreen>
                     itemCount: _rosters.length,
                     itemBuilder: (_, idx) {
                       final r = _rosters[idx];
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        child: ListTile(
-                          leading: const CircleAvatar(
-                            child: Icon(Icons.medical_services_rounded),
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Material(
+                          color: cardColor,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: BorderSide(color: borderColor),
                           ),
-                          title: Text(
-                            'Dr. ${r['doctor_name'] ?? ''} • ${r['branch_name'] ?? ''}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          subtitle: Text(
-                            '${r['shift_date'] ?? ''} • ${r['start_time'] ?? ''}-${r['end_time'] ?? ''}\n${r['role_notes'] ?? ''}',
+                          clipBehavior: Clip.antiAlias,
+                          child: ListTile(
+                            leading: Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: scheme.primary.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(
+                                Icons.medical_services_rounded,
+                                color: scheme.primary,
+                                size: 20,
+                              ),
+                            ),
+                            title: Text(
+                              'Dr. ${r['doctor_name'] ?? ''} • ${r['branch_name'] ?? ''}',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${r['shift_date'] ?? ''} • ${r['start_time'] ?? ''}-${r['end_time'] ?? ''}\n${r['role_notes'] ?? ''}',
+                            ),
                           ),
                         ),
                       );
@@ -195,6 +248,12 @@ class _FlyingRosterScreenState extends State<FlyingRosterScreen>
                         children: [
                           Expanded(
                             child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.fromHeight(46),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
                               onPressed: _clocking
                                   ? null
                                   : () => _clock('check_in'),
@@ -205,6 +264,13 @@ class _FlyingRosterScreenState extends State<FlyingRosterScreen>
                           const SizedBox(width: 10),
                           Expanded(
                             child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size.fromHeight(46),
+                                side: BorderSide(color: borderColor),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
                               onPressed: _clocking
                                   ? null
                                   : () => _clock('check_out'),
@@ -226,22 +292,28 @@ class _FlyingRosterScreenState extends State<FlyingRosterScreen>
                               itemCount: _attendances.length,
                               itemBuilder: (_, idx) {
                                 final a = _attendances[idx];
-                                return Card(
-                                  margin: const EdgeInsets.only(bottom: 8),
-                                  child: ListTile(
-                                    title: Text(
-                                      '${a['user_name'] ?? 'Staff'}',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 10),
+                                  child: Material(
+                                    color: cardColor,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                      side: BorderSide(color: borderColor),
+                                    ),
+                                    clipBehavior: Clip.antiAlias,
+                                    child: ListTile(
+                                      title: Text(
+                                        '${a['user_name'] ?? 'Staff'}',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                       ),
-                                    ),
-                                    subtitle: Text(
-                                      '${a['work_date'] ?? ''} • In: ${a['check_in_at'] ?? ''}${a['check_out_at'] != null ? ' • Out: ${a['check_out_at']}' : ''}',
-                                    ),
-                                    trailing: Text(
-                                      '${a['hours_worked'] ?? 0}h',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w800,
+                                      subtitle: Text(
+                                        '${a['work_date'] ?? ''} • In: ${a['check_in_at'] ?? ''}${a['check_out_at'] != null ? ' • Out: ${a['check_out_at']}' : ''}',
+                                      ),
+                                      trailing: HospitalStatusBadge(
+                                        label: '${a['hours_worked'] ?? 0}h',
+                                        color: scheme.primary,
                                       ),
                                     ),
                                   ),

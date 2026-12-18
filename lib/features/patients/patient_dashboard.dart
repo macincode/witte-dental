@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_constants.dart';
@@ -36,6 +37,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
   int _selectedTab = 0;
   final Set<int> _visitedTabs = <int>{0};
   int _timelineReloadToken = 0;
+  int _tabReloadToken = 0;
   bool _isLoading = true;
   Map<String, dynamic> _stats = {};
   List<Map<String, dynamic>> _upcomingAppointments = [];
@@ -147,10 +149,26 @@ class _PatientDashboardState extends State<PatientDashboard> {
       if (responses.length > 1) {
         final apptBody = responses[1].data;
         if (apptBody is Map && apptBody['data'] is List) {
-          _upcomingAppointments = (apptBody['data'] as List)
+          final rawList = (apptBody['data'] as List)
               .whereType<Map>()
               .map(Map<String, dynamic>.from)
               .toList();
+          _upcomingAppointments = rawList.where((item) {
+            final status = formatWebAppointmentStatus(
+              item,
+              allAppointments: rawList,
+            ).label.toLowerCase();
+            return !status.contains('complete') && !status.contains('cancel');
+          }).toList()
+            ..sort((a, b) {
+              final da = formatAppointmentDate(
+                a['appointment_date'] ?? a['date'],
+              );
+              final db = formatAppointmentDate(
+                b['appointment_date'] ?? b['date'],
+              );
+              return da.compareTo(db);
+            });
         } else {
           _upcomingAppointments = [];
         }
@@ -171,6 +189,9 @@ class _PatientDashboardState extends State<PatientDashboard> {
     HapticUtils.medium();
     final booked = await Get.toNamed(AppConstants.patientBookAppointmentRoute);
     if (booked == true) {
+      if (mounted) {
+        setState(() => _tabReloadToken++);
+      }
       await _loadDashboard();
     }
   }
@@ -271,6 +292,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
               PatientAppointmentsScreen(
                 key: ValueKey('patient-visits-$profileKey'),
                 embedded: true,
+                reloadToken: _tabReloadToken,
                 onOpenDrawer: _openDrawer,
               )
             else
@@ -279,6 +301,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
               PatientMyDetailsScreen(
                 key: ValueKey('patient-clinical-$profileKey'),
                 embedded: true,
+                reloadToken: _tabReloadToken,
                 onOpenDrawer: _openDrawer,
               )
             else
@@ -1265,35 +1288,86 @@ class _PatientDashboardState extends State<PatientDashboard> {
     final doctor = formatDoctorName(
       next['doctor_name'] ?? next['doctor_first_name'],
     );
-    final date = formatAppointmentDate(next['appointment_date']);
+    final rawDate = formatAppointmentDate(next['appointment_date']);
+    final parsedDate = DateTime.tryParse(rawDate);
+    final date = parsedDate != null
+        ? DateFormat('dd MMM yyyy').format(parsedDate)
+        : rawDate;
+    final time = (next['appointment_time'] ?? next['time_slot'] ?? '')
+        .toString()
+        .trim();
+    final dateTime = time.isNotEmpty && time != 'null' ? '$date • $time' : date;
+    final branch = (next['hospital_name'] ?? '').toString().trim();
+    final tooth = (next['tooth_no'] ?? next['tooth_number'] ?? '')
+        .toString()
+        .trim();
     final status = (next['appointment_status'] ?? 'Scheduled').toString();
+    final metaSurface = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.35 : 0.45);
 
     return Material(
       color: cardColor,
       borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _selectTab(1),
-        child: Container(
-          padding: const EdgeInsets.all(16),
+        onTap: () {
+          HapticUtils.light();
+          _selectTab(1);
+        },
+        child: DecoratedBox(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: scheme.primary.withValues(alpha: isDark ? 0.35 : 0.25),
+              color: scheme.primary.withValues(alpha: isDark ? 0.38 : 0.25),
             ),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: scheme.primary.withValues(alpha: pureDark ? 0.2 : 0.1),
-                  borderRadius: BorderRadius.circular(14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 9,
                 ),
-                child: Icon(Icons.event_note_rounded, color: scheme.primary),
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(
+                    alpha: pureDark ? 0.14 : (isDark ? 0.12 : 0.06),
+                  ),
+                  border: Border(
+                    bottom: BorderSide(
+                      color: borderColor.withValues(alpha: 0.65),
+                    ),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.event_note_rounded,
+                      size: 16,
+                      color: scheme.primary,
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: Text(
+                        'NEXT APPOINTMENT',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: scheme.primary,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.65,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    HospitalStatusBadge(label: status),
+                  ],
+                ),
               ),
-              const SizedBox(width: 14),
-              Expanded(
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -1301,54 +1375,106 @@ class _PatientDashboardState extends State<PatientDashboard> {
                       children: [
                         Expanded(
                           child: Text(
-                            'NEXT APPOINTMENT',
-                            maxLines: 1,
+                            treatment,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 15.5,
+                                  height: 1.25,
+                                ),
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: scheme.primary,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.6,
-                            ),
                           ),
                         ),
-                        const SizedBox(width: 6),
-                        Flexible(child: HospitalStatusBadge(label: status)),
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: metaSurface,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
                       ],
                     ),
-                    const SizedBox(height: 5),
-                    Text(
-                      treatment,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 15,
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 9,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '$doctor • $date',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: scheme.onSurfaceVariant,
+                      decoration: BoxDecoration(
+                        color: metaSurface,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: borderColor.withValues(alpha: 0.5),
+                        ),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      child: Wrap(
+                        spacing: 12,
+                        runSpacing: 6,
+                        children: [
+                          _miniVisitMeta(
+                            context,
+                            Icons.calendar_today_rounded,
+                            dateTime,
+                          ),
+                          _miniVisitMeta(
+                            context,
+                            Icons.person_outline_rounded,
+                            doctor,
+                          ),
+                          if (tooth.isNotEmpty && tooth != 'null')
+                            _miniVisitMeta(
+                              context,
+                              Icons.medical_services_outlined,
+                              'Tooth $tooth',
+                            ),
+                          if (branch.isNotEmpty && branch != 'null')
+                            _miniVisitMeta(
+                              context,
+                              Icons.local_hospital_outlined,
+                              branch,
+                            ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 6),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 20,
-                color: scheme.onSurfaceVariant,
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _miniVisitMeta(BuildContext context, IconData icon, String label) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13.5, color: scheme.primary),
+        const SizedBox(width: 5),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ],
     );
   }
 

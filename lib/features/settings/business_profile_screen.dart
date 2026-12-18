@@ -5,10 +5,13 @@ import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/constants/api_endpoints.dart';
+import '../../core/controllers/theme_controller.dart';
 import '../../core/services/dio_service.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/haptic_utils.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
-// import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
+import '../shared/widgets/theme_aware_app_bar.dart';
 
 class BusinessProfileScreen extends StatefulWidget {
   const BusinessProfileScreen({super.key});
@@ -416,36 +419,54 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark
-        ? Theme.of(context).colorScheme.surface
-        : Colors.white;
-    final borderColor = isDark
-        ? Theme.of(context).colorScheme.outlineVariant
-        : Colors.grey.shade200;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark
+        ? AppTheme.pureDarkSurfaceColor
+        : (isDark ? scheme.surface : Colors.white);
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : (isDark ? scheme.outlineVariant : Colors.grey.shade200);
 
     return Scaffold(
-      backgroundColor: isDark
-          ? Theme.of(context).scaffoldBackgroundColor
-          : const Color(0xFFF8F9FD),
+      backgroundColor: theme.scaffoldBackgroundColor,
       drawer: const RoleBasedDrawer(),
       appBar: AppBar(
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
         elevation: 0,
+        surfaceTintColor: Colors.transparent,
         backgroundColor: cardColor,
-        foregroundColor: isDark ? Colors.white : Colors.black87,
+        foregroundColor: scheme.onSurface,
         title: const Text(
           'Business Profile',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _isLoading ? null : _loadProfile,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 0.8,
+            color: borderColor.withValues(alpha: 0.65),
           ),
+        ),
+        actions: [
+          AppBarActionButton(
+            tooltip: 'Refresh',
+            icon: Icons.refresh_rounded,
+            onPressed: () {
+              if (_isLoading) return;
+              HapticUtils.light();
+              _loadProfile();
+            },
+          ),
+          const SizedBox(width: 12),
         ],
       ),
       body: _isLoading
@@ -1044,6 +1065,16 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
     ValueChanged<String>? onChanged,
     String? Function(String?)? validator,
   }) {
+    final pureDark =
+        Theme.of(context).scaffoldBackgroundColor ==
+        AppTheme.pureDarkBackgroundColor;
+    final fillColor = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : (isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8F9FD));
+    final fieldBorderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : Theme.of(context).colorScheme.outlineVariant;
+
     return TextFormField(
       controller: controller,
       maxLines: maxLines,
@@ -1054,23 +1085,17 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
         labelText: label,
         prefixIcon: Icon(icon, size: 20),
         filled: true,
-        fillColor: isDark
-            ? Colors.white.withValues(alpha: 0.04)
-            : const Color(0xFFF8F9FD),
+        fillColor: fillColor,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(
-            color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
-          ),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: fieldBorderColor),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(
-            color: isDark ? Colors.grey.shade700 : Colors.grey.shade300,
-          ),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: fieldBorderColor),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: _primaryBlue, width: 1.5),
         ),
         contentPadding: const EdgeInsets.symmetric(

@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
+import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
+import 'package:witte_dental_pms/core/utils/haptic_utils.dart';
 import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_doctor_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/doctor_list_management.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
+import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
 import '../../../shared/widgets/network_aware_widget.dart';
 
@@ -88,24 +91,55 @@ class _DoctorScreenState extends State<DoctorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return NetworkAwareWidget(
       child: Scaffold(
         drawer: const RoleBasedDrawer(),
         appBar: AppBar(
+          backgroundColor: cardColor,
+          surfaceTintColor: Colors.transparent,
           leadingWidth: AppLogoDrawerButton.barLeadingWidth,
           titleSpacing: AppLogoDrawerButton.barTitleSpacing,
           leading: AppLogoDrawerButton.auto(context),
           title: const Text('Doctors'),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(1),
+            child: Divider(
+              height: 1,
+              thickness: 0.8,
+              color: borderColor.withValues(alpha: 0.65),
+            ),
+          ),
           actions: [
-            IconButton(
-              icon: const Icon(Icons.list_alt_rounded),
+            AppBarActionButton(
+              icon: Icons.list_alt_rounded,
               tooltip: 'Full Doctor Directory',
-              onPressed: () => Get.toNamed(AppConstants.doctorListManagement),
+              isAccent: true,
+              onPressed: () {
+                HapticUtils.light();
+                Get.toNamed(AppConstants.doctorListManagement);
+              },
             ),
-            IconButton(
-              icon: const Icon(Icons.refresh_rounded),
-              onPressed: _load,
+            const SizedBox(width: 8),
+            AppBarActionButton(
+              icon: Icons.refresh_rounded,
+              tooltip: 'Refresh',
+              onPressed: () {
+                HapticUtils.light();
+                _load();
+              },
             ),
+            const SizedBox(width: 12),
           ],
         ),
         body: RefreshIndicator(
@@ -122,7 +156,15 @@ class _DoctorScreenState extends State<DoctorScreen> {
                   runSpacing: 8,
                   children: [
                     ElevatedButton.icon(
-                      onPressed: () => AddDoctorHelper.addDoctorSheet(context),
+                      style: ElevatedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: () {
+                        HapticUtils.light();
+                        AddDoctorHelper.addDoctorSheet(context);
+                      },
                       icon: const Icon(Icons.person_add_rounded, size: 18),
                       label: const Text('Add Doctor'),
                     ),
@@ -132,9 +174,14 @@ class _DoctorScreenState extends State<DoctorScreen> {
                         side: BorderSide(
                           color: Colors.white.withValues(alpha: 0.45),
                         ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      onPressed: () =>
-                          Get.toNamed(AppConstants.doctorListManagement),
+                      onPressed: () {
+                        HapticUtils.light();
+                        Get.toNamed(AppConstants.doctorListManagement);
+                      },
                       icon: const Icon(Icons.list_rounded, size: 18),
                       label: const Text('View All'),
                     ),
@@ -237,38 +284,56 @@ class _DoctorScreenState extends State<DoctorScreen> {
 
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 10),
-                          child: Card(
+                          child: Material(
+                            color: cardColor,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: BorderSide(color: borderColor),
+                            ),
+                            clipBehavior: Clip.antiAlias,
                             child: ListTile(
-                              onTap: () => _openDoctorDetail(d),
+                              onTap: () {
+                                HapticUtils.light();
+                                _openDoctorDetail(d);
+                              },
                               contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
+                                horizontal: 14,
                                 vertical: 8,
                               ),
-                              leading: CircleAvatar(
-                                backgroundColor: Theme.of(context)
-                                    .colorScheme
-                                    .primary
-                                    .withValues(alpha: 0.12),
+                              leading: Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: scheme.primary.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                                 child: Icon(
                                   Icons.medical_services_rounded,
-                                  color: Theme.of(context).colorScheme.primary,
+                                  color: scheme.primary,
+                                  size: 21,
                                 ),
                               ),
                               title: Text(
                                 name,
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w700,
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                               ),
-                              subtitle: Text(
-                                spec.isNotEmpty ? '$dept • $spec' : dept,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                              subtitle: Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  spec.isNotEmpty ? '$dept • $spec' : dept,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                               trailing: HospitalStatusBadge(
                                 label: isActive ? 'Active' : 'Inactive',
+                                color: isActive
+                                    ? AppTheme.successColor
+                                    : AppTheme.warningColor,
                               ),
                             ),
                           ),

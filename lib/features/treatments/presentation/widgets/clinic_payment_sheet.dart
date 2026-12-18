@@ -45,11 +45,20 @@ class ClinicPaymentSheet extends StatefulWidget {
     String? patientEmail,
     VoidCallback? onSuccess,
   }) {
+    final theme = Theme.of(context);
+    final pureDark =
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
     return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
+      backgroundColor: pureDark
+          ? AppTheme.pureDarkSurfaceColor
+          : theme.colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => ClinicPaymentSheet(
         patientId: patientId,
         patientName: patientName,
@@ -348,33 +357,69 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 4, 16, 16 + bottomInset),
+      padding: EdgeInsets.fromLTRB(16, 4, 16, 18 + bottomInset),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Payment details',
-              style: Theme.of(context).textTheme.titleMedium
-                  ?.copyWith(fontWeight: FontWeight.w700),
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.point_of_sale_rounded,
+                    color: scheme.primary,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Payment details',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        '${widget.item.title} • ${widget.item.typeOrTooth}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 4),
-            Text(
-              '${widget.item.title} • ${widget.item.typeOrTooth}',
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
             Container(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(12),
+                color: pureDark
+                    ? AppTheme.pureDarkContainerHigh
+                    : scheme.primary.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: pureDark
+                      ? AppTheme.pureDarkBorderColor
+                      : scheme.primary.withValues(alpha: 0.2),
+                ),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -385,7 +430,7 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
                   _MiniStat(
                     'Due',
                     '₹${_currentDue.round()}',
-                    highlight: Colors.red,
+                    highlight: AppTheme.errorColor,
                   ),
                 ],
               ),
@@ -414,6 +459,7 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
                   Expanded(
                     child: DropdownButtonFormField<String>(
                       initialValue: _discountType,
+                      isExpanded: true,
                       decoration: const InputDecoration(
                         labelText: 'Discount Type',
                         isDense: true,
@@ -495,7 +541,8 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
               ),
               const SizedBox(height: 10),
               DropdownButtonFormField<String>(
-                value: _paymentMode,
+                initialValue: _paymentMode,
+                isExpanded: true,
                 decoration: const InputDecoration(
                   labelText: 'Payment mode',
                   prefixIcon: Icon(Icons.payments_outlined),
@@ -565,6 +612,7 @@ class _ClinicPaymentSheetState extends State<ClinicPaymentSheet> {
                           (_membershipBenefit!['quotas'] as List).isNotEmpty)
                         DropdownButtonFormField<String>(
                           initialValue: _applyBenefitName,
+                          isExpanded: true,
                           decoration: const InputDecoration(
                             labelText: 'Redeem Benefit Quota (Optional)',
                             isDense: true,

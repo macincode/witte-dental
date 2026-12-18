@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../core/constants/api_endpoints.dart';
+import '../../core/controllers/theme_controller.dart';
 import '../../core/services/dio_service.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/haptic_utils.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 
 /// Shared bottom-sheet modal allowing a patient (Role 5) to update their
@@ -13,10 +16,23 @@ class PatientProfileEditSheet {
     required Map<String, dynamic> initialProfile,
     ValueChanged<Map<String, dynamic>>? onSaved,
   }) {
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        Theme.of(context).scaffoldBackgroundColor ==
+            AppTheme.pureDarkBackgroundColor;
+    final scheme = Theme.of(context).colorScheme;
+
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
+      backgroundColor: pureDark
+          ? AppTheme.pureDarkSurfaceColor
+          : scheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
         child: _PatientProfileEditForm(
@@ -177,6 +193,16 @@ class _PatientProfileEditFormState extends State<_PatientProfileEditForm> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        Theme.of(context).scaffoldBackgroundColor ==
+            AppTheme.pureDarkBackgroundColor;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
@@ -186,26 +212,52 @@ class _PatientProfileEditFormState extends State<_PatientProfileEditForm> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Edit Contact & Emergency Details',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Update your residential address, profession, and emergency contact information.',
-                style: Theme.of(context).textTheme.bodySmall,
+              Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(
+                        alpha: pureDark ? 0.22 : 0.12,
+                      ),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      Icons.contact_phone_outlined,
+                      size: 19,
+                      color: scheme.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Profile & Emergency Info',
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          'Update personal and emergency contact details',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 16),
-              TextFormField(
-                controller: _addressCtrl,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  labelText: 'Address',
-                  hintText: 'Enter full residential address',
-                  prefixIcon: Icon(Icons.location_on_outlined),
+              Text(
+                'PERSONAL DETAILS',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.7,
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 8),
               TextFormField(
                 controller: _professionCtrl,
                 decoration: const InputDecoration(
@@ -216,9 +268,30 @@ class _PatientProfileEditFormState extends State<_PatientProfileEditForm> {
               ),
               const SizedBox(height: 12),
               TextFormField(
+                controller: _addressCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Residential Address',
+                  hintText: 'Enter full residential address',
+                  prefixIcon: Icon(Icons.home_outlined),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Divider(height: 1, color: borderColor.withValues(alpha: 0.7)),
+              const SizedBox(height: 16),
+              Text(
+                'EMERGENCY CONTACT',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.7,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
                 controller: _emergencyContactCtrl,
                 decoration: const InputDecoration(
-                  labelText: 'Emergency Contact',
+                  labelText: 'Emergency Contact Name',
                   hintText: 'Relative or emergency contact name',
                   prefixIcon: Icon(Icons.contact_emergency_outlined),
                 ),
@@ -251,17 +324,34 @@ class _PatientProfileEditFormState extends State<_PatientProfileEditForm> {
                   return null;
                 },
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 20),
               FilledButton.icon(
-                onPressed: _saving ? null : _save,
+                onPressed: _saving
+                    ? null
+                    : () {
+                        HapticUtils.medium();
+                        _save();
+                      },
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(13),
+                  ),
+                ),
                 icon: _saving
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       )
-                    : const Icon(Icons.save_outlined),
-                label: Text(_saving ? 'Saving...' : 'Save Details'),
+                    : const Icon(Icons.save_outlined, size: 18),
+                label: Text(
+                  _saving ? 'Saving...' : 'Save Details',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ],
           ),

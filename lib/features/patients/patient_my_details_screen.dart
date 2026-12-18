@@ -30,11 +30,13 @@ class PatientMyDetailsScreen extends StatefulWidget {
     super.key,
     this.initialTabIndex = 0,
     this.embedded = false,
+    this.reloadToken = 0,
     this.onOpenDrawer,
   });
 
   final int initialTabIndex;
   final bool embedded;
+  final int reloadToken;
   final VoidCallback? onOpenDrawer;
 
   @override
@@ -75,6 +77,14 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
       initialIndex: startTab.clamp(0, 8),
     );
     _loadDetails();
+  }
+
+  @override
+  void didUpdateWidget(covariant PatientMyDetailsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reloadToken != widget.reloadToken) {
+      _loadDetails();
+    }
   }
 
   @override
@@ -376,7 +386,7 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      drawer: widget.embedded ? null : const RoleBasedDrawer(),
+      drawer: widget.embedded ? null : RoleBasedDrawer.forScreen(context),
       body: NestedScrollView(
         headerSliverBuilder: (_, __) => [
           SliverAppBar(
@@ -777,72 +787,186 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
           ),
         ),
         const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: cardColor,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: borderColor),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: scheme.primary.withValues(
-                        alpha: pureDark ? 0.22 : 0.12,
+        () {
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          final mutedSurface = pureDark
+              ? AppTheme.pureDarkContainerHigh
+              : scheme.surfaceContainerHighest.withValues(
+                  alpha: isDark ? 0.5 : 0.45,
+                );
+          String cleanVal(dynamic v) {
+            final s = (v ?? '').toString().trim();
+            return (s.isEmpty || s == 'null' || s == '-') ? '-' : s;
+          }
+
+          final dob = cleanVal(formatAppointmentDate(_profile['dob']));
+          final profession = cleanVal(_profile['profession']);
+          final address = cleanVal(_profile['address']);
+          final emergencyName = cleanVal(_profile['primary_contact_name']);
+          final relationship = cleanVal(_profile['relationship']);
+          final altContact = cleanVal(_profile['contact_mobile']);
+          final hasEmergency = emergencyName != '-' || altContact != '-';
+
+          return Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: borderColor),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(
+                          alpha: pureDark ? 0.22 : 0.12,
+                        ),
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      borderRadius: BorderRadius.circular(10),
+                      child: Icon(
+                        Icons.badge_outlined,
+                        color: scheme.primary,
+                        size: 19,
+                      ),
                     ),
-                    child: Icon(
-                      Icons.badge_outlined,
-                      color: scheme.primary,
-                      size: 19,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Demographics & Emergency Contact',
+                            style: Theme.of(context).textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          Text(
+                            'Personal profile & emergency contact',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Demographics & Emergency Contact',
-                      style: Theme.of(context).textTheme.titleSmall
-                          ?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                  FilledButton.tonalIcon(
-                    onPressed: () => PatientProfileEditSheet.show(
-                      context,
-                      initialProfile: _profile,
-                      onSaved: (updated) {
-                        if (mounted) {
-                          setState(() => _profile = updated);
-                        }
+                    FilledButton.tonalIcon(
+                      onPressed: () {
+                        HapticUtils.light();
+                        PatientProfileEditSheet.show(
+                          context,
+                          initialProfile: _profile,
+                          onSaved: (updated) {
+                            if (mounted) {
+                              setState(() => _profile = updated);
+                            }
+                          },
+                        );
                       },
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      icon: const Icon(Icons.edit_outlined, size: 16),
+                      label: const Text(
+                        'Edit',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
-                    icon: const Icon(Icons.edit_outlined, size: 16),
-                    label: const Text('Edit'),
+                  ],
+                ),
+                Divider(height: 22, color: borderColor.withValues(alpha: 0.7)),
+                _kv('Date of Birth', dob == '-' ? 'Not added' : dob),
+                _kv(
+                  'Profession',
+                  profession == '-' ? 'Not added' : profession,
+                ),
+                _kv(
+                  'Address',
+                  address == '-' ? 'Not added' : address,
+                ),
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(
+                    color: mutedSurface,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: borderColor),
                   ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              _kv('Date of Birth', formatAppointmentDate(_profile['dob'])),
-              _kv('Profession', (_profile['profession'] ?? '-').toString()),
-              _kv('Address', (_profile['address'] ?? '-').toString()),
-              _kv(
-                'Emergency Contact',
-                (_profile['primary_contact_name'] ?? '-').toString(),
-              ),
-              _kv('Relationship', (_profile['relationship'] ?? '-').toString()),
-              _kv(
-                'Alt Contact',
-                (_profile['contact_mobile'] ?? '-').toString(),
-              ),
-            ],
-          ),
-        ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.emergency_outlined,
+                            size: 16,
+                            color: AppTheme.warningColor,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'EMERGENCY CONTACT',
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                          if (relationship != '-')
+                            HospitalStatusBadge(
+                              label: relationship,
+                              color: scheme.primary,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (hasEmergency) ...[
+                        Text(
+                          emergencyName == '-'
+                              ? 'Contact name not added'
+                              : emergencyName,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: emergencyName == '-'
+                                ? FontWeight.w400
+                                : FontWeight.w700,
+                            color: emergencyName == '-'
+                                ? scheme.onSurfaceVariant
+                                : scheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          altContact == '-'
+                              ? 'Alternate mobile not added'
+                              : altContact,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            fontWeight: altContact == '-'
+                                ? FontWeight.w400
+                                : FontWeight.w600,
+                          ),
+                        ),
+                      ] else
+                        Text(
+                          'No emergency contact added yet. Tap Edit to add.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }(),
         const SizedBox(height: 16),
         if (_treatments.isNotEmpty) ...[
           HospitalSectionHeader(
@@ -1335,148 +1459,251 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
       return const HospitalEmptyState(
         icon: Icons.image_search_outlined,
         title: 'No DICOM scans or lab cases yet',
+        subtitle:
+            'Radiographs, 3D intraoral scans, and dental lab cases will appear here.',
       );
     }
+    final scheme = Theme.of(context).colorScheme;
+    final pureDark = _isPureDark(context);
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
         if (_labCases.isNotEmpty) ...[
-          Text(
-            'Lab Cases (${_labCases.length})',
-            style: Theme.of(context).textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.w700),
+          HospitalSectionHeader(
+            title: 'Lab Cases (${_labCases.length})',
+            subtitle: 'Crowns, prosthetics & 3D lab attachments',
           ),
-          const SizedBox(height: 8),
-          ..._labCases.map(
-            (c) => Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                onTap: () => HospitalDetailSheet.show(
-                  context,
-                  title: (c['caseType'] ?? c['labName'] ?? 'Lab Case')
-                      .toString(),
-                  subtitle: (c['caseCode'] ?? c['caseNumber'] ?? 'Lab Case')
-                      .toString(),
-                  badge: (c['status'] ?? c['stage'] ?? 'Pending').toString(),
-                  icon: Icons.biotech_rounded,
-                  fields: [
-                    HospitalDetailField(
-                      label: 'Case Number',
-                      value: (c['caseCode'] ?? c['caseNumber'] ?? '-')
-                          .toString(),
-                      icon: Icons.tag_rounded,
-                    ),
-                    HospitalDetailField(
-                      label: 'Lab',
-                      value: (c['labName'] ?? '-').toString(),
-                      icon: Icons.biotech_outlined,
-                    ),
-                    HospitalDetailField(
-                      label: 'Tooth',
-                      value: (c['toothNumber'] ?? 'General').toString(),
-                      icon: Icons.health_and_safety_outlined,
-                    ),
-                    HospitalDetailField(
-                      label: 'Shade',
-                      value: (c['shade'] ?? '-').toString(),
-                      icon: Icons.palette_outlined,
-                    ),
-                    HospitalDetailField(
-                      label: 'Sent Date',
-                      value: formatAppointmentDate(
-                        c['sentDate'] ?? c['sent_date'],
-                      ),
-                      icon: Icons.outbox_outlined,
-                    ),
-                    HospitalDetailField(
-                      label: 'Due Date',
-                      value: formatAppointmentDate(
-                        c['dueDate'] ?? c['due_date'],
-                      ),
-                      icon: Icons.event_available_outlined,
-                    ),
-                    if (c['doctorName'] != null)
+          const SizedBox(height: 10),
+          ..._labCases.map((c) {
+            final status = (c['status'] ?? c['stage'] ?? 'Pending').toString();
+            final title = (c['caseType'] ?? c['labName'] ?? 'Lab Case')
+                .toString();
+            final sub = (c['notes'] ?? c['createdAt'] ?? '').toString().trim();
+
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Material(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => HospitalDetailSheet.show(
+                    context,
+                    title: title,
+                    subtitle: (c['caseCode'] ?? c['caseNumber'] ?? 'Lab Case')
+                        .toString(),
+                    badge: status,
+                    icon: Icons.biotech_rounded,
+                    fields: [
                       HospitalDetailField(
-                        label: 'Doctor',
-                        value: 'Dr. ${c['doctorName']}',
-                        icon: Icons.person_outline_rounded,
+                        label: 'Case Number',
+                        value: (c['caseCode'] ?? c['caseNumber'] ?? '-')
+                            .toString(),
+                        icon: Icons.tag_rounded,
                       ),
-                    HospitalDetailField(
-                      label: 'Status',
-                      value: (c['status'] ?? c['stage'] ?? 'Pending')
-                          .toString(),
-                      icon: Icons.info_outline_rounded,
-                    ),
-                    HospitalDetailField(
-                      label: 'Notes',
-                      value: (c['notes'] ?? 'No notes').toString(),
-                      icon: Icons.notes_rounded,
-                    ),
-                  ],
-                ),
-                leading: const CircleAvatar(child: Icon(Icons.biotech_rounded)),
-                title: Text(
-                  (c['caseType'] ?? c['labName'] ?? 'Lab Case').toString(),
-                ),
-                subtitle: Text((c['notes'] ?? c['createdAt'] ?? '').toString()),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.view_in_ar_rounded),
-                      tooltip: '3D Scans & Timeline',
-                      onPressed: () => LabCaseAttachmentsSheet.showAttachments(
-                        context,
-                        labCase: c,
-                        readOnly: true,
+                      HospitalDetailField(
+                        label: 'Lab',
+                        value: (c['labName'] ?? '-').toString(),
+                        icon: Icons.biotech_outlined,
                       ),
+                      HospitalDetailField(
+                        label: 'Tooth',
+                        value: (c['toothNumber'] ?? 'General').toString(),
+                        icon: Icons.health_and_safety_outlined,
+                      ),
+                      HospitalDetailField(
+                        label: 'Shade',
+                        value: (c['shade'] ?? '-').toString(),
+                        icon: Icons.palette_outlined,
+                      ),
+                      HospitalDetailField(
+                        label: 'Sent Date',
+                        value: formatAppointmentDate(
+                          c['sentDate'] ?? c['sent_date'],
+                        ),
+                        icon: Icons.outbox_outlined,
+                      ),
+                      HospitalDetailField(
+                        label: 'Due Date',
+                        value: formatAppointmentDate(
+                          c['dueDate'] ?? c['due_date'],
+                        ),
+                        icon: Icons.event_available_outlined,
+                      ),
+                      if (c['doctorName'] != null)
+                        HospitalDetailField(
+                          label: 'Doctor',
+                          value: 'Dr. ${c['doctorName']}',
+                          icon: Icons.person_outline_rounded,
+                        ),
+                      HospitalDetailField(
+                        label: 'Status',
+                        value: status,
+                        icon: Icons.info_outline_rounded,
+                      ),
+                      HospitalDetailField(
+                        label: 'Notes',
+                        value: (c['notes'] ?? 'No notes').toString(),
+                        icon: Icons.notes_rounded,
+                      ),
+                    ],
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: borderColor),
                     ),
-                    HospitalStatusBadge(
-                      label: (c['status'] ?? c['stage'] ?? 'Pending')
-                          .toString(),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: AppTheme.tertiaryColor.withValues(
+                              alpha: pureDark ? 0.22 : 0.12,
+                            ),
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: const Icon(
+                            Icons.biotech_rounded,
+                            color: AppTheme.tertiaryColor,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              if (sub.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  sub,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.view_in_ar_rounded, size: 20),
+                          tooltip: '3D Scans & Timeline',
+                          onPressed: () =>
+                              LabCaseAttachmentsSheet.showAttachments(
+                                context,
+                                labCase: c,
+                                readOnly: true,
+                              ),
+                        ),
+                        HospitalStatusBadge(label: status),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(height: 14),
+            );
+          }),
+          const SizedBox(height: 16),
         ],
         if (_dicomFiles.isNotEmpty) ...[
-          Text(
-            'DICOM Radiographs (${_dicomFiles.length})',
-            style: Theme.of(context).textTheme.titleSmall
-                ?.copyWith(fontWeight: FontWeight.w700),
+          HospitalSectionHeader(
+            title: 'DICOM Radiographs (${_dicomFiles.length})',
+            subtitle: 'Tap to inspect dental X-rays and CBCT scans',
           ),
-          const SizedBox(height: 8),
-          ..._dicomFiles.map(
-            (f) => Card(
-              margin: const EdgeInsets.only(bottom: 8),
-              child: ListTile(
-                onTap: () => DicomViewerSheet.show(context, {
-                  if (_profile['hospital_id'] != null)
-                    'hospital_id': _profile['hospital_id'],
-                  if (_profile['business_id'] != null)
-                    'business_id': _profile['business_id'],
-                  ...f,
-                }),
-                leading: const CircleAvatar(
-                  child: Icon(Icons.medical_services_rounded),
+          const SizedBox(height: 10),
+          ..._dicomFiles.map((f) {
+            final title =
+                (f['filename'] ??
+                        f['file_name'] ??
+                        f['study_description'] ??
+                        'DICOM Study')
+                    .toString();
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Material(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(16),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => DicomViewerSheet.show(context, {
+                    if (_profile['hospital_id'] != null)
+                      'hospital_id': _profile['hospital_id'],
+                    if (_profile['business_id'] != null)
+                      'business_id': _profile['business_id'],
+                    ...f,
+                  }),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: scheme.primary.withValues(
+                              alpha: pureDark ? 0.22 : 0.12,
+                            ),
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          child: Icon(
+                            Icons.medical_services_rounded,
+                            color: scheme.primary,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${f['modality'] ?? 'Dental'} • ${formatAppointmentDate(f['study_date'] ?? f['created_at'])}',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(
+                          Icons.visibility_rounded,
+                          size: 20,
+                          color: scheme.primary,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                title: Text(
-                  (f['filename'] ??
-                          f['file_name'] ??
-                          f['study_description'] ??
-                          'DICOM Study')
-                      .toString(),
-                ),
-                subtitle: Text(
-                  '${f['modality'] ?? 'Dental'} • ${formatAppointmentDate(f['study_date'] ?? f['created_at'])}',
-                ),
-                trailing: const Icon(Icons.visibility_rounded),
               ),
-            ),
-          ),
+            );
+          }),
         ],
       ],
     );

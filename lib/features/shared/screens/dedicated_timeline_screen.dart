@@ -2,13 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../core/constants/app_constants.dart';
+import '../../../core/controllers/theme_controller.dart';
 import '../../../core/services/dio_service.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/utils/haptic_utils.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
 import '../widgets/animated_timeline_widgets.dart';
 import '../widgets/clinical_activity_timeline.dart';
 import '../widgets/hospital_ui.dart';
 import '../widgets/network_aware_widget.dart';
 import '../widgets/role_based_drawer.dart';
+import '../widgets/theme_aware_app_bar.dart';
 
 /// Full-screen, search- & filter-capable virtualized timeline designed to handle
 /// 1000+ appointment, clinical-op, and audit records smoothly via incremental
@@ -182,7 +186,16 @@ class _DedicatedTimelineScreenState extends State<DedicatedTimelineScreen>
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
     final filtered = _filteredEntries;
     final displayCount = filtered.length < _visibleLimit
         ? filtered.length
@@ -197,30 +210,44 @@ class _DedicatedTimelineScreenState extends State<DedicatedTimelineScreen>
         child: Scaffold(
           drawer: const RoleBasedDrawer(),
           appBar: AppBar(
+            backgroundColor: cardColor,
+            surfaceTintColor: Colors.transparent,
             leadingWidth: AppLogoDrawerButton.barLeadingWidth,
             titleSpacing: AppLogoDrawerButton.barTitleSpacing,
             leading: AppLogoDrawerButton.auto(context),
             title: const Text('Clinical Timeline'),
+            bottom: PreferredSize(
+              preferredSize: const Size.fromHeight(1),
+              child: Divider(
+                height: 1,
+                thickness: 0.8,
+                color: borderColor.withValues(alpha: 0.65),
+              ),
+            ),
             actions: [
-              IconButton(
+              AppBarActionButton(
                 tooltip: _newestFirst ? 'Newest First' : 'Oldest First',
-                icon: Icon(
-                  _newestFirst
-                      ? Icons.vertical_align_top_rounded
-                      : Icons.vertical_align_bottom_rounded,
-                ),
+                icon: _newestFirst
+                    ? Icons.vertical_align_top_rounded
+                    : Icons.vertical_align_bottom_rounded,
                 onPressed: () {
+                  HapticUtils.selection();
                   setState(() {
                     _newestFirst = !_newestFirst;
                     _visibleLimit = _pageSize;
                   });
                 },
               ),
-              IconButton(
+              const SizedBox(width: 8),
+              AppBarActionButton(
                 tooltip: 'Refresh',
-                icon: const Icon(Icons.refresh_rounded),
-                onPressed: _load,
+                icon: Icons.refresh_rounded,
+                onPressed: () {
+                  HapticUtils.light();
+                  _load();
+                },
               ),
+              const SizedBox(width: 12),
             ],
           ),
           body: Column(

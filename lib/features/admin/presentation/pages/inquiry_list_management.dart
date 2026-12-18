@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
+import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
+import 'package:witte_dental_pms/core/theme/app_theme.dart';
+import 'package:witte_dental_pms/core/utils/haptic_utils.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
+import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
+import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
 class InquirylistManagement extends StatefulWidget {
   const InquirylistManagement({super.key});
@@ -208,14 +213,43 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
       return matchesSearch && matchesFilter && _matchesDateFilter(item);
     }).toList();
 
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
+        leading: AppLogoDrawerButton.auto(context),
         title: const Text('Inquiry List'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loadData,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 0.8,
+            color: borderColor.withValues(alpha: 0.65),
           ),
+        ),
+        actions: [
+          AppBarActionButton(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh',
+            onPressed: () {
+              HapticUtils.light();
+              _loadData();
+            },
+          ),
+          const SizedBox(width: 12),
         ],
       ),
       body: Column(
@@ -306,12 +340,25 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
                 ...['All', 'Waiting', 'Processed'].map((label) {
+                  final selected = _statusFilter == label;
                   return Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
                       label: Text(label),
-                      selected: _statusFilter == label,
-                      onSelected: (_) => setState(() => _statusFilter = label),
+                      selected: selected,
+                      showCheckmark: false,
+                      backgroundColor: cardColor,
+                      selectedColor: scheme.primary.withValues(alpha: 0.14),
+                      side: BorderSide(
+                        color: selected ? scheme.primary : borderColor,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      onSelected: (_) {
+                        HapticUtils.selection();
+                        setState(() => _statusFilter = label);
+                      },
                     ),
                   );
                 }),
@@ -350,61 +397,85 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
                                 .toLowerCase() ==
                             'waiting';
 
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(16),
-                            onTap: () => _openDetail(item),
-                            child: Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          name.isNotEmpty ? name : 'Patient',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleSmall,
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Material(
+                            color: cardColor,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: BorderSide(color: borderColor),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () {
+                                HapticUtils.light();
+                                _openDetail(item);
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.all(14),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            name.isNotEmpty ? name : 'Patient',
+                                            style: theme.textTheme.titleSmall
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                          ),
                                         ),
-                                      ),
-                                      HospitalStatusBadge(
-                                        label: isWaiting
-                                            ? 'Waiting'
-                                            : 'Processed',
+                                        HospitalStatusBadge(
+                                          label: isWaiting
+                                              ? 'Waiting'
+                                              : 'Processed',
+                                          color: isWaiting
+                                              ? AppTheme.warningColor
+                                              : AppTheme.successColor,
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Phone: ${item['phone'] ?? 'N/A'} • ${item['date'] ?? ''}',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      (item['enquiry'] ?? '').toString(),
+                                      maxLines: 3,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    if (isWaiting) ...[
+                                      const SizedBox(height: 10),
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: FilledButton.tonalIcon(
+                                          style: FilledButton.styleFrom(
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                          ),
+                                          onPressed: () {
+                                            HapticUtils.medium();
+                                            _markProcessed(item);
+                                          },
+                                          icon: const Icon(
+                                            Icons.check_rounded,
+                                            size: 16,
+                                          ),
+                                          label: const Text('Mark Reviewed'),
+                                        ),
                                       ),
                                     ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Phone: ${item['phone'] ?? 'N/A'} • ${item['date'] ?? ''}',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodySmall,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    (item['enquiry'] ?? '').toString(),
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  if (isWaiting) ...[
-                                    const SizedBox(height: 10),
-                                    Align(
-                                      alignment: Alignment.centerRight,
-                                      child: OutlinedButton.icon(
-                                        onPressed: () => _markProcessed(item),
-                                        icon: const Icon(
-                                          Icons.check_rounded,
-                                          size: 16,
-                                        ),
-                                        label: const Text('Mark Reviewed'),
-                                      ),
-                                    ),
                                   ],
-                                ],
+                                ),
                               ),
                             ),
                           ),

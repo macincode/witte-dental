@@ -11,8 +11,10 @@ import 'package:witte_dental_pms/features/auth/data/api/auth_api_service.dart';
 import 'package:witte_dental_pms/features/auth/data/models/user_model.dart';
 import 'package:witte_dental_pms/features/auth/domain/repositories/auth_repository.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:witte_dental_pms/features/patients/patient_book_appointment_screen.dart';
 import 'package:witte_dental_pms/features/patients/patient_my_details_screen.dart';
 import 'package:witte_dental_pms/features/patients/patient_portal_screens.dart';
+import 'package:witte_dental_pms/features/phase2/presentation/pages/witte_copilot_screen.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
 import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
@@ -64,6 +66,28 @@ class _StubPortalAuthController extends AuthController {
   int? get activeHospitalId => 1;
 
   @override
+  Map<String, dynamic>? get currentHospital =>
+      const {'id': 1, 'name': 'Witte Main Clinic'};
+
+  @override
+  List<dynamic> get patientMembers => const [
+    {
+      'id': 10,
+      'first_name': 'Aarav',
+      'surname': 'Kumar',
+      'phone': '9876543210',
+      'global_patient_id': 'UHID-2026-001',
+    },
+    {
+      'id': 11,
+      'first_name': 'Diya',
+      'surname': 'Kumar',
+      'phone': '9876543210',
+      'global_patient_id': 'UHID-2026-002',
+    },
+  ];
+
+  @override
   bool hasModuleAccess(String module) => true;
 
   @override
@@ -78,6 +102,43 @@ class _StubPortalApiServices extends ApiServices {
     Map<String, String>? headers,
     Options? options,
   }) async {
+    if (path == ApiEndpoints.getDoctorList) {
+      return Response(
+        requestOptions: RequestOptions(path: path),
+        statusCode: 200,
+        data: {
+          'status': true,
+          'data': [
+            {
+              'id': 7,
+              'name': 'Priya Nair',
+              'department_name': 'Endodontics',
+              'consultation_fee': 500,
+              'status': '1',
+            },
+          ],
+        },
+      );
+    }
+    if (path == ApiEndpoints.getMedicalRecords) {
+      return Response(
+        requestOptions: RequestOptions(path: path),
+        statusCode: 200,
+        data: {
+          'status': true,
+          'data': [
+            {
+              'id': 1,
+              'patient_id': 10,
+              'med_ran_id': 'MED-2026-01',
+              'astjma': '1',
+              'diabets': '0',
+              'other_conditions': 'Mild seasonal allergy',
+            },
+          ],
+        },
+      );
+    }
     if (path.contains('/payment-history') || path.contains('patient_payment')) {
       return Response(
         requestOptions: RequestOptions(path: path),
@@ -309,7 +370,7 @@ void main() {
   );
 
   testWidgets(
-    'PatientPrescriptionsScreen renders dosage pills, KPI strip, and Paid/Unpaid filter',
+    'PatientPrescriptionsScreen renders unified lean cards, opens detail sheet on tap, and filters Paid/Unpaid',
     (tester) async {
       await pumpPortalScreen(
         tester,
@@ -320,11 +381,18 @@ void main() {
 
       expect(find.text('My Prescriptions'), findsOneWidget);
       expect(find.text('Total Meds'), findsOneWidget);
+      expect(find.text('RX'), findsNWidgets(2));
       expect(find.text('Amoxicillin 500mg'), findsOneWidget);
       expect(find.text('Ketorolac DT'), findsOneWidget);
-      expect(find.text('Morning'), findsNWidgets(2));
-      expect(find.text('Night'), findsOneWidget);
+      expect(find.text('Morning'), findsNothing);
       expect(find.byIcon(Icons.chevron_right_rounded), findsNWidgets(2));
+
+      await tester.tap(find.text('Amoxicillin 500mg'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dosage Schedule'), findsOneWidget);
+      expect(find.text('Morning, Night'), findsOneWidget);
+      Navigator.of(tester.element(find.text('Dosage Schedule'))).pop();
+      await tester.pumpAndSettle();
 
       await tester.tap(find.widgetWithText(FilterChip, 'Unpaid'));
       await tester.pumpAndSettle();
@@ -368,13 +436,104 @@ void main() {
       expect(find.text('My Payments'), findsOneWidget);
       expect(find.text('Cumulative Payments'), findsOneWidget);
       expect(find.text('Billed'), findsOneWidget);
-      expect(find.text('Paid'), findsNWidgets(2));
-      expect(find.text('Due'), findsNWidgets(2));
+      expect(find.text('Paid'), findsOneWidget);
+      expect(find.text('Due'), findsOneWidget);
+      expect(find.text('BILL'), findsOneWidget);
       expect(find.text('Root Canal Review'), findsWidgets);
+
+      await tester.tap(find.text('Root Canal Review').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Due Balance'), findsOneWidget);
+      Navigator.of(tester.element(find.text('Due Balance'))).pop();
+      await tester.pumpAndSettle();
 
       await tester.tap(find.text('Prescriptions (1)'));
       await tester.pumpAndSettle();
       expect(find.text('Prescription Billing'), findsOneWidget);
+      expect(find.text('RX BILL'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'PatientBookAppointmentScreen renders 3-step booking flow, ChoiceChips, and currency-aware fee',
+    (tester) async {
+      await pumpPortalScreen(
+        tester,
+        screen: const PatientBookAppointmentScreen(),
+        size: const Size(390, 844),
+        theme: AppTheme.pureDarkTheme,
+      );
+
+      expect(find.text('Book Appointment'), findsOneWidget);
+      expect(find.text('Booking For'), findsOneWidget);
+      expect(find.text('Dentist & Visit Reason'), findsOneWidget);
+      expect(find.byType(ChoiceChip), findsNWidgets(5));
+
+      await tester.scrollUntilVisible(
+        find.text('Confirm Appointment'),
+        180,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Preferred Date & Time'), findsOneWidget);
+      expect(find.text('Confirm Appointment'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'PatientHistoryScreen, PatientFamilyScreen, PatientEnquiryScreen, and WitteCopilotScreen render modern patient UI',
+    (tester) async {
+      await pumpPortalScreen(
+        tester,
+        screen: const PatientHistoryScreen(),
+        size: const Size(390, 844),
+        theme: AppTheme.lightTheme,
+      );
+      expect(find.text('Medical History & Reports'), findsOneWidget);
+      expect(find.text('MED-2026-01'), findsOneWidget);
+      expect(find.text('Asthma'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      Get.reset();
+
+      await pumpPortalScreen(
+        tester,
+        screen: const PatientFamilyScreen(),
+        size: const Size(390, 844),
+        theme: AppTheme.darkTheme,
+      );
+      expect(find.text('Family Members'), findsOneWidget);
+      expect(find.text('Aarav Kumar'), findsOneWidget);
+      expect(find.text('Diya Kumar'), findsOneWidget);
+      expect(find.text('Active'), findsOneWidget);
+      expect(find.text('Switch'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      Get.reset();
+
+      await pumpPortalScreen(
+        tester,
+        screen: const PatientEnquiryScreen(),
+        size: const Size(390, 844),
+        theme: AppTheme.pureDarkTheme,
+      );
+      expect(find.text('Clinic Enquiry'), findsOneWidget);
+      expect(find.text('Message Your Care Team'), findsOneWidget);
+      expect(find.text('Appointment Help'), findsOneWidget);
+      await tester.tap(find.text('Appointment Help'));
+      await tester.pump();
+      expect(find.text('Appointment Help: '), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      Get.reset();
+
+      await pumpPortalScreen(
+        tester,
+        screen: const WitteCopilotScreen(),
+        size: const Size(390, 844),
+        theme: AppTheme.lightTheme,
+      );
+      expect(find.text('AI Care Assistant'), findsOneWidget);
+      expect(find.text('Your Private Care Assistant'), findsOneWidget);
     },
   );
 }

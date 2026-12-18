@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
+import 'package:witte_dental_pms/core/theme/app_theme.dart';
+import 'package:witte_dental_pms/core/utils/haptic_utils.dart';
 import 'package:witte_dental_pms/features/pharmacy/data/api/pharmacy_api_service.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
+import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
+import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
 class PharmacylistManagement extends StatefulWidget {
   const PharmacylistManagement({super.key});
@@ -88,19 +93,53 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
       return q.isEmpty || name.contains(q) || cat.contains(q);
     }).toList();
 
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
+        leading: AppLogoDrawerButton.auto(context),
         title: const Text('All Medicines List'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 0.8,
+            color: borderColor.withValues(alpha: 0.65),
+          ),
+        ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loadData,
+          AppBarActionButton(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh',
+            onPressed: () {
+              HapticUtils.light();
+              _loadData();
+            },
           ),
-          IconButton(
-            icon: const Icon(Icons.add_rounded),
-            onPressed: () =>
-                AddPharmacyHelper.addPharmacySheet(context, onSaved: _loadData),
+          const SizedBox(width: 8),
+          AppBarActionButton(
+            icon: Icons.add_rounded,
+            tooltip: 'Add Medicine',
+            isAccent: true,
+            onPressed: () {
+              HapticUtils.light();
+              AddPharmacyHelper.addPharmacySheet(context, onSaved: _loadData);
+            },
           ),
+          const SizedBox(width: 12),
         ],
       ),
       body: Column(
@@ -129,58 +168,90 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
                         final item = Map<String, dynamic>.from(
                           filtered[idx] as Map,
                         );
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          child: ListTile(
-                            onTap: () => _openDetail(item),
-                            contentPadding: const EdgeInsets.all(14),
-                            leading: CircleAvatar(
-                              backgroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .primary
-                                  .withValues(alpha: 0.12),
-                              child: Icon(
-                                Icons.medication_rounded,
-                                color: Theme.of(context).colorScheme.primary,
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Material(
+                            color: cardColor,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: BorderSide(color: borderColor),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: ListTile(
+                              onTap: () {
+                                HapticUtils.light();
+                                _openDetail(item);
+                              },
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
                               ),
-                            ),
-                            title: Text(
-                              (item['sub_name'] ?? item['name'] ?? '')
-                                  .toString(),
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                            subtitle: Text(
-                              'Category: ${item['category_name'] ?? 'General'} • ₹${item['price'] ?? '0'} • Stock: ${item['available_stock'] ?? item['stock'] ?? 0}',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: const Icon(Icons.edit_rounded),
-                                  onPressed: () =>
+                              leading: Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: scheme.primary.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
+                                  Icons.medication_rounded,
+                                  color: scheme.primary,
+                                  size: 21,
+                                ),
+                              ),
+                              title: Text(
+                                (item['sub_name'] ?? item['name'] ?? '')
+                                    .toString(),
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              subtitle: Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  'Category: ${item['category_name'] ?? 'General'} • ₹${item['price'] ?? '0'} • Stock: ${item['available_stock'] ?? item['stock'] ?? 0}',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Edit',
+                                    icon: Icon(
+                                      Icons.edit_rounded,
+                                      color: scheme.primary,
+                                    ),
+                                    onPressed: () {
+                                      HapticUtils.light();
                                       AddPharmacyHelper.addPharmacySheet(
                                         context,
                                         itemData: item,
                                         onSaved: _loadData,
-                                      ),
-                                ),
-                                IconButton(
-                                  icon: Icon(
-                                    Icons.delete_outline_rounded,
-                                    color: Theme.of(context).colorScheme.error,
+                                      );
+                                    },
                                   ),
-                                  onPressed: () async {
-                                    final id =
-                                        int.tryParse(item['id'].toString()) ??
-                                        0;
-                                    if (id > 0) {
-                                      await _api.deletePharmacyItem(id);
-                                      await _loadData();
-                                    }
-                                  },
-                                ),
-                              ],
+                                  IconButton(
+                                    tooltip: 'Delete',
+                                    icon: Icon(
+                                      Icons.delete_outline_rounded,
+                                      color: scheme.error,
+                                    ),
+                                    onPressed: () async {
+                                      HapticUtils.medium();
+                                      final id =
+                                          int.tryParse(item['id'].toString()) ??
+                                          0;
+                                      if (id > 0) {
+                                        await _api.deletePharmacyItem(id);
+                                        await _loadData();
+                                      }
+                                    },
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         );
@@ -240,6 +311,13 @@ class AddPharmacyHelper {
     var selectedCategoryId = resolveSelectedCat();
     var submitting = false;
 
+    final hostTheme = Theme.of(context);
+    final pureDark =
+        hostTheme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final sheetColor = pureDark
+        ? AppTheme.pureDarkSurfaceColor
+        : hostTheme.colorScheme.surface;
+
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -252,10 +330,15 @@ class AddPharmacyHelper {
           child: Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: Theme.of(ctx).colorScheme.surface,
+              color: sheetColor,
               borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(24),
               ),
+              border: pureDark
+                  ? const Border(
+                      top: BorderSide(color: AppTheme.pureDarkBorderColor),
+                    )
+                  : null,
             ),
             child: SingleChildScrollView(
               child: Column(
@@ -283,6 +366,7 @@ class AddPharmacyHelper {
                         child: mutableCategories.isNotEmpty
                             ? DropdownButtonFormField<int>(
                                 initialValue: selectedCategoryId,
+                                isExpanded: true,
                                 decoration: const InputDecoration(
                                   labelText: 'Category *',
                                 ),

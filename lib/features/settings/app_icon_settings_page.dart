@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../core/controllers/app_icon_controller.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/haptic_utils.dart';
 import '../shared/widgets/network_aware_widget.dart';
 import '../shared/widgets/theme_aware_app_bar.dart';
 
@@ -47,52 +49,65 @@ class AppIconSettingsPage extends StatelessWidget {
 
                     return Obx(() {
                       final isSelected = iconController.currentIcon == icon.id;
+                      final theme = Theme.of(context);
+                      final scheme = theme.colorScheme;
+                      final pureDark =
+                          theme.scaffoldBackgroundColor ==
+                          AppTheme.pureDarkBackgroundColor;
+                      final cardColor = pureDark
+                          ? AppTheme.pureDarkSurfaceColor
+                          : scheme.surface;
+                      final borderColor = pureDark
+                          ? AppTheme.pureDarkBorderColor
+                          : scheme.outlineVariant;
 
-                      return Card(
-                        elevation: isSelected ? 8 : 2,
+                      return Material(
+                        color: cardColor,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(
+                            color: isSelected ? scheme.primary : borderColor,
+                            width: isSelected ? 1.6 : 1,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
                         child: InkWell(
-                          onTap: () =>
-                              _changeIcon(context, iconController, icon.id),
-                          borderRadius: BorderRadius.circular(12),
+                          onTap: () {
+                            HapticUtils.selection();
+                            _changeIcon(context, iconController, icon.id);
+                          },
                           child: Padding(
-                            padding: const EdgeInsets.all(8),
+                            padding: const EdgeInsets.all(10),
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Container(
-                                  width: 40,
-                                  height: 40,
+                                  width: 42,
+                                  height: 42,
                                   decoration: BoxDecoration(
                                     color: isSelected
-                                        ? Theme.of(context).colorScheme.primary
-                                        : Theme.of(context)
-                                              .colorScheme
-                                              .surfaceContainerHighest,
-                                    borderRadius: BorderRadius.circular(8),
+                                        ? scheme.primary
+                                        : scheme.primary.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Icon(
-                                    Icons.local_hospital,
-                                    size: 24,
+                                    Icons.local_hospital_rounded,
+                                    size: 22,
                                     color: isSelected
-                                        ? Theme.of(context)
-                                              .colorScheme
-                                              .onPrimary
-                                        : Theme.of(context)
-                                              .colorScheme
-                                              .onSurfaceVariant,
+                                        ? scheme.onPrimary
+                                        : scheme.primary,
                                   ),
                                 ),
                                 const SizedBox(height: 8),
                                 Flexible(
                                   child: Text(
                                     icon.name,
-                                    style: Theme.of(context).textTheme.bodySmall
-                                        ?.copyWith(
-                                          fontWeight: isSelected
-                                              ? FontWeight.bold
-                                              : FontWeight.normal,
-                                        ),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      fontWeight: isSelected
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                    ),
                                     textAlign: TextAlign.center,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -102,23 +117,19 @@ class AppIconSettingsPage extends StatelessWidget {
                                   Container(
                                     margin: const EdgeInsets.only(top: 4),
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
+                                      horizontal: 8,
                                       vertical: 2,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary,
-                                      borderRadius: BorderRadius.circular(4),
+                                      color: scheme.primary,
+                                      borderRadius: BorderRadius.circular(10),
                                     ),
                                     child: Text(
                                       'active'.tr,
                                       style: TextStyle(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onPrimary,
-                                        fontSize: 8,
-                                        fontWeight: FontWeight.bold,
+                                        color: scheme.onPrimary,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                   ),

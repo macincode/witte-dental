@@ -6,7 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/haptic_utils.dart';
+import '../../../shared/widgets/hospital_ui.dart';
 
 class PatientConsentsNotesTab extends StatefulWidget {
   const PatientConsentsNotesTab({
@@ -393,64 +397,156 @@ class _PatientConsentsNotesTabState extends State<PatientConsentsNotesTab> {
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
 
+    final scheme = Theme.of(context).colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        Theme.of(context).scaffoldBackgroundColor ==
+            AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return RefreshIndicator(
+      color: scheme.primary,
       onRefresh: _loadAll,
       child: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Digital Consents',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              if (widget.canCaptureConsent)
-                FilledButton.icon(
-                  onPressed: _openSignConsentSheet,
-                  icon: const Icon(Icons.draw_rounded, size: 16),
-                  label: const Text('New Consent'),
+              const Expanded(
+                child: HospitalSectionHeader(
+                  title: 'Digital Consents',
+                  subtitle: 'Signed procedure consent forms',
                 ),
+              ),
+              if (widget.canCaptureConsent) ...[
+                const SizedBox(width: 10),
+                FilledButton.tonalIcon(
+                  onPressed: () {
+                    HapticUtils.light();
+                    _openSignConsentSheet();
+                  },
+                  style: FilledButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.draw_rounded, size: 16),
+                  label: const Text(
+                    'New Consent',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           if (_consents.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('No signed consent forms archived yet.'),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: borderColor),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.verified_user_outlined,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'No signed consent forms archived yet.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
               ),
             )
           else
             ..._consents.map(
-              (c) => Card(
+              (c) => Container(
                 margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  leading: const Icon(
-                    Icons.verified_outlined,
-                    color: Colors.green,
-                  ),
-                  title: Text(
-                    '${c['procedure_title'] ?? 'Consent Form'}',
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  subtitle: Text(
-                    'Signed by ${c['signer_name']} (${c['signer_role']}) • ${c['signed_at'] ?? ''}',
-                  ),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: AppTheme.successColor.withValues(
+                          alpha: pureDark ? 0.22 : 0.12,
+                        ),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: const Icon(
+                        Icons.verified_outlined,
+                        color: AppTheme.successColor,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${c['procedure_title'] ?? 'Consent Form'}',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Signed by ${c['signer_name']} (${c['signer_role']}) • ${c['signed_at'] ?? ''}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const HospitalStatusBadge(
+                      label: 'Signed',
+                      color: AppTheme.successColor,
+                    ),
+                  ],
                 ),
               ),
             ),
           const SizedBox(height: 18),
-          const Text(
-            'Clinical Notes & Addendum Integrity (24h Lock)',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+          const HospitalSectionHeader(
+            title: 'Clinical Notes & Addendums',
+            subtitle: 'Visit summaries & 24h integrity lock',
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           if (_notes.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text('No clinical visit notes recorded yet.'),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: borderColor),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.notes_rounded, color: scheme.onSurfaceVariant),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'No clinical visit notes recorded yet.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
               ),
             )
           else
@@ -459,79 +555,85 @@ class _PatientConsentsNotesTabState extends State<PatientConsentsNotesTab> {
               final addendums = (n['addendums'] as List?) ?? [];
               final sid = int.tryParse('${n['id']}') ?? 0;
 
-              return Card(
+              return Container(
                 margin: const EdgeInsets.only(bottom: 10),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(
-                            locked
-                                ? Icons.lock_rounded
-                                : Icons.lock_open_rounded,
-                            size: 16,
-                            color: locked ? Colors.green : Colors.orange,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          locked
+                              ? Icons.lock_rounded
+                              : Icons.lock_open_rounded,
+                          size: 16,
+                          color: locked
+                              ? AppTheme.successColor
+                              : AppTheme.warningColor,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '${n['appointment_code'] ?? '#AP'} ${n['stage_name'] != null ? '• ${n['stage_name']}' : ''}',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              '${n['appointment_code'] ?? '#AP'} ${n['stage_name'] != null ? '• ${n['stage_name']}' : ''}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                          Chip(
-                            label: Text(
-                              locked ? 'Locked' : 'Editable',
-                              style: const TextStyle(fontSize: 11),
-                            ),
-                            visualDensity: VisualDensity.compact,
-                          ),
-                        ],
+                        ),
+                        HospitalStatusBadge(
+                          label: locked ? 'Locked' : 'Editable',
+                          color: locked
+                              ? AppTheme.successColor
+                              : AppTheme.warningColor,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text('${n['summary'] ?? ''}'),
+                    if (addendums.isNotEmpty) ...[
+                      Divider(
+                        height: 18,
+                        color: borderColor.withValues(alpha: 0.7),
                       ),
-                      const SizedBox(height: 6),
-                      Text('${n['summary'] ?? ''}'),
-                      if (addendums.isNotEmpty) ...[
-                        const Divider(height: 16),
-                        ...addendums.map(
-                          (a) => Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Text(
-                              'Addendum (${a['author_name']} • ${a['signed_at']}): ${a['addendum_text']}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
+                      ...addendums.map(
+                        (a) => Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text(
+                            'Addendum (${a['author_name']} • ${a['signed_at']}): ${a['addendum_text']}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: scheme.primary,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ),
-                      ],
-                      if (widget.canSignNotes && sid > 0) ...[
-                        const SizedBox(height: 8),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: locked
-                              ? OutlinedButton.icon(
-                                  onPressed: () => _addAddendum(sid),
-                                  icon: const Icon(Icons.add, size: 16),
-                                  label: const Text('Add Addendum'),
-                                )
-                              : FilledButton.icon(
-                                  onPressed: () => _signNote(sid),
-                                  icon: const Icon(
-                                    Icons.verified_rounded,
-                                    size: 16,
-                                  ),
-                                  label: const Text('Sign & Lock'),
-                                ),
-                        ),
-                      ],
+                      ),
                     ],
-                  ),
+                    if (widget.canSignNotes && sid > 0) ...[
+                      const SizedBox(height: 10),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: locked
+                            ? OutlinedButton.icon(
+                                onPressed: () => _addAddendum(sid),
+                                icon: const Icon(Icons.add, size: 16),
+                                label: const Text('Add Addendum'),
+                              )
+                            : FilledButton.icon(
+                                onPressed: () => _signNote(sid),
+                                icon: const Icon(
+                                  Icons.verified_rounded,
+                                  size: 16,
+                                ),
+                                label: const Text('Sign & Lock'),
+                              ),
+                      ),
+                    ],
+                  ],
                 ),
               );
             }),

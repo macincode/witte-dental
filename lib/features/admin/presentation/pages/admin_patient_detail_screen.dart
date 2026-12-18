@@ -6,7 +6,10 @@ import 'package:get/get.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/haptic_utils.dart';
 import '../../../../core/utils/treatment_formatter.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../dicom/data/api/dicom_api_service.dart';
@@ -19,6 +22,8 @@ import '../../../phase2/presentation/pages/specialty_vitals_screen.dart';
 import '../../../phase2/presentation/widgets/lab_case_attachments_sheet.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/medical_reports_section.dart';
+import '../../../shared/widgets/role_based_drawer.dart';
+import '../../../shared/widgets/theme_aware_app_bar.dart';
 import '../../../treatments/presentation/widgets/patient_diagnosis_treatment_tab.dart';
 import '../controllers/admin_patient_controller.dart';
 import 'patient_list_management.dart';
@@ -313,28 +318,59 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
     final initial = _fullName.isNotEmpty ? _fullName[0].toUpperCase() : 'P';
     final isActive = _patient['status'] == 1;
 
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
+        leadingWidth: AppLogoDrawerButton.barLeadingWidth,
+        titleSpacing: AppLogoDrawerButton.barTitleSpacing,
+        leading: AppLogoDrawerButton.auto(context),
         title: const Text('Patient Profile'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 0.8,
+            color: borderColor.withValues(alpha: 0.65),
+          ),
+        ),
         actions: [
-          IconButton(
+          AppBarActionButton(
             tooltip: 'Edit Patient',
-            icon: const Icon(Icons.edit_outlined),
-            onPressed: () => AddPatientHelper.addPatientSheet(
-              context,
-              patientData: _patient,
-            ),
+            icon: Icons.edit_outlined,
+            isAccent: true,
+            onPressed: () {
+              HapticUtils.light();
+              AddPatientHelper.addPatientSheet(
+                context,
+                patientData: _patient,
+              );
+            },
           ),
-          IconButton(
+          const SizedBox(width: 8),
+          AppBarActionButton(
             tooltip: 'Refresh',
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loadAllDetails,
+            icon: Icons.refresh_rounded,
+            onPressed: () {
+              HapticUtils.light();
+              _loadAllDetails();
+            },
           ),
+          const SizedBox(width: 12),
         ],
       ),
       body: NestedScrollView(
@@ -486,42 +522,45 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                   ),
                   const SizedBox(height: 10),
                   // Compact Demographics Strip
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        children: [
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: cardColor,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: Column(
+                      children: [
+                        _DemoRow(
+                          icon: Icons.cake_outlined,
+                          label: 'DOB / Profession',
+                          value: [
+                            if ((_patient['dob'] ?? '').toString().isNotEmpty)
+                              formatAppointmentDate(_patient['dob']),
+                            if ((_patient['profession'] ?? '')
+                                .toString()
+                                .isNotEmpty)
+                              _patient['profession'].toString(),
+                          ].join(' • '),
+                        ),
+                        Divider(height: 16, color: borderColor),
+                        _DemoRow(
+                          icon: Icons.location_on_outlined,
+                          label: 'Address',
+                          value: (_patient['address'] ?? '-').toString(),
+                        ),
+                        if ((_patient['primary_contact_name'] ?? '')
+                            .toString()
+                            .isNotEmpty) ...[
+                          Divider(height: 16, color: borderColor),
                           _DemoRow(
-                            icon: Icons.cake_outlined,
-                            label: 'DOB / Profession',
-                            value: [
-                              if ((_patient['dob'] ?? '').toString().isNotEmpty)
-                                formatAppointmentDate(_patient['dob']),
-                              if ((_patient['profession'] ?? '')
-                                  .toString()
-                                  .isNotEmpty)
-                                _patient['profession'].toString(),
-                            ].join(' • '),
+                            icon: Icons.contact_emergency_outlined,
+                            label: 'Emergency Contact',
+                            value:
+                                '${_patient['primary_contact_name']} (${_patient['relationship'] ?? '-'}) • ${_patient['contact_mobile'] ?? '-'}',
                           ),
-                          const Divider(height: 16),
-                          _DemoRow(
-                            icon: Icons.location_on_outlined,
-                            label: 'Address',
-                            value: (_patient['address'] ?? '-').toString(),
-                          ),
-                          if ((_patient['primary_contact_name'] ?? '')
-                              .toString()
-                              .isNotEmpty) ...[
-                            const Divider(height: 16),
-                            _DemoRow(
-                              icon: Icons.contact_emergency_outlined,
-                              label: 'Emergency Contact',
-                              value:
-                                  '${_patient['primary_contact_name']} (${_patient['relationship'] ?? '-'}) • ${_patient['contact_mobile'] ?? '-'}',
-                            ),
-                          ],
                         ],
-                      ),
+                      ],
                     ),
                   ),
                   PatientSafetyAlertsBanner(
@@ -604,82 +643,102 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
   }
 
   Widget _buildOverviewAndMedicalTab() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         // AI Clinical Summary Card (HTML parsed cleanly!)
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: borderColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
                       Icons.auto_awesome_rounded,
-                      color: Theme.of(context).colorScheme.primary,
+                      color: scheme.primary,
+                      size: 18,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'AI Clinical Summary',
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                    ),
-                    FilledButton.tonalIcon(
-                      onPressed: _generatingAi ? null : _generateAiSummary,
-                      icon: _generatingAi
-                          ? const SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.auto_awesome, size: 16),
-                      label: Text(_aiSummary == null ? 'Generate' : 'Refresh'),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (_generatingAi)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 20),
-                    child: Center(
-                      child: Text(
-                        'Analyzing patient history & prescriptions...',
-                      ),
-                    ),
-                  )
-                else if (_aiError != null)
-                  Text(
-                    _aiError!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  )
-                else if (_aiSummary != null && _aiSummary!.trim().isNotEmpty)
-                  HospitalFormattedSummary(rawSummary: _aiSummary!)
-                else
-                  Text(
-                    'Tap "Generate" to create a structured clinical overview from this patient\'s medical records, treatment plans, and prescriptions.',
-                    style: Theme.of(context).textTheme.bodySmall,
                   ),
-              ],
-            ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'AI Clinical Summary',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  FilledButton.tonalIcon(
+                    onPressed: _generatingAi ? null : _generateAiSummary,
+                    icon: _generatingAi
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.auto_awesome, size: 16),
+                    label: Text(_aiSummary == null ? 'Generate' : 'Refresh'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (_generatingAi)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Center(
+                    child: Text('Analyzing patient history & prescriptions...'),
+                  ),
+                )
+              else if (_aiError != null)
+                Text(
+                  _aiError!,
+                  style: TextStyle(color: scheme.error),
+                )
+              else if (_aiSummary != null && _aiSummary!.trim().isNotEmpty)
+                HospitalFormattedSummary(rawSummary: _aiSummary!)
+              else
+                Text(
+                  'Tap "Generate" to create a structured clinical overview from this patient\'s medical records, treatment plans, and prescriptions.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+            ],
           ),
         ),
-        const SizedBox(height: 16),
-        Text(
-          'Medical History (${_medicalRecords.length})',
-          style: Theme.of(context).textTheme.titleMedium,
+        const SizedBox(height: 18),
+        HospitalSectionHeader(
+          title: 'Medical History (${_medicalRecords.length})',
         ),
         const SizedBox(height: 8),
         if (_medicalRecords.isEmpty)
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(20),
-              child: Text('No general medical history recorded yet.'),
-            ),
+          const HospitalEmptyState(
+            icon: Icons.medical_information_outlined,
+            title: 'No general medical history recorded yet.',
           )
         else
           ..._medicalRecords.map((r) {
@@ -715,33 +774,38 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                 r['mention_others'].toString(),
             ];
 
-            return Card(
+            return Container(
               margin: const EdgeInsets.only(bottom: 10),
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      (r['med_ran_id'] ?? 'Medical Screening').toString(),
-                      style: Theme.of(context).textTheme.titleSmall,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: borderColor),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    (r['med_ran_id'] ?? 'Medical Screening').toString(),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Conditions: ${conditions.isEmpty ? 'None reported' : conditions.join(', ')}',
-                    ),
-                    Text(
-                      'Allergies: ${allergies.isEmpty ? 'None reported' : allergies.join(', ')}',
-                    ),
-                    if ((r['medication'] ?? '').toString().trim().isNotEmpty)
-                      Text('Current Medication: ${r['medication']}'),
-                    if ((r['other_conditions'] ?? '')
-                        .toString()
-                        .trim()
-                        .isNotEmpty)
-                      Text('Notes: ${r['other_conditions']}'),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Conditions: ${conditions.isEmpty ? 'None reported' : conditions.join(', ')}',
+                  ),
+                  Text(
+                    'Allergies: ${allergies.isEmpty ? 'None reported' : allergies.join(', ')}',
+                  ),
+                  if ((r['medication'] ?? '').toString().trim().isNotEmpty)
+                    Text('Current Medication: ${r['medication']}'),
+                  if ((r['other_conditions'] ?? '')
+                      .toString()
+                      .trim()
+                      .isNotEmpty)
+                    Text('Notes: ${r['other_conditions']}'),
+                ],
               ),
             );
           }),
@@ -756,6 +820,17 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
         title: 'No visits found for this patient',
       );
     }
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return ListView.separated(
       padding: const EdgeInsets.all(16),
       itemCount: _appointments.length,
@@ -770,13 +845,31 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
         final date = formatAppointmentDate(a['appointment_date']);
         final time = (a['appointment_time'] ?? '').toString();
 
-        return Card(
+        return Material(
+          color: cardColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: borderColor),
+          ),
+          clipBehavior: Clip.antiAlias,
           child: ListTile(
             contentPadding: const EdgeInsets.all(14),
-            leading: const CircleAvatar(child: Icon(Icons.event_note_rounded)),
+            leading: Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: scheme.primary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.event_note_rounded,
+                color: scheme.primary,
+                size: 20,
+              ),
+            ),
             title: Text(
               treatment,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             subtitle: Text(
               '$doctor\n$date ${time.isNotEmpty ? '• $time' : ''}',
@@ -796,6 +889,17 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
         title: 'No prescriptions recorded',
       );
     }
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return ListView.separated(
       padding: const EdgeInsets.all(16),
       itemCount: _prescriptions.length,
@@ -813,13 +917,31 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
           if ('${p['night'] ?? ''}' == '1' || p['night'] == true) 'N',
         ].join('-');
 
-        return Card(
+        return Material(
+          color: cardColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: borderColor),
+          ),
+          clipBehavior: Clip.antiAlias,
           child: ListTile(
             contentPadding: const EdgeInsets.all(14),
-            leading: const CircleAvatar(child: Icon(Icons.medication_rounded)),
+            leading: Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: AppTheme.tealAccent.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(
+                Icons.medication_rounded,
+                color: AppTheme.tealAccent,
+                size: 20,
+              ),
+            ),
             title: Text(
               '$med (Qty: $qty)',
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             subtitle: Text(
               [
@@ -832,7 +954,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
             trailing: p['total_amt'] != null
                 ? Text(
                     '₹${p['total_amt']}',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   )
                 : null,
           ),
@@ -885,6 +1007,17 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
         title: 'No lab cases linked to this patient',
       );
     }
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return ListView.separated(
       padding: const EdgeInsets.all(16),
       itemCount: _labCases.length,
@@ -895,25 +1028,46 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
             (c['caseType'] ?? c['labName'] ?? c['title'] ?? 'Lab Case')
                 .toString();
         final status = (c['status'] ?? c['stage'] ?? 'Pending').toString();
-        return Card(
+        return Material(
+          color: cardColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: BorderSide(color: borderColor),
+          ),
+          clipBehavior: Clip.antiAlias,
           child: ListTile(
             contentPadding: const EdgeInsets.all(14),
-            leading: const CircleAvatar(child: Icon(Icons.biotech_rounded)),
+            leading: Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: scheme.primary.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(
+                Icons.biotech_rounded,
+                color: scheme.primary,
+                size: 20,
+              ),
+            ),
             title: Text(
               title,
-              style: const TextStyle(fontWeight: FontWeight.w600),
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
             subtitle: Text((c['notes'] ?? c['createdAt'] ?? '').toString()),
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  icon: const Icon(Icons.view_in_ar_rounded),
+                  icon: Icon(Icons.view_in_ar_rounded, color: scheme.primary),
                   tooltip: '3D Scans & Timeline',
-                  onPressed: () => LabCaseAttachmentsSheet.showAttachments(
-                    context,
-                    labCase: c,
-                  ),
+                  onPressed: () {
+                    HapticUtils.light();
+                    LabCaseAttachmentsSheet.showAttachments(
+                      context,
+                      labCase: c,
+                    );
+                  },
                 ),
                 HospitalStatusBadge(label: status),
               ],
@@ -996,12 +1150,29 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
   }
 
   Widget _buildDicomTab() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     final uploadBar = Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       child: Row(
         children: [
           Expanded(
             child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
               onPressed: _uploadingDicom ? null : _pickAndUploadDicom,
               icon: _uploadingDicom
                   ? const SizedBox(
@@ -1053,20 +1224,42 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                           f['study_description'] ??
                           'DICOM Study')
                       .toString();
-              return Card(
+              return Material(
+                color: cardColor,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(color: borderColor),
+                ),
+                clipBehavior: Clip.antiAlias,
                 child: ListTile(
-                  onTap: () => DicomViewerSheet.show(context, f),
-                  leading: const CircleAvatar(
-                    child: Icon(Icons.medical_services),
+                  onTap: () {
+                    HapticUtils.light();
+                    DicomViewerSheet.show(context, f);
+                  },
+                  leading: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      Icons.medical_services_rounded,
+                      color: scheme.primary,
+                      size: 20,
+                    ),
                   ),
                   title: Text(
                     title,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   subtitle: Text(
                     '${f['modality'] ?? 'Dental'} • ${formatAppointmentDate(f['study_date'] ?? f['created_at'])}',
                   ),
-                  trailing: const Icon(Icons.visibility_rounded),
+                  trailing: Icon(
+                    Icons.visibility_rounded,
+                    color: scheme.primary,
+                  ),
                 ),
               );
             },
@@ -1159,10 +1352,25 @@ class _PinnedTabBarDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
+    final theme = Theme.of(context);
+    final pureDark =
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final surface = pureDark
+        ? AppTheme.pureDarkSurfaceColor
+        : theme.colorScheme.surface;
+    final border = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : theme.colorScheme.outlineVariant;
     return Material(
-      color: Theme.of(context).colorScheme.surface,
+      color: surface,
       elevation: overlapsContent ? 1 : 0,
-      child: tabBar,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          tabBar,
+          Divider(height: 1, thickness: 0.8, color: border),
+        ],
+      ),
     );
   }
 

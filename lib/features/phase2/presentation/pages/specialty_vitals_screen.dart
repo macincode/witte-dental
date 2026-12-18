@@ -4,11 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
+import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/haptic_utils.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
+import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class SpecialtyVitalsScreen extends StatefulWidget {
   const SpecialtyVitalsScreen({
@@ -103,10 +106,21 @@ class _SpecialtyVitalsScreenState extends State<SpecialtyVitalsScreen>
   }
 
   Future<void> _openVitalsSheet() async {
+    final theme = Theme.of(context);
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      backgroundColor: pureDark
+          ? AppTheme.pureDarkSurfaceColor
+          : theme.colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => _LogVitalsSheet(
         api: _api,
         fixedPatientId: widget.patientId,
@@ -118,6 +132,17 @@ class _SpecialtyVitalsScreenState extends State<SpecialtyVitalsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     final tabBar = TabBar(
       controller: _tabController,
       tabs: const [
@@ -143,21 +168,42 @@ class _SpecialtyVitalsScreenState extends State<SpecialtyVitalsScreen>
                   itemBuilder: (_, idx) {
                     final v = _vitals[idx];
                     final alert = (v['safety_alert'] ?? '').toString();
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: ListTile(
-                        leading: Icon(
-                          alert.isNotEmpty
-                              ? Icons.warning_amber_rounded
-                              : Icons.verified_user_rounded,
-                          color: alert.isNotEmpty ? Colors.red : Colors.teal,
+                    final hasAlert = alert.isNotEmpty;
+                    final badgeColor = hasAlert
+                        ? AppTheme.errorColor
+                        : AppTheme.tealAccent;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Material(
+                        color: cardColor,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(color: borderColor),
                         ),
-                        title: Text(
-                          '${v['patient_name'] ?? 'Patient'} • ASA ${v['asa_grade'] ?? 'I'}',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: Text(
-                          'BP ${v['bp_systolic'] ?? '-'}/${v['bp_diastolic'] ?? '-'} • SpO2 ${v['spo2_pct'] ?? '-'}% • LA ${v['la_carpules'] ?? 0} carpules${alert.isNotEmpty ? '\nALERT: $alert' : ''}',
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          leading: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: badgeColor.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: Icon(
+                              hasAlert
+                                  ? Icons.warning_amber_rounded
+                                  : Icons.verified_user_rounded,
+                              color: badgeColor,
+                              size: 20,
+                            ),
+                          ),
+                          title: Text(
+                            '${v['patient_name'] ?? 'Patient'} • ASA ${v['asa_grade'] ?? 'I'}',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            'BP ${v['bp_systolic'] ?? '-'}/${v['bp_diastolic'] ?? '-'} • SpO2 ${v['spo2_pct'] ?? '-'}% • LA ${v['la_carpules'] ?? 0} carpules${hasAlert ? '\nALERT: $alert' : ''}',
+                          ),
                         ),
                       ),
                     );
@@ -177,15 +223,36 @@ class _SpecialtyVitalsScreenState extends State<SpecialtyVitalsScreen>
                     final cd = (f['clinical_data'] is Map)
                         ? f['clinical_data'] as Map
                         : const {};
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      child: ListTile(
-                        title: Text(
-                          '${f['title'] ?? 'Specialty'} ${f['tooth_number'] != null ? '(#${f['tooth_number']})' : ''}',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Material(
+                        color: cardColor,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(color: borderColor),
                         ),
-                        subtitle: Text(
-                          '${f['patient_name'] ?? 'Patient'} • ${(f['specialty_type'] ?? '').toString().toUpperCase()}\n${cd['primary_metric'] ?? ''} ${cd['notes_udi'] ?? ''}',
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          leading: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              color: scheme.primary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: Icon(
+                              Icons.biotech_rounded,
+                              color: scheme.primary,
+                              size: 20,
+                            ),
+                          ),
+                          title: Text(
+                            '${f['title'] ?? 'Specialty'} ${f['tooth_number'] != null ? '(#${f['tooth_number']})' : ''}',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            '${f['patient_name'] ?? 'Patient'} • ${(f['specialty_type'] ?? '').toString().toUpperCase()}\n${cd['primary_metric'] ?? ''} ${cd['notes_udi'] ?? ''}',
+                          ),
                         ),
                       ),
                     );
@@ -199,7 +266,16 @@ class _SpecialtyVitalsScreenState extends State<SpecialtyVitalsScreen>
         children: [
           Column(
             children: [
-              tabBar,
+              Material(
+                color: cardColor,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    tabBar,
+                    Divider(height: 1, thickness: 0.8, color: borderColor),
+                  ],
+                ),
+              ),
               Expanded(child: bodyContent),
             ],
           ),
@@ -220,6 +296,8 @@ class _SpecialtyVitalsScreenState extends State<SpecialtyVitalsScreen>
     return Scaffold(
       drawer: widget.patientId == null ? const RoleBasedDrawer() : null,
       appBar: AppBar(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
         leadingWidth: widget.patientId == null
             ? AppLogoDrawerButton.barLeadingWidth
             : null,
@@ -231,12 +309,30 @@ class _SpecialtyVitalsScreenState extends State<SpecialtyVitalsScreen>
             : null,
         title: const Text('Vitals & Specialty Sheets'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loadData,
+          AppBarActionButton(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh',
+            onPressed: () {
+              HapticUtils.light();
+              _loadData();
+            },
           ),
+          const SizedBox(width: 12),
         ],
-        bottom: tabBar,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(kTextTabBarHeight + 1),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              tabBar,
+              Divider(
+                height: 1,
+                thickness: 0.8,
+                color: borderColor.withValues(alpha: 0.65),
+              ),
+            ],
+          ),
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openVitalsSheet,

@@ -138,15 +138,24 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
     final descCtrl = TextEditingController();
     var uploading = false;
 
+    final hostTheme = Theme.of(context);
+    final pureDark =
+        hostTheme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
     final uploaded = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
+      backgroundColor: pureDark
+          ? AppTheme.pureDarkSurfaceColor
+          : hostTheme.colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => Padding(
           padding: EdgeInsets.fromLTRB(
             20,
-            8,
+            6,
             20,
             MediaQuery.of(ctx).viewInsets.bottom + 24,
           ),
@@ -155,16 +164,45 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Upload Medical Report',
-                  style: Theme.of(ctx).textTheme.titleLarge,
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: hostTheme.colorScheme.primary.withValues(
+                          alpha: 0.14,
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.upload_file_rounded,
+                        color: hostTheme.colorScheme.primary,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Upload Medical Report',
+                            style: Theme.of(ctx).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          Text(
+                            'Attach a lab test, scan, or document to this patient profile.',
+                            style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                              color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'Attach a lab test, scan, or document to this patient profile.',
-                  style: Theme.of(ctx).textTheme.bodySmall,
-                ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 if (_categories.isNotEmpty)
                   DropdownButtonFormField<int>(
                     initialValue: chosenCatId,
@@ -438,22 +476,49 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
     }
 
     if (_isImagePath(url)) {
+      final theme = Theme.of(context);
+      final scheme = theme.colorScheme;
+      final pureDark =
+          theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+      final dialogColor = pureDark
+          ? AppTheme.pureDarkSurfaceColor
+          : scheme.surface;
+      final borderColor = pureDark
+          ? AppTheme.pureDarkBorderColor
+          : scheme.outlineVariant;
+
       await showDialog<void>(
         context: context,
         builder: (ctx) => Dialog(
+          backgroundColor: dialogColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: borderColor),
+          ),
           clipBehavior: Clip.antiAlias,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               AppBar(
                 automaticallyImplyLeading: false,
+                backgroundColor: dialogColor,
+                foregroundColor: scheme.onSurface,
+                surfaceTintColor: Colors.transparent,
                 titleSpacing: 16,
                 title: Text(
                   (report['category_name'] ?? 'Medical Report').toString(),
-                  style: const TextStyle(fontSize: 16),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                bottom: PreferredSize(
+                  preferredSize: const Size.fromHeight(1),
+                  child: Divider(height: 1, thickness: 1, color: borderColor),
                 ),
                 actions: [
                   IconButton(
+                    tooltip: 'Open in Browser',
                     icon: const Icon(Icons.open_in_new_rounded),
                     onPressed: () => launchUrl(
                       Uri.parse(url),
@@ -461,6 +526,7 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
                     ),
                   ),
                   IconButton(
+                    tooltip: 'Close',
                     icon: const Icon(Icons.close_rounded),
                     onPressed: () => Navigator.of(ctx).pop(),
                   ),
@@ -504,6 +570,15 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
       return const Center(child: CircularProgressIndicator());
     }
 
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     final filtered = _reports.where((r) {
       if (_selectedCategoryId == null) return true;
       return int.tryParse('${r['category_id'] ?? ''}') == _selectedCategoryId;
@@ -515,16 +590,16 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
         padding: const EdgeInsets.all(16),
         children: [
           if (widget.canUpload)
-            Row(
-              children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    onPressed: _openUploadSheet,
-                    icon: const Icon(Icons.upload_file_rounded),
-                    label: const Text('Upload Medical Report'),
-                  ),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
                 ),
-              ],
+              ),
+              onPressed: _openUploadSheet,
+              icon: const Icon(Icons.upload_file_rounded),
+              label: const Text('Upload Medical Report'),
             ),
           if (_categories.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -537,6 +612,17 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
                     child: ChoiceChip(
                       label: Text('All (${_reports.length})'),
                       selected: _selectedCategoryId == null,
+                      showCheckmark: false,
+                      backgroundColor: cardColor,
+                      selectedColor: scheme.primary.withValues(alpha: 0.14),
+                      side: BorderSide(
+                        color: _selectedCategoryId == null
+                            ? scheme.primary
+                            : borderColor,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
                       onSelected: (_) =>
                           setState(() => _selectedCategoryId = null),
                     ),
@@ -549,11 +635,21 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
                               int.tryParse('${r['category_id'] ?? ''}') == cid,
                         )
                         .length;
+                    final selected = _selectedCategoryId == cid;
                     return Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: ChoiceChip(
                         label: Text('${cat['name'] ?? 'Type'} ($count)'),
-                        selected: _selectedCategoryId == cid,
+                        selected: selected,
+                        showCheckmark: false,
+                        backgroundColor: cardColor,
+                        selectedColor: scheme.primary.withValues(alpha: 0.14),
+                        side: BorderSide(
+                          color: selected ? scheme.primary : borderColor,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                        ),
                         onSelected: (_) =>
                             setState(() => _selectedCategoryId = cid),
                       ),
@@ -568,7 +664,8 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
             const HospitalEmptyState(
               icon: Icons.folder_copy_outlined,
               title: 'No medical reports found',
-              subtitle: 'Uploaded X-rays, lab reports, and scanned documents will appear here.',
+              subtitle:
+                  'Uploaded X-rays, lab reports, and scanned documents will appear here.',
             )
           else
             ...filtered.map((r) {
@@ -580,58 +677,105 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
               final note = (r['medical_document'] ?? '').toString().trim();
               final date = formatAppointmentDate(r['created_at']);
 
-              return Card(
-                margin: const EdgeInsets.only(bottom: 10),
-                child: ListTile(
-                  onTap: () => _openReportViewer(r),
-                  contentPadding: const EdgeInsets.all(12),
-                  leading: isImg && docUrl.isNotEmpty
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: CachedNetworkImage(
-                            imageUrl: docUrl,
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Material(
+                  color: cardColor,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(color: borderColor),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    onTap: () => _openReportViewer(r),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 8,
+                    ),
+                    leading: isImg && docUrl.isNotEmpty
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: CachedNetworkImage(
+                              imageUrl: docUrl,
+                              width: 48,
+                              height: 48,
+                              fit: BoxFit.cover,
+                              errorWidget: (_, __, ___) => Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  color: scheme.primary.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Icon(
+                                  Icons.description_outlined,
+                                  color: scheme.primary,
+                                ),
+                              ),
+                            ),
+                          )
+                        : Container(
                             width: 48,
                             height: 48,
-                            fit: BoxFit.cover,
-                            errorWidget: (_, __, ___) => const CircleAvatar(
-                              child: Icon(Icons.description_outlined),
+                            decoration: BoxDecoration(
+                              color: scheme.primary.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              Icons.picture_as_pdf_rounded,
+                              color: scheme.primary,
                             ),
                           ),
-                        )
-                      : const CircleAvatar(
-                          child: Icon(Icons.picture_as_pdf_rounded),
-                        ),
-                  title: Text(
-                    note.isNotEmpty ? note : category,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 2),
-                      Text('$category • $date'),
-                    ],
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: 'View Report',
-                        icon: const Icon(Icons.visibility_outlined),
-                        onPressed: () => _openReportViewer(r),
+                    title: Text(
+                      note.isNotEmpty ? note : category,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
-                      if (widget.canDelete)
-                        IconButton(
-                          tooltip: 'Delete Report',
-                          icon: const Icon(
-                            Icons.delete_outline_rounded,
-                            color: AppTheme.errorColor,
+                    ),
+                    subtitle: Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Wrap(
+                        spacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          HospitalStatusBadge(
+                            label: category,
+                            color: scheme.primary,
                           ),
-                          onPressed: () => _deleteReport(r),
+                          if (date.isNotEmpty)
+                            Text(
+                              date,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'View Report',
+                          icon: Icon(
+                            Icons.visibility_outlined,
+                            color: scheme.primary,
+                          ),
+                          onPressed: () => _openReportViewer(r),
                         ),
-                    ],
+                        if (widget.canDelete)
+                          IconButton(
+                            tooltip: 'Delete Report',
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              color: AppTheme.errorColor,
+                            ),
+                            onPressed: () => _deleteReport(r),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               );

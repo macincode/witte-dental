@@ -1,6 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:witte_dental_pms/core/theme/app_theme.dart';
+import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
 import '../../data/models/staff_model.dart';
 
@@ -10,16 +12,21 @@ class StaffDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final staff = Get.arguments as Staff;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    const primaryBlue = Color(0xFF145BD9);
-    final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark =
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final primaryBlue = scheme.primary;
+    final cardColor = pureDark
+        ? AppTheme.pureDarkSurfaceColor
+        : (isDark ? scheme.surface : Colors.white);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(staff.fullName),
-        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        foregroundColor: isDark ? Colors.white : Colors.black87,
-        elevation: 0,
+      appBar: ThemeAwareAppBar(
+        title: staff.fullName,
+        showDrawerLogo: true,
+        centerTitle: false,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -159,34 +166,36 @@ class StaffDetailsScreen extends StatelessWidget {
     Color cardColor,
     bool isDark,
   ) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withValues(alpha: 0.1),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+    return Builder(
+      builder: (context) {
+        final theme = Theme.of(context);
+        final pureDark =
+            theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+        final borderColor = pureDark
+            ? AppTheme.pureDarkBorderColor
+            : theme.colorScheme.outlineVariant;
+        return Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: borderColor),
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: isDark ? Colors.white : Colors.black87,
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 14),
+              ...children,
+            ],
           ),
-          const SizedBox(height: 16),
-          ...children,
-        ],
-      ),
+        );
+      },
     );
   }
 

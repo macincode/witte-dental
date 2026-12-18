@@ -13,6 +13,7 @@ import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../payments/razorpay_payment_helper.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
+import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class LoyaltyMembershipScreen extends StatefulWidget {
   const LoyaltyMembershipScreen({
@@ -345,10 +346,20 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
   }
 
   Future<void> _openRefillSheet() async {
+    final theme = Theme.of(context);
+    final pureDark =
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: pureDark
+          ? AppTheme.pureDarkSurfaceColor
+          : theme.colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (_) => _RefillRequestSheet(
         api: _api,
         patients: _auth.isPatient ? const [] : _patients,
@@ -406,17 +417,23 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
     final refCode = (_wallet['referral_code'] ?? '').toString();
 
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
+      drawer: RoleBasedDrawer.forScreen(context),
       appBar: AppBar(
+        surfaceTintColor: Colors.transparent,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Memberships, Loyalty & Refills'),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loadAll,
+          AppBarActionButton(
+            tooltip: 'Refresh',
+            icon: Icons.refresh_rounded,
+            onPressed: () {
+              HapticUtils.light();
+              _loadAll();
+            },
           ),
+          const SizedBox(width: 12),
         ],
         bottom: TabBar(
           controller: _tabController,
@@ -560,16 +577,25 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
                           ),
                           const SizedBox(height: 8),
                           if (_memberships.isEmpty)
-                            const Card(
-                              child: Padding(
-                                padding: EdgeInsets.all(18),
-                                child: Text(
-                                  'No active membership enrollments yet.',
-                                ),
-                              ),
+                            const HospitalEmptyState(
+                              icon: Icons.card_membership_outlined,
+                              title: 'No active membership enrollments yet',
+                              subtitle:
+                                  'Explore the care plans above to unlock checkups and member savings.',
                             )
                           else
                             ..._memberships.map((m) {
+                              final theme = Theme.of(context);
+                              final scheme = theme.colorScheme;
+                              final pureDark =
+                                  theme.scaffoldBackgroundColor ==
+                                  AppTheme.pureDarkBackgroundColor;
+                              final cardColor = pureDark
+                                  ? AppTheme.pureDarkSurfaceColor
+                                  : scheme.surface;
+                              final borderColor = pureDark
+                                  ? AppTheme.pureDarkBorderColor
+                                  : scheme.outlineVariant;
                               final usages = _extractBenefitUsage(m);
                               final planName =
                                   ((m['plan_snapshot'] is Map
@@ -578,95 +604,110 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
                                           m['plan_name'] ??
                                           'Membership')
                                       .toString();
-                              return Card(
+                              return Container(
                                 margin: const EdgeInsets.only(bottom: 10),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(14),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              planName,
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w700,
-                                                fontSize: 15,
-                                              ),
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: cardColor,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: borderColor),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            planName,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 15,
                                             ),
                                           ),
-                                          HospitalStatusBadge(
-                                            label: (m['status'] ?? 'active')
-                                                .toString(),
-                                          ),
-                                        ],
-                                      ),
-                                      if ((m['patient_name'] ?? '')
-                                          .toString()
-                                          .isNotEmpty)
-                                        Text(
-                                          'Member: ${m['patient_name']} • Expires ${m['end_date'] ?? '-'}',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall,
                                         ),
-                                      const SizedBox(height: 8),
-                                      ...usages.map((u) {
-                                        final name = (u['name'] ?? 'Benefit')
-                                            .toString();
-                                        final used =
-                                            int.tryParse('${u['used'] ?? 0}') ??
-                                            0;
-                                        final total =
-                                            int.tryParse(
-                                              '${u['quota'] ?? 1}',
-                                            ) ??
-                                            1;
-                                        return Padding(
-                                          padding: const EdgeInsets.only(
-                                            bottom: 6,
-                                          ),
-                                          child: Row(
-                                            children: [
-                                              Expanded(
-                                                child: Column(
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Text(
-                                                      '$name: $used/$total',
-                                                      style: const TextStyle(
-                                                        fontSize: 12,
-                                                        fontWeight:
-                                                            FontWeight.w600,
-                                                      ),
-                                                    ),
-                                                    const SizedBox(height: 3),
-                                                    LinearProgressIndicator(
-                                                      value: total > 0
-                                                          ? (used / total)
-                                                                .clamp(0.0, 1.0)
-                                                          : 0,
-                                                    ),
-                                                  ],
-                                                ),
+                                        HospitalStatusBadge(
+                                          label: (m['status'] ?? 'active')
+                                              .toString(),
+                                        ),
+                                      ],
+                                    ),
+                                    if ((m['patient_name'] ?? '')
+                                        .toString()
+                                        .isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: Text(
+                                          'Member: ${m['patient_name']} • Expires ${m['end_date'] ?? '-'}',
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                color: scheme.onSurfaceVariant,
                                               ),
-                                              if (isClinic && used < total)
-                                                TextButton(
-                                                  onPressed: () => _useBenefit(
-                                                    int.parse('${m['id']}'),
-                                                    name,
+                                        ),
+                                      ),
+                                    const SizedBox(height: 10),
+                                    ...usages.map((u) {
+                                      final name = (u['name'] ?? 'Benefit')
+                                          .toString();
+                                      final used =
+                                          int.tryParse('${u['used'] ?? 0}') ??
+                                          0;
+                                      final total =
+                                          int.tryParse('${u['quota'] ?? 1}') ??
+                                          1;
+                                      return Padding(
+                                        padding: const EdgeInsets.only(
+                                          bottom: 8,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    '$name: $used/$total',
+                                                    style: const TextStyle(
+                                                      fontSize: 12,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
                                                   ),
-                                                  child: const Text('Use 1'),
+                                                  const SizedBox(height: 4),
+                                                  ClipRRect(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          4,
+                                                        ),
+                                                    child:
+                                                        LinearProgressIndicator(
+                                                          minHeight: 6,
+                                                          value: total > 0
+                                                              ? (used / total)
+                                                                    .clamp(
+                                                                      0.0,
+                                                                      1.0,
+                                                                    )
+                                                              : 0,
+                                                        ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            if (isClinic && used < total)
+                                              TextButton(
+                                                onPressed: () => _useBenefit(
+                                                  int.parse('${m['id']}'),
+                                                  name,
                                                 ),
-                                            ],
-                                          ),
-                                        );
-                                      }),
-                                    ],
-                                  ),
+                                                child: const Text('Use 1'),
+                                              ),
+                                          ],
+                                        ),
+                                      );
+                                    }),
+                                  ],
                                 ),
                               );
                             }),
@@ -724,6 +765,12 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
                                 ),
                                 const SizedBox(width: 8),
                                 FilledButton(
+                                  style: FilledButton.styleFrom(
+                                    minimumSize: const Size(88, 50),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
                                   onPressed: _redeemPoints,
                                   child: const Text('Redeem'),
                                 ),
@@ -737,31 +784,63 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
                             ),
                             const SizedBox(height: 8),
                             ..._transactions.map((t) {
+                              final theme = Theme.of(context);
+                              final scheme = theme.colorScheme;
+                              final pureDark =
+                                  theme.scaffoldBackgroundColor ==
+                                  AppTheme.pureDarkBackgroundColor;
+                              final cardColor = pureDark
+                                  ? AppTheme.pureDarkSurfaceColor
+                                  : scheme.surface;
+                              final borderColor = pureDark
+                                  ? AppTheme.pureDarkBorderColor
+                                  : scheme.outlineVariant;
                               final delta =
                                   int.tryParse('${t['points'] ?? 0}') ?? 0;
-                              return Card(
-                                child: ListTile(
-                                  leading: CircleAvatar(
-                                    child: Icon(
-                                      delta >= 0
-                                          ? Icons.add_rounded
-                                          : Icons.redeem_rounded,
+                              final accent = delta >= 0
+                                  ? AppTheme.successColor
+                                  : scheme.primary;
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Material(
+                                  color: cardColor,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                    side: BorderSide(color: borderColor),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: ListTile(
+                                    leading: Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        color: accent.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(11),
+                                      ),
+                                      child: Icon(
+                                        delta >= 0
+                                            ? Icons.add_rounded
+                                            : Icons.redeem_rounded,
+                                        color: accent,
+                                        size: 20,
+                                      ),
                                     ),
-                                  ),
-                                  title: Text(
-                                    (t['description'] ??
-                                            t['type'] ??
-                                            'Activity')
-                                        .toString(),
-                                  ),
-                                  subtitle: Text('${t['created_at'] ?? ''}'),
-                                  trailing: Text(
-                                    '${delta >= 0 ? '+' : ''}$delta pts',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      color: delta >= 0
-                                          ? AppTheme.successColor
-                                          : Colors.indigo,
+                                    title: Text(
+                                      (t['description'] ??
+                                              t['type'] ??
+                                              'Activity')
+                                          .toString(),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    subtitle: Text('${t['created_at'] ?? ''}'),
+                                    trailing: Text(
+                                      '${delta >= 0 ? '+' : ''}$delta pts',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        color: accent,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -775,35 +854,67 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
                             ),
                             const SizedBox(height: 8),
                             ..._allWallets.map((w) {
+                              final theme = Theme.of(context);
+                              final scheme = theme.colorScheme;
+                              final pureDark =
+                                  theme.scaffoldBackgroundColor ==
+                                  AppTheme.pureDarkBackgroundColor;
+                              final cardColor = pureDark
+                                  ? AppTheme.pureDarkSurfaceColor
+                                  : scheme.surface;
+                              final borderColor = pureDark
+                                  ? AppTheme.pureDarkBorderColor
+                                  : scheme.outlineVariant;
                               final cash =
                                   w['cash_balance'] ?? w['credit_balance'] ?? 0;
-                              return Card(
-                                margin: const EdgeInsets.only(bottom: 8),
-                                child: ListTile(
-                                  onTap: () {
-                                    setState(() {
-                                      _selectedAdminPatientId =
-                                          w['patient_member_id'];
-                                    });
-                                    _loadAll();
-                                  },
-                                  leading: const CircleAvatar(
-                                    child: Icon(Icons.loyalty_rounded),
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Material(
+                                  color: cardColor,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                    side: BorderSide(color: borderColor),
                                   ),
-                                  title: Text(
-                                    (w['patient_name'] ?? 'Patient').toString(),
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
+                                  clipBehavior: Clip.antiAlias,
+                                  child: ListTile(
+                                    onTap: () {
+                                      setState(() {
+                                        _selectedAdminPatientId =
+                                            w['patient_member_id'];
+                                      });
+                                      _loadAll();
+                                    },
+                                    leading: Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        color: scheme.primary.withValues(
+                                          alpha: 0.12,
+                                        ),
+                                        borderRadius: BorderRadius.circular(11),
+                                      ),
+                                      child: Icon(
+                                        Icons.loyalty_rounded,
+                                        color: scheme.primary,
+                                        size: 20,
+                                      ),
                                     ),
-                                  ),
-                                  subtitle: Text(
-                                    '${(w['tier'] ?? 'silver').toString().toUpperCase()} • Code: ${w['referral_code'] ?? '-'}',
-                                  ),
-                                  trailing: Text(
-                                    '${w['points_balance'] ?? 0} pts\n$sym$cash',
-                                    textAlign: TextAlign.right,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
+                                    title: Text(
+                                      (w['patient_name'] ?? 'Patient')
+                                          .toString(),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                    subtitle: Text(
+                                      '${(w['tier'] ?? 'silver').toString().toUpperCase()} • Code: ${w['referral_code'] ?? '-'}',
+                                    ),
+                                    trailing: Text(
+                                      '${w['points_balance'] ?? 0} pts\n$sym$cash',
+                                      textAlign: TextAlign.right,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -829,61 +940,96 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
                           itemCount: _refills.length,
                           itemBuilder: (_, idx) {
                             final rf = _refills[idx];
+                            final theme = Theme.of(context);
+                            final scheme = theme.colorScheme;
+                            final pureDark =
+                                theme.scaffoldBackgroundColor ==
+                                AppTheme.pureDarkBackgroundColor;
+                            final cardColor = pureDark
+                                ? AppTheme.pureDarkSurfaceColor
+                                : scheme.surface;
+                            final borderColor = pureDark
+                                ? AppTheme.pureDarkBorderColor
+                                : scheme.outlineVariant;
                             final st = (rf['status'] ?? 'requested').toString();
-                            return Card(
+                            return Container(
                               margin: const EdgeInsets.only(bottom: 10),
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            '${rf['medicine_name'] ?? 'Medicine'} (x${rf['requested_qty'] ?? 1})',
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w700,
-                                            ),
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: cardColor,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: borderColor),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Container(
+                                        width: 38,
+                                        height: 38,
+                                        decoration: BoxDecoration(
+                                          color: scheme.primary.withValues(
+                                            alpha: 0.12,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            11,
                                           ),
                                         ),
-                                        HospitalStatusBadge(label: st),
-                                      ],
-                                    ),
-                                    if ((rf['patient_name'] ?? '')
-                                        .toString()
-                                        .isNotEmpty)
-                                      Text(
-                                        'Patient: ${rf['patient_name']}',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
+                                        child: Icon(
+                                          Icons.medication_rounded,
+                                          color: scheme.primary,
+                                          size: 20,
+                                        ),
                                       ),
-                                    if (_canManagePlans &&
-                                        (st == 'requested' || st == 'approved'))
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.end,
-                                        children: [
-                                          if (st == 'requested')
-                                            TextButton(
-                                              onPressed: () => _reviewRefill(
-                                                int.parse('${rf['id']}'),
-                                                'approved',
-                                              ),
-                                              child: const Text('Approve'),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          '${rf['medicine_name'] ?? 'Medicine'} (x${rf['requested_qty'] ?? 1})',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                      HospitalStatusBadge(label: st),
+                                    ],
+                                  ),
+                                  if ((rf['patient_name'] ?? '')
+                                      .toString()
+                                      .isNotEmpty)
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 6),
+                                      child: Text(
+                                        'Patient: ${rf['patient_name']}',
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: scheme.onSurfaceVariant,
                                             ),
-                                          FilledButton.tonal(
+                                      ),
+                                    ),
+                                  if (_canManagePlans &&
+                                      (st == 'requested' || st == 'approved'))
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: [
+                                        if (st == 'requested')
+                                          TextButton(
                                             onPressed: () => _reviewRefill(
                                               int.parse('${rf['id']}'),
-                                              'dispensed',
+                                              'approved',
                                             ),
-                                            child: const Text('Mark Dispensed'),
+                                            child: const Text('Approve'),
                                           ),
-                                        ],
-                                      ),
-                                  ],
-                                ),
+                                        FilledButton.tonal(
+                                          onPressed: () => _reviewRefill(
+                                            int.parse('${rf['id']}'),
+                                            'dispensed',
+                                          ),
+                                          child: const Text('Mark Dispensed'),
+                                        ),
+                                      ],
+                                    ),
+                                ],
                               ),
                             );
                           },
@@ -900,6 +1046,17 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
                           padding: const EdgeInsets.fromLTRB(16, 12, 16, 84),
                           itemCount: _receipts.length,
                           itemBuilder: (_, idx) {
+                            final theme = Theme.of(context);
+                            final scheme = theme.colorScheme;
+                            final pureDark =
+                                theme.scaffoldBackgroundColor ==
+                                AppTheme.pureDarkBackgroundColor;
+                            final cardColor = pureDark
+                                ? AppTheme.pureDarkSurfaceColor
+                                : scheme.surface;
+                            final borderColor = pureDark
+                                ? AppTheme.pureDarkBorderColor
+                                : scheme.outlineVariant;
                             final r = _receipts[idx];
                             final walletUsed =
                                 double.tryParse(
@@ -911,52 +1068,69 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
                                   '${r['membership_discount_amt'] ?? 0}',
                                 ) ??
                                 0;
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              child: ListTile(
-                                leading: CircleAvatar(
-                                  child: Icon(
-                                    r['category'] == 'pharmacy'
-                                        ? Icons.local_pharmacy_rounded
-                                        : Icons.medical_services_rounded,
-                                    size: 18,
-                                  ),
+                            final isPharmacy = r['category'] == 'pharmacy';
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: Material(
+                                color: cardColor,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  side: BorderSide(color: borderColor),
                                 ),
-                                title: Text(
-                                  '${r['invoice_no'] ?? '#${r['id']}'} • ${r['branch_name'] ?? 'Clinic'}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                                subtitle: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      '${(r['category'] ?? 'clinic').toString().toUpperCase()} • ${(r['payment_mode'] ?? 'cash').toString().toUpperCase()} • ${r['date'] ?? ''}',
-                                    ),
-                                    if (walletUsed > 0 || memberDisc > 0)
-                                      Text(
-                                        [
-                                          if (walletUsed > 0)
-                                            'Wallet -$sym${walletUsed.round()}',
-                                          if (memberDisc > 0)
-                                            'Member -$sym${memberDisc.round()}',
-                                        ].join(' • '),
-                                        style: TextStyle(
-                                          color: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 11,
-                                        ),
+                                clipBehavior: Clip.antiAlias,
+                                child: ListTile(
+                                  leading: Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      color: scheme.primary.withValues(
+                                        alpha: 0.12,
                                       ),
-                                  ],
-                                ),
-                                trailing: Text(
-                                  '$sym${r['paid_amount'] ?? 0}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
+                                      borderRadius: BorderRadius.circular(11),
+                                    ),
+                                    child: Icon(
+                                      isPharmacy
+                                          ? Icons.local_pharmacy_rounded
+                                          : Icons.medical_services_rounded,
+                                      color: scheme.primary,
+                                      size: 19,
+                                    ),
+                                  ),
+                                  title: Text(
+                                    '${r['invoice_no'] ?? '#${r['id']}'} • ${r['branch_name'] ?? 'Clinic'}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  subtitle: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${(r['category'] ?? 'clinic').toString().toUpperCase()} • ${(r['payment_mode'] ?? 'cash').toString().toUpperCase()} • ${r['date'] ?? ''}',
+                                      ),
+                                      if (walletUsed > 0 || memberDisc > 0)
+                                        Text(
+                                          [
+                                            if (walletUsed > 0)
+                                              'Wallet -$sym${walletUsed.round()}',
+                                            if (memberDisc > 0)
+                                              'Member -$sym${memberDisc.round()}',
+                                          ].join(' • '),
+                                          style: TextStyle(
+                                            color: scheme.primary,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                  trailing: Text(
+                                    '$sym${r['paid_amount'] ?? 0}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -1652,26 +1826,60 @@ class _RefillRequestSheetState extends State<_RefillRequestSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         16,
+        4,
         16,
-        16,
-        MediaQuery.of(context).viewInsets.bottom + 16,
+        MediaQuery.of(context).viewInsets.bottom + 20,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Request Prescription Refill',
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w700),
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.medication_rounded,
+                  color: scheme.primary,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Request Prescription Refill',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      'Send a pharmacy refill request to your dental clinic.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           if (widget.fixedPatientId == null && widget.patients.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: 12),
               child: DropdownButtonFormField<String>(
                 initialValue: _selectedPatient?.toString(),
                 isExpanded: true,
@@ -1694,21 +1902,27 @@ class _RefillRequestSheetState extends State<_RefillRequestSheet> {
               labelText: 'Medicine Name & Strength *',
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           TextField(
             controller: _qtyCtrl,
             keyboardType: TextInputType.number,
             decoration: const InputDecoration(labelText: 'Quantity *'),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           TextField(
             controller: _notesCtrl,
             decoration: const InputDecoration(
               labelText: 'Delivery / Pickup Notes',
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
             onPressed: _saving
                 ? null
                 : () async {

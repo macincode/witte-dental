@@ -6,12 +6,15 @@ import 'package:intl/intl.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/haptic_utils.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../phase2/presentation/widgets/lab_case_attachments_sheet.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
+import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class ClinicalOpsScreen extends StatefulWidget {
   const ClinicalOpsScreen({
@@ -1739,27 +1742,57 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
   @override
   Widget build(BuildContext context) {
     final items = _filteredRecords;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
 
     return Scaffold(
-      drawer: widget.embedded ? null : const RoleBasedDrawer(),
+      drawer: widget.embedded ? null : RoleBasedDrawer.forScreen(context),
       appBar: AppBar(
+        backgroundColor: pureDark
+            ? AppTheme.pureDarkSurfaceColor
+            : scheme.surface,
+        surfaceTintColor: Colors.transparent,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: widget.embedded
             ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
             : AppLogoDrawerButton.auto(context),
         title: Text(_title),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 1,
+            color: borderColor.withValues(alpha: 0.6),
+          ),
+        ),
         actions: [
           if (widget.module == 'lab_cases' && !_auth.isPatient)
-            IconButton(
-              icon: const Icon(Icons.link_rounded),
+            AppBarActionButton(
+              icon: Icons.link_rounded,
               tooltip: 'External Lab Partners & Portals',
-              onPressed: () => LabCaseAttachmentsSheet.showPartners(context),
+              onPressed: () {
+                HapticUtils.selection();
+                LabCaseAttachmentsSheet.showPartners(context);
+              },
             ),
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: _loadRecords,
+          AppBarActionButton(
+            icon: Icons.refresh_rounded,
+            tooltip: 'Refresh',
+            onPressed: () {
+              HapticUtils.selection();
+              _loadRecords();
+            },
           ),
+          const SizedBox(width: 4),
         ],
       ),
       floatingActionButton: _canMutate
@@ -1804,9 +1837,19 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                                   id,
                             )
                             .length;
+                  final selected = _auditCategory == id;
                   return ChoiceChip(
                     label: Text('$label ($count)'),
-                    selected: _auditCategory == id,
+                    selected: selected,
+                    showCheckmark: false,
+                    backgroundColor: cardColor,
+                    selectedColor: scheme.primary.withValues(alpha: 0.14),
+                    side: BorderSide(
+                      color: selected ? scheme.primary : borderColor,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
                     onSelected: (_) {
                       HapticUtils.selection();
                       setState(() => _auditCategory = id);
@@ -1822,13 +1865,13 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                   Icon(
                     Icons.lock_outline_rounded,
                     size: 16,
-                    color: Theme.of(context).colorScheme.secondary,
+                    color: scheme.secondary,
                   ),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       'Audit trail records are read-only and immutable.',
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: theme.textTheme.bodySmall,
                     ),
                   ),
                 ],
@@ -1842,16 +1885,42 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(_error!, textAlign: TextAlign.center),
-                          const SizedBox(height: 12),
-                          FilledButton(
-                            onPressed: _loadRecords,
-                            child: const Text('Retry'),
-                          ),
-                        ],
+                      child: Container(
+                        constraints: const BoxConstraints(maxWidth: 340),
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: cardColor,
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 52,
+                              height: 52,
+                              decoration: BoxDecoration(
+                                color: AppTheme.errorColor.withValues(
+                                  alpha: 0.12,
+                                ),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: const Icon(
+                                Icons.error_outline_rounded,
+                                color: AppTheme.errorColor,
+                                size: 28,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(_error!, textAlign: TextAlign.center),
+                            const SizedBox(height: 14),
+                            FilledButton.icon(
+                              onPressed: _loadRecords,
+                              icon: const Icon(Icons.refresh_rounded, size: 18),
+                              label: const Text('Retry'),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   )
@@ -1919,44 +1988,64 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                                   .where((s) => s.trim().isNotEmpty)
                                   .join(' • ');
 
-                              final card = Card(
+                              final card = Material(
+                                color: cardColor,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                  side: BorderSide(color: borderColor),
+                                ),
+                                clipBehavior: Clip.antiAlias,
                                 child: ListTile(
                                   onTap: () {
                                     HapticUtils.light();
                                     _openDetail(item);
                                   },
                                   contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 16,
+                                    horizontal: 14,
                                     vertical: 8,
                                   ),
-                                  leading: CircleAvatar(
-                                    backgroundColor: Theme.of(context)
-                                        .colorScheme
-                                        .primary
-                                        .withValues(alpha: 0.12),
+                                  leading: Container(
+                                    width: 44,
+                                    height: 44,
+                                    decoration: BoxDecoration(
+                                      color: scheme.primary.withValues(
+                                        alpha: 0.12,
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
                                     child: Icon(
                                       _moduleIcon,
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary,
+                                      color: scheme.primary,
+                                      size: 21,
                                     ),
                                   ),
                                   title: Text(
                                     heading,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                  subtitle: Text(
-                                    subLine.isNotEmpty
-                                        ? subLine
-                                        : (item['createdAt'] ?? '').toString(),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
+                                  subtitle: Padding(
+                                    padding: const EdgeInsets.only(top: 3),
+                                    child: Text(
+                                      subLine.isNotEmpty
+                                          ? subLine
+                                          : (item['createdAt'] ?? '')
+                                                .toString(),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                    ),
                                   ),
                                   trailing: status.isNotEmpty
                                       ? HospitalStatusBadge(label: status)
-                                      : const Icon(Icons.chevron_right_rounded),
+                                      : Icon(
+                                          Icons.chevron_right_rounded,
+                                          color: scheme.onSurfaceVariant,
+                                        ),
                                 ),
                               );
                               if (!_canMutate) return card;

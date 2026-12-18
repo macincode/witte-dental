@@ -12,11 +12,14 @@ import 'package:printing/printing.dart';
 
 import '../../core/constants/api_endpoints.dart';
 import '../../core/constants/app_constants.dart';
+import '../../core/controllers/theme_controller.dart';
 import '../../core/services/dio_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/haptic_utils.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
+import '../shared/widgets/theme_aware_app_bar.dart';
 
 class PayslipScreen extends StatefulWidget {
   const PayslipScreen({
@@ -1291,6 +1294,16 @@ class _PayslipScreenState extends State<PayslipScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
     final active = _activeSlip;
 
     return Scaffold(
@@ -1298,6 +1311,8 @@ class _PayslipScreenState extends State<PayslipScreen> {
           ? const RoleBasedDrawer()
           : null,
       appBar: AppBar(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
         leadingWidth: widget.embedded || widget.initialSalaryRecord == null
             ? AppLogoDrawerButton.barLeadingWidth
             : null,
@@ -1310,33 +1325,48 @@ class _PayslipScreenState extends State<PayslipScreen> {
                   ? AppLogoDrawerButton.auto(context)
                   : null),
         title: const Text('Salary Payslip'),
-        actions: [
-          if (_isAdminOrPayrollManager)
-            IconButton(
-              tooltip: 'Generate Payslip',
-              onPressed: _openGeneratePayslipSheet,
-              icon: const Icon(Icons.add_card_rounded),
-            ),
-
-          if (active != null)
-            IconButton(
-              tooltip: 'Download Payslip PDF',
-              onPressed: _downloading
-                  ? null
-                  : () => _downloadPayslipPdf(active),
-              icon: _downloading
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.download_rounded),
-            ),
-          IconButton(
-            tooltip: 'Refresh',
-            onPressed: _loadData,
-            icon: const Icon(Icons.refresh_rounded),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Divider(
+            height: 1,
+            thickness: 0.8,
+            color: borderColor.withValues(alpha: 0.65),
           ),
+        ),
+        actions: [
+          if (_isAdminOrPayrollManager) ...[
+            AppBarActionButton(
+              tooltip: 'Generate Payslip',
+              isAccent: true,
+              onPressed: () {
+                HapticUtils.light();
+                _openGeneratePayslipSheet();
+              },
+              icon: Icons.add_card_rounded,
+            ),
+            const SizedBox(width: 8),
+          ],
+          if (active != null) ...[
+            AppBarActionButton(
+              tooltip: 'Download Payslip PDF',
+              onPressed: () {
+                if (_downloading) return;
+                HapticUtils.light();
+                _downloadPayslipPdf(active);
+              },
+              icon: Icons.download_rounded,
+            ),
+            const SizedBox(width: 8),
+          ],
+          AppBarActionButton(
+            tooltip: 'Refresh',
+            onPressed: () {
+              HapticUtils.light();
+              _loadData();
+            },
+            icon: Icons.refresh_rounded,
+          ),
+          const SizedBox(width: 12),
         ],
       ),
       floatingActionButton: (_isAdminOrPayrollManager && active == null)
