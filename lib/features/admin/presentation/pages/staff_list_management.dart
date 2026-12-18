@@ -161,15 +161,16 @@ class _StafflistManagementState extends State<StafflistManagement> {
             },
           ),
           const SizedBox(width: 6),
-          AppBarActionButton(
-            icon: Icons.refresh_rounded,
-            tooltip: 'Refresh',
-            onPressed: () {
-              HapticUtils.light();
-              _staffController.getStaffListData();
-            },
-          ),
-          const SizedBox(width: 6),
+          // Preserved Refresh action for reuse:
+          // AppBarActionButton(
+          //   icon: Icons.refresh_rounded,
+          //   tooltip: 'Refresh',
+          //   onPressed: () {
+          //     HapticUtils.light();
+          //     _staffController.getStaffListData();
+          //   },
+          // ),
+          // const SizedBox(width: 6),
           AppBarActionButton(
             icon: Icons.person_add_rounded,
             tooltip: 'Add Staff',

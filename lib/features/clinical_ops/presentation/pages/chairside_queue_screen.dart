@@ -155,15 +155,16 @@ class _ChairsideQueueScreenState extends State<ChairsideQueueScreen> {
               }
             },
           ),
-          const SizedBox(width: 8),
-          AppBarActionButton(
-            icon: Icons.refresh_rounded,
-            tooltip: 'Refresh',
-            onPressed: () {
-              HapticUtils.light();
-              _loadQueue();
-            },
-          ),
+          // Preserved Refresh action for reuse:
+          // const SizedBox(width: 8),
+          // AppBarActionButton(
+          //   icon: Icons.refresh_rounded,
+          //   tooltip: 'Refresh',
+          //   onPressed: () {
+          //     HapticUtils.light();
+          //     _loadQueue();
+          //   },
+          // ),
           const SizedBox(width: 12),
         ],
       ),

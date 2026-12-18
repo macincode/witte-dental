@@ -1784,15 +1784,23 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
                 LabCaseAttachmentsSheet.showPartners(context);
               },
             ),
-          AppBarActionButton(
-            icon: Icons.refresh_rounded,
-            tooltip: 'Refresh',
-            onPressed: () {
-              HapticUtils.selection();
-              _loadRecords();
-            },
-          ),
-          const SizedBox(width: 4),
+          if (widget.embedded) ...[
+            if (widget.module == 'lab_cases' && !_auth.isPatient)
+              const SizedBox(width: 8),
+            const AppBarNotificationButton(),
+          ],
+          // Preserved Refresh action for reuse:
+          // AppBarActionButton(
+          //   icon: Icons.refresh_rounded,
+          //   tooltip: 'Refresh',
+          //   onPressed: () {
+          //     HapticUtils.selection();
+          //     _loadRecords();
+          //   },
+          // ),
+          if (widget.embedded ||
+              (widget.module == 'lab_cases' && !_auth.isPatient))
+            const SizedBox(width: 12),
         ],
       ),
       floatingActionButton: _canMutate

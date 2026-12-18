@@ -11,6 +11,7 @@ import '../../core/utils/haptic_utils.dart';
 import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
+import '../settings/profile_security_screen.dart';
 import '../shared/widgets/admin_bottom_nav.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
@@ -69,9 +70,10 @@ class _PatientDashboardState extends State<PatientDashboard> {
       'appointments',
       'medical-records',
       'prescriptions',
-      'accounts',
+      'profile',
     ];
     return index == 0 ||
+        index == 4 ||
         (index >= 0 &&
             index < modules.length &&
             _auth.hasModuleAccess(modules[index]));
@@ -228,9 +230,9 @@ class _PatientDashboardState extends State<PatientDashboard> {
         label: 'Meds',
       ),
       NavigationDestination(
-        icon: Icon(Icons.payment_outlined),
-        selectedIcon: Icon(Icons.payment_rounded),
-        label: 'Payments',
+        icon: Icon(Icons.person_outline_rounded),
+        selectedIcon: Icon(Icons.person_rounded),
+        label: 'Profile',
       ),
     ];
     final visibleTabIndexes = List<int>.generate(
@@ -243,29 +245,9 @@ class _PatientDashboardState extends State<PatientDashboard> {
       key: _scaffoldKey,
       backgroundColor: theme.scaffoldBackgroundColor,
       drawer: const RoleBasedDrawer(),
-      floatingActionButton: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          const FloatingCopilotFab(compact: true),
-          if (_selectedTab != 4 && _auth.hasModuleAccess('appointments')) ...[
-            const SizedBox(height: 10),
-            FloatingActionButton.extended(
-              onPressed: _openBookAppointment,
-              backgroundColor: scheme.primary,
-              foregroundColor: scheme.onPrimary,
-              elevation: isDark ? 2 : 4,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-              ),
-              icon: const Icon(Icons.calendar_month_rounded, size: 20),
-              label: const Text(
-                'Book Appointment',
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
-            ),
-          ],
-        ],
+      floatingActionButton: const FloatingCopilotFab(
+        circular: true,
+        label: 'Ask AI',
       ),
       bottomNavigationBar: HospitalBottomNavBar(
         selectedIndex: selectedNavigationIndex < 0
@@ -315,8 +297,8 @@ class _PatientDashboardState extends State<PatientDashboard> {
             else
               const SizedBox.shrink(),
             if (_visitedTabs.contains(4))
-              PatientPaymentsScreen(
-                key: ValueKey('patient-payments-$profileKey'),
+              ProfileSecurityScreen(
+                key: ValueKey('patient-profile-$profileKey'),
                 embedded: true,
                 onOpenDrawer: _openDrawer,
               )
@@ -408,16 +390,18 @@ class _PatientDashboardState extends State<PatientDashboard> {
             color: borderColor.withValues(alpha: 0.65),
           ),
         ),
-        actions: [
-          AppBarActionButton(
-            tooltip: 'Refresh',
-            icon: Icons.refresh_rounded,
-            onPressed: () {
-              HapticUtils.light();
-              _loadDashboard();
-            },
-          ),
-          const SizedBox(width: 12),
+        actions: const [
+          AppBarNotificationButton(),
+          // Preserved Refresh action for reuse:
+          // AppBarActionButton(
+          //   tooltip: 'Refresh',
+          //   icon: Icons.refresh_rounded,
+          //   onPressed: () {
+          //     HapticUtils.light();
+          //     _loadDashboard();
+          //   },
+          // ),
+          SizedBox(width: 12),
         ],
       ),
       body: Obx(() {
@@ -658,68 +642,47 @@ class _PatientDashboardState extends State<PatientDashboard> {
                               ],
                             ),
                             const SizedBox(height: 18),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: ElevatedButton.icon(
-                                    onPressed: () => _selectTab(2),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: Colors.white,
-                                      foregroundColor: _primaryBlue,
-                                      elevation: 0,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(13),
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 11,
-                                      ),
-                                    ),
-                                    icon: const Icon(
-                                      Icons.assignment_ind_rounded,
-                                      size: 18,
-                                    ),
-                                    label: const Text(
-                                      'Clinical Record',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
+                            SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                onPressed: () {
+                                  if (_auth.hasModuleAccess('appointments')) {
+                                    _openBookAppointment();
+                                  } else {
+                                    HapticUtils.light();
+                                    Get.toNamed(
+                                      AppConstants.patientEnquiryRoute,
+                                    );
+                                  }
+                                },
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: _primaryBlue,
+                                  elevation: 0,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(13),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 12,
                                   ),
                                 ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: OutlinedButton.icon(
-                                    onPressed: () => _selectTab(1),
-                                    style: OutlinedButton.styleFrom(
-                                      foregroundColor: Colors.white,
-                                      backgroundColor: Colors.white.withValues(
-                                        alpha: 0.10,
-                                      ),
-                                      side: BorderSide(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.45,
-                                        ),
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(13),
-                                      ),
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: 11,
-                                      ),
-                                    ),
-                                    icon: const Icon(
-                                      Icons.event_available_rounded,
-                                      size: 18,
-                                    ),
-                                    label: const Text(
-                                      'My Visits',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
+                                icon: Icon(
+                                  _auth.hasModuleAccess('appointments')
+                                      ? Icons.calendar_month_rounded
+                                      : Icons.support_agent_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  _auth.hasModuleAccess('appointments')
+                                      ? 'Book Appointment'
+                                      : 'Clinic Enquiry',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
                           ],
                         ),
@@ -1098,27 +1061,28 @@ class _PatientDashboardState extends State<PatientDashboard> {
     required bool pureDark,
   }) {
     final items = <_CareShortcut>[
-      if (_auth.hasModuleAccess('appointments'))
+      if (_auth.hasModuleAccess('medical-records'))
         _CareShortcut(
-          label: 'Book Visit',
-          icon: Icons.calendar_month_rounded,
-          color: AppTheme.primaryColor,
-          onTap: _openBookAppointment,
-        ),
-      if (_canAccessTab(3))
-        _CareShortcut(
-          label: 'Prescriptions',
-          icon: Icons.medication_rounded,
-          color: AppTheme.tealAccent,
-          onTap: () => _selectTab(3),
-        ),
-      if (_canAccessTab(4))
-        _CareShortcut(
-          label: 'Payments',
-          icon: Icons.receipt_long_rounded,
+          label: 'Tooth & Plans',
+          icon: Icons.medical_information_rounded,
           color: AppTheme.warningColor,
-          onTap: () => _selectTab(4),
+          onTap: () {
+            HapticUtils.light();
+            Get.toNamed(
+              AppConstants.patientDetailsRoute,
+              arguments: const {'tabIndex': 2},
+            );
+          },
         ),
+      _CareShortcut(
+        label: 'Tele-Care',
+        icon: Icons.videocam_rounded,
+        color: AppTheme.primaryColor,
+        onTap: () {
+          HapticUtils.light();
+          Get.toNamed(AppConstants.teleDentistryRoute);
+        },
+      ),
       if (_auth.hasModuleAccess('lab-cases'))
         _CareShortcut(
           label: 'Lab Cases',
@@ -1127,6 +1091,16 @@ class _PatientDashboardState extends State<PatientDashboard> {
           onTap: () {
             HapticUtils.light();
             Get.toNamed(AppConstants.labCasesRoute);
+          },
+        ),
+      if (_auth.hasModuleAccess('loyalty'))
+        _CareShortcut(
+          label: 'Loyalty & Refills',
+          icon: Icons.loyalty_rounded,
+          color: AppTheme.tealAccent,
+          onTap: () {
+            HapticUtils.light();
+            Get.toNamed(AppConstants.loyaltyWalletRoute);
           },
         ),
     ];
@@ -1138,7 +1112,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
       children: [
         const HospitalSectionHeader(
           title: 'Care Shortcuts',
-          subtitle: 'Quick access to visits, meds, and billing',
+          subtitle: 'Quick access to tooth plans, tele-care, labs & refills',
         ),
         const SizedBox(height: 10),
         LayoutBuilder(

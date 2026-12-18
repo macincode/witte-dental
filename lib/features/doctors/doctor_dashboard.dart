@@ -12,6 +12,7 @@ import '../shared/widgets/admin_bottom_nav.dart';
 import '../shared/widgets/clinical_activity_timeline.dart';
 // import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
+import '../shared/widgets/theme_aware_app_bar.dart';
 import 'doctor_appointments_screen.dart';
 import 'doctor_earnings_screen.dart';
 
@@ -219,11 +220,14 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton(onPressed: _openDrawer),
         title: Text('doctor_dashboard'.tr),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _loadDashboard,
-          ),
+        actions: const [
+          AppBarNotificationButton(),
+          // Preserved Refresh action for reuse:
+          // IconButton(
+          //   icon: const Icon(Icons.refresh),
+          //   onPressed: _loadDashboard,
+          // ),
+          SizedBox(width: 12),
         ],
       ),
       body: RefreshIndicator(

@@ -279,16 +279,17 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
             },
           ),
           const SizedBox(width: 6),
-          AppBarActionButton(
-            icon: Icons.refresh_rounded,
-            tooltip: 'Refresh',
-            onPressed: () async {
-              HapticUtils.light();
-              await _doctorController.getDoctorListData();
-              _filterDoctors(_searchController.text);
-            },
-          ),
-          const SizedBox(width: 6),
+          // Preserved Refresh action for reuse:
+          // AppBarActionButton(
+          //   icon: Icons.refresh_rounded,
+          //   tooltip: 'Refresh',
+          //   onPressed: () async {
+          //     HapticUtils.light();
+          //     await _doctorController.getDoctorListData();
+          //     _filterDoctors(_searchController.text);
+          //   },
+          // ),
+          // const SizedBox(width: 6),
           AppBarActionButton(
             icon: Icons.person_add_rounded,
             tooltip: 'Add Doctor',

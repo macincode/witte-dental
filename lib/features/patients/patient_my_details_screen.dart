@@ -436,17 +436,21 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                 color: borderColor.withValues(alpha: 0.65),
               ),
             ),
-            actions: [
-              AppBarActionButton(
-                tooltip: 'Refresh',
-                icon: Icons.refresh_rounded,
-                onPressed: () {
-                  HapticUtils.light();
-                  _loadDetails();
-                },
-              ),
-              const SizedBox(width: 12),
-            ],
+            actions: widget.embedded
+                ? const [
+                    AppBarNotificationButton(),
+                    // Preserved Refresh action for reuse:
+                    // AppBarActionButton(
+                    //   tooltip: 'Refresh',
+                    //   icon: Icons.refresh_rounded,
+                    //   onPressed: () {
+                    //     HapticUtils.light();
+                    //     _loadDetails();
+                    //   },
+                    // ),
+                    SizedBox(width: 12),
+                  ]
+                : null,
           ),
           SliverToBoxAdapter(
             child: Padding(

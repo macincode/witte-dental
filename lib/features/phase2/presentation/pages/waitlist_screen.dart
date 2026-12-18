@@ -130,16 +130,17 @@ class _WaitlistScreenState extends State<WaitlistScreen> {
             ? 'Priority slot notifications'
             : '${_entries.length} waitlist entr${_entries.length == 1 ? 'y' : 'ies'}',
         showDrawerLogo: true,
-        actions: [
-          AppBarActionButton(
-            tooltip: 'Refresh',
-            icon: Icons.refresh_rounded,
-            onPressed: () {
-              HapticUtils.light();
-              _loadData();
-            },
-          ),
-        ],
+        // Preserved Refresh action for reuse:
+        // actions: [
+        //   AppBarActionButton(
+        //     tooltip: 'Refresh',
+        //     icon: Icons.refresh_rounded,
+        //     onPressed: () {
+        //       HapticUtils.light();
+        //       _loadData();
+        //     },
+        //   ),
+        // ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () {

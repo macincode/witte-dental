@@ -154,15 +154,16 @@ class _InventorylistManagementState extends State<InventorylistManagement> {
           ),
         ),
         actions: [
-          AppBarActionButton(
-            icon: Icons.refresh_rounded,
-            tooltip: 'Refresh',
-            onPressed: () {
-              HapticUtils.light();
-              _loadData();
-            },
-          ),
-          const SizedBox(width: 8),
+          // Preserved Refresh action for reuse:
+          // AppBarActionButton(
+          //   icon: Icons.refresh_rounded,
+          //   tooltip: 'Refresh',
+          //   onPressed: () {
+          //     HapticUtils.light();
+          //     _loadData();
+          //   },
+          // ),
+          // const SizedBox(width: 8),
           AppBarActionButton(
             icon: Icons.add_rounded,
             tooltip: 'Add Item',

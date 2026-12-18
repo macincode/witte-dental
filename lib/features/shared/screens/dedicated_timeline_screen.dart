@@ -238,15 +238,16 @@ class _DedicatedTimelineScreenState extends State<DedicatedTimelineScreen>
                   });
                 },
               ),
-              const SizedBox(width: 8),
-              AppBarActionButton(
-                tooltip: 'Refresh',
-                icon: Icons.refresh_rounded,
-                onPressed: () {
-                  HapticUtils.light();
-                  _load();
-                },
-              ),
+              // Preserved Refresh action for reuse:
+              // const SizedBox(width: 8),
+              // AppBarActionButton(
+              //   tooltip: 'Refresh',
+              //   icon: Icons.refresh_rounded,
+              //   onPressed: () {
+              //     HapticUtils.light();
+              //     _load();
+              //   },
+              // ),
               const SizedBox(width: 12),
             ],
           ),

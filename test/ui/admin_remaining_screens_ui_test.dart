@@ -467,6 +467,8 @@ void main() {
           theme: theme,
         );
         expect(find.byType(HospitalBottomNavBar), findsOneWidget);
+        expect(find.byTooltip('Notifications'), findsOneWidget);
+        expect(find.byTooltip('Refresh'), findsNothing);
         expect(find.text('Hospital Settings'), findsOneWidget);
         expect(find.text('AI Clinical Summary (Gemini)'), findsOneWidget);
 
@@ -479,7 +481,7 @@ void main() {
           theme: theme,
         );
         expect(find.byType(AppLogoDrawerButton), findsOneWidget);
-        expect(find.byType(AppBarActionButton), findsOneWidget);
+        expect(find.byTooltip('Refresh'), findsNothing);
         expect(find.text('Witte Main Clinic'), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
@@ -599,7 +601,8 @@ void main() {
         screen: const BusinessProfileScreen(),
         theme: AppTheme.pureDarkTheme,
       );
-      expect(find.byType(AppBarActionButton), findsOneWidget);
+      expect(find.byType(AppLogoDrawerButton), findsOneWidget);
+      expect(find.byTooltip('Refresh'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       Get.reset();

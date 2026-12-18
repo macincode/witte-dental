@@ -12,7 +12,6 @@ import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../payments/razorpay_payment_helper.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
-import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class MembershipsScreen extends StatefulWidget {
   const MembershipsScreen({super.key, this.patientId});
@@ -344,17 +343,18 @@ class _MembershipsScreenState extends State<MembershipsScreen> {
             ),
           ],
         ),
-        actions: [
-          AppBarActionButton(
-            tooltip: 'Refresh',
-            icon: Icons.refresh_rounded,
-            onPressed: () {
-              HapticUtils.light();
-              _loadAll();
-            },
-          ),
-          const SizedBox(width: 12),
-        ],
+        // Preserved Refresh action for reuse (with theme_aware_app_bar import):
+        // actions: [
+        //   AppBarActionButton(
+        //     tooltip: 'Refresh',
+        //     icon: Icons.refresh_rounded,
+        //     onPressed: () {
+        //       HapticUtils.light();
+        //       _loadAll();
+        //     },
+        //   ),
+        //   const SizedBox(width: 12),
+        // ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Divider(

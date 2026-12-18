@@ -317,6 +317,8 @@ void main() {
 
       expect(find.byType(AppBarBackButton), findsOneWidget);
       expect(find.byType(AppLogoDrawerButton), findsNothing);
+      expect(find.byTooltip('Refresh'), findsNothing);
+      expect(find.byTooltip('Notifications'), findsNothing);
       expect(
         tester.widget<Scaffold>(find.byType(Scaffold)).drawer,
         isNull,

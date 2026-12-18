@@ -419,17 +419,19 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   .withValues(alpha: 0.65),
         ),
       ),
-      actions: [
-        AppBarActionButton(
-          onPressed: () async {
-            HapticUtils.light();
-            await authController.loadAdminDashboard();
-            await _loadActiveBranchOverview();
-          },
-          icon: Icons.refresh_rounded,
-          tooltip: 'Refresh',
-        ),
-        const SizedBox(width: 12),
+      actions: const [
+        AppBarNotificationButton(),
+        // Preserved Refresh action for reuse:
+        // AppBarActionButton(
+        //   onPressed: () async {
+        //     HapticUtils.light();
+        //     await authController.loadAdminDashboard();
+        //     await _loadActiveBranchOverview();
+        //   },
+        //   icon: Icons.refresh_rounded,
+        //   tooltip: 'Refresh',
+        // ),
+        SizedBox(width: 12),
       ],
     );
   }
@@ -1022,17 +1024,17 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
     final actions = <_QuickActionItem>[
       if (authController.hasModuleAccess('appointments'))
         _QuickActionItem(
-          label: 'Visits',
-          icon: Icons.calendar_today_rounded,
+          label: 'Queue',
+          icon: Icons.queue_play_next_rounded,
           color: Theme.of(context).colorScheme.primary,
-          onTap: () => Get.toNamed(AppConstants.appointmentScreen),
+          onTap: () => Get.toNamed(AppConstants.chairsideQueueRoute),
         ),
-      if (authController.hasModuleAccess('patients'))
+      if (authController.hasModuleAccess('appointments'))
         _QuickActionItem(
-          label: 'Patients',
-          icon: Icons.groups_rounded,
+          label: 'Inquiries',
+          icon: Icons.all_inbox_rounded,
           color: AppTheme.tealAccent,
-          onTap: () => Get.toNamed(AppConstants.patientListManagement),
+          onTap: () => Get.toNamed(AppConstants.inquiryScreen),
         ),
       if (authController.hasModuleAccess('doctors'))
         _QuickActionItem(
@@ -1041,19 +1043,26 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           color: AppTheme.tertiaryColor,
           onTap: () => Get.toNamed(AppConstants.doctorListManagement),
         ),
-      if (authController.hasModuleAccess('accounts'))
-        _QuickActionItem(
-          label: 'Accounts',
-          icon: Icons.account_balance_wallet_rounded,
-          color: AppTheme.successColor,
-          onTap: () => Get.toNamed(AppConstants.billings),
-        ),
       if (authController.hasModuleAccess('staff'))
         _QuickActionItem(
           label: 'Staff',
           icon: Icons.badge_rounded,
           color: AppTheme.warningColor,
           onTap: () => Get.toNamed(AppConstants.staffListManagement),
+        ),
+      if (authController.hasModuleAccess('pharmacy'))
+        _QuickActionItem(
+          label: 'Pharmacy',
+          icon: Icons.local_pharmacy_rounded,
+          color: AppTheme.successColor,
+          onTap: () => Get.toNamed(AppConstants.pharmacyScreen),
+        ),
+      if (authController.hasModuleAccess('inventory'))
+        _QuickActionItem(
+          label: 'Inventory',
+          icon: Icons.inventory_2_rounded,
+          color: const Color(0xFF0EA5E9),
+          onTap: () => Get.toNamed(AppConstants.inventoryScreen),
         ),
       if (authController.isAdmin || authController.isOwner)
         _QuickActionItem(
@@ -1062,12 +1071,6 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           color: const Color(0xFF0284C7),
           onTap: () => Get.toNamed(AppConstants.hqCommandRoute),
         ),
-      _QuickActionItem(
-        label: 'Settings',
-        icon: Icons.tune_rounded,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
-        onTap: () => Get.toNamed(AppConstants.adminSettingsRoute),
-      ),
     ];
 
     if (actions.isEmpty) return const SizedBox.shrink();

@@ -9,6 +9,7 @@ import '../admin/presentation/pages/admin_patient_detail_screen.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
+import '../shared/widgets/theme_aware_app_bar.dart';
 
 class DoctorAppointmentsScreen extends StatefulWidget {
   const DoctorAppointmentsScreen({
@@ -138,10 +139,15 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
             tooltip: 'Select Date',
             onPressed: _pickDate,
           ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            onPressed: _loadAppointments,
-          ),
+          if (widget.embedded) ...[
+            const AppBarNotificationButton(),
+            const SizedBox(width: 12),
+          ],
+          // Preserved Refresh action for reuse:
+          // IconButton(
+          //   icon: const Icon(Icons.refresh),
+          //   onPressed: _loadAppointments,
+          // ),
         ],
       ),
       body: Column(

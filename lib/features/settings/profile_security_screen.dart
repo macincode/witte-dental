@@ -1,4 +1,3 @@
-import 'dart:async' show unawaited;
 import 'dart:io';
 
 import 'package:dio/dio.dart' show Options;
@@ -29,7 +28,14 @@ import 'legal_document_screen.dart';
 import 'widgets/totp_qr_card.dart';
 
 class ProfileSecurityScreen extends StatefulWidget {
-  const ProfileSecurityScreen({super.key});
+  const ProfileSecurityScreen({
+    super.key,
+    this.embedded = false,
+    this.onOpenDrawer,
+  });
+
+  final bool embedded;
+  final VoidCallback? onOpenDrawer;
 
   @override
   State<ProfileSecurityScreen> createState() => _ProfileSecurityScreenState();
@@ -603,21 +609,24 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      drawer: RoleBasedDrawer.forScreen(context),
+      drawer: widget.embedded ? null : RoleBasedDrawer.forScreen(context),
       appBar: ThemeAwareAppBar(
         title: 'Profile & Security',
         subtitle: activeBranch.isNotEmpty ? activeBranch : 'Account & Privacy',
         showDrawerLogo: true,
-        actions: [
-          AppBarActionButton(
-            tooltip: 'Refresh',
-            icon: Icons.refresh_rounded,
-            onPressed: () {
-              HapticUtils.light();
-              unawaited(_refreshAll());
-            },
-          ),
-        ],
+        onOpenDrawer: widget.onOpenDrawer,
+        actions: widget.embedded
+            ? const [AppBarNotificationButton()]
+            : null,
+        // Preserved Refresh action for reuse (with `import 'dart:async' show unawaited;`):
+        // AppBarActionButton(
+        //   tooltip: 'Refresh',
+        //   icon: Icons.refresh_rounded,
+        //   onPressed: () {
+        //     HapticUtils.light();
+        //     unawaited(_refreshAll());
+        //   },
+        // ),
       ),
       body: RefreshIndicator(
         color: scheme.primary,

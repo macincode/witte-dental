@@ -11,7 +11,6 @@ import '../../../../core/utils/haptic_utils.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
-import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class SpecialtyVitalsScreen extends StatefulWidget {
   const SpecialtyVitalsScreen({
@@ -308,17 +307,18 @@ class _SpecialtyVitalsScreenState extends State<SpecialtyVitalsScreen>
             ? AppLogoDrawerButton.auto(context)
             : null,
         title: const Text('Vitals & Specialty Sheets'),
-        actions: [
-          AppBarActionButton(
-            icon: Icons.refresh_rounded,
-            tooltip: 'Refresh',
-            onPressed: () {
-              HapticUtils.light();
-              _loadData();
-            },
-          ),
-          const SizedBox(width: 12),
-        ],
+        // Preserved Refresh action for reuse (with theme_aware_app_bar import):
+        // actions: [
+        //   AppBarActionButton(
+        //     icon: Icons.refresh_rounded,
+        //     tooltip: 'Refresh',
+        //     onPressed: () {
+        //       HapticUtils.light();
+        //       _loadData();
+        //     },
+        //   ),
+        //   const SizedBox(width: 12),
+        // ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(kTextTabBarHeight + 1),
           child: Column(

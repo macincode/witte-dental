@@ -4,7 +4,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart' hide Response;
 import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
+import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
+import 'package:witte_dental_pms/core/services/security_service.dart';
 import 'package:witte_dental_pms/core/storage/hive_service.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/features/auth/data/api/auth_api_service.dart';
@@ -182,6 +184,37 @@ class _StubPatientApiServices extends ApiServices {
   }
 }
 
+class _StubDashboardSecurityService extends SecurityService {
+  @override
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  void onClose() {}
+
+  @override
+  Future<void> refreshBiometricCapabilities() async {}
+}
+
+class _StubDashboardThemeController extends ThemeController {
+  final Rx<AppThemeMode> _mode = AppThemeMode.light.obs;
+
+  @override
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  AppThemeMode get currentThemeMode => _mode.value;
+
+  @override
+  bool get isPureDark => _mode.value == AppThemeMode.pureDark;
+
+  @override
+  void setThemeMode(AppThemeMode mode) {
+    _mode.value = mode;
+  }
+}
+
 void main() {
   tearDown(Get.reset);
 
@@ -195,11 +228,20 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
+    final themeCtrl = _StubDashboardThemeController();
+    if (theme == AppTheme.pureDarkTheme) {
+      themeCtrl.setThemeMode(AppThemeMode.pureDark);
+    } else if (theme == AppTheme.darkTheme) {
+      themeCtrl.setThemeMode(AppThemeMode.dark);
+    }
+
     Get
+      ..put<ThemeController>(themeCtrl)
       ..put<ApiServices>(
         _StubPatientApiServices(emptyAppointments: emptyAppointments),
       )
-      ..put<AuthController>(_StubPatientAuthController());
+      ..put<AuthController>(_StubPatientAuthController())
+      ..put<SecurityService>(_StubDashboardSecurityService());
 
     await tester.pumpWidget(
       GetMaterialApp(theme: theme, home: const PatientDashboard()),
@@ -223,10 +265,23 @@ void main() {
 
         expect(find.byType(AppLogoDrawerButton), findsOneWidget);
         expect(find.byType(AppBarActionButton), findsOneWidget);
+        expect(find.byTooltip('Notifications'), findsOneWidget);
+        expect(find.byTooltip('Refresh'), findsNothing);
         expect(find.text('Witte Main Clinic'), findsWidgets);
         expect(find.text('UHID: UHID-2026-001'), findsOneWidget);
-        expect(find.text('Clinical Record'), findsOneWidget);
-        expect(find.text('My Visits'), findsOneWidget);
+        expect(find.text('Book Appointment'), findsOneWidget);
+        final askAiFinder = find.byTooltip('Ask AI');
+        expect(askAiFinder, findsOneWidget);
+        expect(
+          tester.widget<FloatingActionButton>(find.byType(FloatingActionButton)).shape,
+          const CircleBorder(),
+        );
+        expect(find.text('Ask AI'), findsNothing);
+        expect(find.byIcon(Icons.auto_awesome_rounded), findsOneWidget);
+        expect(find.text('Memberships'), findsNothing);
+        expect(find.text('Visit Timeline'), findsNothing);
+        expect(find.text('Clinical Record'), findsNothing);
+        expect(find.text('My Visits'), findsNothing);
         expect(find.text('Active Family Profile'), findsOneWidget);
         expect(find.text('NEXT APPOINTMENT'), findsOneWidget);
         expect(find.text('Root Canal Review'), findsOneWidget);
@@ -236,8 +291,20 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         expect(find.text('Care Shortcuts'), findsOneWidget);
-        expect(find.text('Prescriptions'), findsOneWidget);
-        expect(find.text('Payments'), findsNWidgets(2));
+        expect(find.text('Prescriptions'), findsNothing);
+        expect(find.text('Payments'), findsNothing);
+        expect(find.text('Tooth & Plans'), findsOneWidget);
+        expect(find.text('Tele-Care'), findsOneWidget);
+        expect(find.text('Lab Cases'), findsOneWidget);
+        expect(find.text('Loyalty & Refills'), findsOneWidget);
+        expect(find.text('Profile'), findsOneWidget);
+
+        await tester.tap(find.text('Profile'));
+        await tester.pumpAndSettle();
+        expect(find.text('Profile & Security'), findsOneWidget);
+        expect(find.byType(AppLogoDrawerButton), findsWidgets);
+        expect(find.byTooltip('Notifications'), findsWidgets);
+        expect(find.byTooltip('Refresh'), findsNothing);
 
         await tester.pumpWidget(const SizedBox.shrink());
         Get.reset();

@@ -509,7 +509,7 @@ void main() {
           theme: theme,
         );
         expect(find.byType(AppLogoDrawerButton), findsOneWidget);
-        expect(find.byType(AppBarActionButton), findsOneWidget);
+        expect(find.byTooltip('Refresh'), findsNothing);
         expect(find.text('Aarav Kumar'), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());

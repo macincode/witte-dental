@@ -8,7 +8,6 @@ import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../dashboard/presentation/screens/hospital_dashboard_screen.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
-import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class HospitalBranchesScreen extends StatefulWidget {
   const HospitalBranchesScreen({super.key});
@@ -53,17 +52,18 @@ class _HospitalBranchesScreenState extends State<HospitalBranchesScreen> {
             color: borderColor.withValues(alpha: 0.65),
           ),
         ),
-        actions: [
-          AppBarActionButton(
-            icon: Icons.refresh_rounded,
-            tooltip: 'Refresh',
-            onPressed: () {
-              HapticUtils.light();
-              _refresh();
-            },
-          ),
-          const SizedBox(width: 12),
-        ],
+        // Preserved Refresh action for reuse (with theme_aware_app_bar import):
+        // actions: [
+        //   AppBarActionButton(
+        //     icon: Icons.refresh_rounded,
+        //     tooltip: 'Refresh',
+        //     onPressed: () {
+        //       HapticUtils.light();
+        //       _refresh();
+        //     },
+        //   ),
+        //   const SizedBox(width: 12),
+        // ],
       ),
       body: Obx(() {
         final adminDashboard = _auth.adminDashboard;

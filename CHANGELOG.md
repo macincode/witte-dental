@@ -50,11 +50,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
-## [Unreleased] — 2026-12-18 — Portal Card Unification, Clinical Record Overhaul & Membership/Loyalty Split
+## [1.0.1+2] — 2026-12-18 — Portal Card Unification, Clinical Record Overhaul & Membership/Loyalty Split (`f8f1832`)
 
 ### 🎨 Patient Portal, Clinical Record, Tele-Dentistry & Membership/Loyalty Refinement — by @Karthick
 
-**Commit**: *Pending (uncommitted)*. UI/UX, drawer route split, and widget test updates on top of [`f8fc4a0`](https://github.com/macincode/witte-dental/commit/f8fc4a0e03be6a491251312f6d2e4de20736e40f); no backend, API contract, data model, controller business-logic, permission, or database changes.
+**Commit**: [`f8f1832`](https://github.com/macincode/witte-dental/commit/f8f1832860304f50627c3cf9a622b6d153b8ad0a). UI/UX, drawer route split, and widget test updates on top of [`f8fc4a0`](https://github.com/macincode/witte-dental/commit/f8fc4a0e03be6a491251312f6d2e4de20736e40f); no backend, API contract, data model, controller business-logic, permission, or database changes.
 
 #### ✨ Added
 - **Standalone Memberships Screen** (`lib/features/phase2/presentation/pages/memberships_screen.dart`):
@@ -79,3 +79,33 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 #### 🧪 Verified
 - `flutter analyze`: **0 issues found**.
 - `flutter test test/ui`: **54 / 54 tests passed**.
+
+---
+
+## [Unreleased] — 2026-12-18 — Skool Deck Drawer, Notifications Inbox, Patient Navigation & AppBar Cleanup
+
+### 🎨 Navigation Drawer Redesign, Role Notification Chrome & Patient Dashboard Refinement — by @Karthick
+
+**Commit**: *Pending (uncommitted)*. UI/UX, navigation structure, notification inbox, AppBar chrome, and widget test updates on top of [`f8f1832`](https://github.com/macincode/witte-dental/commit/f8f1832860304f50627c3cf9a622b6d153b8ad0a); no backend, API contract, data model, controller business-logic, or database changes.
+
+#### ✨ Added
+- **Shared Notifications Inbox Screen & Action Button** (`lib/features/notifications/presentation/pages/notifications_screen.dart`, `lib/features/shared/widgets/theme_aware_app_bar.dart`, `lib/core/constants/app_constants.dart`, `lib/app/routes/app_pages.dart`):
+  - Added `NotificationsScreen` wired to `AppConstants.notificationsRoute` (`/notifications`) with role- and family-member-aware notification loading (`ApiEndpoints.getNotifications`), `All`/`Unread` `FilterChip` filters, tap-to-mark-read (`ApiEndpoints.changeNotificationStatus`), `HospitalDetailSheet.show` previews, pull-to-refresh, and `Light`/`Dark`/`Pure Dark` styling.
+  - Added `AppBarNotificationButton` in `theme_aware_app_bar.dart` routing Super Admin users to `AppConstants.superAdminNotifications` and all other roles to `AppConstants.notificationsRoute`.
+
+#### 🔄 Changed
+- **Skool Deck-Style Role Navigation Drawer** (`lib/features/shared/widgets/role_based_drawer.dart`):
+  - Redesigned `RoleBasedDrawer` with a Skool Deck-inspired tall curved header backdrop (`Positioned.fill` + `_SkoolDeckCurveClipper` cubic-Bézier wave, subtle `4x4` matrix dots, and `EdgeInsets.fromLTRB(16, 14, 16, 42)` padding), floating identity workspace deck card with inline Family Member and Branch switchers, clean section dividers without item counts, layered navigation tiles (`_buildDeckTile`) with active primary borders, and no drawer filter bar.
+  - Tailored the Patient drawer view: removed `Settings` from the footer (retaining `Logout` only), while moving `My Payments` into the drawer and removing `AI Care Assistant` and `Profile & Security` (`lib/core/navigation/role_based_navigation.dart`).
+- **Patient Bottom Navigation, Dashboard Shortcuts & Circular Ask AI FAB** (`lib/features/patients/patient_dashboard.dart`, `lib/features/settings/profile_security_screen.dart`, `lib/features/phase2/presentation/widgets/witte_copilot_scanner_widgets.dart`):
+  - Replaced the Patient bottom navigation `Payments` tab with `Profile` rendering `ProfileSecurityScreen(embedded: true)`, and mapped `AppConstants.patientPaymentsRoute` under the `'accounts'` permission slug in `RoleBasedNavigation.getModuleForRoute`.
+  - Replaced the Patient hero card's `Clinical Record` / `My Visits` buttons with a full-width `Book Appointment` (or `Clinic Enquiry`) action, updated `Care Shortcuts` (`Tooth & Plans`, `Tele-Care`, `Lab Cases`, `Loyalty & Refills`), removed the floating `Book Appointment` FAB, and updated `FloatingCopilotFab` with `circular: true` (`CircleBorder` icon-only `Ask AI` button).
+- **Root Navbar Notification Action & Pushed Screen AppBar Cleanup** (`lib/features/admin/presentation/pages/admin_home_screen.dart`, `lib/features/doctors/doctor_dashboard.dart`, `lib/features/doctors/doctor_appointments_screen.dart`, `lib/features/doctors/doctor_earnings_screen.dart`, `lib/features/staff/presentation/pages/staff_dashboard_screen.dart`, `lib/features/patients/patient_portal_screens.dart`, `lib/features/patients/patient_my_details_screen.dart`, `lib/features/admin/presentation/pages/admin_settings_screen.dart`, `lib/features/settings/profile_security_screen.dart`, and pushed clinical/admin screens):
+  - Replaced root navbar AppBar `Refresh` buttons with `AppBarNotificationButton()` (including embedded Patient/Doctor tabs, `AdminHomeScreen`, `AdminSettingsScreen`, `DoctorDashboard`, and `StaffDashboardScreen`), removed AppBar `Refresh` buttons on pushed back-navigation screens, and preserved the original `Refresh` action handlers commented inline for future reuse.
+  - Replaced redundant `AdminHomeScreen` quick actions (`Visits`, `Patients`, `Accounts`, `Settings`) with direct `Queue`, `Inquiries`, `Pharmacy`, and `Inventory` shortcuts.
+- **Widget Tests** (`test/ui/nav_and_appbar_ui_test.dart`, `test/ui/patient_dashboard_ui_test.dart`, `test/ui/admin_home_ui_test.dart`, `test/ui/admin_remaining_screens_ui_test.dart`, `test/ui/patient_remaining_screens_ui_test.dart`, `test/ui/profile_security_ui_test.dart`):
+  - Added tests for the Skool Deck drawer (`Admin` across `Light`/`Dark`/`Pure Dark` themes and `Patient` drawer exclusions/items), `AppBarNotificationButton` navigation to `NotificationsScreen`, circular `Ask AI` FAB, `Profile` bottom nav tab, updated Patient/Admin shortcuts, and AppBar notification vs. no-refresh assertions across root and pushed routes.
+
+#### 🧪 Verified
+- `flutter analyze`: **0 issues found**.
+- `flutter test test/ui`: **56 / 56 tests passed**.

@@ -1,9 +1,11 @@
 import 'dart:async' show unawaited;
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
+import 'package:get/get.dart' hide Response;
 import 'package:witte_dental_pms/app/routes/app_pages.dart';
+import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/core/navigation/role_based_navigation.dart';
@@ -14,6 +16,7 @@ import 'package:witte_dental_pms/features/auth/data/api/auth_api_service.dart';
 import 'package:witte_dental_pms/features/auth/data/models/user_model.dart';
 import 'package:witte_dental_pms/features/auth/domain/repositories/auth_repository.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:witte_dental_pms/features/notifications/presentation/pages/notifications_screen.dart';
 import 'package:witte_dental_pms/features/shared/widgets/admin_bottom_nav.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
@@ -134,23 +137,65 @@ void main() {
   );
 
   testWidgets(
-    'RoleBasedDrawer renders floating workspace card, close trigger, and footer actions',
+    'RoleBasedDrawer renders Skool deck curved header, identity card, close trigger, and footer actions for Admin',
     (tester) async {
       Get.put<AuthController>(_NavTestAuthController(true));
 
+      for (final theme in [
+        AppTheme.lightTheme,
+        AppTheme.darkTheme,
+        AppTheme.pureDarkTheme,
+      ]) {
+        await tester.pumpWidget(
+          GetMaterialApp(
+            theme: theme,
+            home: const Scaffold(body: RoleBasedDrawer()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Witte Dental'), findsOneWidget);
+        expect(find.text('Clinical Workspace'), findsOneWidget);
+        expect(find.text('Dr. Karthik Rao'), findsOneWidget);
+        expect(find.byType(ClipPath), findsWidgets);
+        expect(find.byTooltip('Close menu'), findsOneWidget);
+        expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
+      }
+    },
+  );
+
+  testWidgets(
+    'RoleBasedDrawer renders Patient Skool deck without Settings, Profile & Security, AI Care Assistant, or filter chips',
+    (tester) async {
+      Get.put<AuthController>(_NavTestAuthController(false, patient: true));
+
       await tester.pumpWidget(
         GetMaterialApp(
-          theme: AppTheme.lightTheme,
+          theme: AppTheme.pureDarkTheme,
           home: const Scaffold(body: RoleBasedDrawer()),
         ),
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Witte Dental'), findsOneWidget);
-      expect(find.text('Clinical Workspace'), findsOneWidget);
-      expect(find.text('Dr. Karthik Rao'), findsOneWidget);
-      expect(find.byTooltip('Close menu'), findsOneWidget);
+      // Patient footer hides Settings and omits Profile & Security / AI Care Assistant / filter chips.
+      expect(find.byIcon(Icons.tune_rounded), findsNothing);
       expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
+      expect(find.text('AI Care Assistant'), findsNothing);
+      expect(find.text('Profile & Security'), findsNothing);
+      expect(find.text('ACCOUNT & SECURITY'), findsNothing);
+      expect(find.text('All (12)'), findsNothing);
+      expect(find.text('RECORDS & DIAGNOSTICS'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('My Payments'),
+        150,
+        scrollable: find.byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        ),
+      );
+      expect(find.text('FAMILY & BENEFITS'), findsOneWidget);
+      expect(find.text('My Payments'), findsOneWidget);
     },
   );
 
@@ -473,4 +518,86 @@ void main() {
       expect(find.byType(AppLogoDrawerButton), findsNothing);
     },
   );
+
+  testWidgets(
+    'AppBarNotificationButton opens NotificationsScreen without AppBar Refresh icon',
+    (tester) async {
+      Get
+        ..put<AuthController>(_NavTestAuthController(false, patient: true))
+        ..put<ApiServices>(_StubNavApiServices());
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: AppTheme.pureDarkTheme,
+          initialRoute: AppConstants.patientDashboard,
+          getPages: [
+            GetPage(
+              name: AppConstants.patientDashboard,
+              page: () => Builder(
+                builder: (context) => const Scaffold(
+                  appBar: ThemeAwareAppBar(
+                    title: 'Patient Home',
+                    showDrawerLogo: true,
+                    actions: [
+                      AppBarNotificationButton(),
+                      SizedBox(width: 12),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            GetPage(
+              name: AppConstants.notificationsRoute,
+              page: () => const NotificationsScreen(),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Notifications'), findsOneWidget);
+      await tester.tap(find.byTooltip('Notifications'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Notifications'), findsOneWidget);
+      expect(find.byType(AppBarBackButton), findsOneWidget);
+      expect(find.byTooltip('Refresh'), findsNothing);
+      expect(find.text('Appointment Confirmed'), findsOneWidget);
+      expect(find.text('Unread (1)'), findsOneWidget);
+    },
+  );
+}
+
+class _StubNavApiServices extends ApiServices {
+  @override
+  Future<Response> post(
+    String path, {
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+    Map<String, String>? headers,
+    Options? options,
+  }) async {
+    if (path == ApiEndpoints.getNotifications) {
+      return Response(
+        requestOptions: RequestOptions(path: path),
+        statusCode: 200,
+        data: {
+          'notifications': [
+            {
+              'id': 1,
+              'title': 'Appointment Confirmed',
+              'message': 'Root Canal Review scheduled for 22 Dec.',
+              'created_at': '2026-12-18 10:00:00',
+              'is_read': false,
+            },
+          ],
+        },
+      );
+    }
+    return Response(
+      requestOptions: RequestOptions(path: path),
+      statusCode: 200,
+      data: {'status': true},
+    );
+  }
 }

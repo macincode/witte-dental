@@ -160,15 +160,16 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 Get.toNamed(AppConstants.inventoryListManagement);
               },
             ),
-            const SizedBox(width: 8),
-            AppBarActionButton(
-              icon: Icons.refresh_rounded,
-              tooltip: 'Refresh',
-              onPressed: () {
-                HapticUtils.light();
-                _loadData();
-              },
-            ),
+            // Preserved Refresh action for reuse:
+            // const SizedBox(width: 8),
+            // AppBarActionButton(
+            //   icon: Icons.refresh_rounded,
+            //   tooltip: 'Refresh',
+            //   onPressed: () {
+            //     HapticUtils.light();
+            //     _loadData();
+            //   },
+            // ),
             const SizedBox(width: 12),
           ],
         ),

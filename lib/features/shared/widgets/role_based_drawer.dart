@@ -11,6 +11,15 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/haptic_utils.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
 
+/// Skool Deck-inspired slide-over workspace drawer.
+///
+/// Features:
+/// - Signature curved header backdrop behind the brand row and floating role
+///   workspace identity deck card, with inline Family / Branch switchers.
+/// - Layered deck cards (`BorderRadius.circular(14)`) with tinted icon chips,
+///   concise contextual subtitles, and primary active border highlight.
+/// - Role-aware footer (omits `Settings` for Patients, since `Profile` lives in
+///   their bottom navigation bar).
 class RoleBasedDrawer extends StatelessWidget {
   const RoleBasedDrawer({super.key});
 
@@ -23,15 +32,26 @@ class RoleBasedDrawer extends StatelessWidget {
         : const RoleBasedDrawer();
   }
 
-  String _sectionTitleForAdminRoute(String route) {
+  String _sectionTitleForClinicalRoute(String route) {
     if (route == AppConstants.adminHomeScreen ||
         route == AppConstants.adminDashboard ||
-        route == AppConstants.hqCommandRoute) {
+        route == AppConstants.staffDashboard ||
+        route == AppConstants.doctorDashboard ||
+        route == AppConstants.superAdminDashboard ||
+        route == AppConstants.superAdminNotifications ||
+        route == AppConstants.hqCommandRoute ||
+        route == AppConstants.clinicalTimelineRoute ||
+        route == AppConstants.witteCopilotRoute ||
+        route == AppConstants.witteScannerRoute) {
       return 'OVERVIEW';
     }
     if (route == AppConstants.inquiryScreen ||
         route == AppConstants.appointmentScreen ||
         route == AppConstants.chairsideQueueRoute ||
+        route == AppConstants.specialtyVitalsRoute ||
+        route == AppConstants.flyingRosterRoute ||
+        route == AppConstants.waitlistRoute ||
+        route == AppConstants.teleDentistryRoute ||
         route == AppConstants.patientScreen ||
         route == AppConstants.referralsRoute ||
         route == AppConstants.labCasesRoute ||
@@ -50,7 +70,9 @@ class RoleBasedDrawer extends StatelessWidget {
 
   String _sectionTitleForPatientRoute(String route) {
     if (route == AppConstants.patientDashboard ||
-        route == AppConstants.patientBookAppointmentRoute) {
+        route == AppConstants.patientBookAppointmentRoute ||
+        route == AppConstants.teleDentistryRoute ||
+        route == AppConstants.waitlistRoute) {
       return 'CARE & VISITS';
     }
     if (route == AppConstants.patientHistoryRoute ||
@@ -58,20 +80,111 @@ class RoleBasedDrawer extends StatelessWidget {
         route == AppConstants.patientDicomRoute) {
       return 'RECORDS & DIAGNOSTICS';
     }
-    if (route == AppConstants.patientFamilyRoute ||
-        route == AppConstants.membershipsRoute ||
-        route == AppConstants.loyaltyWalletRoute ||
-        route == AppConstants.patientEnquiryRoute) {
-      return 'FAMILY & BENEFITS';
+    return 'FAMILY & BENEFITS';
+  }
+
+  IconData _sectionIcon(String sectionTitle) {
+    switch (sectionTitle) {
+      case 'CARE & VISITS':
+      case 'CLINICAL & CARE':
+        return Icons.medical_services_outlined;
+      case 'RECORDS & DIAGNOSTICS':
+        return Icons.folder_shared_outlined;
+      case 'FAMILY & BENEFITS':
+        return Icons.card_membership_outlined;
+      case 'OPERATIONS & TEAM':
+        return Icons.groups_outlined;
+      case 'FINANCE & GOVERNANCE':
+        return Icons.account_balance_wallet_outlined;
+      default:
+        return Icons.space_dashboard_outlined;
     }
-    return 'ACCOUNT & SECURITY';
+  }
+
+  String? _subtitleForRoute(String route) {
+    switch (route) {
+      case AppConstants.patientDashboard:
+        return 'Overview & care timeline';
+      case AppConstants.patientBookAppointmentRoute:
+        return 'Schedule your next dental visit';
+      case AppConstants.teleDentistryRoute:
+        return 'Video consults & recall reminders';
+      case AppConstants.waitlistRoute:
+        return 'Priority early slot alerts';
+      case AppConstants.patientHistoryRoute:
+        return 'Past notes, procedures & reports';
+      case AppConstants.labCasesRoute:
+        return 'Crown, aligner & lab tracking';
+      case AppConstants.patientDicomRoute:
+        return 'Radiographs & 3D CBCT scans';
+      case AppConstants.patientFamilyRoute:
+        return 'Linked family members';
+      case AppConstants.patientPaymentsRoute:
+        return 'Bills, receipts & tax splits';
+      case AppConstants.membershipsRoute:
+        return 'Care plans & savings coverage';
+      case AppConstants.loyaltyWalletRoute:
+        return 'Points, refills & receipt vault';
+      case AppConstants.patientEnquiryRoute:
+        return 'Message your clinic care team';
+      default:
+        return null;
+    }
+  }
+
+  List<_DeckSection> _buildDeckSections(
+    List<NavigationItem> items, {
+    required bool isPatientView,
+  }) {
+    final order = isPatientView
+        ? const ['CARE & VISITS', 'RECORDS & DIAGNOSTICS', 'FAMILY & BENEFITS']
+        : const [
+            'OVERVIEW',
+            'CLINICAL & CARE',
+            'OPERATIONS & TEAM',
+            'FINANCE & GOVERNANCE',
+          ];
+
+    final grouped = <String, List<NavigationItem>>{
+      for (final s in order) s: <NavigationItem>[],
+    };
+    for (final item in items) {
+      final section = isPatientView
+          ? _sectionTitleForPatientRoute(item.route)
+          : _sectionTitleForClinicalRoute(item.route);
+      grouped.putIfAbsent(section, () => <NavigationItem>[]).add(item);
+    }
+
+    return grouped.entries
+        .where((e) => e.value.isNotEmpty)
+        .map((e) => _DeckSection(title: e.key, items: e.value))
+        .toList();
+  }
+
+  void _navigateToItem(BuildContext context, NavigationItem item) {
+    final isCurrentRoute = Get.currentRoute == item.route;
+    HapticUtils.selection();
+    Navigator.pop(context);
+    if (isCurrentRoute) return;
+    final isHomeRoute =
+        item.route == AppConstants.adminHomeScreen ||
+        item.route == AppConstants.superAdminDashboard ||
+        item.route == AppConstants.doctorDashboard ||
+        item.route == AppConstants.staffDashboard ||
+        item.route == AppConstants.patientDashboard;
+    if (isHomeRoute) {
+      Get.offAllNamed(item.route);
+    } else {
+      Get.toNamed(item.route);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final authController = Get.find<AuthController>();
-    final scheme = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
 
     return Obx(() {
       final user = authController.currentUser;
@@ -108,551 +221,470 @@ class RoleBasedDrawer extends StatelessWidget {
           : '';
 
       final pureDark =
-          Theme.of(context).scaffoldBackgroundColor ==
-          AppTheme.pureDarkBackgroundColor;
+          theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
       final drawerWidth = math.min<double>(
-        304,
+        312,
         MediaQuery.sizeOf(context).width * 0.85,
       );
-      final headerSurface = pureDark
-          ? AppTheme.pureDarkSurfaceColor
-          : scheme.surface;
+      final shellBg = pureDark ? AppTheme.pureDarkBackgroundColor : scheme.surface;
+      final deckSurface = pureDark
+          ? AppTheme.pureDarkContainerHigh
+          : (isDark
+                ? scheme.surfaceContainerHigh
+                : const Color(0xFFF6F8FA));
+      final cardBg = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+      final borderColor = pureDark
+          ? AppTheme.pureDarkBorderColor
+          : scheme.outlineVariant;
+
+      final visibleSections = _buildDeckSections(
+        navigationItems,
+        isPatientView: isPatientView,
+      );
+      final headerInk = pureDark ? scheme.onSurface : Colors.white;
+      final headerSubtleInk = pureDark
+          ? scheme.onSurfaceVariant
+          : Colors.white.withValues(alpha: 0.84);
 
       return SizedBox(
         width: drawerWidth,
         child: Drawer(
-          backgroundColor: pureDark
-              ? AppTheme.pureDarkBackgroundColor
-              : scheme.surface,
+          backgroundColor: shellBg,
           surfaceTintColor: Colors.transparent,
-          shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.horizontal(right: Radius.circular(28)),
+          shape: RoundedRectangleBorder(
+            borderRadius: const BorderRadius.horizontal(
+              right: Radius.circular(24),
+            ),
+            side: BorderSide(color: borderColor.withValues(alpha: 0.75)),
           ),
           child: Column(
             children: [
-              // Modern Clinical Brand Strip + Floating Workspace Card
-              ColoredBox(
-                color: headerSurface,
-                child: SafeArea(
-                  bottom: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
+              // Skool-Deck Curved Backdrop + Brand Chrome + Floating Identity Deck Card
+              Stack(
+                children: [
+                  Positioned.fill(
+                    child: ClipPath(
+                      clipper: _SkoolDeckCurveClipper(),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: pureDark
+                                ? [
+                                    AppTheme.pureDarkContainerHigh,
+                                    scheme.primary.withValues(alpha: 0.24),
+                                  ]
+                                : isDark
+                                ? [
+                                    scheme.primary.withValues(alpha: 0.88),
+                                    const Color(0xFF0284C7),
+                                  ]
+                                : [
+                                    AppTheme.primaryColor,
+                                    const Color(0xFF0EA5E9),
+                                  ],
+                          ),
+                        ),
+                        child: Stack(
                           children: [
-                            Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: pureDark
-                                      ? AppTheme.pureDarkBorderColor
-                                      : scheme.outlineVariant,
-                                ),
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(9),
-                                child: Image.asset(
-                                  AppAssets.logo,
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Witte Dental',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleSmall
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: -0.2,
+                            // Subtle 4x4 matrix dots accent matching skool_deck wave header
+                            Positioned(
+                              top: 18,
+                              right: 54,
+                              child: Opacity(
+                                opacity: pureDark ? 0.12 : 0.18,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.end,
+                                  children: List.generate(
+                                    4,
+                                    (r) => Row(
+                                      children: List.generate(
+                                        4,
+                                        (c) => Container(
+                                          width: 3,
+                                          height: 3,
+                                          margin: const EdgeInsets.all(2),
+                                          decoration: const BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: Colors.white,
+                                          ),
                                         ),
-                                  ),
-                                  Text(
-                                    'Clinical Workspace',
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelSmall
-                                        ?.copyWith(
-                                          color: scheme.onSurfaceVariant,
-                                          fontSize: 10.5,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Tooltip(
-                              message: 'Close menu',
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(11),
-                                onTap: () {
-                                  HapticUtils.selection();
-                                  Navigator.pop(context);
-                                },
-                                child: Container(
-                                  width: 34,
-                                  height: 34,
-                                  decoration: BoxDecoration(
-                                    color: pureDark
-                                        ? AppTheme.pureDarkContainerHigh
-                                        : scheme.surfaceContainerHighest
-                                              .withValues(alpha: 0.7),
-                                    borderRadius: BorderRadius.circular(11),
-                                    border: Border.all(
-                                      color: pureDark
-                                          ? AppTheme.pureDarkBorderColor
-                                          : scheme.outlineVariant,
+                                      ),
                                     ),
                                   ),
-                                  child: Icon(
-                                    Icons.close_rounded,
-                                    size: 18,
-                                    color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              left: -18,
+                              bottom: 8,
+                              child: Container(
+                                width: 76,
+                                height: 76,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.white.withValues(
+                                    alpha: pureDark ? 0.03 : 0.07,
                                   ),
                                 ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 14),
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(18),
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: isDark
-                                  ? [
-                                      scheme.primary.withValues(alpha: 0.18),
-                                      scheme.secondary.withValues(alpha: 0.10),
-                                    ]
+                      ),
+                    ),
+                  ),
+                  SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 42),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: pureDark ? cardBg : Colors.white,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(
+                                    color: pureDark
+                                        ? borderColor
+                                        : Colors.white.withValues(alpha: 0.45),
+                                  ),
+                                ),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(9),
+                                  child: Image.asset(
+                                    AppAssets.logo,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Witte Dental',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            color: headerInk,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: -0.25,
+                                          ),
+                                    ),
+                                    Text(
+                                      'Clinical Workspace',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            color: headerSubtleInk,
+                                            fontSize: 10.5,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Tooltip(
+                                message: 'Close menu',
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(18),
+                                  onTap: () {
+                                    HapticUtils.selection();
+                                    Navigator.pop(context);
+                                  },
+                                  child: Container(
+                                    width: 32,
+                                    height: 32,
+                                    decoration: BoxDecoration(
+                                      color: pureDark
+                                          ? AppTheme.pureDarkSurfaceColor
+                                                .withValues(alpha: 0.85)
+                                          : Colors.white.withValues(
+                                              alpha: 0.18,
+                                            ),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: pureDark
+                                            ? borderColor
+                                            : Colors.white.withValues(
+                                                alpha: 0.35,
+                                              ),
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      Icons.close_rounded,
+                                      size: 17,
+                                      color: headerInk,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+
+                          // Stacked Floating Skool Identity & Switcher Deck Card
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: pureDark
+                                  ? AppTheme.pureDarkContainerHigh
+                                  : cardBg,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: borderColor),
+                              boxShadow: isDark
+                                  ? null
                                   : [
-                                      scheme.primary.withValues(alpha: 0.08),
-                                      scheme.secondary.withValues(alpha: 0.05),
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.08,
+                                        ),
+                                        blurRadius: 14,
+                                        offset: const Offset(0, 5),
+                                      ),
                                     ],
                             ),
-                            border: Border.all(
-                              color: scheme.primary.withValues(
-                                alpha: isDark ? 0.28 : 0.18,
-                              ),
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    width: 44,
-                                    height: 44,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                        colors: [
-                                          scheme.primary,
-                                          scheme.secondary,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 40,
+                                      height: 40,
+                                      decoration: BoxDecoration(
+                                        color: scheme.primary,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Center(
+                                        child: Text(
+                                          displayName.isNotEmpty
+                                              ? displayName[0].toUpperCase()
+                                              : 'U',
+                                          style: TextStyle(
+                                            color: scheme.onPrimary,
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 11),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            displayName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.titleSmall
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                  fontSize: 14,
+                                                ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Row(
+                                            children: [
+                                              Icon(
+                                                _getRoleIcon(roleSlug),
+                                                size: 11.5,
+                                                color: scheme.primary,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Flexible(
+                                                child: Text(
+                                                  patientUhid.isNotEmpty
+                                                      ? '${_getRoleDisplayName(roleSlug, staffCategoryName: authController.staffCategoryName)} • $patientUhid'
+                                                      : (user.email.isNotEmpty
+                                                            ? user.email
+                                                            : _getRoleDisplayName(
+                                                                roleSlug,
+                                                                staffCategoryName:
+                                                                    authController
+                                                                        .staffCategoryName,
+                                                              )),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    color:
+                                                        scheme.onSurfaceVariant,
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ],
                                       ),
                                     ),
-                                    child: Center(
-                                      child: Text(
-                                        displayName.isNotEmpty
-                                            ? displayName[0].toUpperCase()
-                                            : 'U',
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 18,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          displayName,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleSmall
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w700,
-                                                fontSize: 15,
-                                              ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          user.email.isNotEmpty
-                                              ? user.email
-                                              : user.phone,
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall
-                                              ?.copyWith(
-                                                color: scheme.onSurfaceVariant,
-                                                fontSize: 11.5,
-                                              ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ],
+                                  ],
+                                ),
+                                if (isPatientView &&
+                                    patientMembers.length > 1) ...[
+                                  const SizedBox(height: 10),
+                                  _DrawerContextSelector(
+                                    icon: Icons.family_restroom_rounded,
+                                    label: 'Family Profile',
+                                    value: activePatientName.isNotEmpty
+                                        ? activePatientName
+                                        : 'Select Member',
+                                    pureDark: pureDark,
+                                    onTap: () => _showPatientMemberPicker(
+                                      context,
+                                      authController: authController,
+                                      patientMembers: patientMembers,
+                                      selectedMember: selectedMember,
                                     ),
                                   ),
                                 ],
-                              ),
-                              const SizedBox(height: 10),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 9,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: scheme.primary.withValues(
-                                        alpha: isDark ? 0.22 : 0.12,
-                                      ),
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          _getRoleIcon(roleSlug),
-                                          size: 12,
-                                          color: scheme.primary,
-                                        ),
-                                        const SizedBox(width: 5),
-                                        Flexible(
-                                          child: Text(
-                                            _getRoleDisplayName(
-                                              roleSlug,
-                                              staffCategoryName: authController
-                                                  .staffCategoryName,
-                                            ),
-                                            style: TextStyle(
-                                              color: scheme.primary,
-                                              fontSize: 11,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
+                                if (!authController.isSuperAdmin &&
+                                    hospitals.length > 1 &&
+                                    activeHospital != null) ...[
+                                  const SizedBox(height: 10),
+                                  _DrawerContextSelector(
+                                    icon: Icons.local_hospital_rounded,
+                                    label: 'Active Branch',
+                                    value: (activeHospital['name'] ?? 'Branch')
+                                        .toString(),
+                                    pureDark: pureDark,
+                                    onTap: () => _showBranchPicker(
+                                      context,
+                                      authController: authController,
+                                      hospitals: hospitals,
+                                      activeHospital: activeHospital,
                                     ),
                                   ),
-                                  if (patientUhid.isNotEmpty)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 9,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: scheme.surface.withValues(
-                                          alpha: isDark ? 0.65 : 0.9,
-                                        ),
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(
-                                          color: scheme.outlineVariant,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        patientUhid,
-                                        style: TextStyle(
-                                          color: scheme.onSurfaceVariant,
-                                          fontSize: 10.5,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
                                 ],
-                              ),
-                              if (isPatientView &&
-                                  patientMembers.length > 1) ...[
-                                const SizedBox(height: 10),
-                                _DrawerContextSelector(
-                                  icon: Icons.family_restroom_rounded,
-                                  label: 'Family Profile',
-                                  value: activePatientName.isNotEmpty
-                                      ? activePatientName
-                                      : 'Select Member',
-                                  pureDark: pureDark,
-                                  onTap: () => _showPatientMemberPicker(
-                                    context,
-                                    authController: authController,
-                                    patientMembers: patientMembers,
-                                    selectedMember: selectedMember,
-                                  ),
-                                ),
                               ],
-                              if (!authController.isSuperAdmin &&
-                                  hospitals.length > 1 &&
-                                  activeHospital != null) ...[
-                                const SizedBox(height: 10),
-                                _DrawerContextSelector(
-                                  icon: Icons.local_hospital_rounded,
-                                  label: 'Active Branch',
-                                  value: (activeHospital['name'] ?? 'Branch')
-                                      .toString(),
-                                  pureDark: pureDark,
-                                  onTap: () => _showBranchPicker(
-                                    context,
-                                    authController: authController,
-                                    hospitals: hospitals,
-                                    activeHospital: activeHospital,
-                                  ),
-                                ),
-                              ],
-                            ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
-                ),
+                ],
               ),
               Divider(
                 height: 1,
                 thickness: 1,
-                color:
-                    (pureDark
-                            ? AppTheme.pureDarkBorderColor
-                            : scheme.outlineVariant)
-                        .withValues(alpha: 0.65),
+                color: borderColor.withValues(alpha: 0.65),
               ),
 
-              // Grouped Modern Navigation List
+              // Layered Skool Deck Navigation Cards
               Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-                  itemCount: navigationItems.length,
-                  itemBuilder: (context, index) {
-                    final item = navigationItems[index];
-                    final isCurrentRoute = Get.currentRoute == item.route;
-                    final hasSections = isAdminView || isPatientView;
-                    final section = isAdminView
-                        ? _sectionTitleForAdminRoute(item.route)
-                        : (isPatientView
-                              ? _sectionTitleForPatientRoute(item.route)
-                              : '');
-                    final prevSection = (hasSections && index > 0)
-                        ? (isAdminView
-                              ? _sectionTitleForAdminRoute(
-                                  navigationItems[index - 1].route,
-                                )
-                              : _sectionTitleForPatientRoute(
-                                  navigationItems[index - 1].route,
-                                ))
-                        : '';
-                    final showHeader =
-                        hasSections && (index == 0 || section != prevSection);
-                    final isBookingShortcut =
-                        isPatientView &&
-                        item.route == AppConstants.patientBookAppointmentRoute;
-
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (showHeader)
+                child: ColoredBox(
+                  color: pureDark
+                      ? AppTheme.pureDarkBackgroundColor
+                      : deckSurface.withValues(alpha: isDark ? 0.35 : 0.6),
+                  child: ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+                    itemCount: visibleSections.length,
+                    itemBuilder: (context, sIdx) {
+                      final section = visibleSections[sIdx];
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Padding(
                             padding: EdgeInsets.fromLTRB(
-                              12,
-                              index == 0 ? 2 : 12,
-                              12,
-                              4,
+                              2,
+                              sIdx == 0 ? 0 : 12,
+                              2,
+                              8,
                             ),
-                            child: Text(
-                              section,
-                              style: Theme.of(context).textTheme.labelSmall
-                                  ?.copyWith(
+                            child: Row(
+                              children: [
+                                Icon(
+                                  _sectionIcon(section.title),
+                                  size: 13.5,
+                                  color: scheme.primary,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  section.title,
+                                  style: theme.textTheme.labelSmall?.copyWith(
                                     letterSpacing: 0.9,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w800,
                                     fontSize: 10.5,
+                                    color: scheme.onSurfaceVariant,
                                   ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Divider(
+                                    height: 1,
+                                    thickness: 0.8,
+                                    color: borderColor.withValues(alpha: 0.65),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Material(
-                            color: isCurrentRoute
-                                ? scheme.primary.withValues(
-                                    alpha: isDark ? 0.16 : 0.10,
-                                  )
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(14),
-                            clipBehavior: Clip.antiAlias,
-                            child: InkWell(
-                              onTap: () {
-                                HapticUtils.selection();
-                                Navigator.pop(context);
-                                if (isCurrentRoute) return;
-                                final isHomeRoute =
-                                    item.route ==
-                                        AppConstants.adminHomeScreen ||
-                                    item.route ==
-                                        AppConstants.superAdminDashboard ||
-                                    item.route ==
-                                        AppConstants.doctorDashboard ||
-                                    item.route == AppConstants.staffDashboard ||
-                                    item.route == AppConstants.patientDashboard;
-                                if (isHomeRoute) {
-                                  Get.offAllNamed(item.route);
-                                } else {
-                                  Get.toNamed(item.route);
-                                }
-                              },
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 8,
-                                ),
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: isCurrentRoute
-                                      ? Border.all(
-                                          color: scheme.primary.withValues(
-                                            alpha: isDark ? 0.28 : 0.20,
-                                          ),
-                                        )
-                                      : null,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 34,
-                                      height: 34,
-                                      decoration: BoxDecoration(
-                                        color: isCurrentRoute
-                                            ? scheme.primary
-                                            : (pureDark
-                                                  ? AppTheme
-                                                        .pureDarkContainerHigh
-                                                  : scheme
-                                                        .surfaceContainerHighest),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: Icon(
-                                        item.icon,
-                                        color: isCurrentRoute
-                                            ? scheme.onPrimary
-                                            : scheme.onSurfaceVariant,
-                                        size: 16,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        item.title,
-                                        style: TextStyle(
-                                          color: isCurrentRoute
-                                              ? scheme.primary
-                                              : scheme.onSurface,
-                                          fontWeight: isCurrentRoute
-                                              ? FontWeight.w700
-                                              : FontWeight.w500,
-                                          fontSize: 13.5,
-                                        ),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    if (isCurrentRoute)
-                                      Icon(
-                                        Icons.chevron_right_rounded,
-                                        size: 18,
-                                        color: scheme.primary,
-                                      )
-                                    else if (isBookingShortcut)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 7,
-                                          vertical: 2,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: scheme.primary.withValues(
-                                            alpha: 0.12,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          'BOOK',
-                                          style: TextStyle(
-                                            color: scheme.primary,
-                                            fontSize: 9.5,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
+                          for (final item in section.items)
+                            _buildDeckTile(
+                              context,
+                              item: item,
+                              isPatientView: isPatientView,
+                              cardBg: cardBg,
+                              deckSurface: deckSurface,
+                              borderColor: borderColor,
+                              isDark: isDark,
                             ),
-                          ),
-                        ),
-                      ],
-                    );
-                  },
+                        ],
+                      );
+                    },
+                  ),
                 ),
               ),
 
-              // Footer Settings + Sign Out (respects Android 3-button nav bar insets)
+              // Footer Actions: Patient shows Sign Out only; Clinical roles retain Settings + Sign Out
               SafeArea(
                 top: false,
                 child: Container(
-                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
                   decoration: BoxDecoration(
-                    color: pureDark
-                        ? AppTheme.pureDarkSurfaceColor
-                        : scheme.surfaceContainerLow,
+                    color: shellBg,
                     border: Border(
                       top: BorderSide(
-                        color:
-                            (pureDark
-                                    ? AppTheme.pureDarkBorderColor
-                                    : scheme.outlineVariant)
-                                .withValues(alpha: 0.7),
+                        color: borderColor.withValues(alpha: 0.7),
                       ),
                     ),
                   ),
                   child: Row(
                     children: [
-                      Expanded(
-                        child: _buildBottomAction(
-                          context,
-                          icon: Icons.tune_rounded,
-                          title: 'settings'.tr,
-                          pureDark: pureDark,
-                          onTap: () {
-                            HapticUtils.selection();
-                            Navigator.pop(context);
-                            Get.toNamed(
-                              isAdminView
-                                  ? AppConstants.adminSettingsRoute
-                                  : AppConstants.profileSecurityRoute,
-                            );
-                          },
+                      if (!isPatientView) ...[
+                        Expanded(
+                          child: _buildBottomAction(
+                            context,
+                            icon: Icons.tune_rounded,
+                            title: 'settings'.tr,
+                            pureDark: pureDark,
+                            onTap: () {
+                              HapticUtils.selection();
+                              Navigator.pop(context);
+                              Get.toNamed(
+                                isAdminView
+                                    ? AppConstants.adminSettingsRoute
+                                    : AppConstants.profileSecurityRoute,
+                              );
+                            },
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
+                        const SizedBox(width: 10),
+                      ],
                       Expanded(
                         child: _buildBottomAction(
                           context,
@@ -676,6 +708,143 @@ class RoleBasedDrawer extends StatelessWidget {
         ),
       );
     });
+  }
+
+  Widget _buildDeckTile(
+    BuildContext context, {
+    required NavigationItem item,
+    required bool isPatientView,
+    required Color cardBg,
+    required Color deckSurface,
+    required Color borderColor,
+    required bool isDark,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isCurrentRoute = Get.currentRoute == item.route;
+    final isBookingShortcut =
+        isPatientView && item.route == AppConstants.patientBookAppointmentRoute;
+    final subtitle = isPatientView ? _subtitleForRoute(item.route) : null;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 7),
+      child: Material(
+        color: isCurrentRoute
+            ? scheme.primary.withValues(alpha: isDark ? 0.16 : 0.09)
+            : cardBg,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _navigateToItem(context, item),
+          child: Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: 11,
+              vertical: subtitle != null ? 9 : 8,
+            ),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isCurrentRoute
+                    ? scheme.primary.withValues(alpha: 0.48)
+                    : borderColor,
+                width: isCurrentRoute ? 1.4 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: isCurrentRoute
+                        ? scheme.primary
+                        : deckSurface,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    item.icon,
+                    color: isCurrentRoute
+                        ? scheme.onPrimary
+                        : scheme.onSurfaceVariant,
+                    size: 17,
+                  ),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: isCurrentRoute
+                              ? scheme.primary
+                              : scheme.onSurface,
+                          fontWeight: isCurrentRoute
+                              ? FontWeight.w800
+                              : FontWeight.w600,
+                          fontSize: 13.5,
+                        ),
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 1.5),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: scheme.onSurfaceVariant,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                if (isCurrentRoute)
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: scheme.primary,
+                      shape: BoxShape.circle,
+                    ),
+                  )
+                else if (isBookingShortcut)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'BOOK',
+                      style: TextStyle(
+                        color: scheme.primary,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  )
+                else
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 17,
+                    color: scheme.onSurfaceVariant,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _showPatientMemberPicker(
@@ -1281,6 +1450,39 @@ class _DrawerContextSelector extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DeckSection {
+  const _DeckSection({required this.title, required this.items});
+
+  final String title;
+  final List<NavigationItem> items;
+}
+
+// Signature curved drawer wave header matching skool_deck's AdminDrawerHeaderClipper.
+class _SkoolDeckCurveClipper extends CustomClipper<Path> {
+  @override
+  Path getClip(Size size) {
+    final firstControlPoint = Offset(size.width * 0.4, size.height + 10);
+    final secondControlPoint = Offset(size.width * 0.75, size.height - 55);
+    final endPoint = Offset(size.width, size.height - 20);
+
+    return Path()
+      ..lineTo(0, size.height - 35)
+      ..cubicTo(
+        firstControlPoint.dx,
+        firstControlPoint.dy,
+        secondControlPoint.dx,
+        secondControlPoint.dy,
+        endPoint.dx,
+        endPoint.dy,
+      )
+      ..lineTo(size.width, 0)
+      ..close();
+  }
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }
 
 class _StaggeredMenuPainter extends CustomPainter {

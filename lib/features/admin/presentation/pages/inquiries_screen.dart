@@ -186,15 +186,20 @@ class _InquiryScreenState extends State<InquiryScreen> {
                 Get.toNamed(AppConstants.inquiryListManagement);
               },
             ),
-            const SizedBox(width: 8),
-            AppBarActionButton(
-              icon: Icons.refresh_rounded,
-              tooltip: 'Refresh',
-              onPressed: () {
-                HapticUtils.light();
-                _loadData();
-              },
-            ),
+            if (widget.embedded) ...[
+              const SizedBox(width: 8),
+              const AppBarNotificationButton(),
+            ],
+            // Preserved Refresh action for reuse:
+            // const SizedBox(width: 8),
+            // AppBarActionButton(
+            //   icon: Icons.refresh_rounded,
+            //   tooltip: 'Refresh',
+            //   onPressed: () {
+            //     HapticUtils.light();
+            //     _loadData();
+            //   },
+            // ),
             const SizedBox(width: 12),
           ],
         ),

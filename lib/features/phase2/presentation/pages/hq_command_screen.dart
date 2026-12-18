@@ -166,15 +166,16 @@ class _HqCommandScreenState extends State<HqCommandScreen> {
               _pickDateRange();
             },
           ),
-          const SizedBox(width: 8),
-          AppBarActionButton(
-            icon: Icons.refresh_rounded,
-            tooltip: 'Refresh',
-            onPressed: () {
-              HapticUtils.light();
-              _loadOverview();
-            },
-          ),
+          // Preserved Refresh action for reuse:
+          // const SizedBox(width: 8),
+          // AppBarActionButton(
+          //   icon: Icons.refresh_rounded,
+          //   tooltip: 'Refresh',
+          //   onPressed: () {
+          //     HapticUtils.light();
+          //     _loadOverview();
+          //   },
+          // ),
           const SizedBox(width: 12),
         ],
       ),

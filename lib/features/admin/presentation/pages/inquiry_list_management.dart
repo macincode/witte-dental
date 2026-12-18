@@ -8,7 +8,6 @@ import 'package:witte_dental_pms/core/utils/haptic_utils.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
-import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
 class InquirylistManagement extends StatefulWidget {
   const InquirylistManagement({super.key});
@@ -240,17 +239,18 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
             color: borderColor.withValues(alpha: 0.65),
           ),
         ),
-        actions: [
-          AppBarActionButton(
-            icon: Icons.refresh_rounded,
-            tooltip: 'Refresh',
-            onPressed: () {
-              HapticUtils.light();
-              _loadData();
-            },
-          ),
-          const SizedBox(width: 12),
-        ],
+        // Preserved Refresh action for reuse (with theme_aware_app_bar import):
+        // actions: [
+        //   AppBarActionButton(
+        //     icon: Icons.refresh_rounded,
+        //     tooltip: 'Refresh',
+        //     onPressed: () {
+        //       HapticUtils.light();
+        //       _loadData();
+        //     },
+        //   ),
+        //   const SizedBox(width: 12),
+        // ],
       ),
       body: Column(
         children: [

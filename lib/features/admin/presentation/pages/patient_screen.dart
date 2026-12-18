@@ -100,14 +100,16 @@ class _PatientScreenState extends State<PatientScreen> {
               },
             ),
             const SizedBox(width: 8),
-            AppBarActionButton(
-              icon: Icons.refresh_rounded,
-              tooltip: 'Refresh',
-              onPressed: () {
-                HapticUtils.light();
-                _patientController.getPatientListData();
-              },
-            ),
+            const AppBarNotificationButton(),
+            // Preserved Refresh action for reuse:
+            // AppBarActionButton(
+            //   icon: Icons.refresh_rounded,
+            //   tooltip: 'Refresh',
+            //   onPressed: () {
+            //     HapticUtils.light();
+            //     _patientController.getPatientListData();
+            //   },
+            // ),
             const SizedBox(width: 12),
           ],
         ),

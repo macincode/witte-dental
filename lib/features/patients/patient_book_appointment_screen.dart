@@ -349,16 +349,17 @@ class _PatientBookAppointmentScreenState
             ? activeBranch
             : 'Schedule your clinic visit',
         showDrawerLogo: true,
-        actions: [
-          AppBarActionButton(
-            tooltip: 'Refresh doctors',
-            icon: Icons.refresh_rounded,
-            onPressed: () {
-              HapticUtils.light();
-              _loadDoctors();
-            },
-          ),
-        ],
+        // Preserved Refresh action for reuse:
+        // actions: [
+        //   AppBarActionButton(
+        //     tooltip: 'Refresh doctors',
+        //     icon: Icons.refresh_rounded,
+        //     onPressed: () {
+        //       HapticUtils.light();
+        //       _loadDoctors();
+        //     },
+        //   ),
+        // ],
       ),
       body: _loadingDoctors
           ? const Center(child: CircularProgressIndicator())

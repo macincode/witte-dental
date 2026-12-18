@@ -8,10 +8,8 @@ import '../../core/constants/api_endpoints.dart';
 import '../../core/controllers/theme_controller.dart';
 import '../../core/services/dio_service.dart';
 import '../../core/theme/app_theme.dart';
-import '../../core/utils/haptic_utils.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../shared/widgets/role_based_drawer.dart';
-import '../shared/widgets/theme_aware_app_bar.dart';
 
 class BusinessProfileScreen extends StatefulWidget {
   const BusinessProfileScreen({super.key});
@@ -456,18 +454,19 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
             color: borderColor.withValues(alpha: 0.65),
           ),
         ),
-        actions: [
-          AppBarActionButton(
-            tooltip: 'Refresh',
-            icon: Icons.refresh_rounded,
-            onPressed: () {
-              if (_isLoading) return;
-              HapticUtils.light();
-              _loadProfile();
-            },
-          ),
-          const SizedBox(width: 12),
-        ],
+        // Preserved Refresh action for reuse (with HapticUtils & theme_aware_app_bar imports):
+        // actions: [
+        //   AppBarActionButton(
+        //     tooltip: 'Refresh',
+        //     icon: Icons.refresh_rounded,
+        //     onPressed: () {
+        //       if (_isLoading) return;
+        //       HapticUtils.light();
+        //       _loadProfile();
+        //     },
+        //   ),
+        //   const SizedBox(width: 12),
+        // ],
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator(color: _primaryBlue))

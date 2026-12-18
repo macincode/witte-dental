@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../../core/constants/app_constants.dart';
 import '../../../core/controllers/theme_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/haptic_utils.dart';
+import '../../auth/presentation/controllers/auth_controller.dart';
 import 'role_based_drawer.dart';
 
 class ThemeAwareAppBar extends StatelessWidget implements PreferredSizeWidget {
@@ -162,6 +164,36 @@ class ThemeAwareAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight + 1);
+}
+
+/// Tonal notification inbox action button used across root navbar AppBars.
+class AppBarNotificationButton extends StatelessWidget {
+  const AppBarNotificationButton({this.onPressed, super.key});
+
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppBarActionButton(
+      tooltip: 'Notifications',
+      icon: Icons.notifications_none_rounded,
+      onPressed: () {
+        HapticUtils.light();
+        if (onPressed != null) {
+          onPressed!();
+        } else {
+          final isSuperAdmin =
+              Get.isRegistered<AuthController>() &&
+              Get.find<AuthController>().isSuperAdmin;
+          Get.toNamed(
+            isSuperAdmin
+                ? AppConstants.superAdminNotifications
+                : AppConstants.notificationsRoute,
+          );
+        }
+      },
+    );
+  }
 }
 
 /// Tonal squircle AppBar action button for cohesive modern toolbars.

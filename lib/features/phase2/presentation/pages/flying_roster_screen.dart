@@ -11,7 +11,6 @@ import '../../../../core/utils/haptic_utils.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
-import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class FlyingRosterScreen extends StatefulWidget {
   const FlyingRosterScreen({super.key});
@@ -148,17 +147,18 @@ class _FlyingRosterScreenState extends State<FlyingRosterScreen>
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
         title: const Text('Flying Roster & Attendance'),
-        actions: [
-          AppBarActionButton(
-            icon: Icons.refresh_rounded,
-            tooltip: 'Refresh',
-            onPressed: () {
-              HapticUtils.light();
-              _loadData();
-            },
-          ),
-          const SizedBox(width: 12),
-        ],
+        // Preserved Refresh action for reuse (with theme_aware_app_bar import):
+        // actions: [
+        //   AppBarActionButton(
+        //     icon: Icons.refresh_rounded,
+        //     tooltip: 'Refresh',
+        //     onPressed: () {
+        //       HapticUtils.light();
+        //       _loadData();
+        //     },
+        //   ),
+        //   const SizedBox(width: 12),
+        // ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(kTextTabBarHeight + 1),
           child: Column(

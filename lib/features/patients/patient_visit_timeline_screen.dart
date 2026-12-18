@@ -704,15 +704,16 @@ class _PatientVisitTimelineContentState
               _toggleSortOrder();
             },
           ),
-          const SizedBox(width: 8),
-          AppBarActionButton(
-            tooltip: 'Refresh',
-            icon: Icons.refresh_rounded,
-            onPressed: () {
-              HapticUtils.light();
-              _loadTimeline();
-            },
-          ),
+          // Preserved Refresh action for reuse:
+          // const SizedBox(width: 8),
+          // AppBarActionButton(
+          //   tooltip: 'Refresh',
+          //   icon: Icons.refresh_rounded,
+          //   onPressed: () {
+          //     HapticUtils.light();
+          //     _loadTimeline();
+          //   },
+          // ),
         ],
       ),
       body: RefreshIndicator(

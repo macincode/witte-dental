@@ -1356,17 +1356,20 @@ class _PayslipScreenState extends State<PayslipScreen> {
               },
               icon: Icons.download_rounded,
             ),
-            const SizedBox(width: 8),
+            if (widget.embedded) const SizedBox(width: 8),
           ],
-          AppBarActionButton(
-            tooltip: 'Refresh',
-            onPressed: () {
-              HapticUtils.light();
-              _loadData();
-            },
-            icon: Icons.refresh_rounded,
-          ),
-          const SizedBox(width: 12),
+          if (widget.embedded) const AppBarNotificationButton(),
+          // Preserved Refresh action for reuse:
+          // AppBarActionButton(
+          //   tooltip: 'Refresh',
+          //   onPressed: () {
+          //     HapticUtils.light();
+          //     _loadData();
+          //   },
+          //   icon: Icons.refresh_rounded,
+          // ),
+          if (widget.embedded || _isAdminOrPayrollManager || active != null)
+            const SizedBox(width: 12),
         ],
       ),
       floatingActionButton: (_isAdminOrPayrollManager && active == null)

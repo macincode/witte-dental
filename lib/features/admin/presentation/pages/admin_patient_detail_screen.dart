@@ -361,15 +361,16 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
               );
             },
           ),
-          const SizedBox(width: 8),
-          AppBarActionButton(
-            tooltip: 'Refresh',
-            icon: Icons.refresh_rounded,
-            onPressed: () {
-              HapticUtils.light();
-              _loadAllDetails();
-            },
-          ),
+          // Preserved Refresh action for reuse:
+          // const SizedBox(width: 8),
+          // AppBarActionButton(
+          //   tooltip: 'Refresh',
+          //   icon: Icons.refresh_rounded,
+          //   onPressed: () {
+          //     HapticUtils.light();
+          //     _loadAllDetails();
+          //   },
+          // ),
           const SizedBox(width: 12),
         ],
       ),
@@ -1368,7 +1369,7 @@ class _PinnedTabBarDelegate extends SliverPersistentHeaderDelegate {
         mainAxisSize: MainAxisSize.min,
         children: [
           tabBar,
-          Divider(height: 1, thickness: 0.8, color: border),
+          Divider(height: 0, thickness: 0.8, color: border),
         ],
       ),
     );

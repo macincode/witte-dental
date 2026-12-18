@@ -113,15 +113,16 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
           ),
         ),
         actions: [
-          AppBarActionButton(
-            icon: Icons.refresh_rounded,
-            tooltip: 'Refresh',
-            onPressed: () {
-              HapticUtils.light();
-              _load();
-            },
-          ),
-          const SizedBox(width: 8),
+          // Preserved Refresh action for reuse:
+          // AppBarActionButton(
+          //   icon: Icons.refresh_rounded,
+          //   tooltip: 'Refresh',
+          //   onPressed: () {
+          //     HapticUtils.light();
+          //     _load();
+          //   },
+          // ),
+          // const SizedBox(width: 8),
           AppBarActionButton(
             icon: Icons.add_rounded,
             tooltip: 'Book Appointment',

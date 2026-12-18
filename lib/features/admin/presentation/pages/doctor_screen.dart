@@ -130,15 +130,16 @@ class _DoctorScreenState extends State<DoctorScreen> {
                 Get.toNamed(AppConstants.doctorListManagement);
               },
             ),
-            const SizedBox(width: 8),
-            AppBarActionButton(
-              icon: Icons.refresh_rounded,
-              tooltip: 'Refresh',
-              onPressed: () {
-                HapticUtils.light();
-                _load();
-              },
-            ),
+            // Preserved Refresh action for reuse:
+            // const SizedBox(width: 8),
+            // AppBarActionButton(
+            //   icon: Icons.refresh_rounded,
+            //   tooltip: 'Refresh',
+            //   onPressed: () {
+            //     HapticUtils.light();
+            //     _load();
+            //   },
+            // ),
             const SizedBox(width: 12),
           ],
         ),

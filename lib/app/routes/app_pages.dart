@@ -30,6 +30,7 @@ import '../../features/clinical_ops/presentation/pages/clinical_ops_screen.dart'
 import '../../features/doctors/doctor_appointments_screen.dart';
 import '../../features/doctors/doctor_dashboard.dart';
 import '../../features/doctors/doctor_earnings_screen.dart';
+import '../../features/notifications/presentation/pages/notifications_screen.dart';
 import '../../features/onboarding/presentation/pages/onboarding_screen.dart';
 import '../../features/patients/patient_book_appointment_screen.dart';
 import '../../features/patients/patient_dashboard.dart';
@@ -70,6 +71,11 @@ class AppPages {
     ),
     GetPage(name: AppConstants.loginRoute, page: () => const LoginPage()),
 
+    GetPage(
+      name: AppConstants.notificationsRoute,
+      page: () => const NotificationsScreen(),
+      middlewares: [AuthMiddleware()],
+    ),
     GetPage(
       name: AppConstants.profileSecurityRoute,
       page: () => const ProfileSecurityScreen(),

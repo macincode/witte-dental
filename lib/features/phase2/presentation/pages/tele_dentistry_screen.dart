@@ -15,7 +15,6 @@ import '../../../../core/utils/treatment_formatter.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
-import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class TeleDentistryScreen extends StatefulWidget {
   const TeleDentistryScreen({super.key});
@@ -253,17 +252,18 @@ class _TeleDentistryScreenState extends State<TeleDentistryScreen>
             ),
           ],
         ),
-        actions: [
-          AppBarActionButton(
-            tooltip: 'Refresh',
-            icon: Icons.refresh_rounded,
-            onPressed: () {
-              HapticUtils.light();
-              _loadData();
-            },
-          ),
-          const SizedBox(width: 12),
-        ],
+        // Preserved Refresh action for reuse (with theme_aware_app_bar import):
+        // actions: [
+        //   AppBarActionButton(
+        //     tooltip: 'Refresh',
+        //     icon: Icons.refresh_rounded,
+        //     onPressed: () {
+        //       HapticUtils.light();
+        //       _loadData();
+        //     },
+        //   ),
+        //   const SizedBox(width: 12),
+        // ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(kTextTabBarHeight + 1),
           child: Column(

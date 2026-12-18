@@ -9,6 +9,7 @@ import '../../core/services/dio_service.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
+import '../shared/widgets/theme_aware_app_bar.dart';
 
 class DoctorEarningsScreen extends StatefulWidget {
   const DoctorEarningsScreen({
@@ -110,8 +111,12 @@ class _DoctorEarningsScreenState extends State<DoctorEarningsScreen> {
             icon: const Icon(Icons.receipt_long_rounded),
             onPressed: () => Get.toNamed(AppConstants.payslipRoute),
           ),
-
-          IconButton(icon: const Icon(Icons.refresh), onPressed: _loadEarnings),
+          if (widget.embedded) ...[
+            const AppBarNotificationButton(),
+            const SizedBox(width: 12),
+          ],
+          // Preserved Refresh action for reuse:
+          // IconButton(icon: const Icon(Icons.refresh), onPressed: _loadEarnings),
         ],
       ),
       body: _isLoading

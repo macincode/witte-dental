@@ -315,17 +315,20 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                 Get.toNamed(AppConstants.patientVisitTimelineRoute);
               },
             ),
-            const SizedBox(width: 8),
+            if (widget.embedded) const SizedBox(width: 8),
           ],
-          AppBarActionButton(
-            tooltip: 'Refresh',
-            icon: Icons.refresh_rounded,
-            onPressed: () {
-              HapticUtils.light();
-              _load();
-            },
-          ),
-          const SizedBox(width: 12),
+          if (widget.embedded) const AppBarNotificationButton(),
+          // Preserved Refresh action for reuse:
+          // AppBarActionButton(
+          //   tooltip: 'Refresh',
+          //   icon: Icons.refresh_rounded,
+          //   onPressed: () {
+          //     HapticUtils.light();
+          //     _load();
+          //   },
+          // ),
+          if (widget.embedded || _auth.hasModuleAccess('timeline'))
+            const SizedBox(width: 12),
         ],
       ),
       body: _isLoading
@@ -1108,17 +1111,21 @@ class _PatientPrescriptionsScreenState
             color: borderColor.withValues(alpha: 0.65),
           ),
         ),
-        actions: [
-          AppBarActionButton(
-            tooltip: 'Refresh',
-            icon: Icons.refresh_rounded,
-            onPressed: () {
-              HapticUtils.light();
-              _load();
-            },
-          ),
-          const SizedBox(width: 12),
-        ],
+        actions: widget.embedded
+            ? const [
+                AppBarNotificationButton(),
+                // Preserved Refresh action for reuse:
+                // AppBarActionButton(
+                //   tooltip: 'Refresh',
+                //   icon: Icons.refresh_rounded,
+                //   onPressed: () {
+                //     HapticUtils.light();
+                //     _load();
+                //   },
+                // ),
+                SizedBox(width: 12),
+              ]
+            : null,
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
@@ -1745,17 +1752,17 @@ class _PatientHistoryScreenState extends State<PatientHistoryScreen> {
                   Get.toNamed(AppConstants.patientVisitTimelineRoute);
                 },
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 12),
             ],
-            AppBarActionButton(
-              tooltip: 'Refresh',
-              icon: Icons.refresh_rounded,
-              onPressed: () {
-                HapticUtils.light();
-                _load();
-              },
-            ),
-            const SizedBox(width: 12),
+            // Preserved Refresh action for reuse:
+            // AppBarActionButton(
+            //   tooltip: 'Refresh',
+            //   icon: Icons.refresh_rounded,
+            //   onPressed: () {
+            //     HapticUtils.light();
+            //     _load();
+            //   },
+            // ),
           ],
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(kTextTabBarHeight + 1),
@@ -2216,17 +2223,18 @@ class _PatientPaymentsScreenState extends State<PatientPaymentsScreen> {
                     .withValues(alpha: 0.65),
           ),
         ),
-        actions: [
-          AppBarActionButton(
-            tooltip: 'Refresh',
-            icon: Icons.refresh_rounded,
-            onPressed: () {
-              HapticUtils.light();
-              _load();
-            },
-          ),
-          const SizedBox(width: 12),
-        ],
+        // Preserved Refresh action for reuse:
+        // actions: [
+        //   AppBarActionButton(
+        //     tooltip: 'Refresh',
+        //     icon: Icons.refresh_rounded,
+        //     onPressed: () {
+        //       HapticUtils.light();
+        //       _load();
+        //     },
+        //   ),
+        //   const SizedBox(width: 12),
+        // ],
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())

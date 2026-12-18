@@ -73,8 +73,11 @@ class RoleBasedNavigation {
     if (route == AppConstants.sterilizationLogsRoute) return 'sterilization';
     if (route == AppConstants.inventoryScreen) return 'inventory';
     if (route == AppConstants.pharmacyScreen) return 'pharmacy';
-    if (route == AppConstants.billings) return 'accounts';
-    if (route == AppConstants.payslipRoute) return 'accounts';
+    if (route == AppConstants.billings ||
+        route == AppConstants.payslipRoute ||
+        route == AppConstants.patientPaymentsRoute) {
+      return 'accounts';
+    }
     if (route == AppConstants.auditLogsRoute) return 'reports';
     if (route == AppConstants.businessProfileRoute) return 'settings';
     if (route == AppConstants.patientHistoryRoute) return 'medical-records';
@@ -510,11 +513,6 @@ class RoleBasedNavigation {
         route: AppConstants.patientDashboard,
       ),
       NavigationItem(
-        title: 'AI Care Assistant',
-        icon: Icons.auto_awesome_rounded,
-        route: AppConstants.witteCopilotRoute,
-      ),
-      NavigationItem(
         title: 'Book Appointment',
         icon: Icons.calendar_month_rounded,
         route: AppConstants.patientBookAppointmentRoute,
@@ -550,6 +548,11 @@ class RoleBasedNavigation {
         route: AppConstants.patientFamilyRoute,
       ),
       NavigationItem(
+        title: 'My Payments',
+        icon: Icons.payments_rounded,
+        route: AppConstants.patientPaymentsRoute,
+      ),
+      NavigationItem(
         title: 'Memberships',
         icon: Icons.card_membership_rounded,
         route: AppConstants.membershipsRoute,
@@ -563,11 +566,6 @@ class RoleBasedNavigation {
         title: 'Clinic Enquiry',
         icon: Icons.support_agent_rounded,
         route: AppConstants.patientEnquiryRoute,
-      ),
-      NavigationItem(
-        title: 'Profile & Security',
-        icon: Icons.verified_user_rounded,
-        route: AppConstants.profileSecurityRoute,
       ),
     ];
   }

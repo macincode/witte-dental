@@ -391,16 +391,18 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
             color: borderColor.withValues(alpha: 0.65),
           ),
         ),
-        actions: [
-          AppBarActionButton(
-            tooltip: 'Refresh',
-            icon: Icons.refresh_rounded,
-            onPressed: () {
-              HapticUtils.light();
-              _loadHospitalSettings();
-            },
-          ),
-          const SizedBox(width: 12),
+        actions: const [
+          AppBarNotificationButton(),
+          // Preserved Refresh action for reuse:
+          // AppBarActionButton(
+          //   tooltip: 'Refresh',
+          //   icon: Icons.refresh_rounded,
+          //   onPressed: () {
+          //     HapticUtils.light();
+          //     _loadHospitalSettings();
+          //   },
+          // ),
+          SizedBox(width: 12),
         ],
       ),
       body: RefreshIndicator(

@@ -15,7 +15,6 @@ import '../../../admin/presentation/pages/details_card.dart';
 import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
-import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class LoyaltyMembershipScreen extends StatefulWidget {
   const LoyaltyMembershipScreen({
@@ -328,17 +327,18 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
             ),
           ],
         ),
-        actions: [
-          AppBarActionButton(
-            tooltip: 'Refresh',
-            icon: Icons.refresh_rounded,
-            onPressed: () {
-              HapticUtils.light();
-              _loadAll();
-            },
-          ),
-          const SizedBox(width: 12),
-        ],
+        // Preserved Refresh action for reuse (with theme_aware_app_bar import):
+        // actions: [
+        //   AppBarActionButton(
+        //     tooltip: 'Refresh',
+        //     icon: Icons.refresh_rounded,
+        //     onPressed: () {
+        //       HapticUtils.light();
+        //       _loadAll();
+        //     },
+        //   ),
+        //   const SizedBox(width: 12),
+        // ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(kTextTabBarHeight + 1),
           child: Column(

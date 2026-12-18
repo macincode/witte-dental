@@ -406,14 +406,16 @@ class _BillingScreenState extends State<BillingScreen> {
             },
           ),
           const SizedBox(width: 8),
-          AppBarActionButton(
-            tooltip: 'Refresh',
-            icon: Icons.refresh_rounded,
-            onPressed: () {
-              HapticUtils.light();
-              _loadData();
-            },
-          ),
+          const AppBarNotificationButton(),
+          // Preserved Refresh action for reuse:
+          // AppBarActionButton(
+          //   tooltip: 'Refresh',
+          //   icon: Icons.refresh_rounded,
+          //   onPressed: () {
+          //     HapticUtils.light();
+          //     _loadData();
+          //   },
+          // ),
           const SizedBox(width: 12),
         ],
       ),

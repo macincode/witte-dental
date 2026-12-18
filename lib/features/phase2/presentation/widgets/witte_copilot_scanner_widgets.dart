@@ -41,16 +41,31 @@ class WitteScannerPrefs {
 class FloatingCopilotFab extends StatelessWidget {
   const FloatingCopilotFab({
     this.compact = false,
+    this.circular = false,
     this.dockAware = false,
+    this.label = 'Co-Pilot',
     super.key,
   });
 
   final bool compact;
+  final bool circular;
   final bool dockAware;
+  final String label;
 
   @override
   Widget build(BuildContext context) {
-    final fab = compact
+    final fab = circular
+        ? FloatingActionButton(
+            heroTag: 'witte_copilot_fab_circle',
+            tooltip: label,
+            shape: const CircleBorder(),
+            backgroundColor: const Color(0xFF4F46E5),
+            foregroundColor: Colors.white,
+            elevation: 5,
+            onPressed: () => Get.toNamed(AppConstants.witteCopilotRoute),
+            child: const Icon(Icons.auto_awesome_rounded, size: 24),
+          )
+        : compact
         ? FloatingActionButton.small(
             heroTag: 'witte_copilot_fab_compact',
             tooltip: 'AI Clinical Co-Pilot',
@@ -66,9 +81,9 @@ class FloatingCopilotFab extends StatelessWidget {
             elevation: 5,
             onPressed: () => Get.toNamed(AppConstants.witteCopilotRoute),
             icon: const Icon(Icons.auto_awesome_rounded, size: 19),
-            label: const Text(
-              'Co-Pilot',
-              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+            label: Text(
+              label,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
             ),
           );
 

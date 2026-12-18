@@ -259,7 +259,8 @@ void main() {
 
         expect(find.text('Admin Dashboard'), findsOneWidget);
         expect(find.byTooltip('Open menu'), findsOneWidget);
-        expect(find.byTooltip('Refresh'), findsOneWidget);
+        expect(find.byTooltip('Notifications'), findsOneWidget);
+        expect(find.byTooltip('Refresh'), findsNothing);
         expect(find.byIcon(Icons.logout_rounded), findsNothing);
         expect(find.text('Witte Dental Group'), findsOneWidget);
 
@@ -269,6 +270,8 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         expect(find.text('Quick Actions'), findsOneWidget);
+        expect(find.text('Queue'), findsOneWidget);
+        expect(find.text('Inquiries'), findsOneWidget);
 
         await tester.scrollUntilVisible(
           find.text('1420'),

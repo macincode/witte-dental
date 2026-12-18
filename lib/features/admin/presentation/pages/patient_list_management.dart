@@ -227,12 +227,13 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
           ),
         ),
         actions: [
-          AppBarActionButton(
-            icon: Icons.refresh_rounded,
-            tooltip: 'Refresh',
-            onPressed: _refresh,
-          ),
-          const SizedBox(width: 8),
+          // Preserved Refresh action for reuse:
+          // AppBarActionButton(
+          //   icon: Icons.refresh_rounded,
+          //   tooltip: 'Refresh',
+          //   onPressed: _refresh,
+          // ),
+          // const SizedBox(width: 8),
           AppBarActionButton(
             icon: Icons.person_add_rounded,
             tooltip: 'Add Patient',
