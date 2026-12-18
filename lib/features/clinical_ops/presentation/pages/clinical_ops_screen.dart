@@ -651,6 +651,15 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
             icon: const Icon(Icons.view_in_ar_rounded, size: 18),
             label: const Text('3D Scans (.STL)'),
           ),
+        if (isLab)
+          FilledButton.tonalIcon(
+            onPressed: () {
+              Navigator.of(context).pop();
+              _openLabSketchAwbSheet(item);
+            },
+            icon: const Icon(Icons.local_shipping_outlined, size: 18),
+            label: const Text('Prep/Shade & AWB'),
+          ),
         if (_canMutate) ...[
           FilledButton.icon(
             onPressed: () {
@@ -1676,6 +1685,139 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
       );
       await _loadRecords();
     }
+  }
+
+  Future<void> _openLabSketchAwbSheet(Map<String, dynamic> labCase) async {
+    final caseId = '${labCase['id'] ?? ''}';
+    if (caseId.isEmpty) return;
+    String marginType = 'Chamfer';
+    String ponticDesign = 'Modified Ridge Lap';
+    String cervicalShade = 'A3';
+    String middleShade = '${labCase['shade'] ?? 'A2'}';
+    String incisalShade = 'A1';
+    final courierCtrl = TextEditingController();
+    final awbCtrl = TextEditingController();
+    String awbStatus = 'Label Created';
+
+    try {
+      final path = ApiEndpoints.labCaseSketchAwb.replaceAll('{id}', caseId);
+      final res = await _api.get(path);
+      final d = res.data is Map ? res.data['data'] : null;
+      if (d is Map) {
+        marginType = '${d['margin_type'] ?? marginType}';
+        ponticDesign = '${d['pontic_design'] ?? ponticDesign}';
+        cervicalShade = '${d['cervical_shade'] ?? cervicalShade}';
+        middleShade = '${d['middle_shade'] ?? middleShade}';
+        incisalShade = '${d['incisal_shade'] ?? incisalShade}';
+        courierCtrl.text = '${d['courier_name'] ?? ''}';
+        awbCtrl.text = '${d['awb_number'] ?? ''}';
+        awbStatus = '${d['awb_status'] ?? awbStatus}';
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
+    bool saving = false;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            8,
+            16,
+            MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Prep/Shade & Courier AWB — ${labCase['caseCode'] ?? caseId}',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: marginType,
+                  decoration: const InputDecoration(labelText: 'Crown Prep Margin'),
+                  items: const ['Chamfer', 'Heavy Chamfer', 'Shoulder', 'Feather Edge', 'Vertiprep']
+                      .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                      .toList(),
+                  onChanged: (v) { if (v != null) setSheet(() => marginType = v); },
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: ponticDesign,
+                  decoration: const InputDecoration(labelText: 'Pontic Design'),
+                  items: const ['Modified Ridge Lap', 'Ovate', 'Sanitary / Hygienic', 'Conical', 'N/A (Single Crown)']
+                      .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                      .toList(),
+                  onChanged: (v) { if (v != null) setSheet(() => ponticDesign = v); },
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(child: Text('Cervical: $cervicalShade', style: const TextStyle(fontSize: 12))),
+                    Expanded(child: Text('Middle: $middleShade', style: const TextStyle(fontSize: 12))),
+                    Expanded(child: Text('Incisal: $incisalShade', style: const TextStyle(fontSize: 12))),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: courierCtrl,
+                  decoration: const InputDecoration(labelText: 'Courier Partner (e.g., BlueDart / DTDC)'),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: awbCtrl,
+                  decoration: const InputDecoration(labelText: 'AWB Tracking Number'),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  initialValue: awbStatus,
+                  decoration: const InputDecoration(labelText: 'Courier Status'),
+                  items: const ['Label Created', 'Picked Up', 'In Transit to Lab', 'In Transit to Clinic', 'Delivered']
+                      .map((e) => DropdownMenuItem(value: e, child: Text(e)))
+                      .toList(),
+                  onChanged: (v) { if (v != null) setSheet(() => awbStatus = v); },
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          setSheet(() => saving = true);
+                          try {
+                            final path = ApiEndpoints.labCaseSketchAwb.replaceAll('{id}', caseId);
+                            await _api.put(
+                              path,
+                              data: {
+                                'margin_type': marginType,
+                                'pontic_design': ponticDesign,
+                                'cervical_shade': cervicalShade,
+                                'middle_shade': middleShade,
+                                'incisal_shade': incisalShade,
+                                'courier_name': courierCtrl.text.trim(),
+                                'awb_number': awbCtrl.text.trim(),
+                                'awb_status': awbStatus,
+                              },
+                            );
+                            if (ctx.mounted) Navigator.of(ctx).pop();
+                            Get.snackbar('Saved', 'Lab prep/shade & courier AWB updated.', snackPosition: SnackPosition.BOTTOM);
+                          } finally {
+                            setSheet(() => saving = false);
+                          }
+                        },
+                  child: Text(saving ? 'Saving...' : 'Save Prep/Shade & AWB'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _deleteRecord(Map<String, dynamic> record) async {

@@ -34,6 +34,7 @@ class _PatientBookAppointmentScreenState
   TreatmentMappingEntry? _selectedTreatment;
   Map<String, dynamic>? _selectedDoctor;
   Map<String, dynamic>? _doctorSchedule;
+  Map<String, dynamic>? _depositPolicy;
 
   late DateTime _selectedDate;
   late TimeOfDay _selectedTime;
@@ -61,6 +62,18 @@ class _PatientBookAppointmentScreenState
 
     _loadDoctors();
     _loadPendingTreatments();
+    _loadDepositPolicy();
+  }
+
+  Future<void> _loadDepositPolicy() async {
+    try {
+      final res = await _api.get(ApiEndpoints.bookingDepositsPolicy);
+      if (res.data is Map && res.data['status'] == true && res.data['data'] is Map) {
+        if (mounted) {
+          setState(() => _depositPolicy = Map<String, dynamic>.from(res.data['data'] as Map));
+        }
+      }
+    } catch (_) {}
   }
 
   bool _isPureDark(BuildContext context) {
@@ -288,7 +301,6 @@ class _PatientBookAppointmentScreenState
 
       final body = res.data;
       if (body is Map && body['status'] == true) {
-        HapticUtils.medium();
         if (mounted) {
           Get.back(result: true);
         }
@@ -823,8 +835,8 @@ class _PatientBookAppointmentScreenState
                       ],
                     ),
                   ),
-                ],
-                const SizedBox(height: 18),
+                ),
+                const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(

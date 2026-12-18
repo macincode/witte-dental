@@ -36,6 +36,7 @@ import '../../features/patients/patient_book_appointment_screen.dart';
 import '../../features/patients/patient_dashboard.dart';
 import '../../features/patients/patient_my_details_screen.dart';
 import '../../features/patients/patient_portal_screens.dart';
+import '../../features/patients/clinic_messages_screen.dart';
 import '../../features/patients/patient_visit_timeline_screen.dart';
 import '../../features/payroll/payslip_screen.dart';
 import '../../features/phase2/presentation/pages/coding_fee_books_screen.dart';
@@ -906,6 +907,21 @@ class AppPages {
             AppConstants.roleIdAdmin,
             AppConstants.roleIdDoctor,
             AppConstants.roleIdStaff,
+          ],
+        ),
+      ],
+    ),
+    GetPage(
+      name: AppConstants.clinicMessagesRoute,
+      page: () => const ClinicMessagesScreen(),
+      middlewares: [
+        RoleMiddleware(
+          allowedRoleIds: const [
+            AppConstants.roleIdSuperAdmin,
+            AppConstants.roleIdAdmin,
+            AppConstants.roleIdDoctor,
+            AppConstants.roleIdStaff,
+            AppConstants.roleIdPatient,
           ],
         ),
       ],

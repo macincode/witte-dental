@@ -61,6 +61,7 @@ class AppConstants {
   static const String patientPaymentsRoute = '/patient/payments';
   static const String patientFamilyRoute = '/patient/family';
   static const String patientEnquiryRoute = '/patient/enquiry';
+  static const String clinicMessagesRoute = '/messages';
 
   // Clinical Operations Routes
   static const String clinicalTimelineRoute = '/clinical-timeline';
