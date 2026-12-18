@@ -187,8 +187,9 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
           backgroundColor: theme.scaffoldBackgroundColor,
           drawer: const RoleBasedDrawer(),
           floatingActionButton: const FloatingCopilotFab(
-            compact: true,
+            circular: true,
             dockAware: true,
+            label: 'Ask AI',
           ),
           bottomNavigationBar: AdminBottomNavBar.forCurrentUser(),
           body: Column(

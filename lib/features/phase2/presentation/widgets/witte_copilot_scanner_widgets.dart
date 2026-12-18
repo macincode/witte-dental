@@ -6,6 +6,7 @@ import 'package:get/get.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/constants/storage_keys.dart';
 import '../../../../core/storage/hive_service.dart';
+import '../../../../core/theme/app_theme.dart';
 
 /// Persisted preference controlling whether the Witte Scanner bottom dock bar
 /// is rendered on Admin, Doctor, and Staff dashboards.
@@ -44,6 +45,7 @@ class FloatingCopilotFab extends StatelessWidget {
     this.circular = false,
     this.dockAware = false,
     this.label = 'Co-Pilot',
+    this.heroTag,
     super.key,
   });
 
@@ -51,12 +53,13 @@ class FloatingCopilotFab extends StatelessWidget {
   final bool circular;
   final bool dockAware;
   final String label;
+  final Object? heroTag;
 
   @override
   Widget build(BuildContext context) {
     final fab = circular
         ? FloatingActionButton(
-            heroTag: 'witte_copilot_fab_circle',
+            heroTag: heroTag,
             tooltip: label,
             shape: const CircleBorder(),
             backgroundColor: const Color(0xFF4F46E5),
@@ -67,7 +70,7 @@ class FloatingCopilotFab extends StatelessWidget {
           )
         : compact
         ? FloatingActionButton.small(
-            heroTag: 'witte_copilot_fab_compact',
+            heroTag: heroTag,
             tooltip: 'AI Clinical Co-Pilot',
             backgroundColor: const Color(0xFF4F46E5),
             foregroundColor: Colors.white,
@@ -75,7 +78,7 @@ class FloatingCopilotFab extends StatelessWidget {
             child: const Icon(Icons.auto_awesome_rounded, size: 20),
           )
         : FloatingActionButton.extended(
-            heroTag: 'witte_copilot_fab',
+            heroTag: heroTag,
             backgroundColor: const Color(0xFF4F46E5),
             foregroundColor: Colors.white,
             elevation: 5,
@@ -91,7 +94,7 @@ class FloatingCopilotFab extends StatelessWidget {
     return Obx(
       () => Padding(
         padding: EdgeInsets.only(
-          bottom: WitteScannerPrefs.isDockEnabled ? 84 : 0,
+          bottom: WitteScannerPrefs.isDockEnabled ? 104 : 0,
         ),
         child: fab,
       ),
@@ -133,7 +136,14 @@ class _WitteScannerBottomDockBarState extends State<WitteScannerBottomDockBar> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final dockSurface = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final dockBorder = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
 
     return Obx(() {
       if (!WitteScannerPrefs.isDockEnabled) {
@@ -143,15 +153,17 @@ class _WitteScannerBottomDockBarState extends State<WitteScannerBottomDockBar> {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
         decoration: BoxDecoration(
-          color: scheme.surface,
-          border: Border(top: BorderSide(color: scheme.outlineVariant)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 10,
-              offset: const Offset(0, -3),
-            ),
-          ],
+          color: dockSurface,
+          border: Border(top: BorderSide(color: dockBorder)),
+          boxShadow: pureDark
+              ? null
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 10,
+                    offset: const Offset(0, -3),
+                  ),
+                ],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

@@ -18,8 +18,8 @@ import '../../auth/presentation/controllers/auth_controller.dart';
 ///   workspace identity deck card, with inline Family / Branch switchers.
 /// - Layered deck cards (`BorderRadius.circular(14)`) with tinted icon chips,
 ///   concise contextual subtitles, and primary active border highlight.
-/// - Role-aware footer (omits `Settings` for Patients, since `Profile` lives in
-///   their bottom navigation bar).
+/// - Role-aware footer (omits `Settings` for Patients and Doctors, showing
+///   Sign Out only).
 class RoleBasedDrawer extends StatelessWidget {
   const RoleBasedDrawer({super.key});
 
@@ -202,6 +202,7 @@ class RoleBasedDrawer extends StatelessWidget {
       final hospitals = authController.availableHospitals;
       final activeHospital = authController.currentHospital;
       final isAdminView = authController.isAdmin || authController.isAdminStaff;
+      final isDoctorView = authController.isDoctor;
       final isPatientView = authController.isPatient;
       final patientMembers = authController.patientMembers;
       final selectedMember = authController.selectedMember;
@@ -650,7 +651,7 @@ class RoleBasedDrawer extends StatelessWidget {
                 ),
               ),
 
-              // Footer Actions: Patient shows Sign Out only; Clinical roles retain Settings + Sign Out
+              // Footer Actions: Patient & Doctor show Sign Out only; Admin/Staff retain Settings + Sign Out
               SafeArea(
                 top: false,
                 child: Container(
@@ -665,7 +666,7 @@ class RoleBasedDrawer extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      if (!isPatientView) ...[
+                      if (!isPatientView && !isDoctorView) ...[
                         Expanded(
                           child: _buildBottomAction(
                             context,

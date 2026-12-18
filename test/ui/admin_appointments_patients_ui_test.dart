@@ -1,12 +1,18 @@
+import 'dart:async' show unawaited;
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:get/get.dart';
+import 'package:get/get.dart' hide Response;
+import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
+import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
 import 'package:witte_dental_pms/core/storage/hive_service.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_appointment_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_patient_controller.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/admin_patient_detail_screen.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/appointment_list_management.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/appointment_screen.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/patient_list_management.dart';
@@ -15,6 +21,7 @@ import 'package:witte_dental_pms/features/auth/data/api/auth_api_service.dart';
 import 'package:witte_dental_pms/features/auth/data/models/user_model.dart';
 import 'package:witte_dental_pms/features/auth/domain/repositories/auth_repository.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:witte_dental_pms/features/patients/clinic_messages_screen.dart';
 
 class _StubAuthRepo extends AuthRepository {
   _StubAuthRepo() : super(AuthApiService(ApiServices()), HiveService());
@@ -127,6 +134,145 @@ class _StubPatientController extends AdminPatientController {
   }
 }
 
+class _StubUiThemeController extends ThemeController {
+  final Rx<AppThemeMode> _mode = AppThemeMode.light.obs;
+
+  @override
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  AppThemeMode get currentThemeMode => _mode.value;
+
+  @override
+  bool get isPureDark => _mode.value == AppThemeMode.pureDark;
+
+  @override
+  void setThemeMode(AppThemeMode mode) {
+    _mode.value = mode;
+  }
+}
+
+class _StubPatientFlowApiServices extends ApiServices {
+  @override
+  Future<Response> get(
+    String path, {
+    Map<String, dynamic>? queryParameters,
+    Map<String, String>? headers,
+    Options? options,
+  }) async {
+    if (path == ApiEndpoints.getMedicalRecords) {
+      return Response(
+        requestOptions: RequestOptions(path: path),
+        statusCode: 200,
+        data: {
+          'data': [
+            {
+              'patient_id': 50,
+              'med_ran_id': 'MED-2026-01',
+              'astjma': '1',
+              'penicilin': 'Yes',
+              'medication': 'Salbutamol inhaler',
+            },
+          ],
+        },
+      );
+    }
+    if (path == ApiEndpoints.getAppointmentList) {
+      return Response(
+        requestOptions: RequestOptions(path: path),
+        statusCode: 200,
+        data: {
+          'data': [
+            {
+              'id': 10,
+              'appointment_id': 'APT-101',
+              'patient_id': 50,
+              'doctor_name': 'Dr. Priya Nair',
+              'treatment_name': 'Root Canal Therapy',
+              'appointment_date': '2026-12-18',
+              'appointment_time': '10:30 AM',
+              'appointment_status': 'Scheduled',
+            },
+          ],
+        },
+      );
+    }
+    if (path == ApiEndpoints.clinicalOpsLabCases) {
+      return Response(
+        requestOptions: RequestOptions(path: path),
+        statusCode: 200,
+        data: {
+          'data': [
+            {
+              'id': 201,
+              'patientId': 50,
+              'caseCode': 'LC-201',
+              'caseType': 'Zirconia Crown',
+              'labName': 'Precision Dental Lab',
+              'stage': 'In Fabrication',
+            },
+          ],
+        },
+      );
+    }
+    if (path == ApiEndpoints.messageThreads) {
+      return Response(
+        requestOptions: RequestOptions(path: path),
+        statusCode: 200,
+        data: {
+          'data': [
+            {'patient_id': 50, 'patient_name': 'Aarav Kumar'},
+            {'patient_id': 51, 'patient_name': 'Meera Nair'},
+          ],
+        },
+      );
+    }
+    if (path.contains('/50')) {
+      return Response(
+        requestOptions: RequestOptions(path: path),
+        statusCode: 200,
+        data: {
+          'data': [
+            {
+              'sender_type': 'patient',
+              'sender_name': 'Aarav Kumar',
+              'channel': 'in_app',
+              'body': 'Is my crown ready for fitting?',
+            },
+            {
+              'sender_type': 'doctor',
+              'sender_name': 'Dr. Karthik Rao',
+              'channel': 'in_app',
+              'body': 'Yes, scheduled for tomorrow morning.',
+            },
+          ],
+        },
+      );
+    }
+    return Response(
+      requestOptions: RequestOptions(path: path),
+      statusCode: 200,
+      data: {'data': []},
+    );
+  }
+
+  @override
+  Future<Response> post(
+    String path, {
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+    Map<String, String>? headers,
+    Options? options,
+  }) async {
+    return Response(
+      requestOptions: RequestOptions(path: path),
+      statusCode: 200,
+      data: {'data': []},
+    );
+  }
+}
+
 void main() {
   tearDown(Get.reset);
 
@@ -140,8 +286,16 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
+    final themeCtrl = _StubUiThemeController();
+    if (theme == AppTheme.pureDarkTheme) {
+      themeCtrl.setThemeMode(AppThemeMode.pureDark);
+    } else if (theme == AppTheme.darkTheme) {
+      themeCtrl.setThemeMode(AppThemeMode.dark);
+    }
+
     Get
-      ..put<ApiServices>(ApiServices())
+      ..put<ThemeController>(themeCtrl)
+      ..put<ApiServices>(_StubPatientFlowApiServices())
       ..put<AuthController>(_StubAuthController())
       ..put<AdminAppointmentController>(_StubAppointmentController())
       ..put<AdminPatientController>(_StubPatientController());
@@ -268,6 +422,105 @@ void main() {
       await tester.tap(find.text('Reset'));
       await tester.pumpAndSettle();
       expect(find.text('2 patients'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Add Patient'));
+      await tester.pumpAndSettle();
+      expect(find.text('PATIENT IDENTITY'), findsOneWidget);
+      expect(find.text('CONTACT & DEMOGRAPHICS'), findsOneWidget);
+      expect(find.text('Submit'), findsOneWidget);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('PATIENT IDENTITY'), findsNothing);
+
+      await tester.tap(find.text('Edit').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Patient'), findsOneWidget);
+      expect(find.text('Male'), findsOneWidget);
+      expect(find.text('Update'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'AdminPatientDetailScreen renders Pure Dark profile, safety pills, overview metrics, and tabbed records',
+    (tester) async {
+      await pumpScreen(
+        tester,
+        screen: const AdminPatientDetailScreen(
+          patient: {
+            'id': 50,
+            'first_name': 'Aarav',
+            'surname': 'Kumar',
+            'phone': '9876543210',
+            'global_patient_id': 'UHID-2026-001',
+            'patient_reg_no': 'REG-001',
+            'age': 32,
+            'gender': 'Male',
+            'status': 1,
+          },
+        ),
+        size: const Size(412, 915),
+        theme: AppTheme.pureDarkTheme,
+      );
+
+      expect(find.text('Patient Profile'), findsOneWidget);
+      expect(find.text('Aarav Kumar'), findsOneWidget);
+
+      await tester.scrollUntilVisible(
+        find.text('MED-2026-01'),
+        200,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('MED-2026-01'), findsOneWidget);
+      expect(find.text('Asthma'), findsOneWidget);
+      expect(find.text('Penicillin'), findsOneWidget);
+
+      // Jump to Visits tab
+      await tester.ensureVisible(find.text('Visits (1)'));
+      await tester.tap(find.text('Visits (1)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Root Canal Therapy'), findsOneWidget);
+
+      // Jump to Lab Cases tab
+      await tester.ensureVisible(find.text('Lab Cases (1)'));
+      await tester.tap(find.text('Lab Cases (1)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Zirconia Crown'), findsOneWidget);
+      expect(find.text('3D Scans & Attachments'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'ClinicMessagesScreen renders encrypted inbox threads, bubbles, and composer across Pure Dark theme',
+    (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final themeCtrl = _StubUiThemeController()
+        ..setThemeMode(AppThemeMode.pureDark);
+
+      Get
+        ..put<ThemeController>(themeCtrl)
+        ..put<ApiServices>(_StubPatientFlowApiServices())
+        ..put<AuthController>(_StubAuthController());
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: AppTheme.pureDarkTheme,
+          home: const Scaffold(body: SizedBox.shrink()),
+        ),
+      );
+      unawaited(Get.to<void>(() => const ClinicMessagesScreen()));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AppBar), findsOneWidget);
+      expect(find.text('Patient Inbox'), findsOneWidget);
+      expect(find.text('Encrypted Messaging'), findsOneWidget);
+      expect(find.text('Aarav Kumar'), findsOneWidget);
+      expect(find.text('Is my crown ready for fitting?'), findsOneWidget);
+      expect(find.text('Yes, scheduled for tomorrow morning.'), findsOneWidget);
+      expect(find.text('Write an encrypted message...'), findsOneWidget);
     },
   );
 }

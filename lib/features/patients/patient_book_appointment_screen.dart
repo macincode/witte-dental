@@ -835,7 +835,7 @@ class _PatientBookAppointmentScreenState
                       ],
                     ),
                   ),
-                ),
+                ],
                 const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,

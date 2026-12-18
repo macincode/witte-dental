@@ -252,7 +252,10 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
       ),
       floatingActionButton: const Padding(
         padding: EdgeInsets.only(bottom: 104),
-        child: FloatingCopilotFab(compact: true),
+        child: FloatingCopilotFab(
+          circular: true,
+          label: 'Ask AI',
+        ),
       ),
       body: Column(
         children: [

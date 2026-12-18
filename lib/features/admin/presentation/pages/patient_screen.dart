@@ -71,12 +71,35 @@ class _PatientScreenState extends State<PatientScreen> {
           backgroundColor: pureDark
               ? AppTheme.pureDarkSurfaceColor
               : scheme.surface,
+          surfaceTintColor: Colors.transparent,
           leadingWidth: AppLogoDrawerButton.barLeadingWidth,
           titleSpacing: AppLogoDrawerButton.barTitleSpacing,
           leading: widget.embedded
               ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
               : AppLogoDrawerButton.auto(context),
-          title: const Text('Patients'),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Patients',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                'Directory & Registration',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(1),
             child: Divider(
@@ -99,8 +122,11 @@ class _PatientScreenState extends State<PatientScreen> {
                 Get.toNamed(AppConstants.patientListManagement);
               },
             ),
-            const SizedBox(width: 8),
-            const AppBarNotificationButton(),
+            if (widget.embedded ||
+                !AppLogoDrawerButton.shouldShowBackButton(context)) ...[
+              const SizedBox(width: 8),
+              const AppBarNotificationButton(),
+            ],
             // Preserved Refresh action for reuse:
             // AppBarActionButton(
             //   icon: Icons.refresh_rounded,
@@ -130,13 +156,23 @@ class _PatientScreenState extends State<PatientScreen> {
                   spacing: 10,
                   runSpacing: 8,
                   children: [
-                    ElevatedButton.icon(
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF0F172A),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
                       onPressed: () {
                         HapticUtils.light();
                         AddPatientHelper.addPatientSheet(context);
                       },
                       icon: const Icon(Icons.person_add_rounded, size: 18),
-                      label: const Text('Add Patient'),
+                      label: const Text(
+                        'Add Patient',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
                     OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
@@ -144,13 +180,19 @@ class _PatientScreenState extends State<PatientScreen> {
                         side: BorderSide(
                           color: Colors.white.withValues(alpha: 0.45),
                         ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                       onPressed: () {
                         HapticUtils.light();
                         Get.toNamed(AppConstants.patientListManagement);
                       },
                       icon: const Icon(Icons.list_rounded, size: 18),
-                      label: const Text('View All'),
+                      label: const Text(
+                        'View All',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ],
                 ),

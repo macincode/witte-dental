@@ -82,11 +82,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
-## [Unreleased] — 2026-12-18 — Skool Deck Drawer, Notifications Inbox, Patient Navigation & AppBar Cleanup
+## [1.0.1+2] — 2026-12-18 — Skool Deck Drawer, Notifications Inbox, Patient Navigation & AppBar Cleanup (`63f7156`)
 
 ### 🎨 Navigation Drawer Redesign, Role Notification Chrome & Patient Dashboard Refinement — by @Karthick
 
-**Commit**: *Pending (uncommitted)*. UI/UX, navigation structure, notification inbox, AppBar chrome, and widget test updates on top of [`f8f1832`](https://github.com/macincode/witte-dental/commit/f8f1832860304f50627c3cf9a622b6d153b8ad0a); no backend, API contract, data model, controller business-logic, or database changes.
+**Commit**: [`63f7156`](https://github.com/macincode/witte-dental/commit/63f71569628323999813b70623d845c1a2eaa0b6) (merged via [`95b401c`](https://github.com/macincode/witte-dental/commit/95b401c4c948874168ebbfa40a71eabd97108444)). UI/UX, navigation structure, notification inbox, AppBar chrome, and widget test updates on top of [`f8f1832`](https://github.com/macincode/witte-dental/commit/f8f1832860304f50627c3cf9a622b6d153b8ad0a); no backend, API contract, data model, controller business-logic, or database changes.
 
 #### ✨ Added
 - **Shared Notifications Inbox Screen & Action Button** (`lib/features/notifications/presentation/pages/notifications_screen.dart`, `lib/features/shared/widgets/theme_aware_app_bar.dart`, `lib/core/constants/app_constants.dart`, `lib/app/routes/app_pages.dart`):
@@ -109,3 +109,37 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 #### 🧪 Verified
 - `flutter analyze`: **0 issues found**.
 - `flutter test test/ui`: **56 / 56 tests passed**.
+
+---
+
+## [Unreleased] — 2026-12-18 — Doctor Role Overhaul, Patient Profile & Add Sheet, Clinic Messages, Circular Ask AI FAB & Compile Fixes
+
+### 🎨 Doctor Workflow, Patient Management, Messaging & Floating Chrome Standardization — by @Karthick
+
+**Commit**: *Pending (uncommitted)*. UI/UX enhancements, drawer footer refinement, circular Ask AI FAB unification, merge compile fixes, and widget test updates on top of [`95b401c`](https://github.com/macincode/witte-dental/commit/95b401c4c948874168ebbfa40a71eabd97108444); no backend, API contract, data model, controller business-logic, or database changes.
+
+#### 🔄 Changed
+- **Doctor Flow Overhaul** (`lib/features/doctors/doctor_dashboard.dart`, `lib/features/doctors/doctor_appointments_screen.dart`, `lib/features/doctors/doctor_earnings_screen.dart`):
+  - Upgraded `DoctorDashboard` AppBar (`AppBarNotificationButton`, active clinic branch dot subtitle, `Pure Dark` divider), `CLINICAL PRACTICE` hero card (`Today's Schedule` & `Chair Queue` actions), 2x2 clinical KPI grid (`Today's Visits`, `Total Patients`, `Pending / Chair`, `Completed Today`), `Next Consultation` spotlight card with `Chart & Plan` & `Manage Visit`, and horizontal `Clinical Shortcuts` deck.
+  - Redesigned `DoctorAppointmentsScreen` with Previous/Next/Today date stepper, 4-stat daily summary bar (`Total`, `Waiting`, `In Chair`, `Done`), `HospitalSearchField`, `FilterChip` bar (`All`, `Scheduled`, `In Progress`, `Completed`), `58x54` time-slot cards, quick status menu, and enriched `HospitalDetailSheet` modals.
+  - Redesigned `DoctorEarningsScreen` with `Pure Dark` AppBar, gradient `TOTAL DOCTOR EARNINGS` hero card (`View & Download Payslip`), `Cases Settled` / `Avg Share` stats, ledger search, and `50x54` calendar date-badge payout cards.
+- **Doctor Drawer Footer** (`lib/features/shared/widgets/role_based_drawer.dart`):
+  - Updated `RoleBasedDrawer` footer (`!isPatientView && !isDoctorView`) to hide the footer **Settings** button for Doctors as well as Patients, keeping **Sign Out** only while retaining `Profile & Password` in the Doctor drawer list.
+- **Patient Directory, Add/Edit Sheet & Patient Profile** (`lib/features/admin/presentation/pages/patient_screen.dart`, `lib/features/admin/presentation/pages/patient_list_management.dart`, `lib/features/admin/presentation/pages/admin_patient_detail_screen.dart`):
+  - Polished `PatientScreen` AppBar subtitle (`Directory & Registration`), conditional notification button, and header action buttons.
+  - Redesigned `AddPatientHelper.addPatientSheet` with a pinned header/footer modal, `Pure Dark` styling, 3 grouped form sections (`Patient Identity`, `Contact & Demographics`, `Emergency Contact`), normalized `Male`/`Female`/`Others` dropdown values, auto-calculated age from DOB, and proper controller disposal; upgraded the Patient List filter picker to a `Pure Dark` bottom sheet and styled the AI summary dialog.
+  - Enhanced `AdminPatientDetailScreen` with patient UHID subtitle, `Pure Dark` hero gradient parity, 4 interactive Overview metric tiles (`Visits`, `Rx`, `Lab Cases`, `DICOM`), warning/error pills for `Medical History` conditions & allergies, `50x54` date/Rx badge cards with `HospitalDetailSheet.show` on `Visits` & `Prescriptions`, and full-width `3D Scans & Attachments` buttons on `Lab Cases`.
+- **Clinic Messages & Circular Ask AI Floating Button** (`lib/features/patients/clinic_messages_screen.dart`, `lib/features/phase2/presentation/widgets/witte_copilot_scanner_widgets.dart`, `lib/features/admin/presentation/pages/admin_home_screen.dart`, `lib/features/staff/presentation/pages/staff_dashboard_screen.dart`, `lib/features/phase2/presentation/pages/witte_scanner_screen.dart`):
+  - Enhanced `ClinicMessagesScreen` with `RoleBasedDrawer.forScreen`, encrypted subtitle & channel selector, `FilterChip` thread switcher, `Pure Dark` message bubbles & composer bar, and `HospitalEmptyState`.
+  - Standardized `FloatingCopilotFab` across `AdminHomeScreen`, `DoctorDashboard`, `StaffDashboardScreen`, and `WitteScannerScreen` to the circular icon-only `Ask AI` FAB (`circular: true`), cleared duplicate hardcoded `heroTag` strings, increased `dockAware` bottom clearance (`104px`), and added `Pure Dark` styling to `WitteScannerBottomDockBar`.
+
+#### 🐛 Fixed
+- **Post-Merge Compilation & Overflow Fixes** (`lib/features/clinical_ops/presentation/pages/chairside_queue_screen.dart`, `lib/features/patients/patient_book_appointment_screen.dart`):
+  - Removed stray closing brackets/parens in `ChairsideQueueScreen` left after extracting `_buildQueueCard`, added `isExpanded: true` on the Chair / Operatory dropdown to prevent `RenderFlex` overflow, and fixed a closing `],` mismatch in `PatientBookAppointmentScreen`.
+
+#### 🧪 Verified & Widget Tests
+- **Tests Added / Updated** (`test/ui/doctor_screens_ui_test.dart`, `test/ui/admin_appointments_patients_ui_test.dart`, `test/ui/admin_home_ui_test.dart`, `test/ui/nav_and_appbar_ui_test.dart`):
+  - Added widget tests covering `DoctorDashboard`, `DoctorAppointmentsScreen`, `DoctorEarningsScreen`, `AddPatientHelper.addPatientSheet`, `AdminPatientDetailScreen`, `ClinicMessagesScreen`, circular `Ask AI` FAB across Admin/Doctor dashboards, and Doctor drawer footer omission of `Settings`.
+- **Verified Checks**:
+  - `flutter analyze` on all modified Doctor, Patient, Messaging, FAB, and test files: **0 issues found**.
+  - `flutter test test/ui`: **62 / 62 tests passed**.

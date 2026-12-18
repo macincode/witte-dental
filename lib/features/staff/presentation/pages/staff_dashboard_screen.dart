@@ -218,8 +218,9 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         key: _scaffoldKey,
         drawer: const RoleBasedDrawer(),
         floatingActionButton: const FloatingCopilotFab(
-          compact: true,
+          circular: true,
           dockAware: true,
+          label: 'Ask AI',
         ),
         bottomNavigationBar: tabs.length >= 2
             ? HospitalBottomNavBar(

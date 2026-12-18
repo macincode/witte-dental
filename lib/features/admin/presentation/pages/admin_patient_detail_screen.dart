@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/constants/app_constants.dart';
@@ -339,7 +340,29 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
-        title: const Text('Patient Profile'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Patient Profile',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              _globalId.isNotEmpty ? '$_fullName • $_globalId' : _fullName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Divider(
@@ -390,9 +413,18 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                       gradient: LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: isDark
+                        colors: pureDark
+                            ? const [Color(0xFF0F213E), Color(0xFF091426)]
+                            : isDark
                             ? const [Color(0xFF162B4D), Color(0xFF0F1F38)]
                             : [scheme.primary, const Color(0xFF0EA5E9)],
+                      ),
+                      border: Border.all(
+                        color: pureDark
+                            ? AppTheme.pureDarkBorderColor
+                            : Colors.white.withValues(
+                                alpha: isDark ? 0.14 : 0.16,
+                              ),
                       ),
                     ),
                     child: Column(
@@ -449,8 +481,11 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                                 vertical: 4,
                               ),
                               decoration: BoxDecoration(
-                                color: (isActive ? Colors.green : Colors.orange)
-                                    .withValues(alpha: 0.25),
+                                color:
+                                    (isActive
+                                            ? AppTheme.successColor
+                                            : AppTheme.warningColor)
+                                        .withValues(alpha: 0.24),
                                 borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
                                   color: Colors.white.withValues(alpha: 0.35),
@@ -461,7 +496,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 11,
-                                  fontWeight: FontWeight.w600,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
@@ -643,9 +678,22 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
     );
   }
 
+  ({String day, String month}) _dateBadgeParts(dynamic rawDate) {
+    final raw = (rawDate ?? '').toString().trim();
+    final parsed = DateTime.tryParse(raw.split(' ').first);
+    if (parsed != null) {
+      return (
+        day: DateFormat('dd').format(parsed),
+        month: DateFormat('MMM').format(parsed).toUpperCase(),
+      );
+    }
+    return (day: '--', month: 'DATE');
+  }
+
   Widget _buildOverviewAndMedicalTab() {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final pureDark =
         (Get.isRegistered<ThemeController>() &&
             Get.find<ThemeController>().isPureDark) ||
@@ -655,9 +703,75 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
 
+    final quickMetrics = [
+      ('Visits', '${_appointments.length}', Icons.event_note_rounded, 2, scheme.primary),
+      ('Rx', '${_prescriptions.length}', Icons.medication_rounded, 3, AppTheme.tealAccent),
+      ('Lab Cases', '${_labCases.length}', Icons.biotech_rounded, 5, AppTheme.warningColor),
+      ('DICOM', '${_dicomFiles.length}', Icons.view_in_ar_rounded, 7, const Color(0xFF0EA5E9)),
+    ];
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        Row(
+          children: [
+            for (var i = 0; i < quickMetrics.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              Expanded(
+                child: Material(
+                  color: cardColor,
+                  borderRadius: BorderRadius.circular(14),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () {
+                      HapticUtils.selection();
+                      _tabController.animateTo(quickMetrics[i].$4);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(
+                            quickMetrics[i].$3,
+                            size: 18,
+                            color: quickMetrics[i].$5,
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            quickMetrics[i].$2,
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                          Text(
+                            quickMetrics[i].$1,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 14),
         // AI Clinical Summary Card (HTML parsed cleanly!)
         Container(
           padding: const EdgeInsets.all(16),
@@ -775,6 +889,28 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                 r['mention_others'].toString(),
             ];
 
+            Widget buildPill(String text, Color accent) {
+              return Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 9,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: isDark ? 0.18 : 0.1),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: accent.withValues(alpha: 0.3)),
+                ),
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Color.lerp(accent, Colors.white, 0.28) : accent,
+                  ),
+                ),
+              );
+            }
+
             return Container(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(14),
@@ -786,26 +922,83 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.assignment_ind_outlined,
+                        size: 17,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          (r['med_ran_id'] ?? 'Medical Screening').toString(),
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
                   Text(
-                    (r['med_ran_id'] ?? 'Medical Screening').toString(),
-                    style: theme.textTheme.titleSmall?.copyWith(
+                    'Conditions',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 5),
+                  if (conditions.isEmpty)
+                    Text('None reported', style: theme.textTheme.bodySmall)
+                  else
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: conditions
+                          .map((c) => buildPill(c, AppTheme.warningColor))
+                          .toList(),
+                    ),
+                  const SizedBox(height: 10),
                   Text(
-                    'Conditions: ${conditions.isEmpty ? 'None reported' : conditions.join(', ')}',
+                    'Drug Allergies',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                  Text(
-                    'Allergies: ${allergies.isEmpty ? 'None reported' : allergies.join(', ')}',
-                  ),
-                  if ((r['medication'] ?? '').toString().trim().isNotEmpty)
-                    Text('Current Medication: ${r['medication']}'),
+                  const SizedBox(height: 5),
+                  if (allergies.isEmpty)
+                    Text('None reported', style: theme.textTheme.bodySmall)
+                  else
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: allergies
+                          .map((a) => buildPill(a, AppTheme.errorColor))
+                          .toList(),
+                    ),
+                  if ((r['medication'] ?? '').toString().trim().isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'Current Medication: ${r['medication']}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                   if ((r['other_conditions'] ?? '')
                       .toString()
                       .trim()
-                      .isNotEmpty)
-                    Text('Notes: ${r['other_conditions']}'),
+                      .isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Notes: ${r['other_conditions']}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             );
@@ -823,6 +1016,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
     }
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final pureDark =
         (Get.isRegistered<ThemeController>() &&
             Get.find<ThemeController>().isPureDark) ||
@@ -845,38 +1039,130 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
         final status = (a['appointment_status'] ?? 'Open').toString();
         final date = formatAppointmentDate(a['appointment_date']);
         final time = (a['appointment_time'] ?? '').toString();
+        final badge = _dateBadgeParts(a['appointment_date']);
 
         return Material(
           color: cardColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: borderColor),
-          ),
+          borderRadius: BorderRadius.circular(16),
           clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            contentPadding: const EdgeInsets.all(14),
-            leading: Container(
-              width: 42,
-              height: 42,
+          child: InkWell(
+            onTap: () => HospitalDetailSheet.show(
+              context,
+              title: treatment,
+              subtitle: a['appointment_id'] != null
+                  ? 'Appointment ${a['appointment_id']}'
+                  : doctor,
+              badge: status,
+              icon: Icons.event_note_rounded,
+              fields: [
+                HospitalDetailField(
+                  label: 'Doctor',
+                  value: doctor,
+                  icon: Icons.medical_services_outlined,
+                ),
+                HospitalDetailField(
+                  label: 'Date & Time',
+                  value: '$date ${time.isNotEmpty ? '• $time' : ''}',
+                  icon: Icons.schedule_rounded,
+                ),
+                if ((a['tooth_no'] ?? a['tooth_number'] ?? '')
+                    .toString()
+                    .trim()
+                    .isNotEmpty)
+                  HospitalDetailField(
+                    label: 'Tooth / Region',
+                    value: (a['tooth_no'] ?? a['tooth_number']).toString(),
+                    icon: Icons.grid_on_rounded,
+                  ),
+              ],
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: borderColor),
               ),
-              child: Icon(
-                Icons.event_note_rounded,
-                color: scheme.primary,
-                size: 20,
+              child: Row(
+                children: [
+                  Container(
+                    width: 50,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(
+                        alpha: isDark ? 0.16 : 0.08,
+                      ),
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(
+                        color: scheme.primary.withValues(alpha: 0.24),
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          badge.day,
+                          style: TextStyle(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                            height: 1.05,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          badge.month,
+                          style: TextStyle(
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 10,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                treatment,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            HospitalStatusBadge(label: status),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          time.isNotEmpty ? '$doctor • $time' : doctor,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
               ),
             ),
-            title: Text(
-              treatment,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text(
-              '$doctor\n$date ${time.isNotEmpty ? '• $time' : ''}',
-            ),
-            isThreeLine: true,
-            trailing: HospitalStatusBadge(label: status),
           ),
         );
       },
@@ -892,6 +1178,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
     }
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final pureDark =
         (Get.isRegistered<ThemeController>() &&
             Get.find<ThemeController>().isPureDark) ||
@@ -910,54 +1197,150 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
         final med = (p['sub_name'] ?? p['medicine_name'] ?? 'Medicine')
             .toString();
         final qty = (p['quantity'] ?? '-').toString();
-        final date = formatAppointmentDate(p['group_date'] ?? p['created_at']);
+        final rawDate = p['group_date'] ?? p['created_at'];
+        final date = formatAppointmentDate(rawDate);
+        final badge = _dateBadgeParts(rawDate);
         final timing = [
           if ('${p['morning'] ?? ''}' == '1' || p['morning'] == true) 'M',
           if ('${p['afternoon'] ?? ''}' == '1' || p['afternoon'] == true) 'A',
           if ('${p['evening'] ?? ''}' == '1' || p['evening'] == true) 'E',
           if ('${p['night'] ?? ''}' == '1' || p['night'] == true) 'N',
         ].join('-');
+        final subtitleParts = [
+          if (timing.isNotEmpty) 'Dosage: $timing',
+          if ((p['duration'] ?? '').toString().isNotEmpty)
+            '${p['duration']} days',
+          if (date.isNotEmpty) date,
+        ];
 
         return Material(
           color: cardColor,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: borderColor),
-          ),
+          borderRadius: BorderRadius.circular(16),
           clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            contentPadding: const EdgeInsets.all(14),
-            leading: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: AppTheme.tealAccent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.medication_rounded,
-                color: AppTheme.tealAccent,
-                size: 20,
-              ),
-            ),
-            title: Text(
-              '$med (Qty: $qty)',
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text(
-              [
-                if (timing.isNotEmpty) 'Dosage: $timing',
+          child: InkWell(
+            onTap: () => HospitalDetailSheet.show(
+              context,
+              title: med,
+              subtitle: date.isNotEmpty ? 'Prescribed $date' : 'Prescription',
+              badge: p['total_amt'] != null ? '₹${p['total_amt']}' : null,
+              icon: Icons.medication_rounded,
+              fields: [
+                HospitalDetailField(
+                  label: 'Quantity',
+                  value: qty,
+                  icon: Icons.format_list_numbered_rounded,
+                ),
+                if (timing.isNotEmpty)
+                  HospitalDetailField(
+                    label: 'Dosage (M-A-E-N)',
+                    value: timing,
+                    icon: Icons.schedule_rounded,
+                  ),
                 if ((p['duration'] ?? '').toString().isNotEmpty)
-                  'Duration: ${p['duration']}',
-                if (date.isNotEmpty) date,
-              ].join(' • '),
+                  HospitalDetailField(
+                    label: 'Duration',
+                    value: '${p['duration']}',
+                    icon: Icons.timelapse_rounded,
+                  ),
+              ],
             ),
-            trailing: p['total_amt'] != null
-                ? Text(
-                    '₹${p['total_amt']}',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
-                  )
-                : null,
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: borderColor),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 50,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: AppTheme.tealAccent.withValues(
+                        alpha: isDark ? 0.16 : 0.1,
+                      ),
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(
+                        color: AppTheme.tealAccent.withValues(alpha: 0.28),
+                      ),
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          badge.day == '--' ? 'RX' : badge.day,
+                          style: const TextStyle(
+                            color: AppTheme.tealAccent,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                            height: 1.05,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          badge.day == '--' ? 'MED' : badge.month,
+                          style: TextStyle(
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 10,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '$med (Qty: $qty)',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            if (p['total_amt'] != null) ...[
+                              const SizedBox(width: 8),
+                              Text(
+                                '₹${p['total_amt']}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: scheme.primary,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          subtitleParts.isNotEmpty
+                              ? subtitleParts.join(' • ')
+                              : 'Prescription entry',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+            ),
           ),
         );
       },
@@ -1029,39 +1412,73 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
             (c['caseType'] ?? c['labName'] ?? c['title'] ?? 'Lab Case')
                 .toString();
         final status = (c['status'] ?? c['stage'] ?? 'Pending').toString();
-        return Material(
-          color: cardColor,
-          shape: RoundedRectangleBorder(
+        final metaParts = [
+          if ((c['caseCode'] ?? '').toString().trim().isNotEmpty)
+            c['caseCode'].toString(),
+          if ((c['labName'] ?? '').toString().trim().isNotEmpty)
+            c['labName'].toString(),
+          if ((c['notes'] ?? c['createdAt'] ?? '').toString().trim().isNotEmpty)
+            (c['notes'] ?? c['createdAt']).toString(),
+        ];
+
+        return Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: cardColor,
             borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: borderColor),
+            border: Border.all(color: borderColor),
           ),
-          clipBehavior: Clip.antiAlias,
-          child: ListTile(
-            contentPadding: const EdgeInsets.all(14),
-            leading: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: scheme.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      Icons.biotech_rounded,
+                      color: scheme.primary,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (metaParts.isNotEmpty)
+                          Text(
+                            metaParts.join(' • '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  HospitalStatusBadge(label: status),
+                ],
               ),
-              child: Icon(
-                Icons.biotech_rounded,
-                color: scheme.primary,
-                size: 20,
-              ),
-            ),
-            title: Text(
-              title,
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-            subtitle: Text((c['notes'] ?? c['createdAt'] ?? '').toString()),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: Icon(Icons.view_in_ar_rounded, color: scheme.primary),
-                  tooltip: '3D Scans & Timeline',
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonalIcon(
                   onPressed: () {
                     HapticUtils.light();
                     LabCaseAttachmentsSheet.showAttachments(
@@ -1069,10 +1486,11 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                       labCase: c,
                     );
                   },
+                  icon: const Icon(Icons.view_in_ar_rounded, size: 17),
+                  label: const Text('3D Scans & Attachments'),
                 ),
-                HospitalStatusBadge(label: status),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },

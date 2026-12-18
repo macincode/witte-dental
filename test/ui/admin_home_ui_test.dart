@@ -261,6 +261,14 @@ void main() {
         expect(find.byTooltip('Open menu'), findsOneWidget);
         expect(find.byTooltip('Notifications'), findsOneWidget);
         expect(find.byTooltip('Refresh'), findsNothing);
+        expect(find.byTooltip('Ask AI'), findsOneWidget);
+        expect(
+          tester
+              .widget<FloatingActionButton>(find.byType(FloatingActionButton))
+              .shape,
+          const CircleBorder(),
+        );
+        expect(find.text('Ask AI'), findsNothing);
         expect(find.byIcon(Icons.logout_rounded), findsNothing);
         expect(find.text('Witte Dental Group'), findsOneWidget);
 

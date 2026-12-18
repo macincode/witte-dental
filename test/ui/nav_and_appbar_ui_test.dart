@@ -30,17 +30,23 @@ class _NavTestAuthRepo extends AuthRepository {
 }
 
 class _NavTestAuthController extends AuthController {
-  _NavTestAuthController(this._admin, {this.patient = false})
-      : super(_NavTestAuthRepo());
+  _NavTestAuthController(
+    this._admin, {
+    this.patient = false,
+    this.doctor = false,
+  }) : super(_NavTestAuthRepo());
 
   final bool _admin;
   final bool patient;
+  final bool doctor;
   late final User _user = User.fromJson({
     'id': 1,
     'first_name': 'Dr. Karthik',
     'surname': 'Rao',
     'email': 'admin@wittedental.test',
-    'role_id': patient ? AppConstants.roleIdPatient : AppConstants.roleIdAdmin,
+    'role_id': patient
+        ? AppConstants.roleIdPatient
+        : (doctor ? AppConstants.roleIdDoctor : AppConstants.roleIdAdmin),
     'hospital_id': 1,
     'role_permissions': ['*'],
     'permissions': ['*'],
@@ -51,6 +57,9 @@ class _NavTestAuthController extends AuthController {
 
   @override
   bool get isAdmin => _admin;
+
+  @override
+  bool get isDoctor => doctor;
 
   @override
   bool get isPatient => patient;
@@ -196,6 +205,24 @@ void main() {
       );
       expect(find.text('FAMILY & BENEFITS'), findsOneWidget);
       expect(find.text('My Payments'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'RoleBasedDrawer omits Settings footer button in Doctor flow while keeping Sign Out',
+    (tester) async {
+      Get.put<AuthController>(_NavTestAuthController(false, doctor: true));
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: AppTheme.pureDarkTheme,
+          home: const Scaffold(body: RoleBasedDrawer()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byIcon(Icons.tune_rounded), findsNothing);
+      expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
     },
   );
 
