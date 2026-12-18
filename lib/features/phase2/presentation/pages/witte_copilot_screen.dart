@@ -331,6 +331,102 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
     );
   }
 
+  void _openClinicalIntakeSheet() {
+    final ccCtrl = TextEditingController();
+    Map<String, dynamic>? extracted;
+    List<Map<String, dynamic>> diffs = [];
+    bool busy = false;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            8,
+            16,
+            MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'AI Chief Complaint & CDT/ICD-10 Differential Dx',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: ccCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Chief complaint / symptoms',
+                  hintText: 'e.g., Severe throbbing molar pain for 3 days with swelling',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+              FilledButton(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        final text = ccCtrl.text.trim();
+                        if (text.isEmpty) return;
+                        setSheet(() => busy = true);
+                        try {
+                          final extRes = await _api.post(
+                            ApiEndpoints.clinicalAiExtractComplaint,
+                            data: {'chief_complaint': text},
+                          );
+                          final dxRes = await _api.post(
+                            ApiEndpoints.clinicalAiDifferentialDx,
+                            data: {'chief_complaint': text},
+                          );
+                          setSheet(() {
+                            if (extRes.data is Map && extRes.data['data'] is Map) {
+                              extracted = Map<String, dynamic>.from(
+                                extRes.data['data'] as Map,
+                              );
+                            }
+                            if (dxRes.data is Map &&
+                                dxRes.data['data'] is Map &&
+                                dxRes.data['data']['differentials'] is List) {
+                              diffs = (dxRes.data['data']['differentials'] as List)
+                                  .whereType<Map>()
+                                  .map(Map<String, dynamic>.from)
+                                  .toList();
+                            }
+                          });
+                        } finally {
+                          setSheet(() => busy = false);
+                        }
+                      },
+                child: Text(busy ? 'Analyzing...' : 'Extract & Suggest ICD-10 / CDT'),
+              ),
+              if (extracted != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'Pain: ${extracted!['pain_score']}/10 • Duration: ${extracted!['duration']} • Urgency: ${extracted!['urgency']}',
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+                ),
+              ],
+              ...diffs.map(
+                (d) => ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: Text('${d['icd10']} • ${d['cdt']} — ${d['diagnosis']}'),
+                  subtitle: Text('${d['suggested_plan'] ?? ''}'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;

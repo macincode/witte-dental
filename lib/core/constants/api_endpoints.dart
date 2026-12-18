@@ -237,6 +237,16 @@ class ApiEndpoints {
   static const String clinicOperatories = '/clinic_operatories';
   static const String queueBoard = '/queue_board';
   static const String updateQueueStage = '/update_queue_stage';
+  static const String queueReorder = '/queue_reorder';
+  static const String messageThreads = '/messages/threads';
+  static const String messageThread = '/messages/thread/{id}';
+  static const String messageSend = '/messages/send';
+  static const String clinicalAiExtractComplaint = '/clinical-ai/extract-complaint';
+  static const String clinicalAiDifferentialDx = '/clinical-ai/differential-diagnosis';
+  static const String clinicalAiPostOpTemplates = '/clinical-ai/post-op-templates';
+  static const String labCaseSketchAwb = '/lab-cases/{id}/sketch-awb';
+  static const String bookingDepositsPolicy = '/booking-deposits/policy';
+  static const String bookingDepositsAppointment = '/booking-deposits/appointments/{id}';
   static const String consentTemplates = '/consent_templates';
   static const String patientConsents = '/patient_consents';
   static const String signPatientConsent = '/sign_patient_consent';

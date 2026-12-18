@@ -101,6 +101,32 @@ class _ChairsideQueueScreenState extends State<ChairsideQueueScreen> {
     }
   }
 
+  Future<void> _reorderStage(
+    List<Map<String, dynamic>> stageItems,
+    int oldIndex,
+    int newIndex,
+  ) async {
+    if (newIndex > oldIndex) newIndex -= 1;
+    final reordered = List<Map<String, dynamic>>.from(stageItems);
+    final moved = reordered.removeAt(oldIndex);
+    reordered.insert(newIndex, moved);
+    final orderedIds = reordered.map((e) => e['id']).toList();
+    setState(() {
+      final others = _items.where((i) => i['queue_stage'] != _stageFilter).toList();
+      _items = [...others, ...reordered];
+    });
+    final res = await _api.put(
+      ApiEndpoints.queueReorder,
+      data: {
+        'stage': _stageFilter,
+        'ordered_ids': orderedIds,
+      },
+    );
+    if (res.statusCode != null && res.statusCode! < 300) {
+      await _loadQueue();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtered = _stageFilter == 'all'
@@ -213,131 +239,157 @@ class _ChairsideQueueScreenState extends State<ChairsideQueueScreen> {
                               ),
                             ],
                           )
-                        : ListView.builder(
-                            padding: const EdgeInsets.all(16),
-                            itemCount: filtered.length,
-                            itemBuilder: (_, idx) {
-                              final item = filtered[idx];
-                              final stage = (item['queue_stage'] ?? 'scheduled')
-                                  .toString();
-                              final next = _nextStage[stage];
+                        : _stageFilter != 'all'
+                            ? ReorderableListView.builder(
+                                padding: const EdgeInsets.all(16),
+                                itemCount: filtered.length,
+                                onReorder: (oldIndex, newIndex) =>
+                                    _reorderStage(filtered, oldIndex, newIndex),
+                                itemBuilder: (_, idx) {
+                                  final item = filtered[idx];
+                                  return KeyedSubtree(
+                                    key: ValueKey('q_${item['id']}'),
+                                    child: _buildQueueCard(context, item, showDragHandle: true),
+                                  );
+                                },
+                              )
+                            : ListView.builder(
+                                padding: const EdgeInsets.all(16),
+                                itemCount: filtered.length,
+                                itemBuilder: (_, idx) =>
+                                    _buildQueueCard(context, filtered[idx]),
+                              ),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
 
-                              return Container(
+  Widget _buildQueueCard(
+    BuildContext context,
+    Map<String, dynamic> item, {
+    bool showDragHandle = false,
+  }) {
+    final stage = (item['queue_stage'] ?? 'scheduled').toString();
+    final next = _nextStage[stage];
+    final token = (item['token_number'] ?? '').toString();
+    final eta = item['estimated_wait_minutes'];
+    final alertSent = item['turn_alert_sent'] == true;
+
+                              return Card(
                                 margin: const EdgeInsets.only(bottom: 12),
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: cardColor,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(color: borderColor),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            '${item['patient_name'] ?? 'Patient'}',
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w700,
-                                              fontSize: 15,
-                                            ),
-                                          ),
-                                        ),
-                                        HospitalStatusBadge(
-                                          label: stage
-                                              .replaceAll('_', ' ')
-                                              .toUpperCase(),
-                                          color: scheme.primary,
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      '${item['treatment_name'] ?? 'Consultation'} • ${item['doctor_name'] ?? ''} • ${item['appointment_time'] ?? ''}',
-                                      style: theme.textTheme.bodySmall?.copyWith(
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Wrap(
-                                      spacing: 8,
-                                      children: [
-                                        if (item['wait_minutes'] != null)
-                                          HospitalStatusBadge(
-                                            label:
-                                                'Wait: ${item['wait_minutes']}m',
-                                            color: AppTheme.warningColor,
-                                          ),
-                                        if (item['chair_minutes'] != null)
-                                          HospitalStatusBadge(
-                                            label:
-                                                'Chair: ${item['chair_minutes']}m',
-                                            color: AppTheme.tealAccent,
-                                          ),
-                                      ],
-                                    ),
-                                    if (_operatories.isNotEmpty) ...[
-                                      const SizedBox(height: 10),
-                                      DropdownButtonFormField<int?>(
-                                        initialValue: int.tryParse(
-                                          '${item['operatory_id'] ?? ''}',
-                                        ),
-                                        isExpanded: true,
-                                        decoration: const InputDecoration(
-                                          labelText: 'Chair / Operatory',
-                                          isDense: true,
-                                        ),
-                                        items: _operatories
-                                            .map(
-                                              (op) => DropdownMenuItem<int?>(
-                                                value: int.tryParse(
-                                                  '${op['id']}',
-                                                ),
-                                                child: Text('${op['name']}'),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(14),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              '${item['patient_name'] ?? 'Patient'}',
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.bold,
+                                                fontSize: 15,
                                               ),
-                                            )
-                                            .toList(),
-                                        onChanged: (val) {
-                                          if (val != null) {
-                                            _moveStage(
-                                              item,
-                                              stage,
-                                              operatoryId: val,
-                                            );
-                                          }
-                                        },
+                                            ),
+                                          ),
+                                          Chip(
+                                            label: Text(
+                                              stage
+                                                  .replaceAll('_', ' ')
+                                                  .toUpperCase(),
+                                              style: const TextStyle(
+                                                fontSize: 10.5,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                          ),
+                                        ],
                                       ),
-                                    ],
-                                    if (next != null) ...[
-                                      const SizedBox(height: 12),
-                                      SizedBox(
-                                        width: double.infinity,
-                                        child: FilledButton.icon(
-                                          style: FilledButton.styleFrom(
-                                            minimumSize: const Size.fromHeight(
-                                              44,
+                                      Text(
+                                        '${item['treatment_name'] ?? 'Consultation'} • ${item['doctor_name'] ?? ''} • ${item['appointment_time'] ?? ''}',
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Wrap(
+                                        spacing: 8,
+                                        children: [
+                                          if (item['wait_minutes'] != null)
+                                            Chip(
+                                              label: Text(
+                                                'Wait: ${item['wait_minutes']}m',
+                                              ),
+                                              visualDensity:
+                                                  VisualDensity.compact,
                                             ),
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
+                                          if (item['chair_minutes'] != null)
+                                            Chip(
+                                              label: Text(
+                                                'Chair: ${item['chair_minutes']}m',
+                                              ),
+                                              visualDensity:
+                                                  VisualDensity.compact,
                                             ),
+                                        ],
+                                      ),
+                                      if (_operatories.isNotEmpty) ...[
+                                        const SizedBox(height: 8),
+                                        DropdownButtonFormField<int?>(
+                                          initialValue: int.tryParse(
+                                            '${item['operatory_id'] ?? ''}',
                                           ),
-                                          onPressed: () {
-                                            HapticUtils.light();
-                                            _moveStage(item, next);
+                                          decoration: const InputDecoration(
+                                            labelText: 'Chair / Operatory',
+                                            isDense: true,
+                                            border: OutlineInputBorder(),
+                                          ),
+                                          items: _operatories
+                                              .map(
+                                                (op) => DropdownMenuItem<int?>(
+                                                  value: int.tryParse(
+                                                    '${op['id']}',
+                                                  ),
+                                                  child: Text('${op['name']}'),
+                                                ),
+                                              )
+                                              .toList(),
+                                          onChanged: (val) {
+                                            if (val != null) {
+                                              _moveStage(
+                                                item,
+                                                stage,
+                                                operatoryId: val,
+                                              );
+                                            }
                                           },
-                                          icon: const Icon(
-                                            Icons.arrow_forward_rounded,
-                                            size: 16,
-                                          ),
-                                          label: Text(
-                                            'Move to ${next.replaceAll('_', ' ').toUpperCase()}',
+                                        ),
+                                      ],
+                                      if (next != null) ...[
+                                        const SizedBox(height: 10),
+                                        SizedBox(
+                                          width: double.infinity,
+                                          child: FilledButton.icon(
+                                            onPressed: () =>
+                                                _moveStage(item, next),
+                                            icon: const Icon(
+                                              Icons.arrow_forward_rounded,
+                                              size: 16,
+                                            ),
+                                            label: Text(
+                                              'Move to ${next.replaceAll('_', ' ').toUpperCase()}',
+                                            ),
                                           ),
                                         ),
-                                      ),
+                                      ],
                                     ],
-                                  ],
+                                  ),
                                 ),
                               );
                             },
