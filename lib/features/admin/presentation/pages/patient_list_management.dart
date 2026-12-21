@@ -785,35 +785,35 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => _openPatientDetail(context, patient),
-                        icon: const Icon(Icons.visibility_outlined, size: 14),
-                        label: const FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            'View',
-                            maxLines: 1,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 34),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 4,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(9),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
+                    // Expanded(
+                    //   child: OutlinedButton.icon(
+                    //     onPressed: () => _openPatientDetail(context, patient),
+                    //     icon: const Icon(Icons.visibility_outlined, size: 14),
+                    //     label: const FittedBox(
+                    //       fit: BoxFit.scaleDown,
+                    //       child: Text(
+                    //         'View',
+                    //         maxLines: 1,
+                    //         style: TextStyle(
+                    //           fontSize: 11.5,
+                    //           fontWeight: FontWeight.w600,
+                    //         ),
+                    //       ),
+                    //     ),
+                    //     style: OutlinedButton.styleFrom(
+                    //       minimumSize: const Size(0, 34),
+                    //       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    //       padding: const EdgeInsets.symmetric(
+                    //         horizontal: 6,
+                    //         vertical: 4,
+                    //       ),
+                    //       shape: RoundedRectangleBorder(
+                    //         borderRadius: BorderRadius.circular(9),
+                    //       ),
+                    //     ),
+                    //   ),
+                    // ),
+                    // const SizedBox(width: 6),
                     Expanded(
                       child: FilledButton.icon(
                         onPressed: () {

@@ -28,10 +28,19 @@ void main() {
     );
 
     await tester.pump(const Duration(milliseconds: 200));
-    await tester.pump(const Duration(milliseconds: 800));
+    await tester.pump(const Duration(milliseconds: 1100));
 
+    expect(find.text('DENTAL HOSPITAL SUITE'), findsOneWidget);
     expect(find.text(AppConstants.appName), findsOneWidget);
     expect(find.text('Dentalcare Management'), findsOneWidget);
+    expect(find.text('Appointments'), findsOneWidget);
+    expect(find.text('Diagnostics'), findsOneWidget);
+    expect(find.text('Care Plans'), findsOneWidget);
+    expect(
+      find.text('Encrypted Clinical Portal · v${AppConstants.appVersion}'),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
 
     // Unmount before the 2600ms navigation timer fires so Hive is not queried
     await tester.pumpWidget(const SizedBox.shrink());

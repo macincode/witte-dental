@@ -18,6 +18,7 @@ import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../clinical_ops/presentation/pages/clinical_ops_screen.dart';
 import '../../../payroll/payslip_screen.dart';
 import '../../../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
+import '../../../settings/profile_security_screen.dart';
 import '../../../shared/widgets/admin_bottom_nav.dart';
 import '../../../shared/widgets/clinical_activity_timeline.dart';
 import '../../../shared/widgets/hospital_ui.dart';
@@ -84,9 +85,9 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       ),
     ];
 
-    // Pick up to 4 role-permitted primary destinations so every staff category
-    // gets an adaptive 4-5 tab BottomNavigationBar, while all remaining modules
-    // stay neatly accessible from the Side Menu.
+    // Pick up to 3 role-permitted primary destinations and pin Profile as the
+    // final tab so every staff category gets an adaptive 2-5 tab
+    // BottomNavigationBar, while remaining modules stay in the Side Menu.
     const priorityOrder = [
       AppConstants.appointmentScreen,
       AppConstants.patientScreen,
@@ -104,18 +105,82 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     for (final route in priorityOrder) {
       final item = navByRoute[route];
       if (item == null) continue;
-      if (tabs.length >= 5) break;
+      if (tabs.length >= 4) break;
+      final icons = _tabIconPair(item);
       tabs.add(
         _StaffBottomTabSpec(
           label: _shortTabLabel(item),
-          icon: item.icon,
-          selectedIcon: item.icon,
+          icon: icons.icon,
+          selectedIcon: icons.selectedIcon,
           route: item.route,
         ),
       );
     }
 
+    tabs.add(
+      const _StaffBottomTabSpec(
+        label: 'Profile',
+        icon: Icons.person_outline_rounded,
+        selectedIcon: Icons.person_rounded,
+        route: AppConstants.profileSecurityRoute,
+      ),
+    );
+
     return tabs;
+  }
+
+  ({IconData icon, IconData selectedIcon}) _tabIconPair(NavigationItem item) {
+    switch (item.route) {
+      case AppConstants.appointmentScreen:
+        return (
+          icon: Icons.calendar_today_outlined,
+          selectedIcon: Icons.calendar_today_rounded,
+        );
+      case AppConstants.patientScreen:
+        return (icon: Icons.groups_outlined, selectedIcon: Icons.groups_rounded);
+      case AppConstants.inquiryScreen:
+        return (
+          icon: Icons.all_inbox_outlined,
+          selectedIcon: Icons.all_inbox_rounded,
+        );
+      case AppConstants.labCasesRoute:
+        return (
+          icon: Icons.biotech_outlined,
+          selectedIcon: Icons.biotech_rounded,
+        );
+      case AppConstants.sterilizationLogsRoute:
+        return (
+          icon: Icons.cleaning_services_outlined,
+          selectedIcon: Icons.cleaning_services_rounded,
+        );
+      case AppConstants.pharmacyScreen:
+        return (
+          icon: Icons.local_pharmacy_outlined,
+          selectedIcon: Icons.local_pharmacy_rounded,
+        );
+      case AppConstants.inventoryScreen:
+        return (
+          icon: Icons.inventory_2_outlined,
+          selectedIcon: Icons.inventory_2_rounded,
+        );
+      case AppConstants.billings:
+        return (
+          icon: Icons.account_balance_wallet_outlined,
+          selectedIcon: Icons.account_balance_wallet_rounded,
+        );
+      case AppConstants.auditLogsRoute:
+        return (
+          icon: Icons.fact_check_outlined,
+          selectedIcon: Icons.fact_check_rounded,
+        );
+      case AppConstants.payslipRoute:
+        return (
+          icon: Icons.receipt_long_outlined,
+          selectedIcon: Icons.receipt_long_rounded,
+        );
+      default:
+        return (icon: item.icon, selectedIcon: item.icon);
+    }
   }
 
   String _shortTabLabel(NavigationItem item) {
@@ -140,6 +205,8 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         return 'Audit';
       case AppConstants.payslipRoute:
         return 'Payslip';
+      case AppConstants.profileSecurityRoute:
+        return 'Profile';
       default:
         return item.title;
     }
@@ -173,6 +240,11 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         );
       case AppConstants.payslipRoute:
         return PayslipScreen(embedded: true, onOpenDrawer: _openDrawer);
+      case AppConstants.profileSecurityRoute:
+        return ProfileSecurityScreen(
+          embedded: true,
+          onOpenDrawer: _openDrawer,
+        );
       default:
         return null;
     }

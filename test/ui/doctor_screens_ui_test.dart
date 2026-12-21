@@ -8,6 +8,7 @@ import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
+import 'package:witte_dental_pms/core/services/security_service.dart';
 import 'package:witte_dental_pms/core/storage/hive_service.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/inquiries_screen.dart';
@@ -92,6 +93,50 @@ class _StubDoctorThemeController extends ThemeController {
   @override
   void setThemeMode(AppThemeMode mode) {
     _mode.value = mode;
+  }
+}
+
+class _StubDoctorSecurityService extends SecurityService {
+  final RxBool _bio = false.obs;
+  final RxBool _screen = true.obs;
+  final RxInt _idle = 15.obs;
+
+  @override
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  void onClose() {}
+
+  @override
+  bool get biometricEnabled => _bio.value;
+
+  @override
+  String get biometricLabel => 'Fingerprint or Face ID';
+
+  @override
+  bool get screenshotRestricted => _screen.value;
+
+  @override
+  int get idleTimeoutMinutes => _idle.value;
+
+  @override
+  Future<void> refreshBiometricCapabilities() async {}
+
+  @override
+  Future<bool> setBiometricEnabled(bool enabled) async {
+    _bio.value = enabled;
+    return enabled;
+  }
+
+  @override
+  Future<void> setScreenshotRestricted(bool restricted) async {
+    _screen.value = restricted;
+  }
+
+  @override
+  Future<void> setIdleTimeoutMinutes(int minutes) async {
+    _idle.value = minutes;
   }
 }
 
@@ -759,6 +804,7 @@ Future<void> _pumpDoctorWidget(
   Get
     ..put<ThemeController>(themeCtrl)
     ..put<ApiServices>(_StubDoctorApiServices())
+    ..put<SecurityService>(_StubDoctorSecurityService())
     ..put<AuthController>(_StubDoctorAuthController(enableTimeline: enableTimeline));
 
   await tester.pumpWidget(
@@ -815,6 +861,35 @@ void main() {
         expect(find.text('Next Consultation'), findsOneWidget);
         expect(find.text('Aarav Kumar'), findsOneWidget);
         expect(find.text('Clinical Shortcuts'), findsOneWidget);
+        final shortcutsList = find.byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.right,
+        );
+        await tester.ensureVisible(shortcutsList.first);
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(
+            of: shortcutsList.first,
+            matching: find.text('Vitals'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('AI Co-Pilot'), findsNothing);
+        await tester.scrollUntilVisible(
+          find.descendant(
+            of: shortcutsList.first,
+            matching: find.text('Earnings'),
+          ),
+          200,
+          scrollable: shortcutsList.first,
+        );
+        expect(
+          find.descendant(
+            of: shortcutsList.first,
+            matching: find.text('Chair Queue'),
+          ),
+          findsNothing,
+        );
+        expect(find.text('AI Co-Pilot'), findsNothing);
 
         // Switch to Schedule tab
         await tester.tap(find.text('Schedule').last);
@@ -822,12 +897,10 @@ void main() {
         expect(find.text('Doctor Appointments'), findsOneWidget);
         expect(find.text('Consultation Queue'), findsOneWidget);
 
-        // Switch to Earnings tab
-        await tester.tap(find.text('Earnings').last);
+        // Switch to Profile tab
+        await tester.tap(find.text('Profile').last);
         await tester.pumpAndSettle();
-        expect(find.text('My Earnings'), findsOneWidget);
-        expect(find.text('TOTAL DOCTOR EARNINGS'), findsOneWidget);
-        expect(find.text('₹4850'), findsOneWidget);
+        expect(find.text('Profile & Security'), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
         Get.reset();
@@ -1011,6 +1084,13 @@ void main() {
       expect(find.text('Inquiry List'), findsOneWidget);
       expect(find.text('Doctor Inquiry Triage Queue'), findsOneWidget);
       expect(find.text('Sneha Iyer'), findsOneWidget);
+      expect(find.text('Mark Reviewed'), findsNothing);
+
+      await tester.tap(find.text('Sneha Iyer'));
+      await tester.pumpAndSettle();
+      expect(find.text('Mark Reviewed'), findsOneWidget);
+      Navigator.of(tester.element(find.text('Mark Reviewed'))).pop();
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byTooltip('Filter Date Range'));
       await tester.pumpAndSettle();

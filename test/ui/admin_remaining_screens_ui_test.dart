@@ -677,7 +677,35 @@ void main() {
         theme: AppTheme.pureDarkTheme,
       );
       expect(find.text('HQ Command Center'), findsOneWidget);
+      expect(find.text('Executive Chain Scorecard'), findsOneWidget);
       expect(find.text('Chain Revenue'), findsOneWidget);
+      expect(find.text('40/44'), findsOneWidget);
+      expect(find.text('7 Days'), findsOneWidget);
+
+      await tester.tap(find.text('Date Range'));
+      await tester.pumpAndSettle();
+      expect(find.text('Select Reporting Range'), findsOneWidget);
+      expect(find.text('From Date'), findsOneWidget);
+      expect(find.text('To Date'), findsOneWidget);
+      expect(find.text('Full Calendar'), findsOneWidget);
+      await tester.tap(find.text('7 Days').last);
+      await tester.pumpAndSettle();
+      expect(find.text('7 days'), findsOneWidget);
+      await tester.tap(find.text('Apply Range'));
+      await tester.pumpAndSettle();
+      expect(find.text('Select Reporting Range'), findsNothing);
+
+      await tester.scrollUntilVisible(
+        find.text('Branch Operational Scorecard'),
+        200,
+        scrollable: find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            )
+            .first,
+      );
+      expect(find.text('Branch Operational Scorecard'), findsOneWidget);
+      expect(find.text('Witte Main Clinic'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       Get.reset();

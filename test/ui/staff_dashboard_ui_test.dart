@@ -8,6 +8,7 @@ import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
+import 'package:witte_dental_pms/core/services/security_service.dart';
 import 'package:witte_dental_pms/core/storage/hive_service.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/features/auth/data/api/auth_api_service.dart';
@@ -86,6 +87,50 @@ class _StubStaffThemeController extends ThemeController {
   @override
   void setThemeMode(AppThemeMode mode) {
     _mode.value = mode;
+  }
+}
+
+class _StubStaffSecurityService extends SecurityService {
+  final RxBool _bio = false.obs;
+  final RxBool _screen = true.obs;
+  final RxInt _idle = 15.obs;
+
+  @override
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  void onClose() {}
+
+  @override
+  bool get biometricEnabled => _bio.value;
+
+  @override
+  String get biometricLabel => 'Fingerprint or Face ID';
+
+  @override
+  bool get screenshotRestricted => _screen.value;
+
+  @override
+  int get idleTimeoutMinutes => _idle.value;
+
+  @override
+  Future<void> refreshBiometricCapabilities() async {}
+
+  @override
+  Future<bool> setBiometricEnabled(bool enabled) async {
+    _bio.value = enabled;
+    return enabled;
+  }
+
+  @override
+  Future<void> setScreenshotRestricted(bool restricted) async {
+    _screen.value = restricted;
+  }
+
+  @override
+  Future<void> setIdleTimeoutMinutes(int minutes) async {
+    _idle.value = minutes;
   }
 }
 
@@ -179,6 +224,7 @@ Future<void> _pumpStaffDashboard(
   Get
     ..put<ThemeController>(themeCtrl)
     ..put<ApiServices>(_StubStaffApiServices())
+    ..put<SecurityService>(_StubStaffSecurityService())
     ..put<AuthController>(
       _StubStaffAuthController(enableTimeline: enableTimeline),
     );
@@ -232,6 +278,12 @@ void main() {
         expect(find.text('Waitlist'), findsOneWidget);
         expect(find.text('Tele-Care'), findsOneWidget);
         expect(find.text('Witte Scanner'), findsOneWidget);
+        expect(find.text('Profile'), findsOneWidget);
+
+        // Switching to the last navbar tab renders Profile & Security.
+        await tester.tap(find.text('Profile'));
+        await tester.pumpAndSettle();
+        expect(find.text('Profile & Security'), findsOneWidget);
 
         await tester.pumpWidget(const SizedBox.shrink());
         Get.reset();

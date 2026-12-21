@@ -75,6 +75,7 @@ class RoleBasedNavigation {
     if (route == AppConstants.pharmacyScreen) return 'pharmacy';
     if (route == AppConstants.billings ||
         route == AppConstants.payslipRoute ||
+        route == AppConstants.doctorEarningsRoute ||
         route == AppConstants.patientPaymentsRoute) {
       return 'accounts';
     }
@@ -147,11 +148,6 @@ class RoleBasedNavigation {
         route: AppConstants.clinicalTimelineRoute,
       ),
       NavigationItem(
-        title: 'AI Clinical Co-Pilot',
-        icon: Icons.auto_awesome_rounded,
-        route: AppConstants.witteCopilotRoute,
-      ),
-      NavigationItem(
         title: 'Witte Scanner',
         icon: Icons.radar_rounded,
         route: AppConstants.witteScannerRoute,
@@ -203,11 +199,6 @@ class RoleBasedNavigation {
         route: AppConstants.teleDentistryRoute,
       ),
       NavigationItem(
-        title: 'Patients',
-        icon: Icons.group_rounded,
-        route: AppConstants.patientScreen,
-      ),
-      NavigationItem(
         title: 'Doctors',
         icon: Icons.medical_services_rounded,
         route: AppConstants.doctorScreen,
@@ -263,19 +254,9 @@ class RoleBasedNavigation {
         route: AppConstants.codingFeeBooksRoute,
       ),
       NavigationItem(
-        title: 'Accounts & Billing',
-        icon: Icons.account_balance_wallet_rounded,
-        route: AppConstants.billings,
-      ),
-      NavigationItem(
         title: 'Staff Payslips',
         icon: Icons.receipt_long_rounded,
         route: AppConstants.payslipRoute,
-      ),
-      NavigationItem(
-        title: 'Business Profile',
-        icon: Icons.business_rounded,
-        route: AppConstants.businessProfileRoute,
       ),
       NavigationItem(
         title: 'Profile & Password',
@@ -296,11 +277,6 @@ class RoleBasedNavigation {
         title: 'Clinical Timeline',
         icon: Icons.timeline_rounded,
         route: AppConstants.clinicalTimelineRoute,
-      ),
-      NavigationItem(
-        title: 'AI Clinical Co-Pilot',
-        icon: Icons.auto_awesome_rounded,
-        route: AppConstants.witteCopilotRoute,
       ),
       NavigationItem(
         title: 'Witte Scanner',
@@ -353,9 +329,9 @@ class RoleBasedNavigation {
         route: AppConstants.payslipRoute,
       ),
       NavigationItem(
-        title: 'Profile & Password',
-        icon: Icons.manage_accounts_rounded,
-        route: AppConstants.profileSecurityRoute,
+        title: 'My Earnings',
+        icon: Icons.monetization_on_rounded,
+        route: AppConstants.doctorEarningsRoute,
       ),
     ];
   }
@@ -371,11 +347,6 @@ class RoleBasedNavigation {
         title: 'Clinical Timeline',
         icon: Icons.timeline_rounded,
         route: AppConstants.clinicalTimelineRoute,
-      ),
-      NavigationItem(
-        title: 'AI Clinical Co-Pilot',
-        icon: Icons.auto_awesome_rounded,
-        route: AppConstants.witteCopilotRoute,
       ),
       NavigationItem(
         title: 'Witte Scanner',
@@ -418,11 +389,6 @@ class RoleBasedNavigation {
         route: AppConstants.teleDentistryRoute,
       ),
       NavigationItem(
-        title: 'Patients',
-        icon: Icons.group_rounded,
-        route: AppConstants.patientScreen,
-      ),
-      NavigationItem(
         title: 'Doctors',
         icon: Icons.medical_services_rounded,
         route: AppConstants.doctorScreen,
@@ -497,11 +463,6 @@ class RoleBasedNavigation {
         icon: Icons.fact_check_rounded,
         route: AppConstants.auditLogsRoute,
       ),
-      NavigationItem(
-        title: 'Profile & Password',
-        icon: Icons.manage_accounts_rounded,
-        route: AppConstants.profileSecurityRoute,
-      ),
     ];
   }
 
@@ -511,11 +472,6 @@ class RoleBasedNavigation {
         title: 'Home & Timeline',
         icon: Icons.home_rounded,
         route: AppConstants.patientDashboard,
-      ),
-      NavigationItem(
-        title: 'Book Appointment',
-        icon: Icons.calendar_month_rounded,
-        route: AppConstants.patientBookAppointmentRoute,
       ),
       NavigationItem(
         title: 'Tele-Dentistry & Recalls',

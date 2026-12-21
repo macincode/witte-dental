@@ -43,7 +43,9 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
         _searchQuery.value = sq;
       }
     }
-    _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _load();
+    });
   }
 
   @override
@@ -465,6 +467,11 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                               HospitalStatusBadge(label: status),
                               PopupMenuButton<String>(
                                 tooltip: 'Update Status',
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 32,
+                                  minHeight: 32,
+                                ),
                                 icon: Icon(
                                   Icons.more_vert_rounded,
                                   size: 20,
@@ -501,6 +508,11 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                                       child: Text('Cancel appointment'),
                                     ),
                                 ],
+                              ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                size: 18,
+                                color: scheme.onSurfaceVariant,
                               ),
                             ],
                           ),

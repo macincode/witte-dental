@@ -522,36 +522,63 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                               label:
                                   '${_patient['age'] ?? '-'} yrs • ${_patient['gender'] ?? '-'}',
                             ),
-                            ActionChip(
-                              avatar: const Icon(
-                                Icons.swap_horiz_rounded,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                              backgroundColor: Colors.white.withValues(
-                                alpha: 0.18,
-                              ),
-                              side: BorderSide(
-                                color: Colors.white.withValues(alpha: 0.35),
-                              ),
-                              label: const Text(
-                                'Refer to Branch',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              onPressed: () => Get.toNamed(
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Material(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(20),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () {
+                              HapticUtils.selection();
+                              Get.toNamed(
                                 AppConstants.referralsRoute,
                                 arguments: {
                                   'patientId': _patientId > 0
                                       ? _patientId
                                       : _globalId,
                                 },
+                              );
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 7,
+                              ),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.swap_horiz_rounded,
+                                    size: 16,
+                                    color: Colors.white,
+                                  ),
+                                  SizedBox(width: 6),
+                                  Text(
+                                    'Refer to Branch',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  SizedBox(width: 4),
+                                  Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 16,
+                                    color: Colors.white,
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
+                          ),
                         ),
                       ],
                     ),

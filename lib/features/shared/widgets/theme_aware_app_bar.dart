@@ -1,8 +1,11 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../core/constants/app_constants.dart';
 import '../../../core/controllers/theme_controller.dart';
+import '../../../core/services/notification_badge_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/haptic_utils.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
@@ -174,24 +177,89 @@ class AppBarNotificationButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AppBarActionButton(
-      tooltip: 'Notifications',
-      icon: Icons.notifications_none_rounded,
-      onPressed: () {
-        HapticUtils.light();
-        if (onPressed != null) {
-          onPressed!();
-        } else {
-          final isSuperAdmin =
-              Get.isRegistered<AuthController>() &&
-              Get.find<AuthController>().isSuperAdmin;
-          Get.toNamed(
-            isSuperAdmin
-                ? AppConstants.superAdminNotifications
-                : AppConstants.notificationsRoute,
-          );
-        }
-      },
+    unawaited(NotificationBadgeService.ensureLoaded());
+    final scheme = Theme.of(context).colorScheme;
+    final isPureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        Theme.of(context).scaffoldBackgroundColor ==
+            AppTheme.pureDarkBackgroundColor;
+    final ringColor = isPureDark
+        ? AppTheme.pureDarkSurfaceColor
+        : scheme.surface;
+
+    return Center(
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          SizedBox(
+            width: 36,
+            height: 36,
+            child: AppBarActionButton(
+              tooltip: 'Notifications',
+              icon: Icons.notifications_none_rounded,
+              onPressed: () {
+                HapticUtils.light();
+                if (onPressed != null) {
+                  onPressed!();
+                } else {
+                  final isSuperAdmin =
+                      Get.isRegistered<AuthController>() &&
+                      Get.find<AuthController>().isSuperAdmin;
+                  Get.toNamed(
+                    isSuperAdmin
+                        ? AppConstants.superAdminNotifications
+                        : AppConstants.notificationsRoute,
+                  );
+                }
+              },
+            ),
+          ),
+          Positioned(
+            right: -4,
+            top: -4,
+            child: IgnorePointer(
+              child: Obx(() {
+                final count = NotificationBadgeService.unreadCount.value;
+                if (count <= 0) return const SizedBox.shrink();
+                return Container(
+                  key: const ValueKey('appbar_notification_badge'),
+                  constraints: const BoxConstraints(
+                    minWidth: 17,
+                    minHeight: 17,
+                  ),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4.5,
+                    vertical: 1.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.errorColor,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(color: ringColor, width: 1.5),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppTheme.errorColor.withValues(alpha: 0.35),
+                        blurRadius: 4,
+                        offset: const Offset(0, 1),
+                      ),
+                    ],
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    count > 99 ? '99+' : '$count',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      height: 1.1,
+                    ),
+                  ),
+                );
+              }),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

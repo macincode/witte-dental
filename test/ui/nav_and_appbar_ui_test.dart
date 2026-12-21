@@ -186,8 +186,12 @@ void main() {
         expect(find.text('Clinic pulse, KPIs & quick launch'), findsOneWidget);
         expect(find.byType(ClipPath), findsWidgets);
         expect(find.byTooltip('Close menu'), findsOneWidget);
-        expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.tune_rounded), findsNothing);
         expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
+        expect(find.text('AI Clinical Co-Pilot'), findsNothing);
+        expect(find.text('Patients'), findsNothing);
+        expect(find.text('Accounts & Billing'), findsNothing);
+        expect(find.text('Business Profile'), findsNothing);
       }
     },
   );
@@ -228,6 +232,7 @@ void main() {
 
       expect(find.text('Staff Member'), findsOneWidget);
       expect(find.text('Front-desk metrics & quick tools'), findsOneWidget);
+      expect(find.text('Profile & Password'), findsNothing);
       expect(find.byIcon(Icons.tune_rounded), findsNothing);
       expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
     },
@@ -250,6 +255,7 @@ void main() {
       expect(find.byIcon(Icons.tune_rounded), findsNothing);
       expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
       expect(find.text('AI Care Assistant'), findsNothing);
+      expect(find.text('Book Appointment'), findsNothing);
       expect(find.text('Profile & Security'), findsNothing);
       expect(find.text('ACCOUNT & SECURITY'), findsNothing);
       expect(find.text('All (12)'), findsNothing);
@@ -284,6 +290,16 @@ void main() {
       expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
       expect(find.text('Doctor'), findsOneWidget);
       expect(find.text('Today schedule, stats & chairside'), findsOneWidget);
+      expect(find.text('Profile & Password'), findsNothing);
+
+      await tester.scrollUntilVisible(
+        find.text('My Earnings'),
+        200,
+        scrollable: find.byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        ),
+      );
+      expect(find.text('My Earnings'), findsOneWidget);
     },
   );
 
@@ -644,6 +660,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byTooltip('Notifications'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('appbar_notification_badge')),
+        findsOneWidget,
+      );
+      expect(find.text('1'), findsOneWidget);
       await tester.tap(find.byTooltip('Notifications'));
       await tester.pumpAndSettle();
 
@@ -652,8 +673,145 @@ void main() {
       expect(find.byTooltip('Refresh'), findsNothing);
       expect(find.text('Appointment Confirmed'), findsOneWidget);
       expect(find.text('Unread (1)'), findsOneWidget);
+
+      // Tapping notification still opens detail and marks read locally even if backend returns 500
+      await tester.tap(find.text('Appointment Confirmed'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Root Canal Review scheduled for 22 Dec.'),
+        findsWidgets,
+      );
+      Navigator.pop(Get.context!);
+      await tester.pumpAndSettle();
+      expect(find.text('Unread (0)'), findsOneWidget);
+
+      // Returning to Patient Home hides the AppBar unread badge.
+      Navigator.pop(Get.context!);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('appbar_notification_badge')),
+        findsNothing,
+      );
     },
   );
+
+  testWidgets(
+    'NotificationsScreen renders enhanced UI and Mark all read across themes',
+    (tester) async {
+      for (final theme in [AppTheme.lightTheme, AppTheme.pureDarkTheme]) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump();
+        Get
+          ..reset()
+          ..put<AuthController>(_NavTestAuthController(false, patient: true))
+          ..put<ApiServices>(_StubMultiNotificationsApiServices());
+
+        await tester.pumpWidget(
+          GetMaterialApp(
+            key: ValueKey(theme.brightness),
+            theme: theme,
+            initialRoute: AppConstants.patientDashboard,
+            getPages: [
+              GetPage(
+                name: AppConstants.patientDashboard,
+                page: () => Builder(
+                  builder: (context) => const Scaffold(
+                    appBar: ThemeAwareAppBar(
+                      title: 'Patient Home',
+                      showDrawerLogo: true,
+                      actions: [
+                        AppBarNotificationButton(),
+                        SizedBox(width: 12),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              GetPage(
+                name: AppConstants.notificationsRoute,
+                page: () => const NotificationsScreen(),
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('2'), findsOneWidget);
+        await tester.tap(find.byTooltip('Notifications'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('2 unread of 2 alerts'), findsOneWidget);
+        expect(find.text('All (2)'), findsOneWidget);
+        expect(find.text('Unread (2)'), findsOneWidget);
+        expect(find.text('Read (0)'), findsOneWidget);
+        expect(find.byTooltip('Mark all as read'), findsOneWidget);
+        expect(find.text('Mark all read'), findsOneWidget);
+
+        await tester.tap(find.text('Mark all read'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('All 2 alerts read'), findsOneWidget);
+        expect(find.text('Unread (0)'), findsOneWidget);
+        expect(find.text('Read (2)'), findsOneWidget);
+        expect(find.byTooltip('Mark all as read'), findsNothing);
+        expect(find.text('Mark all read'), findsNothing);
+
+        await tester.tap(find.text('Read (2)'));
+        await tester.pumpAndSettle();
+        expect(find.text('Invoice Paid'), findsOneWidget);
+
+        Navigator.pop(Get.context!);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('appbar_notification_badge')),
+          findsNothing,
+        );
+      }
+    },
+  );
+}
+
+class _StubMultiNotificationsApiServices extends ApiServices {
+  @override
+  Future<Response> post(
+    String path, {
+    dynamic data,
+    Map<String, dynamic>? queryParameters,
+    Map<String, String>? headers,
+    Options? options,
+  }) async {
+    if (path == ApiEndpoints.getNotifications) {
+      return Response(
+        requestOptions: RequestOptions(path: path),
+        statusCode: 200,
+        data: {
+          'notifications': [
+            {
+              'id': 10,
+              'type': 'appointment_reminder',
+              'title': 'Appointment Confirmed',
+              'message': 'Root Canal Review scheduled for 22 Dec.',
+              'created_at': '2026-12-21 09:30:00',
+              'is_read': false,
+            },
+            {
+              'id': 11,
+              'type': 'payment_receipt',
+              'title': 'Invoice Paid',
+              'message': 'Receipt #INV-402 is ready to download.',
+              'created_at': '2026-12-20 14:15:00',
+              'is_read': false,
+            },
+          ],
+        },
+      );
+    }
+    return Response(
+      requestOptions: RequestOptions(path: path),
+      statusCode: 200,
+      data: {'status': true},
+    );
+  }
 }
 
 class _StubNavApiServices extends ApiServices {
@@ -680,6 +838,14 @@ class _StubNavApiServices extends ApiServices {
             },
           ],
         },
+      );
+    }
+    if (path == ApiEndpoints.changeNotificationStatus) {
+      return Response(
+        requestOptions: RequestOptions(path: path),
+        statusCode: 500,
+        statusMessage: 'Internal Server Error',
+        data: {'status': false, 'message': 'Internal Server Error'},
       );
     }
     return Response(

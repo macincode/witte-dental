@@ -18,8 +18,7 @@ import '../../auth/presentation/controllers/auth_controller.dart';
 ///   workspace identity deck card, with inline Family / Branch switchers.
 /// - Layered deck cards (`BorderRadius.circular(14)`) with tinted icon chips,
 ///   concise contextual subtitles, and primary active border highlight.
-/// - Role-aware footer (omits `Settings` for Patients and Doctors, showing
-///   Sign Out only).
+/// - Clean drawer footer showing Sign Out consistently across roles.
 class RoleBasedDrawer extends StatelessWidget {
   const RoleBasedDrawer({super.key});
 
@@ -69,7 +68,8 @@ class RoleBasedDrawer extends StatelessWidget {
         route == AppConstants.loyaltyWalletRoute ||
         route == AppConstants.codingFeeBooksRoute ||
         route == AppConstants.billings ||
-        route == AppConstants.payslipRoute) {
+        route == AppConstants.payslipRoute ||
+        route == AppConstants.doctorEarningsRoute) {
       return 'FINANCE & PLANS';
     }
     return 'GOVERNANCE & ACCOUNT';
@@ -192,6 +192,8 @@ class RoleBasedDrawer extends StatelessWidget {
         return 'Invoices, collections & ledger';
       case AppConstants.payslipRoute:
         return 'Monthly salary & PDF statements';
+      case AppConstants.doctorEarningsRoute:
+        return 'Consultations, payouts & totals';
 
       // Governance & Account
       case AppConstants.auditLogsRoute:
@@ -291,7 +293,6 @@ class RoleBasedDrawer extends StatelessWidget {
       final roleSlug = authController.getRoleFromRoleId(user.roleId);
       final hospitals = authController.availableHospitals;
       final activeHospital = authController.currentHospital;
-      final isAdminView = authController.isAdmin || authController.isAdminStaff;
       final isPatientView = authController.isPatient;
       final patientMembers = authController.patientMembers;
       final selectedMember = authController.selectedMember;
@@ -770,7 +771,7 @@ class RoleBasedDrawer extends StatelessWidget {
                 ),
               ),
 
-              // Footer Actions: Patient & Doctor show Sign Out only; Admin/Staff retain Settings + Sign Out
+              // Footer Action: Sign Out
               SafeArea(
                 top: false,
                 child: Container(
@@ -785,22 +786,6 @@ class RoleBasedDrawer extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      if (isAdminView) ...[
-                        Expanded(
-                          child: _buildBottomAction(
-                            context,
-                            icon: Icons.tune_rounded,
-                            title: 'settings'.tr,
-                            pureDark: pureDark,
-                            onTap: () {
-                              HapticUtils.selection();
-                              Navigator.pop(context);
-                              Get.toNamed(AppConstants.adminSettingsRoute);
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                      ],
                       Expanded(
                         child: _buildBottomAction(
                           context,

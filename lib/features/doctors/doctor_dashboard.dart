@@ -14,13 +14,13 @@ import '../admin/presentation/pages/patient_screen.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../clinical_ops/presentation/pages/clinical_ops_screen.dart';
 import '../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
+import '../settings/profile_security_screen.dart';
 import '../shared/widgets/admin_bottom_nav.dart';
 import '../shared/widgets/clinical_activity_timeline.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 import '../shared/widgets/theme_aware_app_bar.dart';
 import 'doctor_appointments_screen.dart';
-import 'doctor_earnings_screen.dart';
 
 class DoctorDashboard extends StatefulWidget {
   const DoctorDashboard({super.key});
@@ -68,16 +68,16 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   }
 
   bool _canAccessTab(int index) {
-    const modules = [
+    const modules = <String?>[
       'dashboard',
       'appointments',
       'patients',
       'lab-cases',
-      'accounts',
+      null,
     ];
-    return index >= 0 &&
-        index < modules.length &&
-        (index == 0 || _auth.hasModuleAccess(modules[index]));
+    if (index < 0 || index >= modules.length) return false;
+    final module = modules[index];
+    return index == 0 || module == null || _auth.hasModuleAccess(module);
   }
 
   void _openDrawer() {
@@ -158,9 +158,9 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         label: 'Lab Cases',
       ),
       NavigationDestination(
-        icon: Icon(Icons.monetization_on_outlined),
-        selectedIcon: Icon(Icons.monetization_on_rounded),
-        label: 'Earnings',
+        icon: Icon(Icons.person_outline_rounded),
+        selectedIcon: Icon(Icons.person_rounded),
+        label: 'Profile',
       ),
     ];
     final visibleTabIndexes = List<int>.generate(
@@ -214,7 +214,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 else
                   const SizedBox.shrink(),
                 if (_visitedTabs.contains(4))
-                  DoctorEarningsScreen(
+                  ProfileSecurityScreen(
                     embedded: true,
                     onOpenDrawer: _openDrawer,
                   )
@@ -860,22 +860,16 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   }) {
     final actions = <_DoctorQuickAction>[
       _DoctorQuickAction(
-        label: 'Chair Queue',
-        icon: Icons.queue_play_next_rounded,
-        color: Theme.of(context).colorScheme.primary,
-        onTap: () => Get.toNamed(AppConstants.chairsideQueueRoute),
+        label: 'Vitals',
+        icon: Icons.monitor_heart_rounded,
+        color: AppTheme.errorColor,
+        onTap: () => Get.toNamed(AppConstants.specialtyVitalsRoute),
       ),
       _DoctorQuickAction(
         label: 'Tele-Care',
         icon: Icons.videocam_rounded,
         color: AppTheme.tealAccent,
         onTap: () => Get.toNamed(AppConstants.teleDentistryRoute),
-      ),
-      _DoctorQuickAction(
-        label: 'Vitals',
-        icon: Icons.monitor_heart_rounded,
-        color: AppTheme.errorColor,
-        onTap: () => Get.toNamed(AppConstants.specialtyVitalsRoute),
       ),
       _DoctorQuickAction(
         label: 'Shift Roster',
@@ -897,12 +891,13 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           color: AppTheme.successColor,
           onTap: () => Get.toNamed(AppConstants.payslipRoute),
         ),
-      _DoctorQuickAction(
-        label: 'AI Co-Pilot',
-        icon: Icons.auto_awesome_rounded,
-        color: const Color(0xFF4F46E5),
-        onTap: () => Get.toNamed(AppConstants.witteCopilotRoute),
-      ),
+      if (_auth.hasModuleAccess('accounts'))
+        _DoctorQuickAction(
+          label: 'Earnings',
+          icon: Icons.monetization_on_rounded,
+          color: Theme.of(context).colorScheme.primary,
+          onTap: () => Get.toNamed(AppConstants.doctorEarningsRoute),
+        ),
     ];
 
     final scheme = Theme.of(context).colorScheme;

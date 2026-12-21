@@ -15,6 +15,7 @@ import 'package:witte_dental_pms/core/constants/storage_keys.dart';
 import 'package:witte_dental_pms/core/services/app_config.dart';
 import 'package:witte_dental_pms/core/services/dio_service.dart';
 import 'package:witte_dental_pms/core/services/local_notification_service.dart';
+import 'package:witte_dental_pms/core/services/notification_badge_service.dart';
 import 'package:witte_dental_pms/core/storage/hive_service.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
@@ -113,6 +114,7 @@ class FirebaseService {
         RemoteMessage message,
       ) {
         dPrint('📨 Received foreground message: ${message.messageId}');
+        NotificationBadgeService.increment();
         _showForegroundLocalNotification(message);
         _trackMessageAnalytics(message);
       });
@@ -239,6 +241,7 @@ class FirebaseService {
   }) async {
     try {
       _lastUploadedTokenKey = null;
+      NotificationBadgeService.reset();
       final token = tokenOverride ?? currentOrSavedDeviceToken;
       if (Get.isRegistered<ApiServices>() &&
           token != null &&

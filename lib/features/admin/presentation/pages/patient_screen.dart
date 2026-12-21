@@ -174,26 +174,26 @@ class _PatientScreenState extends State<PatientScreen> {
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: BorderSide(
-                          color: Colors.white.withValues(alpha: 0.45),
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: () {
-                        HapticUtils.light();
-                        Get.toNamed(AppConstants.patientListManagement);
-                      },
-                      icon: const Icon(Icons.list_rounded, size: 18),
-                      label: const Text(
-                        'View All',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ),
+                    // OutlinedButton.icon(
+                    //   style: OutlinedButton.styleFrom(
+                    //     foregroundColor: Colors.white,
+                    //     side: BorderSide(
+                    //       color: Colors.white.withValues(alpha: 0.45),
+                    //     ),
+                    //     shape: RoundedRectangleBorder(
+                    //       borderRadius: BorderRadius.circular(12),
+                    //     ),
+                    //   ),
+                    //   onPressed: () {
+                    //     HapticUtils.light();
+                    //     Get.toNamed(AppConstants.patientListManagement);
+                    //   },
+                    //   icon: const Icon(Icons.list_rounded, size: 18),
+                    //   label: const Text(
+                    //     'View All',
+                    //     style: TextStyle(fontWeight: FontWeight.w700),
+                    //   ),
+                    // ),
                   ],
                 ),
               ),

@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
+import '../../../../core/services/notification_badge_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/haptic_utils.dart';
 import '../../../shared/widgets/hospital_ui.dart';
@@ -49,25 +50,12 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
     try {
       final response = await _api.get(ApiEndpoints.adminNotifications);
       final body = response.data;
-      var rawList = <dynamic>[];
-      if (body is List) {
-        rawList = body;
-      } else if (body is Map) {
-        final data = body['notifications'] ?? body['data'];
-        if (data is List) {
-          rawList = data;
-        } else if (data is Map && data['data'] is List) {
-          rawList = data['data'] as List;
-        }
-      }
-
       if (mounted) {
+        final parsed = NotificationBadgeService.parseNotificationsList(body);
         setState(() {
-          _notifications = rawList
-              .whereType<Map>()
-              .map(Map<String, dynamic>.from)
-              .toList();
+          _notifications = parsed;
         });
+        NotificationBadgeService.setCount(parsed.where(_isUnread).length);
       }
     } catch (e) {
       if (mounted) {
@@ -93,6 +81,9 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
           notification['is_read'] = true;
           notification['read_at'] = DateTime.now().toIso8601String();
         });
+        NotificationBadgeService.setCount(
+          _notifications.where(_isUnread).length,
+        );
       }
     } catch (e) {
       Get.snackbar(

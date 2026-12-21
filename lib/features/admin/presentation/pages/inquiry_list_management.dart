@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart' show Options;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/constants/api_endpoints.dart';
@@ -82,16 +83,30 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
   }
 
   Future<void> _markProcessed(Map<String, dynamic> item) async {
-    final notifId = item['notification_id'] ?? item['id'];
+    final rawId = item['notification_id'] ?? item['id'];
+    final notifId = int.tryParse('${rawId ?? ''}');
+    if (notifId == null || notifId <= 0) return;
     try {
-      await _api.post(
+      final res = await _api.post(
         ApiEndpoints.changeNotificationStatus,
         data: {
           'role': _roleKey(),
           'id': _auth.currentUser?.id ?? 0,
           'notification_id': notifId,
         },
+        options: Options(
+          validateStatus: (s) => s != null && s <= 599,
+          extra: const {'suppressErrorPage': true, 'skipOfflineQueue': true},
+        ),
       );
+      if ((res.statusCode ?? 500) >= 400) {
+        Get.snackbar(
+          'Update Failed',
+          'Could not update inquiry status (HTTP ${res.statusCode}).',
+          snackPosition: SnackPosition.BOTTOM,
+        );
+        return;
+      }
       Get.snackbar(
         'Updated',
         'Inquiry marked as reviewed',
@@ -671,26 +686,6 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
                   color: scheme.onSurface,
                 ),
               ),
-              if (isWaiting) ...[
-                const SizedBox(height: 10),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.tonalIcon(
-                    style: FilledButton.styleFrom(
-                      visualDensity: VisualDensity.compact,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                    onPressed: () {
-                      HapticUtils.medium();
-                      _markProcessed(item);
-                    },
-                    icon: const Icon(Icons.check_rounded, size: 16),
-                    label: const Text('Mark Reviewed'),
-                  ),
-                ),
-              ],
             ],
           ),
         ),

@@ -483,6 +483,8 @@ void main() {
       expect(find.widgetWithText(FilterChip, 'Due'), findsOneWidget);
       expect(find.text('Visit Bill'), findsOneWidget);
       expect(find.text('Root Canal Review'), findsWidgets);
+      expect(find.text('Collect'), findsNothing);
+      expect(find.text('Pay Due'), findsNothing);
 
       await tester.tap(find.text('Root Canal Review').first);
       await tester.pumpAndSettle();

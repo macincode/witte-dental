@@ -1,3 +1,6 @@
+import 'dart:async' show Completer;
+
+import 'package:flutter/scheduler.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/features/admin/presentation/repositories/admin_appointment_repo.dart';
 import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
@@ -34,6 +37,14 @@ class AdminAppointmentController extends GetxController {
 
   Future<List<dynamic>> getAppointmentListData({int? doctorId}) async {
     try {
+      if (SchedulerBinding.instance.schedulerPhase ==
+          SchedulerPhase.persistentCallbacks) {
+        final frameDone = Completer<void>();
+        SchedulerBinding.instance.addPostFrameCallback((_) {
+          if (!frameDone.isCompleted) frameDone.complete();
+        });
+        await frameDone.future;
+      }
       isLoading.value = true;
       final response = doctorId != null
           ? await _adminAppointmentRepository.getDoctorAppointments(doctorId)

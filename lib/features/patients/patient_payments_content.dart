@@ -508,16 +508,6 @@ class _PatientPaymentsContentState extends State<PatientPaymentsContent> {
               subtitle: hasDue
                   ? 'Total ${_formatInr(item.discountedTotal)} • Due ${_formatInr(item.dueAmount)}'
                   : 'Total ${_formatInr(item.discountedTotal)}',
-              actionLabel: hasDue && canInitiatePayment
-                  ? (canManageClinicPay ? 'Collect' : 'Pay Due')
-                  : null,
-              onAction: hasDue && canInitiatePayment
-                  ? () => _handleItemPayAction(
-                      context,
-                      item: item,
-                      canManageClinicPay: canManageClinicPay,
-                    )
-                  : null,
               onTap: () => HospitalDetailSheet.show(
                 context,
                 title: item.title,
@@ -855,21 +845,6 @@ class _PatientPaymentsContentState extends State<PatientPaymentsContent> {
               subtitle: due > 0.01
                   ? '${items.length} item${items.length == 1 ? '' : 's'} • Total ${_formatInr(billed)} • Due ${_formatInr(due)}'
                   : '${items.length} item${items.length == 1 ? '' : 's'} • Total ${_formatInr(billed)}',
-              actionLabel: canPayRx
-                  ? (canManageClinicPay ? 'Collect' : 'Pay Due')
-                  : null,
-              onAction: canPayRx
-                  ? () => _openPrescriptionPaySheet(
-                      context,
-                      amount: due,
-                      prescriptionIds: prescriptionIds,
-                      prescriptionDate: date,
-                      billPatientId: billPatientId,
-                      canManageClinicPay: canManageClinicPay,
-                      description:
-                          'Prescription bill ${formatDisplayDate(date)}',
-                    )
-                  : null,
               onTap: () => HospitalDetailSheet.show(
                 context,
                 title: 'Prescription Payment',
@@ -1221,8 +1196,6 @@ class _PaymentRecordCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
-    this.actionLabel,
-    this.onAction,
   });
 
   final ({String day, String month})? dateParts;
@@ -1232,8 +1205,6 @@ class _PaymentRecordCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
-  final String? actionLabel;
-  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
@@ -1348,23 +1319,6 @@ class _PaymentRecordCard extends StatelessWidget {
                           fontWeight: FontWeight.w500,
                         ),
                       ),
-                      if (actionLabel != null && onAction != null) ...[
-                        const SizedBox(height: 8),
-                        FilledButton.tonal(
-                          style: FilledButton.styleFrom(
-                            visualDensity: VisualDensity.compact,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                          ),
-                          onPressed: onAction,
-                          child: Text(actionLabel!),
-                        ),
-                      ],
                     ],
                   ),
                 ),

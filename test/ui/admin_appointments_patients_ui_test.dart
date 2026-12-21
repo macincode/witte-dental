@@ -344,6 +344,7 @@ void main() {
       expect(find.text('2 appointments'), findsOneWidget);
       expect(find.text('Aarav Kumar'), findsOneWidget);
       expect(find.text('Meera Nair'), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsNWidgets(2));
 
       await tester.tap(find.widgetWithText(ChoiceChip, 'Open'));
       await tester.pumpAndSettle();
@@ -359,6 +360,41 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Aarav Kumar'), findsOneWidget);
       expect(find.text('Meera Nair'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'AdminAppointmentController does not throw markNeedsBuild during build when mounted inside Obx Builder',
+    (tester) async {
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      Get
+        ..put<ThemeController>(_StubUiThemeController())
+        ..put<ApiServices>(_StubPatientFlowApiServices())
+        ..put<AuthController>(_StubAuthController())
+        ..put<AdminAppointmentController>(AdminAppointmentController());
+
+      final ctrl = Get.find<AdminAppointmentController>();
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Obx(
+            () => Stack(
+              children: [
+                if (ctrl.isLoading.value) const SizedBox.shrink(),
+                Builder(builder: (_) => const AppointmentlistManagement()),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Appointments List'), findsOneWidget);
     },
   );
 
@@ -465,6 +501,8 @@ void main() {
 
       expect(find.text('Patient Profile'), findsOneWidget);
       expect(find.text('Aarav Kumar'), findsOneWidget);
+      expect(find.text('Refer to Branch'), findsOneWidget);
+      expect(find.byType(ActionChip), findsNothing);
 
       await tester.scrollUntilVisible(
         find.text('MED-2026-01'),
@@ -487,6 +525,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Zirconia Crown'), findsOneWidget);
       expect(find.text('3D Scans & Attachments'), findsOneWidget);
+
+      // Verify Refer to Branch renders cleanly in Light theme as well.
+      await tester.pumpWidget(const SizedBox.shrink());
+      Get.reset();
+      await pumpScreen(
+        tester,
+        screen: const AdminPatientDetailScreen(
+          patient: {
+            'id': 50,
+            'first_name': 'Aarav',
+            'surname': 'Kumar',
+            'phone': '9876543210',
+            'global_patient_id': 'UHID-2026-001',
+            'patient_reg_no': 'REG-001',
+            'age': 32,
+            'gender': 'Male',
+            'status': 1,
+          },
+        ),
+        size: const Size(412, 915),
+        theme: AppTheme.lightTheme,
+      );
+      expect(find.text('Refer to Branch'), findsOneWidget);
+      expect(find.byType(ActionChip), findsNothing);
     },
   );
 
