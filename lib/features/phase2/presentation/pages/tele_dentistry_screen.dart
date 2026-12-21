@@ -36,6 +36,8 @@ class _TeleDentistryScreenState extends State<TeleDentistryScreen>
   List<Map<String, dynamic>> _doctors = [];
   String _consultFilter = 'All';
   String _journeyFilter = 'All';
+  String _consultSearch = '';
+  String _journeySearch = '';
   Worker? _hospitalWorker;
 
   @override
@@ -241,7 +243,9 @@ class _TeleDentistryScreenState extends State<TeleDentistryScreen>
               ),
             ),
             Text(
-              'Video consults & post-visit check-ins',
+              _auth.isPatient
+                  ? 'Video consults & post-visit check-ins'
+                  : 'Video triage rooms & recall alerts',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.labelSmall?.copyWith(
@@ -341,13 +345,25 @@ class _TeleDentistryScreenState extends State<TeleDentistryScreen>
       );
     }
 
-    final filtered = _consults.where((c) {
-      if (_consultFilter == 'All') return true;
+    final completedCount = _consults.where((c) {
       final st = (c['status'] ?? 'scheduled').toString().toLowerCase();
-      if (_consultFilter == 'Completed') {
-        return st.contains('complete') || st.contains('ended');
+      return st.contains('complete') || st.contains('ended');
+    }).length;
+    final scheduledCount = _consults.length - completedCount;
+
+    final filtered = _consults.where((c) {
+      final st = (c['status'] ?? 'scheduled').toString().toLowerCase();
+      final isDone = st.contains('complete') || st.contains('ended');
+      if (_consultFilter == 'Completed' && !isDone) return false;
+      if (_consultFilter == 'Scheduled' && isDone) return false;
+      if (_consultSearch.trim().isNotEmpty) {
+        final q = _consultSearch.trim().toLowerCase();
+        final hay =
+            '${c['patient_name'] ?? ''} ${c['doctor_name'] ?? ''} ${c['chief_complaint'] ?? ''} ${c['meeting_code'] ?? ''}'
+                .toLowerCase();
+        if (!hay.contains(q)) return false;
       }
-      return !st.contains('complete') && !st.contains('ended');
+      return true;
     }).toList();
 
     return RefreshIndicator(
@@ -359,6 +375,21 @@ class _TeleDentistryScreenState extends State<TeleDentistryScreen>
         ),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
         children: [
+          _TeleKpiRow(
+            items: [
+              ('Total', _consults.length, scheme.primary),
+              ('Scheduled', scheduledCount, AppTheme.tealAccent),
+              ('Completed', completedCount, AppTheme.successColor),
+            ],
+            cardColor: cardColor,
+            borderColor: borderColor,
+          ),
+          const SizedBox(height: 12),
+          HospitalSearchField(
+            hintText: 'Search patient, doctor, complaint, or room code...',
+            onChanged: (v) => setState(() => _consultSearch = v),
+          ),
+          const SizedBox(height: 10),
           _TeleFilterRow(
             options: const ['All', 'Scheduled', 'Completed'],
             selected: _consultFilter,
@@ -522,21 +553,35 @@ class _TeleDentistryScreenState extends State<TeleDentistryScreen>
       );
     }
 
-    final filtered = _journeys.where((j) {
-      if (_journeyFilter == 'All') return true;
+    bool isRedFlag(Map<String, dynamic> j) =>
+        j['pain_flag'] == true ||
+        j['pain_flag'] == 1 ||
+        j['swelling_flag'] == true ||
+        j['swelling_flag'] == 1 ||
+        j['bleeding_flag'] == true ||
+        j['bleeding_flag'] == 1;
+
+    final redFlagCount = _journeys.where(isRedFlag).length;
+    final pendingCount = _journeys.where((j) {
       final st = (j['status'] ?? 'pending').toString().toLowerCase();
-      final redFlag =
-          j['pain_flag'] == true ||
-          j['pain_flag'] == 1 ||
-          j['swelling_flag'] == true ||
-          j['swelling_flag'] == 1 ||
-          j['bleeding_flag'] == true ||
-          j['bleeding_flag'] == 1;
-      if (_journeyFilter == 'Red Flag') return redFlag;
-      if (_journeyFilter == 'Completed') {
-        return st.contains('complete') || st.contains('respond');
-      }
       return !st.contains('complete') && !st.contains('respond');
+    }).length;
+
+    final filtered = _journeys.where((j) {
+      final st = (j['status'] ?? 'pending').toString().toLowerCase();
+      final redFlag = isRedFlag(j);
+      final done = st.contains('complete') || st.contains('respond');
+      if (_journeyFilter == 'Red Flag' && !redFlag) return false;
+      if (_journeyFilter == 'Completed' && !done) return false;
+      if (_journeyFilter == 'Pending' && done) return false;
+      if (_journeySearch.trim().isNotEmpty) {
+        final q = _journeySearch.trim().toLowerCase();
+        final hay =
+            '${j['patient_name'] ?? ''} ${j['journey_type'] ?? ''} ${j['patient_notes'] ?? ''} ${j['status'] ?? ''}'
+                .toLowerCase();
+        if (!hay.contains(q)) return false;
+      }
+      return true;
     }).toList();
 
     return RefreshIndicator(
@@ -548,6 +593,21 @@ class _TeleDentistryScreenState extends State<TeleDentistryScreen>
         ),
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 96),
         children: [
+          _TeleKpiRow(
+            items: [
+              ('Total', _journeys.length, scheme.primary),
+              ('Pending', pendingCount, AppTheme.warningColor),
+              ('Red Flags', redFlagCount, AppTheme.errorColor),
+            ],
+            cardColor: cardColor,
+            borderColor: borderColor,
+          ),
+          const SizedBox(height: 12),
+          HospitalSearchField(
+            hintText: 'Search patient, recall type, or clinical notes...',
+            onChanged: (v) => setState(() => _journeySearch = v),
+          ),
+          const SizedBox(height: 10),
           _TeleFilterRow(
             options: const ['All', 'Pending', 'Completed', 'Red Flag'],
             selected: _journeyFilter,
@@ -940,7 +1000,14 @@ class _CreateTeleConsultSheetState extends State<_CreateTeleConsultSheet> {
   }
 
   Future<void> _save() async {
-    if (!widget.isPatient && _patientId == null) return;
+    if (!widget.isPatient && _patientId == null) {
+      Get.snackbar(
+        'Patient Required',
+        'Please select a patient for this video consult room.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+      return;
+    }
     setState(() => _saving = true);
     try {
       final res = await widget.api.post(
@@ -957,7 +1024,19 @@ class _CreateTeleConsultSheetState extends State<_CreateTeleConsultSheet> {
       if (res.data is Map && res.data['status'] == true) {
         HapticUtils.medium();
         if (mounted) Navigator.pop(context, true);
+      } else {
+        Get.snackbar(
+          'Video Consult',
+          '${res.data is Map ? res.data['message'] : 'Unable to create room'}',
+          snackPosition: SnackPosition.BOTTOM,
+        );
       }
+    } catch (_) {
+      Get.snackbar(
+        'Video Consult',
+        'Network error while creating tele-consult room.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -996,12 +1075,28 @@ class _CreateTeleConsultSheetState extends State<_CreateTeleConsultSheet> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    'Schedule Video Triage Room',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Schedule Video Triage Room',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        'Generates a live meeting link for consultation',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: _saving ? null : () => Navigator.pop(context),
+                  icon: const Icon(Icons.close_rounded),
                 ),
               ],
             ),
@@ -1104,7 +1199,19 @@ class _RespondJourneySheetState extends State<_RespondJourneySheet> {
       if (res.data is Map && res.data['status'] == true) {
         HapticUtils.medium();
         if (mounted) Navigator.pop(context, true);
+      } else {
+        Get.snackbar(
+          'Post-Op Check-In',
+          '${res.data is Map ? res.data['message'] : 'Unable to submit check-in'}',
+          snackPosition: SnackPosition.BOTTOM,
+        );
       }
+    } catch (_) {
+      Get.snackbar(
+        'Post-Op Check-In',
+        'Network error while submitting check-in.',
+        snackPosition: SnackPosition.BOTTOM,
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -1151,12 +1258,28 @@ class _RespondJourneySheetState extends State<_RespondJourneySheet> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    'Post-Op Symptom Check-In',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Post-Op Symptom Check-In',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        'Log recovery score and red-flag symptoms',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: _saving ? null : () => Navigator.pop(context),
+                  icon: const Icon(Icons.close_rounded),
                 ),
               ],
             ),
@@ -1229,6 +1352,63 @@ class _RespondJourneySheetState extends State<_RespondJourneySheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _TeleKpiRow extends StatelessWidget {
+  const _TeleKpiRow({
+    required this.items,
+    required this.cardColor,
+    required this.borderColor,
+  });
+
+  final List<(String, int, Color)> items;
+  final Color cardColor;
+  final Color borderColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Row(
+      children: [
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: borderColor),
+              ),
+              child: Column(
+                children: [
+                  Text(
+                    '${items[i].$2}',
+                    style: TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      color: items[i].$3,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    items[i].$1,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

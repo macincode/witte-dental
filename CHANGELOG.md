@@ -112,11 +112,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
-## [Unreleased] — 2026-12-18 — Doctor Role Overhaul, Patient Profile & Add Sheet, Clinic Messages, Circular Ask AI FAB & Compile Fixes
+## [1.0.1+2] — 2026-12-18 — Doctor Role Overhaul, Patient Profile & Add Sheet, Clinic Messages, Circular Ask AI FAB & Compile Fixes (`0ee7278`)
 
 ### 🎨 Doctor Workflow, Patient Management, Messaging & Floating Chrome Standardization — by @Karthick
 
-**Commit**: *Pending (uncommitted)*. UI/UX enhancements, drawer footer refinement, circular Ask AI FAB unification, merge compile fixes, and widget test updates on top of [`95b401c`](https://github.com/macincode/witte-dental/commit/95b401c4c948874168ebbfa40a71eabd97108444); no backend, API contract, data model, controller business-logic, or database changes.
+**Commit**: [`0ee7278`](https://github.com/macincode/witte-dental/commit/0ee72789976c6515975e2b6ad62013fdbefb6cb9). UI/UX enhancements, drawer footer refinement, circular Ask AI FAB unification, merge compile fixes, and widget test updates on top of [`95b401c`](https://github.com/macincode/witte-dental/commit/95b401c4c948874168ebbfa40a71eabd97108444); no backend, API contract, data model, controller business-logic, or database changes.
 
 #### 🔄 Changed
 - **Doctor Flow Overhaul** (`lib/features/doctors/doctor_dashboard.dart`, `lib/features/doctors/doctor_appointments_screen.dart`, `lib/features/doctors/doctor_earnings_screen.dart`):
@@ -143,3 +143,45 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Verified Checks**:
   - `flutter analyze` on all modified Doctor, Patient, Messaging, FAB, and test files: **0 issues found**.
   - `flutter test test/ui`: **62 / 62 tests passed**.
+
+---
+
+## [Unreleased] — 2026-12-21 — Doctor Lab Cases, Operational Modules, Chairside Queue, Witte Scanner & Clinical Timeline Overhaul
+
+### 🎨 Clinical Operations, Doctor Modules, Scanner Controls & Timeline Unification — by @Karthick
+
+**Commit**: *Pending (uncommitted)*. Comprehensive UI/UX enhancements across Lab Cases, Doctor operational/phase-2 modules, Chairside Queue, Witte Scanner & bottom dock bar, and Clinical/Consultation Timelines on top of [`0ee7278`](https://github.com/macincode/witte-dental/commit/0ee72789976c6515975e2b6ad62013fdbefb6cb9); no backend, API contract, data model, controller business-logic, permission, or database changes.
+
+#### 🔬 Lab Cases & Attachment Sheets
+- **Lab Cases Cards, New Case Form & Prep/Shade/AWB Modal** (`lib/features/clinical_ops/presentation/pages/clinical_ops_screen.dart`, `lib/features/phase2/presentation/widgets/lab_case_attachments_sheet.dart`):
+  - Added right-chevron affordances (`Icons.chevron_right_rounded`) on Lab Cases cards to highlight tap-to-inspect details.
+  - Redesigned the Add/Edit Lab Case bottom sheet (`CASE & PATIENT`, `PROSTHESIS & SHADE`, `LAB, DATES & WORKFLOW` sections) and Prep/Shade & Courier AWB modal (`CROWN PREP & PONTIC DESIGN`, `3-ZONE SHADE MAP (VITA)`, `COURIER & AWB TRACKING`) with `Pure Dark` surface/border parity and close actions.
+  - Upgraded `LabCaseAttachmentsSheet` (`3D Scans & Lab Timeline`) with `Pure Dark` styling, close button, tabbed `Scans & Files` / `Portal Updates` navigation, and structured attachment preview cards.
+
+#### 🩺 Doctor Operational & Phase-2 Modules
+- **Inter-Branch Referrals & Inquiry Triage** (`lib/features/phase2/presentation/pages/referrals_screen.dart`, `lib/features/admin/presentation/pages/inquiries_screen.dart`, `lib/features/admin/presentation/pages/inquiry_list_management.dart`):
+  - Upgraded `ReferralsScreen` with `RoleBasedDrawer.forScreen(context)`, AppBar subtitle (`Cross-branch specialist handoffs`), 4-stat summary strip (`Total`, `In Flow`, `Urgent`, `Returned`), `HospitalSearchField`, direction & stage filter chips, chevron detail preview cards, `_StatusNotesDialog`, and `Pure Dark`-aware `_CreateReferralSheet` (with `isExpanded: true` on the Urgency dropdown to prevent horizontal overflow).
+  - Upgraded `InquiryScreen` with `RoleBasedDrawer.forScreen(context)`, Doctor triage subtitle (`Doctor Triage & Follow-Up`), high-contrast `Open Full Inquiry Queue` CTA, bordered empty state, and `Recent Inquiries` chevron cards.
+  - Upgraded `InquirylistManagement` with role-aware triage subtitle, Date Range `AppBarActionButton` opening a `Pure Dark` modal bottom sheet (`Filter by Date Range`), 3-stat strip (`Total`, `Pending`, `Reviewed`), `HospitalSearchField`, and `ChoiceChip` status filters.
+- **Tele-Dentistry, Waitlist, Flying Roster & Specialty Vitals** (`lib/features/phase2/presentation/pages/tele_dentistry_screen.dart`, `lib/features/phase2/presentation/pages/waitlist_screen.dart`, `lib/features/phase2/presentation/pages/flying_roster_screen.dart`, `lib/features/phase2/presentation/pages/specialty_vitals_screen.dart`):
+  - Added Doctor AppBar subtitle (`Video triage rooms & recall alerts`), KPI summary rows, `HospitalSearchField` on both tabs, and enhanced `_CreateTeleConsultSheet` & `_RespondJourneySheet` in `TeleDentistryScreen` while preserving all existing Patient assertions.
+  - Redesigned `WaitlistScreen` with a 4-metric summary strip (`Total`, `Waiting`, `Notified`, `Priority`), search & priority/status filter chips (`All`, `Waiting`, `Notified`, `Urgent`, `VIP`), chevron + `HospitalDetailSheet.show` cards with inline `Notify Slot` / `Mark Booked`, and a `Pure Dark` `_AddWaitlistSheet` with priority chips and slot presets.
+  - Redesigned `FlyingRosterScreen` with `RoleBasedDrawer.forScreen(context)`, AppBar subtitle, `RefreshIndicator` and KPI rows on both tabs, `HospitalSearchField`, `dd`/`MMM` calendar date-badge shift & attendance cards with detail sheets, GPS shift clock card, and a `Pure Dark` `_AssignShiftSheet`.
+  - Upgraded `SpecialtyVitalsScreen` (preserving standalone & `embedded` modes) with `RoleBasedDrawer.forScreen(context)`, AppBar subtitle, `RefreshIndicator`, KPI strips, search + safety/specialty filter chips (`Alerts`, `ASA III–IV`, `Endo`, `Ortho`, `Implant`), vital metric pills (`BP`, `SpO2`, `LA`), highlighted safety alert banners, UDI flowsheet cards, and a `Pure Dark` `_LogVitalsSheet` with `ASA I–IV` chip selector.
+
+#### ⚡ Chairside Queue, Witte Scanner & Clinical Timelines
+- **Chairside Queue** (`lib/features/clinical_ops/presentation/pages/chairside_queue_screen.dart`):
+  - Added `RoleBasedDrawer.forScreen(context)`, active date & queue count AppBar subtitle, 4-stat KPI strip (`Total`, `Waiting`, `In Chair`, `Billing/Done`), `HospitalSearchField`, live counts on stage `ChoiceChip` filters (`All (N)`, `Waiting (N)`, etc.), 6-step visual stage progress bars, color-coded stage badges, patient initial tiles, `HospitalDetailSheet.show` previews, and stage-safe `ReorderableListView` drag ordering.
+- **Witte Scanner & Bottom Dock Bar** (`lib/features/phase2/presentation/pages/witte_scanner_screen.dart`, `lib/features/phase2/presentation/widgets/witte_copilot_scanner_widgets.dart`):
+  - Updated `WitteScannerScreen` to `RoleBasedDrawer.forScreen(context)`, styled KPI cards (`Signals`, `Critical`, `At-Risk Value`), finding cards with scope icons, `AppTheme.warningColor` priority tags, chevrons, and `HospitalDetailSheet.show` inspection modals, `Clear` multi-select action, highlighted `_ScannerParamChip` parameter pills, one-tap `Reset` filter chip, query clear icon button, scrollable empty state, and `Pure Dark` surface/border parity on `WitteScannerBottomDockBar` (`_MiniSelect` & scan input).
+- **Clinical Timeline & Doctor Home Consultation Timeline** (`lib/features/shared/widgets/clinical_activity_timeline.dart`, `lib/features/shared/screens/dedicated_timeline_screen.dart`):
+  - Applied `Pure Dark` / `Dark` / `Light` theme tokens across `ClinicalActivityTimeline`, `DedicatedTimelineScreen`, and `ClinicalTimelineCard`, with role-aware `DedicatedTimelineScreen` AppBar subtitles, compact sort toggle & tonal `Full` button, and scrollable empty state with `Reset Filters`.
+  - Removed redundant summary count strips above the filter chips (retaining live counts directly on the filter chips) and refined `ClinicalTimelineCard` to place `HospitalStatusBadge` directly beside the ID badge container while positioning the expand/collapse chevron at the trailing end of the date/time row.
+
+#### 🧪 Verified & Widget Tests
+- **Tests Added / Updated** (`test/ui/doctor_screens_ui_test.dart`, `test/ui/patient_remaining_screens_ui_test.dart`):
+  - Expanded `test/ui/doctor_screens_ui_test.dart` with widget coverage in `Pure Dark` for Lab Cases (`New Lab Case`, `3D Scans & Lab Timeline`, `Prep/Shade & AWB`), `ReferralsScreen`, `InquiryScreen`, `InquirylistManagement`, `TeleDentistryScreen`, `WaitlistScreen`, `FlyingRosterScreen`, `SpecialtyVitalsScreen`, `ChairsideQueueScreen`, `WitteScannerScreen`, Doctor home `Consultation Timeline`, and `DedicatedTimelineScreen`.
+  - Updated `test/ui/patient_remaining_screens_ui_test.dart` for Lab Cases card chevrons and `3D Scans & Lab Timeline` tab labels.
+- **Verified Checks**:
+  - `flutter analyze` across modified Doctor, Clinical Ops, Phase-2, Timeline, and test files: **0 issues found**.
+  - `flutter test test/ui`: **69 / 69 tests passed**.

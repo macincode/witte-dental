@@ -144,6 +144,9 @@ class _WitteScannerBottomDockBarState extends State<WitteScannerBottomDockBar> {
     final dockBorder = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
+    final inputFill = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surfaceContainerHighest.withValues(alpha: 0.45);
 
     return Obx(() {
       if (!WitteScannerPrefs.isDockEnabled) {
@@ -193,11 +196,17 @@ class _WitteScannerBottomDockBarState extends State<WitteScannerBottomDockBar> {
                         hintText:
                             'Scan UHID, unpaid >5000, critical, expiry...',
                         isDense: true,
+                        filled: true,
+                        fillColor: inputFill,
                         contentPadding: const EdgeInsets.symmetric(
                           horizontal: 10,
                           vertical: 8,
                         ),
                         prefixIcon: const Icon(Icons.search_rounded, size: 16),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(color: dockBorder),
+                        ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -301,13 +310,22 @@ class _MiniSelect<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: scheme.outlineVariant),
+        color: pureDark
+            ? AppTheme.pureDarkContainerHigh
+            : scheme.surfaceContainerHighest.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: pureDark
+              ? AppTheme.pureDarkBorderColor
+              : scheme.outlineVariant,
+        ),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(

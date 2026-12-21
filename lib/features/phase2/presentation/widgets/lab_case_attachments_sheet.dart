@@ -75,6 +75,7 @@ class _LabAttachmentsContentState extends State<_LabAttachmentsContent> {
   final ApiServices _api = Get.find<ApiServices>();
   bool _loading = true;
   bool _uploading = false;
+  dynamic _downloadingId;
   List<Map<String, dynamic>> _attachments = [];
   List<Map<String, dynamic>> _updates = [];
 
@@ -159,26 +160,60 @@ class _LabAttachmentsContentState extends State<_LabAttachmentsContent> {
   }
 
   Future<void> _download(Map<String, dynamic> att) async {
-    final dir = await getTemporaryDirectory();
-    final fileName = (att['file_name'] ?? 'scan_${att['id']}.stl').toString();
-    final res = await _api.get(
-      '${ApiEndpoints.labPortalAttachments}/${att['id']}/download',
-      options: Options(responseType: ResponseType.bytes),
-    );
-    if (res.data is List<int>) {
-      final f = File('${dir.path}/$fileName');
-      await f.writeAsBytes(res.data as List<int>);
-      await SharePlus.instance.share(
-        ShareParams(files: [XFile(f.path)], text: fileName),
+    final attId = att['id'];
+    setState(() => _downloadingId = attId);
+    try {
+      final dir = await getTemporaryDirectory();
+      final fileName = (att['file_name'] ?? 'scan_$attId.stl').toString();
+      final res = await _api.get(
+        '${ApiEndpoints.labPortalAttachments}/$attId/download',
+        options: Options(responseType: ResponseType.bytes),
+      );
+      if (res.data is List<int>) {
+        final f = File('${dir.path}/$fileName');
+        await f.writeAsBytes(res.data as List<int>);
+        await SharePlus.instance.share(
+          ShareParams(files: [XFile(f.path)], text: fileName),
+        );
+      }
+    } catch (e) {
+      Get.snackbar(
+        'Download Failed',
+        'Unable to download attachment: $e',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+    } finally {
+      if (mounted) setState(() => _downloadingId = null);
+    }
+  }
+
+  ({IconData icon, Color accent}) _fileVisual(
+    String fileType,
+    ColorScheme scheme,
+  ) {
+    final lower = fileType.toLowerCase();
+    if (lower == 'stl' || lower == 'ply' || lower == 'obj' || lower == 'dcm') {
+      return (icon: Icons.view_in_ar_rounded, accent: scheme.primary);
+    }
+    if (lower == 'prescription' || lower == 'pdf') {
+      return (icon: Icons.picture_as_pdf_rounded, accent: AppTheme.tealAccent);
+    }
+    if (lower == 'shade_photo') {
+      return (
+        icon: Icons.photo_camera_outlined,
+        accent: AppTheme.warningColor,
       );
     }
+    return (icon: Icons.insert_drive_file_rounded, accent: scheme.secondary);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final pureDark = _isPureDarkSheet(context);
+    final sheetBg = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
     final cardColor = pureDark
         ? AppTheme.pureDarkContainerHigh
         : scheme.surfaceContainerLowest;
@@ -187,39 +222,47 @@ class _LabAttachmentsContentState extends State<_LabAttachmentsContent> {
         : scheme.outlineVariant;
     final code =
         (widget.labCase['caseCode'] ?? widget.labCase['case_code'] ?? '')
-            .toString();
+            .toString()
+            .trim();
+    final patientName =
+        (widget.labCase['patientName'] ?? widget.labCase['patient_name'] ?? '')
+            .toString()
+            .trim();
 
     return FractionallySizedBox(
-      heightFactor: 0.85,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(4),
-                ),
+      heightFactor: 0.88,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 10),
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: borderColor,
+                borderRadius: BorderRadius.circular(4),
               ),
             ),
-            Row(
+          ),
+          // Pinned modal header
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 12, 12),
+            child: Row(
               children: [
                 Container(
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: scheme.primary.withValues(alpha: 0.14),
+                    color: scheme.primary.withValues(
+                      alpha: isDark ? 0.18 : 0.12,
+                    ),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
                     Icons.view_in_ar_rounded,
                     color: scheme.primary,
-                    size: 20,
+                    size: 21,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -229,176 +272,441 @@ class _LabAttachmentsContentState extends State<_LabAttachmentsContent> {
                     children: [
                       Text(
                         '3D Scans & Lab Timeline',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      if (code.isNotEmpty)
-                        Text(
-                          'Case $code • .STL / .PLY Files',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
+                      Text(
+                        [
+                          if (code.isNotEmpty) 'Case $code',
+                          if (patientName.isNotEmpty) patientName,
+                          '.STL / .PLY / PDF',
+                        ].join(' • '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontSize: 11.5,
                         ),
+                      ),
                     ],
                   ),
                 ),
-                if (!widget.readOnly)
-                  FilledButton.tonalIcon(
-                    onPressed: _uploading ? null : _pickAndUpload,
-                    icon: const Icon(Icons.upload_file_rounded, size: 16),
-                    label: Text(_uploading ? 'Uploading...' : 'Attach Scan'),
+                IconButton(
+                  tooltip: 'Close',
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: IconButton.styleFrom(
+                    backgroundColor: cardColor,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                   ),
+                  icon: const Icon(Icons.close_rounded, size: 19),
+                ),
               ],
             ),
-            Divider(height: 22, color: borderColor),
-            Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : ListView(
+          ),
+          Divider(height: 1, thickness: 0.8, color: borderColor),
+          // Scrollable content with pull-to-refresh
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : RefreshIndicator(
+                    color: scheme.primary,
+                    onRefresh: _load,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
                       children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _SheetStatTile(
+                                icon: Icons.view_in_ar_rounded,
+                                label: 'Scans & Files',
+                                value: '${_attachments.length}',
+                                accent: scheme.primary,
+                                cardColor: cardColor,
+                                borderColor: borderColor,
+                                isDark: isDark,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _SheetStatTile(
+                                icon: Icons.sync_rounded,
+                                label: 'Portal Updates',
+                                value: '${_updates.length}',
+                                accent: AppTheme.tealAccent,
+                                cardColor: cardColor,
+                                borderColor: borderColor,
+                                isDark: isDark,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        HospitalSectionHeader(
+                          title: 'Attached Scans & Files (${_attachments.length})',
+                          subtitle: '3D meshes, digital Rx & shade photos',
+                        ),
+                        const SizedBox(height: 10),
                         if (_attachments.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 24),
-                            child: HospitalEmptyState(
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 28,
+                            ),
+                            decoration: BoxDecoration(
+                              color: cardColor,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: borderColor),
+                            ),
+                            child: const HospitalEmptyState(
                               icon: Icons.view_in_ar_outlined,
                               title: 'No 3D scans attached yet',
                               subtitle:
-                                  'Uploaded .STL, .PLY scans, and digital lab attachments appear here.',
+                                  'Uploaded .STL, .PLY, .OBJ scans, and digital lab attachments appear here.',
                             ),
                           )
                         else
-                          ..._attachments.map(
-                            (a) => Padding(
-                              padding: const EdgeInsets.only(bottom: 10),
-                              child: Material(
-                                color: cardColor,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                  side: BorderSide(color: borderColor),
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: ListTile(
-                                  contentPadding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 4,
-                                  ),
-                                  leading: Container(
-                                    width: 42,
-                                    height: 42,
-                                    decoration: BoxDecoration(
-                                      color: scheme.primary.withValues(
-                                        alpha: 0.14,
-                                      ),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Icon(
-                                      Icons.insert_drive_file_rounded,
-                                      color: scheme.primary,
-                                      size: 20,
-                                    ),
-                                  ),
-                                  title: Text(
-                                    (a['file_name'] ?? 'Attachment').toString(),
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  subtitle: Padding(
-                                    padding: const EdgeInsets.only(top: 4),
-                                    child: Wrap(
-                                      spacing: 8,
-                                      crossAxisAlignment:
-                                          WrapCrossAlignment.center,
-                                      children: [
-                                        HospitalStatusBadge(
-                                          label: (a['file_type'] ?? 'stl')
-                                              .toString()
-                                              .toUpperCase(),
-                                          color: scheme.primary,
-                                        ),
-                                        if ((a['notes'] ?? '')
-                                            .toString()
-                                            .isNotEmpty)
-                                          Text(
-                                            a['notes'].toString(),
-                                            style: theme.textTheme.bodySmall
-                                                ?.copyWith(
-                                                  color:
-                                                      scheme.onSurfaceVariant,
-                                                ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                  trailing: IconButton(
-                                    tooltip: 'Download & Share',
-                                    icon: Icon(
-                                      Icons.download_rounded,
-                                      color: scheme.primary,
-                                    ),
-                                    onPressed: () {
-                                      HapticUtils.selection();
-                                      _download(a);
-                                    },
-                                  ),
-                                ),
-                              ),
+                          for (var i = 0; i < _attachments.length; i++) ...[
+                            _buildAttachmentCard(
+                              context,
+                              att: _attachments[i],
+                              cardColor: cardColor,
+                              borderColor: borderColor,
+                              isDark: isDark,
                             ),
-                          ),
+                            if (i < _attachments.length - 1)
+                              const SizedBox(height: 10),
+                          ],
                         if (_updates.isNotEmpty) ...[
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 18),
                           HospitalSectionHeader(
                             title:
                                 'Two-Way Portal Updates (${_updates.length})',
+                            subtitle: 'Real-time updates from external lab portal',
                           ),
-                          const SizedBox(height: 8),
-                          ..._updates.map(
-                            (u) => Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Material(
-                                color: cardColor,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  side: BorderSide(color: borderColor),
-                                ),
-                                clipBehavior: Clip.antiAlias,
-                                child: ListTile(
-                                  dense: true,
-                                  leading: Container(
-                                    width: 34,
-                                    height: 34,
-                                    decoration: BoxDecoration(
-                                      color: AppTheme.tealAccent.withValues(
-                                        alpha: 0.14,
-                                      ),
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: const Icon(
-                                      Icons.sync_rounded,
-                                      size: 18,
-                                      color: AppTheme.tealAccent,
-                                    ),
-                                  ),
-                                  title: Text(
-                                    '${u['partner_name'] ?? 'External Lab'} (${u['stage'] ?? ''})${(u['qc_status'] ?? '').toString().isNotEmpty ? ' • QC: ${u['qc_status']}' : ''}',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  subtitle: Text(
-                                    '${u['comment'] ?? ''}${(u['tracking_number'] ?? '').toString().isNotEmpty ? ' • Tracking: ${u['tracking_number']}' : ''}',
-                                  ),
-                                ),
-                              ),
+                          const SizedBox(height: 10),
+                          for (var i = 0; i < _updates.length; i++) ...[
+                            _buildUpdateCard(
+                              context,
+                              update: _updates[i],
+                              cardColor: cardColor,
+                              borderColor: borderColor,
+                              isDark: isDark,
                             ),
-                          ),
+                            if (i < _updates.length - 1)
+                              const SizedBox(height: 8),
+                          ],
                         ],
                       ],
                     ),
+                  ),
+          ),
+          if (!widget.readOnly)
+            SafeArea(
+              top: false,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                decoration: BoxDecoration(
+                  color: sheetBg,
+                  border: Border(top: BorderSide(color: borderColor)),
+                ),
+                child: FilledButton.icon(
+                  onPressed: _uploading ? null : _pickAndUpload,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: _uploading
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.upload_file_rounded, size: 19),
+                  label: Text(
+                    _uploading
+                        ? 'Uploading 3D Scan...'
+                        : 'Attach 3D Scan / File',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14.5,
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ],
-        ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAttachmentCard(
+    BuildContext context, {
+    required Map<String, dynamic> att,
+    required Color cardColor,
+    required Color borderColor,
+    required bool isDark,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final fileType = (att['file_type'] ?? 'stl').toString();
+    final visual = _fileVisual(fileType, scheme);
+    final isDownloading = _downloadingId != null && _downloadingId == att['id'];
+    final notes = (att['notes'] ?? '').toString().trim();
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: visual.accent.withValues(alpha: isDark ? 0.18 : 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(visual.icon, color: visual.accent, size: 21),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  (att['file_name'] ?? 'Attachment').toString(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    HospitalStatusBadge(
+                      label: fileType.toUpperCase(),
+                      color: visual.accent,
+                    ),
+                    if (notes.isNotEmpty)
+                      Text(
+                        notes,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: 'Download & Share',
+            style: IconButton.styleFrom(
+              backgroundColor: scheme.primary.withValues(
+                alpha: isDark ? 0.18 : 0.1,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(11),
+              ),
+            ),
+            icon: isDownloading
+                ? SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: scheme.primary,
+                    ),
+                  )
+                : Icon(
+                    Icons.download_rounded,
+                    color: scheme.primary,
+                    size: 20,
+                  ),
+            onPressed: isDownloading
+                ? null
+                : () {
+                    HapticUtils.selection();
+                    _download(att);
+                  },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildUpdateCard(
+    BuildContext context, {
+    required Map<String, dynamic> update,
+    required Color cardColor,
+    required Color borderColor,
+    required bool isDark,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final stage = (update['stage'] ?? '').toString().trim();
+    final qc = (update['qc_status'] ?? '').toString().trim();
+    final tracking = (update['tracking_number'] ?? '').toString().trim();
+    final comment = (update['comment'] ?? '').toString().trim();
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: AppTheme.tealAccent.withValues(
+                alpha: isDark ? 0.18 : 0.12,
+              ),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              Icons.sync_rounded,
+              size: 18,
+              color: AppTheme.tealAccent,
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        (update['partner_name'] ?? 'External Lab').toString(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    if (stage.isNotEmpty) ...[
+                      const SizedBox(width: 8),
+                      HospitalStatusBadge(label: stage),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  [
+                    if (comment.isNotEmpty) comment,
+                    if (qc.isNotEmpty) 'QC: $qc',
+                    if (tracking.isNotEmpty) 'Tracking: $tracking',
+                  ].join(' • '),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SheetStatTile extends StatelessWidget {
+  const _SheetStatTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.accent,
+    required this.cardColor,
+    required this.borderColor,
+    required this.isDark,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color accent;
+  final Color cardColor;
+  final Color borderColor;
+  final bool isDark;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: isDark ? 0.18 : 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 17, color: accent),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontSize: 10.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -481,73 +789,167 @@ class _LabPartnersContentState extends State<_LabPartnersContent> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final pureDark = _isPureDarkSheet(context);
     final cardColor = pureDark
         ? AppTheme.pureDarkContainerHigh
         : scheme.surfaceContainerLowest;
+    final fieldFill = pureDark ? AppTheme.pureDarkBackgroundColor : scheme.surface;
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
 
     return FractionallySizedBox(
-      heightFactor: 0.8,
+      heightFactor: 0.85,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          10,
-          16,
-          MediaQuery.of(context).viewInsets.bottom + 16,
-        ),
+        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            const SizedBox(height: 10),
             Center(
               child: Container(
                 width: 40,
                 height: 4,
-                margin: const EdgeInsets.only(bottom: 14),
                 decoration: BoxDecoration(
-                  color: scheme.onSurfaceVariant.withValues(alpha: 0.35),
+                  color: borderColor,
                   borderRadius: BorderRadius.circular(4),
                 ),
               ),
             ),
-            Text(
-              'External Dental Lab Partners & Portal Links',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _nameCtrl,
-                    decoration: const InputDecoration(labelText: 'Lab Name *'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    controller: _phoneCtrl,
-                    decoration: const InputDecoration(labelText: 'Phone'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(68, 48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 12, 12),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(
+                        alpha: isDark ? 0.18 : 0.12,
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      Icons.link_rounded,
+                      color: scheme.primary,
+                      size: 20,
                     ),
                   ),
-                  onPressed: _saving ? null : _createPartner,
-                  child: const Text('Add'),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'External Lab Partners & Portals',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          'Manage partner labs & share portal links',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontSize: 11.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: IconButton.styleFrom(
+                      backgroundColor: cardColor,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    icon: const Icon(Icons.close_rounded, size: 19),
+                  ),
+                ],
+              ),
             ),
-            Divider(height: 22, color: borderColor),
+            Divider(height: 1, thickness: 0.8, color: borderColor),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: TextField(
+                            controller: _nameCtrl,
+                            decoration: InputDecoration(
+                              labelText: 'Lab Name *',
+                              isDense: true,
+                              filled: true,
+                              fillColor: fieldFill,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: borderColor),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: borderColor),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: _phoneCtrl,
+                            keyboardType: TextInputType.phone,
+                            decoration: InputDecoration(
+                              labelText: 'Phone',
+                              isDense: true,
+                              filled: true,
+                              fillColor: fieldFill,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: borderColor),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide(color: borderColor),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      onPressed: _saving ? null : _createPartner,
+                      icon: const Icon(Icons.add_link_rounded, size: 18),
+                      label: Text(_saving ? 'Adding...' : 'Add Lab Partner'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
@@ -558,27 +960,31 @@ class _LabPartnersContentState extends State<_LabPartnersContent> {
                       subtitle:
                           'Add a partner above to generate a secure external lab portal link.',
                     )
-                  : ListView.builder(
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                       itemCount: _partners.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
                       itemBuilder: (_, idx) {
                         final p = _partners[idx];
                         final token = (p['portal_token'] ?? '').toString();
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Material(
+                        final phone = (p['phone'] ?? '').toString().trim();
+                        return Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
                             color: cardColor,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              side: BorderSide(color: borderColor),
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: ListTile(
-                              leading: Container(
-                                width: 40,
-                                height: 40,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 42,
+                                height: 42,
                                 decoration: BoxDecoration(
-                                  color: scheme.primary.withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(11),
+                                  color: scheme.primary.withValues(
+                                    alpha: isDark ? 0.18 : 0.12,
+                                  ),
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Icon(
                                   Icons.biotech_rounded,
@@ -586,18 +992,51 @@ class _LabPartnersContentState extends State<_LabPartnersContent> {
                                   size: 20,
                                 ),
                               ),
-                              title: Text(
-                                (p['name'] ?? 'Lab').toString(),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      (p['name'] ?? 'Lab').toString(),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodyMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      phone.isNotEmpty
+                                          ? '$phone • /lab-portal/$token'
+                                          : '/lab-portal/$token',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                            fontSize: 11.5,
+                                          ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              subtitle: Text('/lab-portal/$token'),
-                              trailing: IconButton(
+                              const SizedBox(width: 8),
+                              IconButton(
                                 tooltip: 'Copy Portal Link',
+                                style: IconButton.styleFrom(
+                                  backgroundColor: scheme.primary.withValues(
+                                    alpha: isDark ? 0.18 : 0.1,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                ),
                                 icon: Icon(
                                   Icons.copy_rounded,
                                   color: scheme.primary,
+                                  size: 19,
                                 ),
                                 onPressed: () {
                                   HapticUtils.selection();
@@ -613,7 +1052,7 @@ class _LabPartnersContentState extends State<_LabPartnersContent> {
                                   );
                                 },
                               ),
-                            ),
+                            ],
                           ),
                         );
                       },

@@ -166,6 +166,16 @@ class _DedicatedTimelineScreenState extends State<DedicatedTimelineScreen>
     }
   }
 
+  void _resetFilters() {
+    HapticUtils.selection();
+    _searchController.clear();
+    setState(() {
+      _filter = TimelineCategoryFilter.all;
+      _searchQuery = '';
+      _visibleLimit = _pageSize;
+    });
+  }
+
   List<ClinicalTimelineEntry> get _filteredEntries {
     final list = _entries.where((e) {
       final matchesCat = switch (_filter) {
@@ -188,11 +198,15 @@ class _DedicatedTimelineScreenState extends State<DedicatedTimelineScreen>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final pureDark =
         (Get.isRegistered<ThemeController>() &&
             Get.find<ThemeController>().isPureDark) ||
         theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
     final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final tileBg = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.38 : 0.45);
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
@@ -201,6 +215,12 @@ class _DedicatedTimelineScreenState extends State<DedicatedTimelineScreen>
         ? filtered.length
         : _visibleLimit;
 
+    final subtitleText = switch (_mode) {
+      ClinicalTimelineMode.doctor => 'Doctor consultation history',
+      ClinicalTimelineMode.staff => 'Floor visits & clinical ops',
+      ClinicalTimelineMode.admin => 'Branch visits & audit trail',
+    };
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -208,14 +228,38 @@ class _DedicatedTimelineScreenState extends State<DedicatedTimelineScreen>
       },
       child: NetworkAwareWidget(
         child: Scaffold(
-          drawer: const RoleBasedDrawer(),
+          backgroundColor: theme.scaffoldBackgroundColor,
+          drawer: RoleBasedDrawer.forScreen(context),
           appBar: AppBar(
             backgroundColor: cardColor,
             surfaceTintColor: Colors.transparent,
             leadingWidth: AppLogoDrawerButton.barLeadingWidth,
             titleSpacing: AppLogoDrawerButton.barTitleSpacing,
             leading: AppLogoDrawerButton.auto(context),
-            title: const Text('Clinical Timeline'),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Clinical Timeline',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  subtitleText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
             bottom: PreferredSize(
               preferredSize: const Size.fromHeight(1),
               child: Divider(
@@ -253,8 +297,12 @@ class _DedicatedTimelineScreenState extends State<DedicatedTimelineScreen>
           ),
           body: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  border: Border(bottom: BorderSide(color: borderColor)),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -269,55 +317,97 @@ class _DedicatedTimelineScreenState extends State<DedicatedTimelineScreen>
                         });
                       },
                     ),
+                    const SizedBox(height: 10),
+                    _buildCategoryChips(
+                      scheme,
+                      chipBg: tileBg,
+                      borderColor: borderColor,
+                    ),
                     const SizedBox(height: 8),
-                    _buildCategoryChips(scheme),
-                    const SizedBox(height: 6),
                     Row(
                       children: [
-                        Text(
-                          'Showing $displayCount of ${filtered.length} events',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(color: scheme.onSurfaceVariant),
-                        ),
-                        if (displayCount < filtered.length) ...[
-                          const SizedBox(width: 8),
-                          Text(
-                            '• Scroll for more',
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  color: ClinicalTimelineRepository.primaryBlue,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                        Expanded(
+                          child: Text(
+                            'Showing $displayCount of ${filtered.length} events • ${_newestFirst ? 'Newest first' : 'Oldest first'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ],
+                        ),
+                        if (displayCount < filtered.length)
+                          Text(
+                            'Scroll for more',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: ClinicalTimelineRepository.primaryBlue,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                       ],
                     ),
                   ],
                 ),
               ),
-              const Divider(height: 1),
               Expanded(
                 child: _isLoading
                     ? const Center(child: CircularProgressIndicator())
                     : filtered.isEmpty
                     ? RefreshIndicator(
+                        color: scheme.primary,
                         onRefresh: _load,
                         child: ListView(
-                          children: const [
-                            SizedBox(height: 64),
-                            HospitalEmptyState(
-                              icon: Icons.timeline_rounded,
-                              title: 'No matching timeline events',
-                              subtitle: 'Try adjusting your search query or status filter.',
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: BouncingScrollPhysics(),
+                          ),
+                          padding: const EdgeInsets.fromLTRB(16, 28, 16, 32),
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 30,
+                              ),
+                              decoration: BoxDecoration(
+                                color: cardColor,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(color: borderColor),
+                              ),
+                              child: Column(
+                                children: [
+                                  const HospitalEmptyState(
+                                    icon: Icons.timeline_rounded,
+                                    title: 'No matching timeline events',
+                                    subtitle:
+                                        'Try adjusting your search query or status filter.',
+                                  ),
+                                  if (_filter != TimelineCategoryFilter.all ||
+                                      _searchQuery.trim().isNotEmpty) ...[
+                                    const SizedBox(height: 12),
+                                    OutlinedButton.icon(
+                                      onPressed: _resetFilters,
+                                      icon: const Icon(
+                                        Icons.filter_alt_off_rounded,
+                                        size: 16,
+                                      ),
+                                      label: const Text('Reset Filters'),
+                                    ),
+                                  ],
+                                ],
+                              ),
                             ),
                           ],
                         ),
                       )
                     : RefreshIndicator(
+                        color: scheme.primary,
                         onRefresh: _load,
                         child: ListView.builder(
                           controller: _scrollController,
-                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 96),
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: BouncingScrollPhysics(),
+                          ),
+                          padding: const EdgeInsets.fromLTRB(14, 14, 14, 96),
                           itemCount:
                               displayCount +
                               (displayCount < filtered.length ? 1 : 0),
@@ -329,6 +419,13 @@ class _DedicatedTimelineScreenState extends State<DedicatedTimelineScreen>
                                 ),
                                 child: Center(
                                   child: OutlinedButton.icon(
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor: cardColor,
+                                      side: BorderSide(color: borderColor),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                    ),
                                     onPressed: () {
                                       setState(() {
                                         _visibleLimit =
@@ -423,7 +520,11 @@ class _DedicatedTimelineScreenState extends State<DedicatedTimelineScreen>
     );
   }
 
-  Widget _buildCategoryChips(ColorScheme scheme) {
+  Widget _buildCategoryChips(
+    ColorScheme scheme, {
+    required Color chipBg,
+    required Color borderColor,
+  }) {
     final activeCount = _entries.where((e) => e.isActive).length;
     final completedCount = _entries.where((e) => e.isCompleted).length;
     final reschedCount = _entries.where((e) => e.isRescheduled).length;
@@ -450,19 +551,33 @@ class _DedicatedTimelineScreenState extends State<DedicatedTimelineScreen>
         children: chips.map((c) {
           final selected = _filter == c.$1;
           return Padding(
-            padding: const EdgeInsets.only(right: 6),
+            padding: const EdgeInsets.only(right: 8),
             child: ChoiceChip(
               selected: selected,
               showCheckmark: false,
               visualDensity: VisualDensity.compact,
               label: Text('${c.$2} (${c.$3})'),
-              selectedColor: ClinicalTimelineRepository.primaryBlue,
+              selectedColor: ClinicalTimelineRepository.primaryBlue.withValues(
+                alpha: 0.16,
+              ),
+              backgroundColor: chipBg,
+              side: BorderSide(
+                color: selected
+                    ? ClinicalTimelineRepository.primaryBlue
+                    : borderColor,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(11),
+              ),
               labelStyle: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: selected ? Colors.white : scheme.onSurface,
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                color: selected
+                    ? ClinicalTimelineRepository.primaryBlue
+                    : scheme.onSurface,
               ),
               onSelected: (_) {
+                HapticUtils.selection();
                 setState(() {
                   _filter = c.$1;
                   _visibleLimit = _pageSize;

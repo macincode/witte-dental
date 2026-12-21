@@ -158,7 +158,8 @@ class _InquiryScreenState extends State<InquiryScreen> {
 
     return NetworkAwareWidget(
       child: Scaffold(
-        drawer: widget.embedded ? null : const RoleBasedDrawer(),
+        backgroundColor: theme.scaffoldBackgroundColor,
+        drawer: widget.embedded ? null : RoleBasedDrawer.forScreen(context),
         appBar: AppBar(
           backgroundColor: cardColor,
           surfaceTintColor: Colors.transparent,
@@ -167,7 +168,31 @@ class _InquiryScreenState extends State<InquiryScreen> {
           leading: widget.embedded
               ? AppLogoDrawerButton(onPressed: widget.onOpenDrawer)
               : AppLogoDrawerButton.auto(context),
-          title: const Text('Inquiries'),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Inquiries',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                _auth.isDoctor
+                    ? 'Doctor Triage & Follow-Up'
+                    : 'Triage & Follow-Up',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(1),
             child: Divider(
@@ -204,16 +229,22 @@ class _InquiryScreenState extends State<InquiryScreen> {
           ],
         ),
         body: RefreshIndicator(
+          color: scheme.primary,
           onRefresh: _loadData,
           child: ListView(
-            padding: const EdgeInsets.all(16),
+            physics: const AlwaysScrollableScrollPhysics(
+              parent: BouncingScrollPhysics(),
+            ),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
             children: [
               DashboardCard.buildHeaderCard(
                 context,
                 'Patient Inquiries',
                 'Review incoming questions, follow-ups, and branch triage',
-                actionButton: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
+                actionButton: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF0F172A),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -223,7 +254,10 @@ class _InquiryScreenState extends State<InquiryScreen> {
                     Get.toNamed(AppConstants.inquiryListManagement);
                   },
                   icon: const Icon(Icons.forum_outlined, size: 18),
-                  label: const Text('Open Full Inquiry Queue'),
+                  label: const Text(
+                    'Open Full Inquiry Queue',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ),
               ),
               const SizedBox(height: 14),
@@ -274,9 +308,22 @@ class _InquiryScreenState extends State<InquiryScreen> {
                 ),
                 const SizedBox(height: 10),
                 if (preview.isEmpty)
-                  const HospitalEmptyState(
-                    icon: Icons.inbox_outlined,
-                    title: 'No patient inquiries yet',
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 28,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cardColor,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: const HospitalEmptyState(
+                      icon: Icons.inbox_outlined,
+                      title: 'No patient inquiries yet',
+                      subtitle:
+                          'New patient enquiries submitted via clinic channels appear here.',
+                    ),
                   )
                 else
                   ...preview.map((raw) {
@@ -287,57 +334,94 @@ class _InquiryScreenState extends State<InquiryScreen> {
                     final status = (item[roleField] ?? 'waiting').toString();
                     final isWaiting = status.toLowerCase() == 'waiting';
                     final badgeLabel = isWaiting ? 'Waiting' : 'Processed';
+                    final phone = (item['phone'] ?? '').toString().trim();
+                    final msg = (item['enquiry'] ?? 'No message').toString();
 
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Material(
                         color: cardColor,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          side: BorderSide(color: borderColor),
-                        ),
+                        borderRadius: BorderRadius.circular(16),
                         clipBehavior: Clip.antiAlias,
-                        child: ListTile(
+                        child: InkWell(
                           onTap: () {
                             HapticUtils.light();
                             _openDetail(item);
                           },
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          leading: Container(
-                            width: 44,
-                            height: 44,
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
-                              color: scheme.primary.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: borderColor),
                             ),
-                            child: Icon(
-                              Icons.support_agent_rounded,
-                              color: scheme.primary,
-                              size: 21,
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 44,
+                                  height: 44,
+                                  decoration: BoxDecoration(
+                                    color: scheme.primary.withValues(
+                                      alpha: 0.12,
+                                    ),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Icon(
+                                    Icons.support_agent_rounded,
+                                    color: scheme.primary,
+                                    size: 21,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              name.isNotEmpty
+                                                  ? name
+                                                  : 'Patient',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.bodyMedium
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          HospitalStatusBadge(
+                                            label: badgeLabel,
+                                            color: isWaiting
+                                                ? AppTheme.warningColor
+                                                : AppTheme.successColor,
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        phone.isNotEmpty ? '$phone • $msg' : msg,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: scheme.onSurfaceVariant,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 19,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ],
                             ),
-                          ),
-                          title: Text(
-                            name.isNotEmpty ? name : 'Patient',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              (item['enquiry'] ?? 'No message').toString(),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          trailing: HospitalStatusBadge(
-                            label: badgeLabel,
-                            color: isWaiting
-                                ? AppTheme.warningColor
-                                : AppTheme.successColor,
                           ),
                         ),
                       ),

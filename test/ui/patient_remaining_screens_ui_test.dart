@@ -511,6 +511,7 @@ void main() {
         expect(find.byType(AppLogoDrawerButton), findsOneWidget);
         expect(find.byTooltip('Refresh'), findsNothing);
         expect(find.text('Aarav Kumar'), findsOneWidget);
+        expect(find.byIcon(Icons.chevron_right_rounded), findsWidgets);
 
         await tester.pumpWidget(const SizedBox.shrink());
         Get.reset();
@@ -544,8 +545,11 @@ void main() {
       await tester.tap(find.text('Open Scans'));
       await tester.pumpAndSettle();
       expect(find.text('3D Scans & Lab Timeline'), findsOneWidget);
+      expect(find.text('Scans & Files'), findsOneWidget);
+      expect(find.text('Attached Scans & Files (1)'), findsOneWidget);
       expect(find.text('upper_arch_scan.stl'), findsOneWidget);
       expect(find.text('Two-Way Portal Updates (1)'), findsOneWidget);
+      expect(find.text('Attach 3D Scan / File'), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       Get.reset();

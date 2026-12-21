@@ -8,6 +8,7 @@ import 'package:witte_dental_pms/core/utils/haptic_utils.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
+import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
 class InquirylistManagement extends StatefulWidget {
   const InquirylistManagement({super.key});
@@ -175,24 +176,104 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
     }
   }
 
-  void _showDateMenu() {
-    showMenu<String>(
+  Future<void> _showDateSheet() async {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final sheetBg = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final cardBg = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surfaceContainerHighest.withValues(alpha: 0.4);
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
+    final picked = await showModalBottomSheet<String>(
       context: context,
-      position: const RelativeRect.fromLTRB(120, 120, 16, 0),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      items: const ['All Time', 'Today', '7 Days', '30 Days']
-          .map((opt) => PopupMenuItem<String>(value: opt, child: Text(opt)))
-          .toList(),
-    ).then((picked) {
-      if (picked != null && mounted) {
-        setState(() => _dateFilter = picked);
-      }
-    });
+      showDragHandle: true,
+      backgroundColor: sheetBg,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Filter by Date Range',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 12),
+              for (final opt in const ['All Time', 'Today', '7 Days', '30 Days'])
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Material(
+                    color: _dateFilter == opt
+                        ? scheme.primary.withValues(alpha: 0.12)
+                        : cardBg,
+                    borderRadius: BorderRadius.circular(14),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      onTap: () => Navigator.of(ctx).pop(opt),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        side: BorderSide(
+                          color: _dateFilter == opt
+                              ? scheme.primary
+                              : borderColor,
+                        ),
+                      ),
+                      leading: Icon(
+                        _dateFilter == opt
+                            ? Icons.check_circle_rounded
+                            : Icons.calendar_today_outlined,
+                        size: 19,
+                        color: _dateFilter == opt
+                            ? scheme.primary
+                            : scheme.onSurfaceVariant,
+                      ),
+                      title: Text(
+                        opt,
+                        style: TextStyle(
+                          fontWeight: _dateFilter == opt
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: _dateFilter == opt
+                              ? scheme.primary
+                              : scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked != null && mounted) {
+      HapticUtils.selection();
+      setState(() => _dateFilter = picked);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final roleField = '${_roleKey()}_status';
+    final waitingTotal = _inquiries
+        .where(
+          (i) =>
+              (i[roleField] ?? 'waiting').toString().toLowerCase() == 'waiting',
+        )
+        .length;
+    final processedTotal = _inquiries.length - waitingTotal;
+
     final filtered = _inquiries.where((raw) {
       final item = raw as Map;
       final name = '${item['first_name'] ?? ''} ${item['surname'] ?? ''}'
@@ -219,18 +300,50 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
             Get.find<ThemeController>().isPureDark) ||
         theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
     final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final containerHigh = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surfaceContainerHighest.withValues(alpha: 0.55);
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
+    final hasFilters =
+        _statusFilter != 'All' ||
+        _dateFilter != 'All Time' ||
+        _search.isNotEmpty;
 
     return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: cardColor,
         surfaceTintColor: Colors.transparent,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
-        title: const Text('Inquiry List'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Inquiry List',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              _auth.isDoctor
+                  ? 'Doctor Inquiry Triage Queue'
+                  : 'Patient Triage Queue',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Divider(
@@ -239,252 +352,348 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
             color: borderColor.withValues(alpha: 0.65),
           ),
         ),
-        // Preserved Refresh action for reuse (with theme_aware_app_bar import):
-        // actions: [
-        //   AppBarActionButton(
-        //     icon: Icons.refresh_rounded,
-        //     tooltip: 'Refresh',
-        //     onPressed: () {
-        //       HapticUtils.light();
-        //       _loadData();
-        //     },
-        //   ),
-        //   const SizedBox(width: 12),
-        // ],
+        actions: [
+          AppBarActionButton(
+            icon: Icons.date_range_rounded,
+            tooltip: 'Filter Date Range',
+            isAccent: _dateFilter != 'All Time',
+            onPressed: () {
+              HapticUtils.light();
+              _showDateSheet();
+            },
+          ),
+          // Preserved Refresh action for reuse (with theme_aware_app_bar import):
+          // const SizedBox(width: 8),
+          // AppBarActionButton(
+          //   icon: Icons.refresh_rounded,
+          //   tooltip: 'Refresh',
+          //   onPressed: () {
+          //     HapticUtils.light();
+          //     _loadData();
+          //   },
+          // ),
+          const SizedBox(width: 12),
+        ],
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-            child: Row(
+      body: RefreshIndicator(
+        color: scheme.primary,
+        onRefresh: _loadData,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+          children: [
+            Row(
+              children: [
+                for (final stat in [
+                  ('Total', _inquiries.length, scheme.primary),
+                  ('Pending', waitingTotal, AppTheme.warningColor),
+                  ('Reviewed', processedTotal, AppTheme.successColor),
+                ])
+                  Expanded(
+                    child: Container(
+                      margin: EdgeInsets.only(
+                        right: stat.$1 == 'Reviewed' ? 0 : 8,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            '${stat.$2}',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: stat.$3,
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            stat.$1,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
               children: [
                 Expanded(
                   child: HospitalSearchField(
                     controller: _searchController,
-                    hintText: 'Search by patient name, mobile, or message...',
+                    hintText: 'Search patient name, mobile, or message...',
                     onChanged: (v) => setState(() => _search = v),
                   ),
                 ),
                 const SizedBox(width: 10),
-                PopupMenuButton<String>(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  icon: DecoratedBox(
+                InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: _showDateSheet,
+                  child: Container(
+                    height: 46,
+                    width: 46,
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary
-                          .withValues(alpha: 0.1),
+                      color: _dateFilter != 'All Time'
+                          ? scheme.primary
+                          : containerHigh,
                       borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(10),
-                      child: Icon(
-                        Icons.tune_rounded,
-                        color: Theme.of(context).colorScheme.primary,
+                      border: Border.all(
+                        color: _dateFilter != 'All Time'
+                            ? scheme.primary
+                            : borderColor,
                       ),
+                    ),
+                    child: Icon(
+                      Icons.tune_rounded,
+                      size: 20,
+                      color: _dateFilter != 'All Time'
+                          ? Colors.white
+                          : scheme.primary,
                     ),
                   ),
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(
-                      value: 'status_all',
-                      child: Text('All Statuses'),
-                    ),
-                    const PopupMenuItem(
-                      value: 'status_waiting',
-                      child: Text('Pending Review (Waiting)'),
-                    ),
-                    const PopupMenuItem(
-                      value: 'status_processed',
-                      child: Text('Processed Only'),
-                    ),
-                    const PopupMenuItem(
-                      value: 'date_range',
-                      child: Text('Filter by Date Range'),
-                    ),
-                    if (_statusFilter != 'All' || _dateFilter != 'All Time')
-                      PopupMenuItem(
-                        value: 'clear',
-                        child: Text(
-                          'Clear All Filters',
-                          style: TextStyle(
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                        ),
-                      ),
-                  ],
-                  onSelected: (val) {
-                    if (val == 'date_range') {
-                      _showDateMenu();
-                      return;
-                    }
-                    setState(() {
-                      if (val == 'status_all') _statusFilter = 'All';
-                      if (val == 'status_waiting') _statusFilter = 'Waiting';
-                      if (val == 'status_processed') {
-                        _statusFilter = 'Processed';
-                      }
-                      if (val == 'clear') {
-                        _statusFilter = 'All';
-                        _dateFilter = 'All Time';
-                      }
-                    });
-                  },
                 ),
               ],
             ),
-          ),
-          SizedBox(
-            height: 44,
-            child: ListView(
+            const SizedBox(height: 10),
+            SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                ...['All', 'Waiting', 'Processed'].map((label) {
-                  final selected = _statusFilter == label;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(label),
-                      selected: selected,
-                      showCheckmark: false,
-                      backgroundColor: cardColor,
-                      selectedColor: scheme.primary.withValues(alpha: 0.14),
-                      side: BorderSide(
-                        color: selected ? scheme.primary : borderColor,
+              child: Row(
+                children: [
+                  ...['All', 'Waiting', 'Processed'].map((label) {
+                    final selected = _statusFilter == label;
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(label),
+                        selected: selected,
+                        showCheckmark: false,
+                        backgroundColor: containerHigh,
+                        selectedColor: scheme.primary.withValues(alpha: 0.14),
+                        side: BorderSide(
+                          color: selected ? scheme.primary : borderColor,
+                        ),
+                        labelStyle: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                          color: selected ? scheme.primary : scheme.onSurface,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        onSelected: (_) {
+                          HapticUtils.selection();
+                          setState(() => _statusFilter = label);
+                        },
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      onSelected: (_) {
-                        HapticUtils.selection();
-                        setState(() => _statusFilter = label);
-                      },
+                    );
+                  }),
+                  if (_dateFilter != 'All Time')
+                    InputChip(
+                      label: Text(_dateFilter),
+                      backgroundColor: containerHigh,
+                      side: BorderSide(color: borderColor),
+                      onDeleted: () => setState(() => _dateFilter = 'All Time'),
                     ),
-                  );
-                }),
-                if (_dateFilter != 'All Time')
-                  InputChip(
-                    label: Text(_dateFilter),
-                    onDeleted: () => setState(() => _dateFilter = 'All Time'),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : filtered.isEmpty
-                ? const HospitalEmptyState(
-                    icon: Icons.inbox_outlined,
-                    title: 'No inquiries match your filter',
-                  )
-                : RefreshIndicator(
-                    onRefresh: _loadData,
-                    child: ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                      itemCount: filtered.length,
-                      itemBuilder: (context, idx) {
-                        final item = Map<String, dynamic>.from(
-                          filtered[idx] as Map,
-                        );
-                        final name =
-                            '${item['first_name'] ?? ''} ${item['surname'] ?? ''}'
-                                .trim();
-                        final isWaiting =
-                            (item[roleField] ?? 'waiting')
-                                .toString()
-                                .toLowerCase() ==
-                            'waiting';
+            const SizedBox(height: 12),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 48),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (filtered.isEmpty)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 28,
+                ),
+                decoration: BoxDecoration(
+                  color: cardColor,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: borderColor),
+                ),
+                child: HospitalEmptyState(
+                  icon: Icons.inbox_outlined,
+                  title: 'No inquiries match your filter',
+                  subtitle: hasFilters
+                      ? 'Reset active search or date filters to view all inquiries.'
+                      : 'Incoming patient enquiries will show up here.',
+                  action: hasFilters
+                      ? OutlinedButton.icon(
+                          onPressed: () {
+                            _searchController.clear();
+                            setState(() {
+                              _search = '';
+                              _statusFilter = 'All';
+                              _dateFilter = 'All Time';
+                            });
+                          },
+                          icon: const Icon(Icons.filter_alt_off_rounded, size: 17),
+                          label: const Text('Reset Filters'),
+                        )
+                      : null,
+                ),
+              )
+            else ...[
+              HospitalSectionHeader(
+                title: 'Queue (${filtered.length})',
+                subtitle: 'Tap to inspect message or mark reviewed',
+              ),
+              const SizedBox(height: 10),
+              for (var idx = 0; idx < filtered.length; idx++) ...[
+                _buildQueueCard(
+                  context,
+                  item: Map<String, dynamic>.from(filtered[idx] as Map),
+                  roleField: roleField,
+                  cardColor: cardColor,
+                  borderColor: borderColor,
+                ),
+                if (idx < filtered.length - 1) const SizedBox(height: 10),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
 
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Material(
-                            color: cardColor,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              side: BorderSide(color: borderColor),
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: InkWell(
-                              onTap: () {
-                                HapticUtils.light();
-                                _openDetail(item);
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.all(14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            name.isNotEmpty ? name : 'Patient',
-                                            style: theme.textTheme.titleSmall
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                          ),
-                                        ),
-                                        HospitalStatusBadge(
-                                          label: isWaiting
-                                              ? 'Waiting'
-                                              : 'Processed',
-                                          color: isWaiting
-                                              ? AppTheme.warningColor
-                                              : AppTheme.successColor,
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'Phone: ${item['phone'] ?? 'N/A'} • ${item['date'] ?? ''}',
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                            color: scheme.onSurfaceVariant,
-                                          ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Text(
-                                      (item['enquiry'] ?? '').toString(),
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    if (isWaiting) ...[
-                                      const SizedBox(height: 10),
-                                      Align(
-                                        alignment: Alignment.centerRight,
-                                        child: FilledButton.tonalIcon(
-                                          style: FilledButton.styleFrom(
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                            ),
-                                          ),
-                                          onPressed: () {
-                                            HapticUtils.medium();
-                                            _markProcessed(item);
-                                          },
-                                          icon: const Icon(
-                                            Icons.check_rounded,
-                                            size: 16,
-                                          ),
-                                          label: const Text('Mark Reviewed'),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+  Widget _buildQueueCard(
+    BuildContext context, {
+    required Map<String, dynamic> item,
+    required String roleField,
+    required Color cardColor,
+    required Color borderColor,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final name = '${item['first_name'] ?? ''} ${item['surname'] ?? ''}'.trim();
+    final isWaiting =
+        (item[roleField] ?? 'waiting').toString().toLowerCase() == 'waiting';
+
+    return Material(
+      color: cardColor,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () {
+          HapticUtils.light();
+          _openDetail(item);
+        },
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: borderColor),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      Icons.support_agent_rounded,
+                      color: scheme.primary,
+                      size: 20,
                     ),
                   ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name.isNotEmpty ? name : 'Patient',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${item['phone'] ?? 'N/A'} • ${item['date'] ?? ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  HospitalStatusBadge(
+                    label: isWaiting ? 'Waiting' : 'Processed',
+                    color: isWaiting
+                        ? AppTheme.warningColor
+                        : AppTheme.successColor,
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 19,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                (item['enquiry'] ?? '').toString(),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurface,
+                ),
+              ),
+              if (isWaiting) ...[
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                    onPressed: () {
+                      HapticUtils.medium();
+                      _markProcessed(item);
+                    },
+                    icon: const Icon(Icons.check_rounded, size: 16),
+                    label: const Text('Mark Reviewed'),
+                  ),
+                ),
+              ],
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
