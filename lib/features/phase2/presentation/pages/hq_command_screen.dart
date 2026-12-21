@@ -141,7 +141,7 @@ class _HqCommandScreenState extends State<HqCommandScreen> {
         : scheme.outlineVariant;
 
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
+      drawer: RoleBasedDrawer.forScreen(context),
       appBar: AppBar(
         backgroundColor: cardColor,
         surfaceTintColor: Colors.transparent,

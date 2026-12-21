@@ -75,7 +75,7 @@ class _HospitalBranchesScreenState extends State<HospitalBranchesScreen> {
         : scheme.outlineVariant;
 
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
+      drawer: RoleBasedDrawer.forScreen(context),
       appBar: AppBar(
         backgroundColor: appBarColor,
         surfaceTintColor: Colors.transparent,

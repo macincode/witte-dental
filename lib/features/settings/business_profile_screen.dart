@@ -433,7 +433,7 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      drawer: const RoleBasedDrawer(),
+      drawer: RoleBasedDrawer.forScreen(context),
       appBar: AppBar(
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,

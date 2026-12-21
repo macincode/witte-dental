@@ -26,6 +26,7 @@ import 'package:witte_dental_pms/features/phase2/presentation/pages/referrals_sc
 import 'package:witte_dental_pms/features/phase2/presentation/pages/specialty_vitals_screen.dart';
 import 'package:witte_dental_pms/features/phase2/presentation/pages/tele_dentistry_screen.dart';
 import 'package:witte_dental_pms/features/phase2/presentation/pages/waitlist_screen.dart';
+import 'package:witte_dental_pms/features/phase2/presentation/pages/witte_copilot_screen.dart';
 import 'package:witte_dental_pms/features/phase2/presentation/pages/witte_scanner_screen.dart';
 import 'package:witte_dental_pms/features/shared/screens/dedicated_timeline_screen.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
@@ -489,6 +490,86 @@ class _StubDoctorApiServices extends ApiServices {
         },
       );
     }
+    if (path == ApiEndpoints.copilotCommands) {
+      return Response(
+        requestOptions: RequestOptions(path: path),
+        statusCode: 200,
+        data: {
+          'status': true,
+          'ai_config': {'ai_mode': 'local', 'provider': 'none'},
+          'commands': [
+            {
+              'command': '/today',
+              'label': 'Today Schedule',
+              'description': 'View active clinic appointments.',
+            },
+            {
+              'command': '/dues',
+              'label': 'Pending Dues',
+              'description': 'Check outstanding invoices.',
+            },
+          ],
+        },
+      );
+    }
+    if (path == ApiEndpoints.copilotSessions) {
+      return Response(
+        requestOptions: RequestOptions(path: path),
+        statusCode: 200,
+        data: {
+          'status': true,
+          'data': [
+            {
+              'id': 101,
+              'title': 'Today Schedule & Chair Load',
+              'last_provider_used': 'local-deterministic',
+              'message_count': 2,
+              'updated_at': '2026-12-21T10:00:00',
+            },
+            {
+              'id': 102,
+              'title': 'Pending Crown Lab Orders',
+              'last_provider_used': 'gemini',
+              'message_count': 4,
+              'updated_at': '2026-12-20T16:30:00',
+            },
+            {
+              'id': 103,
+              'title': 'Overdue Recall List',
+              'last_provider_used': 'local-deterministic',
+              'message_count': 3,
+            },
+            {
+              'id': 104,
+              'title': 'Patient UHID-2026 Summary',
+              'last_provider_used': 'local-deterministic',
+              'message_count': 2,
+            },
+          ],
+        },
+      );
+    }
+    if (path == '${ApiEndpoints.copilotSessions}/101') {
+      return Response(
+        requestOptions: RequestOptions(path: path),
+        statusCode: 200,
+        data: {
+          'status': true,
+          'title': 'Today Schedule & Chair Load',
+          'messages': [
+            {'sender': 'user', 'content': '/today'},
+            {
+              'sender': 'assistant',
+              'content': '14 visits scheduled today across 3 operatories.',
+              'provider_used': 'local-deterministic',
+              'citations': [
+                {'label': 'Appointments', 'route': '/appointments'},
+              ],
+            },
+          ],
+        },
+      );
+    }
     return Response(
       requestOptions: RequestOptions(path: path),
       statusCode: 200,
@@ -535,6 +616,63 @@ class _StubDoctorApiServices extends ApiServices {
               'appointment_status': 'Completed',
             },
           ],
+        },
+      );
+    }
+    if (path == ApiEndpoints.copilotChat) {
+      return Response(
+        requestOptions: RequestOptions(path: path),
+        statusCode: 200,
+        data: {
+          'status': true,
+          'session_id': 101,
+          'answer':
+              '### Daily Clinic Summary\n'
+              '**Confirmed Visits:** 14\n'
+              '**Pending Dues:** ₹12,500\n'
+              '- Review urgent recall for `UHID-2026-088`\n'
+              '1. Confirm afternoon chair allocations\n'
+              '> Note: Check **2** overdue lab deliveries\n'
+              '| Queue | Count |\n'
+              '| --- | --- |\n'
+              '| Waiting | 3 |',
+          'provider_used': 'local-deterministic',
+          'citations': [
+            {'label': 'Chair Queue', 'route': '/queue'},
+          ],
+        },
+      );
+    }
+    if (path == ApiEndpoints.clinicalAiExtractComplaint) {
+      return Response(
+        requestOptions: RequestOptions(path: path),
+        statusCode: 200,
+        data: {
+          'status': true,
+          'data': {
+            'pain_score': 8,
+            'duration': '3 days',
+            'urgency': 'High',
+          },
+        },
+      );
+    }
+    if (path == ApiEndpoints.clinicalAiDifferentialDx) {
+      return Response(
+        requestOptions: RequestOptions(path: path),
+        statusCode: 200,
+        data: {
+          'status': true,
+          'data': {
+            'differentials': [
+              {
+                'icd10': 'K04.0',
+                'cdt': 'D3330',
+                'diagnosis': 'Acute Irreversible Pulpitis',
+                'suggested_plan': 'Endodontic access & RCT consultation',
+              },
+            ],
+          },
         },
       );
     }
@@ -1029,6 +1167,14 @@ void main() {
       expect(find.text('Signals'), findsOneWidget);
       expect(find.text('Unpaid Crown Balance'), findsOneWidget);
       expect(find.text('Send Reminder'), findsOneWidget);
+      expect(find.text('Unpaid >5k'), findsOneWidget);
+      expect(find.text('1-Click Only'), findsOneWidget);
+
+      await tester.tap(find.text('Unpaid >5k'));
+      await tester.pumpAndSettle();
+      expect(find.text('Reset'), findsOneWidget);
+      await tester.tap(find.text('Reset'));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.byType(Checkbox));
       await tester.pumpAndSettle();
@@ -1116,6 +1262,85 @@ void main() {
       expect(find.text('Date & Time'), findsOneWidget);
       Navigator.pop(Get.context!);
       await tester.pump(const Duration(milliseconds: 250));
+    },
+  );
+
+  testWidgets(
+    'WitteCopilotScreen renders enhanced clinical workspace, chat flow, intake Dx sheet, and history bottom sheet across themes',
+    (tester) async {
+      for (final theme in [
+        AppTheme.lightTheme,
+        AppTheme.darkTheme,
+        AppTheme.pureDarkTheme,
+      ]) {
+        await _pumpDoctorWidget(
+          tester,
+          screen: const WitteCopilotScreen(),
+          theme: theme,
+        );
+
+        expect(find.text('AI Clinical Co-Pilot'), findsOneWidget);
+        expect(find.text('Clinical Co-Pilot Workspace'), findsOneWidget);
+        expect(find.text('Quick Clinical Commands'), findsOneWidget);
+        expect(find.text('Symptom & CDT/ICD-10'), findsOneWidget);
+        expect(find.text('History (4)'), findsOneWidget);
+
+        // Open Clinical Intake & Differential Dx sheet
+        await tester.tap(find.text('Symptom & CDT/ICD-10'));
+        await tester.pumpAndSettle();
+        expect(find.text('Clinical Intake & Differential Dx'), findsOneWidget);
+        await tester.enterText(
+          find.byType(TextField).last,
+          'Throbbing lower molar pain',
+        );
+        await tester.tap(find.text('Extract & Suggest ICD-10 / CDT'));
+        await tester.pumpAndSettle();
+        expect(find.text('Acute Irreversible Pulpitis'), findsOneWidget);
+        expect(find.text('Continue in Co-Pilot Chat'), findsOneWidget);
+        await tester.tap(find.byTooltip('Close'));
+        await tester.pumpAndSettle();
+
+        // Open History bottom sheet, search, clear, and load saved session
+        await tester.tap(find.byTooltip('History & New Chat'));
+        await tester.pumpAndSettle();
+        expect(find.text('Conversation History'), findsOneWidget);
+        expect(find.text('4 saved conversations'), findsOneWidget);
+        expect(find.text('Pending Crown Lab Orders'), findsOneWidget);
+        expect(find.textContaining('Gemini'), findsNothing);
+        expect(find.textContaining('OpenAI'), findsNothing);
+
+        await tester.enterText(find.byType(TextField).last, 'Crown');
+        await tester.pumpAndSettle();
+        expect(find.text('Today Schedule & Chair Load'), findsNothing);
+        await tester.tap(find.byTooltip('Clear search'));
+        await tester.pumpAndSettle();
+        expect(find.text('Today Schedule & Chair Load'), findsOneWidget);
+
+        await tester.tap(find.text('Today Schedule & Chair Load'));
+        await tester.pumpAndSettle();
+        expect(
+          find.text('14 visits scheduled today across 3 operatories.'),
+          findsOneWidget,
+        );
+        expect(find.text('Appointments'), findsOneWidget);
+
+        // Verify New Chat bar resets back to command cards
+        await tester.tap(find.text('New Chat'));
+        await tester.pumpAndSettle();
+        expect(find.text('Quick Clinical Commands'), findsOneWidget);
+
+        // Send a prompt and verify rich formatted AI response UI (heading, KV box, bullet, table)
+        await tester.tap(find.text('/today').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Daily Clinic Summary'), findsOneWidget);
+        expect(find.text('Confirmed Visits'), findsOneWidget);
+        expect(find.text('₹12,500'), findsOneWidget);
+        expect(find.byType(DataTable), findsOneWidget);
+        expect(find.text('Chair Queue'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        Get.reset();
+      }
     },
   );
 }

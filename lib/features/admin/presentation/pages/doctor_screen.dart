@@ -106,7 +106,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
 
     return NetworkAwareWidget(
       child: Scaffold(
-        drawer: const RoleBasedDrawer(),
+        drawer: RoleBasedDrawer.forScreen(context),
         appBar: AppBar(
           backgroundColor: cardColor,
           surfaceTintColor: Colors.transparent,

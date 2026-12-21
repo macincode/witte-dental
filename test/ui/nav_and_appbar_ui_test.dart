@@ -34,19 +34,29 @@ class _NavTestAuthController extends AuthController {
     this._admin, {
     this.patient = false,
     this.doctor = false,
+    this.staff = false,
+    this.superAdmin = false,
   }) : super(_NavTestAuthRepo());
 
   final bool _admin;
   final bool patient;
   final bool doctor;
+  final bool staff;
+  final bool superAdmin;
   late final User _user = User.fromJson({
     'id': 1,
     'first_name': 'Dr. Karthik',
     'surname': 'Rao',
     'email': 'admin@wittedental.test',
-    'role_id': patient
+    'role_id': superAdmin
+        ? AppConstants.roleIdSuperAdmin
+        : patient
         ? AppConstants.roleIdPatient
-        : (doctor ? AppConstants.roleIdDoctor : AppConstants.roleIdAdmin),
+        : doctor
+        ? AppConstants.roleIdDoctor
+        : staff
+        ? AppConstants.roleIdStaff
+        : AppConstants.roleIdAdmin,
     'hospital_id': 1,
     'role_permissions': ['*'],
     'permissions': ['*'],
@@ -59,7 +69,13 @@ class _NavTestAuthController extends AuthController {
   bool get isAdmin => _admin;
 
   @override
+  bool get isSuperAdmin => superAdmin;
+
+  @override
   bool get isDoctor => doctor;
+
+  @override
+  bool get isStaff => staff;
 
   @override
   bool get isPatient => patient;
@@ -166,11 +182,54 @@ void main() {
         expect(find.text('Witte Dental'), findsOneWidget);
         expect(find.text('Clinical Workspace'), findsOneWidget);
         expect(find.text('Dr. Karthik Rao'), findsOneWidget);
+        expect(find.text('Administrator'), findsOneWidget);
+        expect(find.text('Clinic pulse, KPIs & quick launch'), findsOneWidget);
         expect(find.byType(ClipPath), findsWidgets);
         expect(find.byTooltip('Close menu'), findsOneWidget);
         expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
         expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
       }
+    },
+  );
+
+  testWidgets(
+    'RoleBasedDrawer renders unified 2-line cards, role badge, and sections for Super Admin and Staff',
+    (tester) async {
+      Get.put<AuthController>(_NavTestAuthController(false, superAdmin: true));
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: AppTheme.pureDarkTheme,
+          home: const Scaffold(body: RoleBasedDrawer()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Super Admin'), findsOneWidget);
+      expect(find.text('SaaS Dashboard'), findsOneWidget);
+      expect(
+        find.text('Platform clinics, tenants & plans'),
+        findsOneWidget,
+      );
+      expect(find.text('GOVERNANCE & ACCOUNT'), findsOneWidget);
+      expect(find.byIcon(Icons.tune_rounded), findsNothing);
+      expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      Get
+        ..reset()
+        ..put<AuthController>(_NavTestAuthController(false, staff: true));
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const Scaffold(body: RoleBasedDrawer()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Staff Member'), findsOneWidget);
+      expect(find.text('Front-desk metrics & quick tools'), findsOneWidget);
+      expect(find.byIcon(Icons.tune_rounded), findsNothing);
+      expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
     },
   );
 
@@ -223,6 +282,8 @@ void main() {
 
       expect(find.byIcon(Icons.tune_rounded), findsNothing);
       expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
+      expect(find.text('Doctor'), findsOneWidget);
+      expect(find.text('Today schedule, stats & chairside'), findsOneWidget);
     },
   );
 

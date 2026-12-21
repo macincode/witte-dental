@@ -152,145 +152,219 @@ class _WitteScannerBottomDockBarState extends State<WitteScannerBottomDockBar> {
       if (!WitteScannerPrefs.isDockEnabled) {
         return const SizedBox.shrink();
       }
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-        decoration: BoxDecoration(
-          color: dockSurface,
-          border: Border(top: BorderSide(color: dockBorder)),
-          boxShadow: pureDark
-              ? null
-              : [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06),
-                    blurRadius: 10,
-                    offset: const Offset(0, -3),
-                  ),
-                ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                const Icon(
-                  Icons.radar_rounded,
-                  size: 17,
-                  color: Color(0xFF2563EB),
-                ),
-                const SizedBox(width: 6),
-                const Text(
-                  'Witte Scanner',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: SizedBox(
-                    height: 36,
-                    child: TextField(
-                      controller: _queryCtrl,
-                      textInputAction: TextInputAction.search,
-                      onSubmitted: (_) => _openScanner(),
-                      style: const TextStyle(fontSize: 12),
-                      decoration: InputDecoration(
-                        hintText:
-                            'Scan UHID, unpaid >5000, critical, expiry...',
-                        isDense: true,
-                        filled: true,
-                        fillColor: inputFill,
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 8,
-                        ),
-                        prefixIcon: const Icon(Icons.search_rounded, size: 16),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide(color: dockBorder),
-                        ),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                      ),
+      return SafeArea(
+        top: false,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(12, 9, 12, 10),
+          decoration: BoxDecoration(
+            color: dockSurface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+            border: Border.all(color: dockBorder),
+            boxShadow: pureDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.06),
+                      blurRadius: 12,
+                      offset: const Offset(0, -3),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                FilledButton(
-                  onPressed: _openScanner,
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    minimumSize: const Size(0, 36),
-                  ),
-                  child: const Text(
-                    'Scan',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
+                  ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
                 children: [
-                  _MiniSelect<String>(
-                    value: _scope,
-                    items: const [
-                      DropdownMenuItem(value: 'all', child: Text('All Scopes')),
-                      DropdownMenuItem(
-                        value: 'revenue',
-                        child: Text('Revenue'),
-                      ),
-                      DropdownMenuItem(value: 'crm', child: Text('CRM')),
-                      DropdownMenuItem(
-                        value: 'clinical',
-                        child: Text('Clinical'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'inventory',
-                        child: Text('FEFO/Inv'),
-                      ),
-                      DropdownMenuItem(
-                        value: 'compliance',
-                        child: Text('Compliance'),
-                      ),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _scope = v);
-                    },
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(7),
+                    ),
+                    child: Icon(
+                      Icons.radar_rounded,
+                      size: 14,
+                      color: scheme.primary,
+                    ),
                   ),
-                  const SizedBox(width: 6),
-                  _MiniSelect<int>(
-                    value: _days,
-                    items: const [
-                      DropdownMenuItem(value: 7, child: Text('7d')),
-                      DropdownMenuItem(value: 30, child: Text('30d')),
-                      DropdownMenuItem(value: 90, child: Text('90d')),
-                      DropdownMenuItem(value: 365, child: Text('1y')),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _days = v);
-                    },
+                  const SizedBox(width: 7),
+                  Text(
+                    'Witte Scanner',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: scheme.onSurface,
+                    ),
                   ),
-                  const SizedBox(width: 6),
-                  _MiniSelect<int>(
-                    value: _minScore,
-                    items: const [
-                      DropdownMenuItem(value: 0, child: Text('Score ≥ 0')),
-                      DropdownMenuItem(value: 70, child: Text('Score ≥ 70')),
-                      DropdownMenuItem(value: 85, child: Text('Critical ≥ 85')),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _minScore = v);
-                    },
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _MiniSelect<String>(
+                              value: _scope,
+                              active: _scope != 'all',
+                              items: const [
+                                DropdownMenuItem(
+                                  value: 'all',
+                                  child: Text('All Scopes'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'revenue',
+                                  child: Text('Revenue'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'crm',
+                                  child: Text('CRM'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'clinical',
+                                  child: Text('Clinical'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'inventory',
+                                  child: Text('FEFO/Inv'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 'compliance',
+                                  child: Text('Compliance'),
+                                ),
+                              ],
+                              onChanged: (v) {
+                                if (v != null) setState(() => _scope = v);
+                              },
+                            ),
+                            const SizedBox(width: 6),
+                            _MiniSelect<int>(
+                              value: _days,
+                              active: _days != 30,
+                              items: const [
+                                DropdownMenuItem(value: 7, child: Text('7d')),
+                                DropdownMenuItem(value: 30, child: Text('30d')),
+                                DropdownMenuItem(value: 90, child: Text('90d')),
+                                DropdownMenuItem(value: 365, child: Text('1y')),
+                              ],
+                              onChanged: (v) {
+                                if (v != null) setState(() => _days = v);
+                              },
+                            ),
+                            const SizedBox(width: 6),
+                            _MiniSelect<int>(
+                              value: _minScore,
+                              active: _minScore > 0,
+                              items: const [
+                                DropdownMenuItem(
+                                  value: 0,
+                                  child: Text('Score ≥ 0'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 70,
+                                  child: Text('Score ≥ 70'),
+                                ),
+                                DropdownMenuItem(
+                                  value: 85,
+                                  child: Text('Critical ≥ 85'),
+                                ),
+                              ],
+                              onChanged: (v) {
+                                if (v != null) setState(() => _minScore = v);
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
-            ),
-          ],
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 38,
+                      child: TextField(
+                        controller: _queryCtrl,
+                        textInputAction: TextInputAction.search,
+                        onChanged: (_) => setState(() {}),
+                        onSubmitted: (_) => _openScanner(),
+                        style: const TextStyle(fontSize: 12),
+                        decoration: InputDecoration(
+                          hintText:
+                              'Search UHID, unpaid >5000, critical, expiry...',
+                          isDense: true,
+                          filled: true,
+                          fillColor: inputFill,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 9,
+                          ),
+                          prefixIcon: Icon(
+                            Icons.search_rounded,
+                            size: 16,
+                            color: scheme.primary,
+                          ),
+                          suffixIcon: _queryCtrl.text.isNotEmpty
+                              ? IconButton(
+                                  tooltip: 'Clear',
+                                  icon: const Icon(
+                                    Icons.close_rounded,
+                                    size: 15,
+                                  ),
+                                  onPressed: () =>
+                                      setState(_queryCtrl.clear),
+                                )
+                              : null,
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(color: dockBorder),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(
+                              color: scheme.primary,
+                              width: 1.3,
+                            ),
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    onPressed: _openScanner,
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 13,
+                        vertical: 8,
+                      ),
+                      minimumSize: const Size(0, 38),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Icon(Icons.radar_rounded, size: 15),
+                    label: const Text(
+                      'Scan',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       );
     });
@@ -302,11 +376,13 @@ class _MiniSelect<T> extends StatelessWidget {
     required this.value,
     required this.items,
     required this.onChanged,
+    this.active = false,
   });
 
   final T value;
   final List<DropdownMenuItem<T>> items;
   final ValueChanged<T?> onChanged;
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
@@ -314,27 +390,35 @@ class _MiniSelect<T> extends StatelessWidget {
     final scheme = theme.colorScheme;
     final pureDark =
         theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final bg = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surfaceContainerHighest.withValues(alpha: 0.55);
+    final border = pureDark ? AppTheme.pureDarkBorderColor : scheme.outlineVariant;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+      height: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 9),
       decoration: BoxDecoration(
-        color: pureDark
-            ? AppTheme.pureDarkContainerHigh
-            : scheme.surfaceContainerHighest.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(10),
+        color: active ? scheme.primary.withValues(alpha: 0.14) : bg,
+        borderRadius: BorderRadius.circular(9),
         border: Border.all(
-          color: pureDark
-              ? AppTheme.pureDarkBorderColor
-              : scheme.outlineVariant,
+          color: active ? scheme.primary.withValues(alpha: 0.85) : border,
         ),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
           isDense: true,
           value: value,
+          dropdownColor: pureDark ? AppTheme.pureDarkContainerHigh : scheme.surface,
+          icon: Icon(
+            Icons.keyboard_arrow_down_rounded,
+            size: 14,
+            color: active ? scheme.primary : scheme.onSurfaceVariant,
+          ),
           style: TextStyle(
             fontSize: 11,
-            fontWeight: FontWeight.w600,
-            color: scheme.onSurface,
+            fontWeight: FontWeight.w700,
+            color: active ? scheme.primary : scheme.onSurface,
           ),
           items: items,
           onChanged: onChanged,

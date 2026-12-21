@@ -371,7 +371,7 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
         ],
       ),
       floatingActionButton: const Padding(
-        padding: EdgeInsets.only(bottom: 112),
+        padding: EdgeInsets.only(bottom: 146),
         child: FloatingCopilotFab(circular: true, label: 'Ask AI'),
       ),
       body: Column(
@@ -731,28 +731,64 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
                   ),
           ),
 
-          // Full-Length Bottom Scanner Search & Multi-Parameter Bar
+          // Modern Elevated Bottom Scanner Control Dock
           SafeArea(
             top: false,
             child: Container(
               width: double.infinity,
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
               decoration: BoxDecoration(
                 color: cardColor,
-                border: Border(top: BorderSide(color: borderColor)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(22),
+                ),
+                border: Border.all(color: borderColor),
                 boxShadow: pureDark
                     ? null
                     : [
                         BoxShadow(
                           color: Colors.black.withValues(alpha: 0.06),
-                          blurRadius: 10,
-                          offset: const Offset(0, -3),
+                          blurRadius: 14,
+                          offset: const Offset(0, -4),
                         ),
                       ],
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  SizedBox(
+                    height: 28,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: [
+                        for (final preset in const [
+                          {'label': 'Unpaid >5k', 'query': 'unpaid >5000'},
+                          {'label': 'Critical Signals', 'query': 'critical'},
+                          {'label': 'Expiring Stock', 'query': 'expiry'},
+                          {'label': 'Overdue Labs', 'query': 'overdue'},
+                        ]) ...[
+                          _QuickPresetPill(
+                            label: preset['label']!,
+                            selected:
+                                _queryCtrl.text.trim().toLowerCase() ==
+                                preset['query'],
+                            containerColor: containerHigh,
+                            borderColor: borderColor,
+                            onTap: () {
+                              HapticUtils.selection();
+                              setState(() {
+                                _queryCtrl.text = preset['query']!;
+                              });
+                              unawaited(_runScan());
+                            },
+                          ),
+                          const SizedBox(width: 6),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(
@@ -989,59 +1025,34 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
                           },
                         ),
                         const SizedBox(width: 6),
-                        FilterChip(
-                          visualDensity: VisualDensity.compact,
-                          showCheckmark: false,
-                          backgroundColor: containerHigh,
-                          selectedColor: scheme.primary.withValues(alpha: 0.16),
-                          side: BorderSide(
-                            color: _actionableOnly
-                                ? scheme.primary
-                                : borderColor,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          label: Text(
-                            '1-Click Only',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: _actionableOnly
-                                  ? scheme.primary
-                                  : scheme.onSurface,
-                            ),
-                          ),
+                        _DockTogglePill(
+                          label: '1-Click Only',
                           selected: _actionableOnly,
-                          onSelected: (v) {
-                            setState(() => _actionableOnly = v);
+                          containerColor: containerHigh,
+                          borderColor: borderColor,
+                          onTap: () {
+                            HapticUtils.selection();
+                            setState(() => _actionableOnly = !_actionableOnly);
                             unawaited(_runScan());
                           },
                         ),
                         if (_hasActiveFilters) ...[
                           const SizedBox(width: 6),
-                          ActionChip(
-                            visualDensity: VisualDensity.compact,
-                            backgroundColor: containerHigh,
-                            side: BorderSide(color: borderColor),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            avatar: const Icon(
-                              Icons.filter_alt_off_rounded,
-                              size: 14,
-                            ),
-                            label: const Text(
-                              'Reset',
-                              style: TextStyle(fontSize: 11),
-                            ),
-                            onPressed: _resetFilters,
+                          _DockActionPill(
+                            icon: Icons.filter_alt_off_rounded,
+                            label: 'Reset',
+                            containerColor: containerHigh,
+                            borderColor: borderColor,
+                            onTap: () {
+                              HapticUtils.light();
+                              _resetFilters();
+                            },
                           ),
                         ],
                       ],
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 9),
                   Row(
                     children: [
                       Expanded(
@@ -1050,16 +1061,21 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
                           textInputAction: TextInputAction.search,
                           onChanged: (_) => setState(() {}),
                           onSubmitted: (_) => unawaited(_runScan()),
-                          style: const TextStyle(fontSize: 12.5),
+                          style: const TextStyle(fontSize: 13),
                           decoration: InputDecoration(
                             hintText:
-                                'Scan query ("unpaid >5000", "critical", "UHID-...")',
+                                'Scan UHID, unpaid >5000, expiry, critical...',
                             isDense: true,
                             filled: true,
                             fillColor: containerHigh,
-                            prefixIcon: const Icon(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 11,
+                            ),
+                            prefixIcon: Icon(
                               Icons.search_rounded,
                               size: 18,
+                              color: scheme.primary,
                             ),
                             suffixIcon: _queryCtrl.text.isNotEmpty
                                 ? IconButton(
@@ -1075,11 +1091,18 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
                                   )
                                 : null,
                             enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(14),
                               borderSide: BorderSide(color: borderColor),
                             ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              borderSide: BorderSide(
+                                color: scheme.primary,
+                                width: 1.4,
+                              ),
+                            ),
                             border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(14),
                             ),
                           ),
                         ),
@@ -1088,15 +1111,27 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
                           minimumSize: const Size(0, 44),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(14),
                           ),
                         ),
                         onPressed: _loading ? null : () => unawaited(_runScan()),
-                        icon: const Icon(Icons.radar_rounded, size: 16),
-                        label: const Text(
-                          'Scan',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+                        icon: _loading
+                            ? const SizedBox(
+                                width: 15,
+                                height: 15,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.radar_rounded, size: 17),
+                        label: Text(
+                          _loading ? 'Scanning' : 'Scan',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
                     ],
@@ -1136,16 +1171,25 @@ class _ScannerParamChip<T> extends StatelessWidget {
         ? value
         : (items.isNotEmpty ? items.first.value : null);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      height: 32,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
       decoration: BoxDecoration(
         color: active ? scheme.primary.withValues(alpha: 0.14) : containerColor,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: active ? scheme.primary : borderColor),
+        border: Border.all(
+          color: active ? scheme.primary.withValues(alpha: 0.85) : borderColor,
+        ),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
           isDense: true,
           value: safeValue,
+          dropdownColor: containerColor,
+          icon: Icon(
+            Icons.keyboard_arrow_down_rounded,
+            size: 16,
+            color: active ? scheme.primary : scheme.onSurfaceVariant,
+          ),
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w700,
@@ -1153,6 +1197,180 @@ class _ScannerParamChip<T> extends StatelessWidget {
           ),
           items: items,
           onChanged: onChanged,
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickPresetPill extends StatelessWidget {
+  const _QuickPresetPill({
+    required this.label,
+    required this.selected,
+    required this.containerColor,
+    required this.borderColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color containerColor;
+  final Color borderColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: selected
+          ? scheme.primary.withValues(alpha: 0.14)
+          : containerColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(999),
+        side: BorderSide(
+          color: selected ? scheme.primary : borderColor,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.bolt_rounded,
+                size: 13,
+                color: selected ? scheme.primary : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DockTogglePill extends StatelessWidget {
+  const _DockTogglePill({
+    required this.label,
+    required this.selected,
+    required this.containerColor,
+    required this.borderColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color containerColor;
+  final Color borderColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: selected
+          ? scheme.primary.withValues(alpha: 0.14)
+          : containerColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(
+          color: selected ? scheme.primary : borderColor,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 32,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  selected
+                      ? Icons.check_circle_rounded
+                      : Icons.touch_app_outlined,
+                  size: 14,
+                  color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: selected ? scheme.primary : scheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DockActionPill extends StatelessWidget {
+  const _DockActionPill({
+    required this.icon,
+    required this.label,
+    required this.containerColor,
+    required this.borderColor,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color containerColor;
+  final Color borderColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: containerColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(color: borderColor),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 32,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 14, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 5),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

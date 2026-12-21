@@ -65,7 +65,14 @@ class RoleBasedDrawer extends StatelessWidget {
         route == AppConstants.pharmacyScreen) {
       return 'OPERATIONS & TEAM';
     }
-    return 'FINANCE & GOVERNANCE';
+    if (route == AppConstants.membershipsRoute ||
+        route == AppConstants.loyaltyWalletRoute ||
+        route == AppConstants.codingFeeBooksRoute ||
+        route == AppConstants.billings ||
+        route == AppConstants.payslipRoute) {
+      return 'FINANCE & PLANS';
+    }
+    return 'GOVERNANCE & ACCOUNT';
   }
 
   String _sectionTitleForPatientRoute(String route) {
@@ -94,37 +101,119 @@ class RoleBasedDrawer extends StatelessWidget {
         return Icons.card_membership_outlined;
       case 'OPERATIONS & TEAM':
         return Icons.groups_outlined;
-      case 'FINANCE & GOVERNANCE':
+      case 'FINANCE & PLANS':
         return Icons.account_balance_wallet_outlined;
+      case 'GOVERNANCE & ACCOUNT':
+        return Icons.admin_panel_settings_outlined;
       default:
         return Icons.space_dashboard_outlined;
     }
   }
 
-  String? _subtitleForRoute(String route) {
+  String? _subtitleForRoute(String route, {required bool isPatientView}) {
     switch (route) {
+      // Super Admin
+      case AppConstants.superAdminDashboard:
+        return 'Platform clinics, tenants & plans';
+      case AppConstants.superAdminNotifications:
+        return 'System alerts & broadcast feed';
+
+      // Shared / Overview
+      case AppConstants.adminHomeScreen:
+      case AppConstants.adminDashboard:
+        return 'Clinic pulse, KPIs & quick launch';
+      case AppConstants.doctorDashboard:
+        return 'Today schedule, stats & chairside';
+      case AppConstants.staffDashboard:
+        return 'Front-desk metrics & quick tools';
+      case AppConstants.clinicalTimelineRoute:
+        return 'Live patient & visit activity stream';
+      case AppConstants.witteCopilotRoute:
+        return 'AI clinical intake & note assistant';
+      case AppConstants.witteScannerRoute:
+        return 'Revenue, clinical & ops signals';
+      case AppConstants.hqCommandRoute:
+        return 'Multi-branch HQ command center';
+
+      // Clinical & Care
+      case AppConstants.referralsRoute:
+        return 'Cross-branch specialist handoffs';
+      case AppConstants.inquiryScreen:
+        return 'Walk-in & online enquiry triage';
+      case AppConstants.appointmentScreen:
+        return 'Calendar, slots & visit status';
+      case AppConstants.chairsideQueueRoute:
+        return 'Live operatory & patient queue';
+      case AppConstants.specialtyVitalsRoute:
+        return 'Chairside vitals & ASA alerts';
+      case AppConstants.flyingRosterRoute:
+        return 'Clinician shifts & GPS check-in';
+      case AppConstants.waitlistRoute:
+        return isPatientView
+            ? 'Priority early slot alerts'
+            : 'Standby slots & patient call-backs';
+      case AppConstants.teleDentistryRoute:
+        return isPatientView
+            ? 'Video consults & recall reminders'
+            : 'Video triage rooms & recalls';
+      case AppConstants.patientScreen:
+        return 'Patient directory & records';
+      case AppConstants.labCasesRoute:
+        return isPatientView
+            ? 'Crown, aligner & lab tracking'
+            : 'Prosthesis orders, shades & AWB';
+      case AppConstants.sterilizationLogsRoute:
+        return 'Autoclave cycles & compliance';
+
+      // Operations & Team
+      case AppConstants.doctorScreen:
+        return 'Doctors, specialties & credentials';
+      case AppConstants.staffScreen:
+        return 'Staff directory, roles & access';
+      case AppConstants.inventoryScreen:
+        return 'Stock levels, consumables & tools';
+      case AppConstants.supplyChainRoute:
+        return 'Batch expiry & branch transfers';
+      case AppConstants.pharmacyScreen:
+        return 'Dispensary stock & refills';
+
+      // Finance & Plans
+      case AppConstants.membershipsRoute:
+        return isPatientView
+            ? 'Care plans & savings coverage'
+            : 'Clinic plans & member coverage';
+      case AppConstants.loyaltyWalletRoute:
+        return isPatientView
+            ? 'Points, refills & receipt vault'
+            : 'Member points, refills & vault';
+      case AppConstants.codingFeeBooksRoute:
+        return 'CDT/ICD codes & multi-tier tariffs';
+      case AppConstants.billings:
+        return 'Invoices, collections & ledger';
+      case AppConstants.payslipRoute:
+        return 'Monthly salary & PDF statements';
+
+      // Governance & Account
+      case AppConstants.auditLogsRoute:
+        return 'Security events & activity trail';
+      case AppConstants.businessProfileRoute:
+        return 'Clinic identity, address & tax IDs';
+      case AppConstants.profileSecurityRoute:
+        return 'Account profile, PIN & password';
+
+      // Patient
       case AppConstants.patientDashboard:
         return 'Overview & care timeline';
       case AppConstants.patientBookAppointmentRoute:
         return 'Schedule your next dental visit';
-      case AppConstants.teleDentistryRoute:
-        return 'Video consults & recall reminders';
-      case AppConstants.waitlistRoute:
-        return 'Priority early slot alerts';
       case AppConstants.patientHistoryRoute:
         return 'Past notes, procedures & reports';
-      case AppConstants.labCasesRoute:
-        return 'Crown, aligner & lab tracking';
       case AppConstants.patientDicomRoute:
         return 'Radiographs & 3D CBCT scans';
       case AppConstants.patientFamilyRoute:
         return 'Linked family members';
       case AppConstants.patientPaymentsRoute:
         return 'Bills, receipts & tax splits';
-      case AppConstants.membershipsRoute:
-        return 'Care plans & savings coverage';
-      case AppConstants.loyaltyWalletRoute:
-        return 'Points, refills & receipt vault';
       case AppConstants.patientEnquiryRoute:
         return 'Message your clinic care team';
       default:
@@ -142,7 +231,8 @@ class RoleBasedDrawer extends StatelessWidget {
             'OVERVIEW',
             'CLINICAL & CARE',
             'OPERATIONS & TEAM',
-            'FINANCE & GOVERNANCE',
+            'FINANCE & PLANS',
+            'GOVERNANCE & ACCOUNT',
           ];
 
     final grouped = <String, List<NavigationItem>>{
@@ -202,7 +292,6 @@ class RoleBasedDrawer extends StatelessWidget {
       final hospitals = authController.availableHospitals;
       final activeHospital = authController.currentHospital;
       final isAdminView = authController.isAdmin || authController.isAdminStaff;
-      final isDoctorView = authController.isDoctor;
       final isPatientView = authController.isPatient;
       final patientMembers = authController.patientMembers;
       final selectedMember = authController.selectedMember;
@@ -220,6 +309,13 @@ class RoleBasedDrawer extends StatelessWidget {
                     '')
                 .toString()
           : '';
+      final roleDisplayName = _getRoleDisplayName(
+        roleSlug,
+        staffCategoryName: authController.staffCategoryName,
+      );
+      final identityDetail = patientUhid.isNotEmpty
+          ? patientUhid
+          : user.email.trim();
 
       final pureDark =
           theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
@@ -495,38 +591,61 @@ class RoleBasedDrawer extends StatelessWidget {
                                                   fontSize: 14,
                                                 ),
                                           ),
-                                          const SizedBox(height: 2),
+                                          const SizedBox(height: 3),
                                           Row(
                                             children: [
-                                              Icon(
-                                                _getRoleIcon(roleSlug),
-                                                size: 11.5,
-                                                color: scheme.primary,
-                                              ),
-                                              const SizedBox(width: 4),
-                                              Flexible(
-                                                child: Text(
-                                                  patientUhid.isNotEmpty
-                                                      ? '${_getRoleDisplayName(roleSlug, staffCategoryName: authController.staffCategoryName)} • $patientUhid'
-                                                      : (user.email.isNotEmpty
-                                                            ? user.email
-                                                            : _getRoleDisplayName(
-                                                                roleSlug,
-                                                                staffCategoryName:
-                                                                    authController
-                                                                        .staffCategoryName,
-                                                              )),
-                                                  maxLines: 1,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    color:
-                                                        scheme.onSurfaceVariant,
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 6,
+                                                      vertical: 2,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color: scheme.primary
+                                                      .withValues(alpha: 0.12),
+                                                  borderRadius:
+                                                      BorderRadius.circular(6),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Icon(
+                                                      _getRoleIcon(roleSlug),
+                                                      size: 11,
+                                                      color: scheme.primary,
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    Text(
+                                                      roleDisplayName,
+                                                      style: TextStyle(
+                                                        color: scheme.primary,
+                                                        fontSize: 10,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                    ),
+                                                  ],
                                                 ),
                                               ),
+                                              if (identityDetail.isNotEmpty) ...[
+                                                const SizedBox(width: 6),
+                                                Expanded(
+                                                  child: Text(
+                                                    identityDetail,
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      color: scheme
+                                                          .onSurfaceVariant,
+                                                      fontSize: 11,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
                                             ],
                                           ),
                                         ],
@@ -666,7 +785,7 @@ class RoleBasedDrawer extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      if (!isPatientView && !isDoctorView) ...[
+                      if (isAdminView) ...[
                         Expanded(
                           child: _buildBottomAction(
                             context,
@@ -676,11 +795,7 @@ class RoleBasedDrawer extends StatelessWidget {
                             onTap: () {
                               HapticUtils.selection();
                               Navigator.pop(context);
-                              Get.toNamed(
-                                isAdminView
-                                    ? AppConstants.adminSettingsRoute
-                                    : AppConstants.profileSecurityRoute,
-                              );
+                              Get.toNamed(AppConstants.adminSettingsRoute);
                             },
                           ),
                         ),
@@ -723,9 +838,10 @@ class RoleBasedDrawer extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isCurrentRoute = Get.currentRoute == item.route;
-    final isBookingShortcut =
-        isPatientView && item.route == AppConstants.patientBookAppointmentRoute;
-    final subtitle = isPatientView ? _subtitleForRoute(item.route) : null;
+    final subtitle = _subtitleForRoute(
+      item.route,
+      isPatientView: isPatientView,
+    );
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 7),
@@ -738,10 +854,7 @@ class RoleBasedDrawer extends StatelessWidget {
         child: InkWell(
           onTap: () => _navigateToItem(context, item),
           child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: 11,
-              vertical: subtitle != null ? 9 : 8,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
@@ -815,25 +928,6 @@ class RoleBasedDrawer extends StatelessWidget {
                       shape: BoxShape.circle,
                     ),
                   )
-                else if (isBookingShortcut)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 7,
-                      vertical: 2.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      'BOOK',
-                      style: TextStyle(
-                        color: scheme.primary,
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  )
                 else
                   Icon(
                     Icons.chevron_right_rounded,
@@ -854,12 +948,15 @@ class RoleBasedDrawer extends StatelessWidget {
     required List<dynamic> patientMembers,
     required dynamic selectedMember,
   }) async {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
     final selectedId = selectedMember?['id'];
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      backgroundColor: scheme.surface,
+      backgroundColor: pureDark ? AppTheme.pureDarkContainerHigh : scheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -940,12 +1037,15 @@ class RoleBasedDrawer extends StatelessWidget {
     required List<dynamic> hospitals,
     required dynamic activeHospital,
   }) async {
-    final scheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark =
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
     final activeId = int.tryParse(activeHospital?['id']?.toString() ?? '');
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      backgroundColor: scheme.surface,
+      backgroundColor: pureDark ? AppTheme.pureDarkContainerHigh : scheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),

@@ -103,7 +103,7 @@ class _StaffScreenState extends State<StaffScreen> {
 
     return NetworkAwareWidget(
       child: Scaffold(
-        drawer: const RoleBasedDrawer(),
+        drawer: RoleBasedDrawer.forScreen(context),
         appBar: AppBar(
           backgroundColor: cardColor,
           surfaceTintColor: Colors.transparent,
