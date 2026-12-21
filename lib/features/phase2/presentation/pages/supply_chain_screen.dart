@@ -218,14 +218,38 @@ class _SupplyChainScreenState extends State<SupplyChainScreen>
         : scheme.outlineVariant;
 
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
+      backgroundColor: theme.scaffoldBackgroundColor,
+      drawer: RoleBasedDrawer.forScreen(context),
       appBar: AppBar(
         backgroundColor: cardColor,
         surfaceTintColor: Colors.transparent,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
-        title: const Text('Supply Chain & FEFO'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Supply Chain & FEFO',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              'Batch expiry alerts & branch transfers',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
         // Preserved Refresh action for reuse (with theme_aware_app_bar import):
         // actions: [
         //   AppBarActionButton(

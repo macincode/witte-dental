@@ -585,3 +585,316 @@ class HospitalFormattedSummary extends StatelessWidget {
     );
   }
 }
+
+/// Shared modal form sheet frame for Add/Edit clinical entities with a pinned
+/// header, scrollable body, and sticky footer action bar.
+class HospitalFormSheetScaffold extends StatelessWidget {
+  const HospitalFormSheetScaffold({
+    required this.title,
+    required this.icon,
+    required this.body,
+    required this.submitLabel,
+    required this.onSubmit,
+    super.key,
+    this.subtitle,
+    this.isSubmitting = false,
+    this.heightFactor,
+    this.accentColor,
+  });
+
+  final String title;
+  final String? subtitle;
+  final IconData icon;
+  final Widget body;
+  final String submitLabel;
+  final VoidCallback? onSubmit;
+  final bool isSubmitting;
+  final double? heightFactor;
+  final Color? accentColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final sheetColor = pureDark
+        ? AppTheme.pureDarkSurfaceColor
+        : scheme.surface;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+    final tone = accentColor ?? scheme.primary;
+    final maxH = MediaQuery.sizeOf(context).height * (heightFactor ?? 0.88);
+
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: maxH),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: sheetColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: pureDark
+                ? const Border(
+                    top: BorderSide(color: AppTheme.pureDarkBorderColor),
+                  )
+                : null,
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.onSurfaceVariant.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 12, 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: tone.withValues(alpha: isDark ? 0.18 : 0.12),
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(
+                            color: tone.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        child: Icon(
+                          icon,
+                          color: isDark
+                              ? Color.lerp(tone, Colors.white, 0.25)
+                              : tone,
+                          size: 21,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 17,
+                              ),
+                            ),
+                            if (subtitle != null && subtitle!.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                subtitle!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Close',
+                        icon: Icon(
+                          Icons.close_rounded,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(
+                  height: 1,
+                  thickness: 0.8,
+                  color: borderColor.withValues(alpha: 0.7),
+                ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                    child: body,
+                  ),
+                ),
+                Divider(
+                  height: 1,
+                  thickness: 0.8,
+                  color: borderColor.withValues(alpha: 0.7),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 46),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: isSubmitting
+                              ? null
+                              : () => Navigator.of(context).pop(),
+                          child: const Text(
+                            'Cancel',
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 46),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          onPressed: isSubmitting ? null : onSubmit,
+                          child: isSubmitting
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Text(
+                                  submitLabel,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact section heading for multi-group modal forms.
+class HospitalFormSectionHeader extends StatelessWidget {
+  const HospitalFormSectionHeader({
+    required this.title,
+    required this.icon,
+    super.key,
+    this.topPadding = 4,
+  });
+
+  final String title;
+  final IconData icon;
+  final double topPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: EdgeInsets.only(top: topPadding, bottom: 10),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              color: scheme.primary.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(7),
+            ),
+            child: Icon(icon, size: 14, color: scheme.primary),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelLarge?.copyWith(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                color: scheme.primary,
+                letterSpacing: 0.1,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Consistent Pure Dark / Dark / Light input decoration for modal form sheets.
+InputDecoration hospitalFormDecoration(
+  BuildContext context, {
+  String? labelText,
+  String? hintText,
+  String? helperText,
+  IconData? prefixIcon,
+  Widget? suffixIcon,
+}) {
+  final theme = Theme.of(context);
+  final scheme = theme.colorScheme;
+  final isDark = theme.brightness == Brightness.dark;
+  final pureDark =
+      (Get.isRegistered<ThemeController>() &&
+          Get.find<ThemeController>().isPureDark) ||
+      theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+  final borderColor = pureDark
+      ? AppTheme.pureDarkBorderColor
+      : scheme.outlineVariant;
+  final fillColor = pureDark
+      ? AppTheme.pureDarkContainerHigh
+      : (isDark
+            ? scheme.surfaceContainerHighest.withValues(alpha: 0.5)
+            : AppTheme.lightThemeBackgroundColor.withValues(alpha: 0.6));
+
+  return InputDecoration(
+    labelText: labelText,
+    hintText: hintText,
+    helperText: helperText,
+    isDense: true,
+    prefixIcon: prefixIcon != null
+        ? Icon(prefixIcon, size: 18, color: scheme.onSurfaceVariant)
+        : null,
+    suffixIcon: suffixIcon,
+    filled: true,
+    fillColor: fillColor,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(13),
+      borderSide: BorderSide(color: borderColor),
+    ),
+    enabledBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(13),
+      borderSide: BorderSide(color: borderColor),
+    ),
+    focusedBorder: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(13),
+      borderSide: BorderSide(color: scheme.primary, width: 1.5),
+    ),
+  );
+}

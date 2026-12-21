@@ -9,7 +9,6 @@ import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.
 import 'package:witte_dental_pms/features/admin/presentation/pages/staff_list_management.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
-import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
 import '../../../shared/widgets/network_aware_widget.dart';
 
@@ -75,16 +74,16 @@ class _StaffScreenState extends State<StaffScreen> {
           icon: Icons.credit_card_outlined,
         ),
       ],
-      actions: [
-        FilledButton.icon(
-          onPressed: () {
-            Navigator.of(context).pop();
-            Get.toNamed(AppConstants.staffListManagement);
-          },
-          icon: const Icon(Icons.list_alt_rounded, size: 18),
-          label: const Text('Open Staff Roster'),
-        ),
-      ],
+      // actions: [
+      //   FilledButton.icon(
+      //     onPressed: () {
+      //       Navigator.of(context).pop();
+      //       Get.toNamed(AppConstants.staffListManagement);
+      //     },
+      //     icon: const Icon(Icons.list_alt_rounded, size: 18),
+      //     label: const Text('Open Staff Roster'),
+      //   ),
+      // ],
     );
   }
 
@@ -92,6 +91,7 @@ class _StaffScreenState extends State<StaffScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final pureDark =
         (Get.isRegistered<ThemeController>() &&
             Get.find<ThemeController>().isPureDark) ||
@@ -110,7 +110,29 @@ class _StaffScreenState extends State<StaffScreen> {
           leadingWidth: AppLogoDrawerButton.barLeadingWidth,
           titleSpacing: AppLogoDrawerButton.barTitleSpacing,
           leading: AppLogoDrawerButton.auto(context),
-          title: const Text('Staff'),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Staff',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                'RBAC Roles & Branch Roster',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(1),
             child: Divider(
@@ -119,28 +141,18 @@ class _StaffScreenState extends State<StaffScreen> {
               color: borderColor.withValues(alpha: 0.65),
             ),
           ),
-          actions: [
-            AppBarActionButton(
-              icon: Icons.list_alt_rounded,
-              tooltip: 'Full Staff Directory',
-              isAccent: true,
-              onPressed: () {
-                HapticUtils.light();
-                Get.toNamed(AppConstants.staffListManagement);
-              },
-            ),
-            // Preserved Refresh action for reuse:
-            // const SizedBox(width: 8),
-            // AppBarActionButton(
-            //   icon: Icons.refresh_rounded,
-            //   tooltip: 'Refresh',
-            //   onPressed: () {
-            //     HapticUtils.light();
-            //     _load();
-            //   },
-            // ),
-            const SizedBox(width: 12),
-          ],
+          // Preserved Refresh action for reuse:
+          // actions: [
+          //   AppBarActionButton(
+          //     icon: Icons.refresh_rounded,
+          //     tooltip: 'Refresh',
+          //     onPressed: () {
+          //       HapticUtils.light();
+          //       _load();
+          //     },
+          //   ),
+          //   const SizedBox(width: 12),
+          // ],
         ),
         body: RefreshIndicator(
           onRefresh: _load,
@@ -269,84 +281,146 @@ class _StaffScreenState extends State<StaffScreen> {
                         title: 'No staff members found',
                       )
                     else
-                      ...preview.map((raw) {
-                        final s = Map<String, dynamic>.from(raw as Map);
-                        final name =
-                            (s['name'] ??
-                                    '${s['first_name'] ?? ''} ${s['surname'] ?? ''}')
-                                .toString()
-                                .trim();
-                        final cat = (s['staff_category'] ?? 'Staff').toString();
-                        final isActive = s['status'] == 1;
-                        final initial = name.isNotEmpty
-                            ? name[0].toUpperCase()
-                            : 'S';
-
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: Material(
-                            color: cardColor,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                              side: BorderSide(color: borderColor),
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: ListTile(
-                              onTap: () {
-                                HapticUtils.light();
-                                _openStaffDetail(s);
-                              },
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 8,
-                              ),
-                              leading: Container(
-                                width: 44,
-                                height: 44,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: scheme.primary.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  initial,
-                                  style: TextStyle(
-                                    color: scheme.primary,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 16,
-                                  ),
-                                ),
-                              ),
-                              title: Text(
-                                name.isNotEmpty ? name : 'Staff Member',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              subtitle: Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: Text(
-                                  '$cat • ${s['phone'] ?? 'No phone'}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              trailing: HospitalStatusBadge(
-                                label: isActive ? 'Active' : 'Inactive',
-                                color: isActive
-                                    ? AppTheme.successColor
-                                    : AppTheme.warningColor,
-                              ),
-                            ),
-                          ),
+                      ...preview.asMap().entries.map((entry) {
+                        final s = Map<String, dynamic>.from(entry.value as Map);
+                        return _buildStaffPreviewCard(
+                          context,
+                          s,
+                          index: entry.key,
+                          isDark: isDark,
+                          pureDark: pureDark,
                         );
                       }),
                   ],
                 );
               }),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStaffPreviewCard(
+    BuildContext context,
+    Map<String, dynamic> s, {
+    required int index,
+    required bool isDark,
+    required bool pureDark,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final name = (s['name'] ?? '${s['first_name'] ?? ''} ${s['surname'] ?? ''}')
+        .toString()
+        .trim();
+    final cat = (s['staff_category'] ?? 'Staff').toString().trim();
+    final phone = (s['phone'] ?? '').toString().trim();
+    final empNo = (s['employee_number'] ?? '').toString().trim();
+    final isActive = s['status'] == 1;
+    final statusLabel = isActive ? 'Active' : 'Inactive';
+    final statusTone = AppTheme.statusColor(statusLabel);
+
+    final accents = [
+      scheme.primary,
+      AppTheme.tealAccent,
+      AppTheme.tertiaryColor,
+      AppTheme.secondaryColor,
+    ];
+    final accent = accents[index % accents.length];
+    final initial = name.isNotEmpty ? name[0].toUpperCase() : 'S';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: pureDark ? AppTheme.pureDarkContainerHigh : scheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            HapticUtils.light();
+            _openStaffDetail(s);
+          },
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: pureDark
+                    ? AppTheme.pureDarkBorderColor
+                    : scheme.outlineVariant,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: isDark ? 0.18 : 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: accent.withValues(alpha: 0.28)),
+                  ),
+                  child: Text(
+                    initial,
+                    style: TextStyle(
+                      color: isDark
+                          ? Color.lerp(accent, Colors.white, 0.25)
+                          : accent,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name.isNotEmpty ? name : 'Staff Member',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14.5,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        phone.isNotEmpty ? '$cat • $phone' : cat,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      if (empNo.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          empNo,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: isDark
+                                ? Color.lerp(scheme.primary, Colors.white, 0.25)
+                                : scheme.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                HospitalStatusBadge(label: statusLabel, color: statusTone),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
           ),
         ),
       ),

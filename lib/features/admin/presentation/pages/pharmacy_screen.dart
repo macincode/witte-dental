@@ -11,7 +11,6 @@ import 'package:witte_dental_pms/features/pharmacy/data/api/pharmacy_api_service
 import 'package:witte_dental_pms/features/phase2/presentation/pages/loyalty_membership_screen.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
-import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
 import '../../../shared/widgets/network_aware_widget.dart';
 
@@ -101,6 +100,7 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final pureDark =
         (Get.isRegistered<ThemeController>() &&
             Get.find<ThemeController>().isPureDark) ||
@@ -121,7 +121,29 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
           leadingWidth: AppLogoDrawerButton.barLeadingWidth,
           titleSpacing: AppLogoDrawerButton.barTitleSpacing,
           leading: AppLogoDrawerButton.auto(context),
-          title: const Text('Pharmacy'),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Pharmacy',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                'Formulary, Unit Pricing & Stock',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(1),
             child: Divider(
@@ -130,28 +152,18 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
               color: borderColor.withValues(alpha: 0.65),
             ),
           ),
-          actions: [
-            AppBarActionButton(
-              icon: Icons.list_alt_rounded,
-              tooltip: 'Full Medicines List',
-              isAccent: true,
-              onPressed: () {
-                HapticUtils.light();
-                Get.toNamed(AppConstants.pharmacyListManagement);
-              },
-            ),
-            // Preserved Refresh action for reuse:
-            // const SizedBox(width: 8),
-            // AppBarActionButton(
-            //   icon: Icons.refresh_rounded,
-            //   tooltip: 'Refresh',
-            //   onPressed: () {
-            //     HapticUtils.light();
-            //     _loadData();
-            //   },
-            // ),
-            const SizedBox(width: 12),
-          ],
+          // Preserved Refresh action for reuse:
+          // actions: [
+          //   AppBarActionButton(
+          //     icon: Icons.refresh_rounded,
+          //     tooltip: 'Refresh',
+          //     onPressed: () {
+          //       HapticUtils.light();
+          //       _loadData();
+          //     },
+          //   ),
+          //   const SizedBox(width: 12),
+          // ],
         ),
         body: RefreshIndicator(
           onRefresh: _loadData,
@@ -270,61 +282,130 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
                 else
                   ...preview.map((raw) {
                     final item = Map<String, dynamic>.from(raw as Map);
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Material(
-                        color: cardColor,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          side: BorderSide(color: borderColor),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: ListTile(
-                          onTap: () {
-                            HapticUtils.light();
-                            _openDetail(item);
-                          },
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          leading: Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: scheme.primary.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              Icons.medication_rounded,
-                              color: scheme.primary,
-                              size: 21,
-                            ),
-                          ),
-                          title: Text(
-                            (item['name'] ?? 'Medicine').toString(),
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              '${item['category_name'] ?? 'General'} • ₹${item['price'] ?? 0} • Stock: ${item['available_stock'] ?? item['stock'] ?? 0}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          trailing: Icon(
-                            Icons.chevron_right_rounded,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
+                    return _buildMedicinePreviewCard(
+                      context,
+                      item,
+                      isDark: isDark,
+                      pureDark: pureDark,
                     );
                   }),
               ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMedicinePreviewCard(
+    BuildContext context,
+    Map<String, dynamic> item, {
+    required bool isDark,
+    required bool pureDark,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final avail =
+        int.tryParse((item['available_stock'] ?? item['stock'] ?? 0).toString()) ??
+        0;
+    final stockLabel = avail <= 0
+        ? 'Out of Stock'
+        : (avail <= 10 ? 'Low Stock' : 'In Stock');
+    final stockTone = AppTheme.statusColor(stockLabel);
+    final name = (item['sub_name'] ?? item['name'] ?? 'Medicine')
+        .toString()
+        .trim();
+    final category = (item['category_name'] ?? 'General').toString().trim();
+    final price = (item['price'] ?? '0').toString();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: pureDark ? AppTheme.pureDarkContainerHigh : scheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            HapticUtils.light();
+            _openDetail(item);
+          },
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: pureDark
+                    ? AppTheme.pureDarkBorderColor
+                    : scheme.outlineVariant,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: stockTone.withValues(alpha: isDark ? 0.18 : 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: stockTone.withValues(alpha: 0.28),
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.medication_rounded,
+                    color: isDark
+                        ? Color.lerp(stockTone, Colors.white, 0.25)
+                        : stockTone,
+                    size: 21,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name.isNotEmpty ? name : 'Medicine',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14.5,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '$category • ₹$price',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Available: $avail units',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: isDark
+                              ? Color.lerp(stockTone, Colors.white, 0.25)
+                              : stockTone,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                HospitalStatusBadge(label: stockLabel, color: stockTone),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
           ),
         ),
       ),

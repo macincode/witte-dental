@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 import 'package:witte_dental_pms/core/constants/app_constants.dart';
+import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
+import 'package:witte_dental_pms/core/utils/haptic_utils.dart';
 import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
@@ -63,47 +65,84 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
     Get.offAllNamed(authController.getDashboardRouteForCurrentUser());
   }
 
+  bool _isPureDark(BuildContext context) {
+    return (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        Theme.of(context).scaffoldBackgroundColor ==
+            AppTheme.pureDarkBackgroundColor;
+  }
+
+  Color _resolvedCardColor(BuildContext context) {
+    final theme = Theme.of(context);
+    if (_isPureDark(context)) return AppTheme.pureDarkContainerHigh;
+    if (theme.brightness == Brightness.dark) {
+      return AppTheme.darkThemeSurfaceColor;
+    }
+    return AppTheme.lightThemeSurfaceColor;
+  }
+
+  Color _resolvedBorderColor(BuildContext context) {
+    if (_isPureDark(context)) return AppTheme.pureDarkBorderColor;
+    return Theme.of(context).colorScheme.outlineVariant;
+  }
+
+  BoxDecoration _dashboardCardDecoration(
+    BuildContext context, {
+    double radius = 20,
+    Color? cardColor,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pureDark = _isPureDark(context);
+    return BoxDecoration(
+      color: cardColor ?? _resolvedCardColor(context),
+      borderRadius: BorderRadius.circular(radius),
+      border: Border.all(color: _resolvedBorderColor(context)),
+      boxShadow: isDark || pureDark
+          ? null
+          : [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final backgroundColor = Theme.of(context).scaffoldBackgroundColor;
-    final cardColor = Theme.of(context).colorScheme.surface;
+    final cardColor = _resolvedCardColor(context);
     final textColor = Theme.of(context).colorScheme.onSurface;
 
     return Scaffold(
       backgroundColor: backgroundColor,
       body: Obx(() {
         if (_controller.isLoading) {
-          return Column(
-            children: [
-              _buildFallbackAppBar(context, isDark),
-              Expanded(
-                child: Center(
-                  child: CircularProgressIndicator(color: _primaryBlue),
-                ),
-              ),
-            ],
+          return Scaffold(
+            backgroundColor: backgroundColor,
+            appBar: _buildFallbackAppBar(context, isDark),
+            body: Center(
+              child: CircularProgressIndicator(color: _primaryBlue),
+            ),
           );
         }
 
         if (_controller.errorMessage.isNotEmpty) {
-          return Column(
-            children: [
-              _buildFallbackAppBar(context, isDark),
-              Expanded(
-                child: _buildErrorState(context, _controller.errorMessage),
-              ),
-            ],
+          return Scaffold(
+            backgroundColor: backgroundColor,
+            appBar: _buildFallbackAppBar(context, isDark),
+            body: _buildErrorState(context, _controller.errorMessage),
           );
         }
 
         final data = _controller.dashboardData;
         if (data == null) {
-          return Column(
-            children: [
-              _buildFallbackAppBar(context, isDark),
-              Expanded(child: _buildEmptyState(context, textColor)),
-            ],
+          return Scaffold(
+            backgroundColor: backgroundColor,
+            appBar: _buildFallbackAppBar(context, isDark),
+            body: _buildEmptyState(context, textColor),
           );
         }
 
@@ -359,87 +398,198 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
   // --- UI Components ---
 
   Widget _buildSliverAppBar(BuildContext context, bool isDark, String title) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final pureDark = _isPureDark(context);
+    final appBarBg = pureDark
+        ? AppTheme.pureDarkBackgroundColor
+        : scheme.surface;
+    final borderColor = _resolvedBorderColor(context);
+
     return SliverAppBar(
       floating: true,
       pinned: true,
       elevation: 0,
-      backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+      surfaceTintColor: Colors.transparent,
+      backgroundColor: appBarBg,
       leading: IconButton(
+        tooltip: 'Back to branches',
         icon: Icon(
           Icons.arrow_back_ios_new_rounded,
-          color: isDark ? Colors.white : Colors.black87,
+          color: scheme.onSurface,
+          size: 20,
         ),
-        onPressed: Get.back,
+        onPressed: () {
+          HapticUtils.light();
+          Get.back();
+        },
       ),
-      title: Text(
-        title,
-        style: TextStyle(
-          color: isDark ? Colors.white : Colors.black87,
-          fontWeight: FontWeight.bold,
-          fontSize: 20,
-        ),
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w800,
+              fontSize: 17.5,
+            ),
+          ),
+          Text(
+            'Branch analytics & operations',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              fontSize: 11.5,
+            ),
+          ),
+        ],
       ),
       actions: [
-        IconButton(
-          tooltip: 'Calendar & Schedule',
-          icon: Icon(Icons.calendar_month_outlined, color: _primaryBlue),
-          onPressed: () => _showCalendarScheduleSheet(context),
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: Tooltip(
+            message: 'Calendar & Schedule',
+            child: InkWell(
+              onTap: () {
+                HapticUtils.light();
+                _showCalendarScheduleSheet(context);
+              },
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: scheme.primary.withValues(alpha: 0.25),
+                  ),
+                ),
+                child: Icon(
+                  Icons.calendar_month_outlined,
+                  color: scheme.primary,
+                  size: 20,
+                ),
+              ),
+            ),
+          ),
         ),
       ],
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1),
+        child: Divider(
+          height: 1,
+          thickness: 0.8,
+          color: borderColor.withValues(alpha: 0.65),
+        ),
+      ),
     );
   }
 
   void _showCalendarScheduleSheet(BuildContext context) {
     final data = _controller.dashboardData;
     final currentMonth = data?.calendarData.currentMonth ?? 'Schedule';
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final sheetBg = _isPureDark(context)
+        ? AppTheme.pureDarkBackgroundColor
+        : scheme.surface;
+    final borderColor = _resolvedBorderColor(context);
 
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
+      backgroundColor: sheetBg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (ctx) => SafeArea(
         child: DraggableScrollableSheet(
           expand: false,
-          initialChildSize: 0.78,
+          initialChildSize: 0.8,
           minChildSize: 0.45,
           maxChildSize: 0.94,
-          builder: (_, scrollCtrl) => ListView(
-            controller: scrollCtrl,
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          builder: (_, scrollCtrl) => Column(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Branch Schedule • $currentMonth',
-                          style: Theme.of(ctx).textTheme.titleLarge,
-                        ),
-                        Text(
-                          widget.hospitalName,
-                          style: Theme.of(ctx).textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  FilledButton.icon(
-                    onPressed: () {
-                      Navigator.of(ctx).pop();
-                      Get.toNamed(AppConstants.appointmentListManagement);
-                    },
-                    icon: const Icon(Icons.list_alt_rounded, size: 16),
-                    label: const Text('All Visits'),
-                  ),
-                ],
+              const SizedBox(height: 10),
+              Container(
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: scheme.onSurfaceVariant.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(999),
+                ),
               ),
-              const SizedBox(height: 12),
-              Obx(
-                () => AppointmentCalendarCard(
-                  appointmentsByDate: _controller.appointmentsByDate,
-                  isLoading: _controller.calendarLoading,
-                  onMonthChanged: (m) => _controller.loadDashboard(month: m),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.calendar_month_rounded,
+                        color: scheme.primary,
+                        size: 20,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Branch Schedule • $currentMonth',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(ctx).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          Text(
+                            widget.hospitalName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton.icon(
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        Get.toNamed(AppConstants.appointmentListManagement);
+                      },
+                      icon: const Icon(Icons.list_alt_rounded, size: 16),
+                      label: const Text('All Visits'),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(height: 1, color: borderColor.withValues(alpha: 0.7)),
+              Expanded(
+                child: ListView(
+                  controller: scrollCtrl,
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
+                  children: [
+                    Obx(
+                      () => AppointmentCalendarCard(
+                        appointmentsByDate: _controller.appointmentsByDate,
+                        isLoading: _controller.calendarLoading,
+                        onMonthChanged: (m) =>
+                            _controller.loadDashboard(month: m),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -510,97 +660,166 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
     required Color accentColor,
   }) {
     final theme = Theme.of(context);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.schedule_rounded, size: 18, color: accentColor),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+    final scheme = theme.colorScheme;
+    final borderColor = _resolvedBorderColor(context);
+
+    return Container(
+      decoration: _dashboardCardDecoration(context, radius: 20),
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Icons.schedule_rounded, size: 16, color: accentColor),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                TextButton(
-                  onPressed: () =>
-                      Get.toNamed(AppConstants.appointmentListManagement),
-                  child: const Text('View All'),
+              ),
+              TextButton(
+                onPressed: () =>
+                    Get.toNamed(AppConstants.appointmentListManagement),
+                child: const Text('View All'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (items.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                emptyLabel,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
                 ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            if (items.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Text(emptyLabel, style: theme.textTheme.bodySmall),
-              )
-            else
-              ...items.take(5).map((raw) {
-                final m = raw is Map
-                    ? Map<String, dynamic>.from(raw)
-                    : <String, dynamic>{};
-                final patient =
-                    (m['patient_name'] ??
-                            '${m['patient_first_name'] ?? ''} ${m['patient_surname'] ?? ''}')
-                        .toString()
-                        .trim();
-                final doctor = formatDoctorName(m['doctor_name']);
-                final treatment = formatTreatmentSummary(m);
-                final date = formatAppointmentDate(m['appointment_date']);
-                final time = (m['appointment_time'] ?? '').toString();
-                final status =
-                    (m['status'] ?? m['appointment_status'] ?? 'pending')
-                        .toString();
-                return ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  onTap: () => HospitalDetailSheet.show(
-                    context,
-                    title: patient.isNotEmpty ? patient : 'Patient Visit',
-                    subtitle: '$date ${time.isNotEmpty ? '• $time' : ''}',
-                    badge: status,
-                    icon: Icons.calendar_today_rounded,
-                    fields: [
-                      HospitalDetailField(label: 'Treatment', value: treatment),
-                      HospitalDetailField(label: 'Doctor', value: doctor),
-                      HospitalDetailField(
-                        label: 'Time',
-                        value: time.isNotEmpty ? time : 'Scheduled',
+              ),
+            )
+          else
+            ...items.take(5).map((raw) {
+              final m = raw is Map
+                  ? Map<String, dynamic>.from(raw)
+                  : <String, dynamic>{};
+              final patient =
+                  (m['patient_name'] ??
+                          '${m['patient_first_name'] ?? ''} ${m['patient_surname'] ?? ''}')
+                      .toString()
+                      .trim();
+              final doctor = formatDoctorName(m['doctor_name']);
+              final treatment = formatTreatmentSummary(m);
+              final date = formatAppointmentDate(m['appointment_date']);
+              final time = (m['appointment_time'] ?? '').toString();
+              final status =
+                  (m['status'] ?? m['appointment_status'] ?? 'pending')
+                      .toString();
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Material(
+                  color: scheme.surfaceContainerHighest.withValues(alpha: 0.35),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    side: BorderSide(color: borderColor.withValues(alpha: 0.6)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => HospitalDetailSheet.show(
+                      context,
+                      title: patient.isNotEmpty ? patient : 'Patient Visit',
+                      subtitle: '$date ${time.isNotEmpty ? '• $time' : ''}',
+                      badge: status,
+                      icon: Icons.calendar_today_rounded,
+                      fields: [
+                        HospitalDetailField(
+                          label: 'Treatment',
+                          value: treatment,
+                        ),
+                        HospitalDetailField(label: 'Doctor', value: doctor),
+                        HospitalDetailField(
+                          label: 'Time',
+                          value: time.isNotEmpty ? time : 'Scheduled',
+                        ),
+                      ],
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
                       ),
-                    ],
-                  ),
-                  leading: CircleAvatar(
-                    radius: 16,
-                    backgroundColor: accentColor.withValues(alpha: 0.12),
-                    child: Icon(
-                      Icons.person_outline_rounded,
-                      size: 16,
-                      color: accentColor,
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 17,
+                            backgroundColor:
+                                accentColor.withValues(alpha: 0.14),
+                            child: Icon(
+                              Icons.person_outline_rounded,
+                              size: 16,
+                              color: accentColor,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  patient.isNotEmpty ? patient : 'Patient',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  [
+                                    if (time.isNotEmpty) time,
+                                    doctor,
+                                    treatment,
+                                  ].join(' • '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          HospitalStatusBadge(label: status),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 18,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                  title: Text(
-                    patient.isNotEmpty ? patient : 'Patient',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    '$doctor • $treatment',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  trailing: HospitalStatusBadge(label: status),
-                );
-              }),
-          ],
-        ),
+                ),
+              );
+            }),
+        ],
       ),
     );
   }
@@ -610,57 +829,61 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
     List<PopularTreatment> popular,
   ) {
     final theme = Theme.of(context);
-    return Wrap(
-      spacing: 10,
-      runSpacing: 10,
-      children: popular.take(6).map((item) {
-        return SizedBox(
-          width: (MediaQuery.of(context).size.width - 50) / 2,
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 14,
-                        backgroundColor: _purple.withValues(alpha: 0.14),
-                        child: Text(
-                          '${item.count}',
-                          style: TextStyle(
-                            color: _purple,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final itemWidth = ((constraints.maxWidth - 10) / 2).clamp(120.0, 260.0);
+        return Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: popular.take(6).map((item) {
+            return SizedBox(
+              width: itemWidth,
+              child: Container(
+                decoration: _dashboardCardDecoration(context, radius: 18),
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 14,
+                          backgroundColor: _purple.withValues(alpha: 0.14),
+                          child: Text(
+                            '${item.count}',
+                            style: TextStyle(
+                              color: _purple,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
-                      ),
-                      const Spacer(),
-                      Text(
-                        '${item.percentage.toStringAsFixed(0)}%',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: _purple,
-                          fontWeight: FontWeight.w700,
+                        const Spacer(),
+                        Text(
+                          '${item.percentage.toStringAsFixed(0)}%',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: _purple,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    item.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w600,
+                      ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 8),
+                    Text(
+                      item.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ),
+            );
+          }).toList(),
         );
-      }).toList(),
+      },
     );
   }
 
@@ -669,14 +892,22 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
     String title,
     Color textColor,
   ) {
-    return Text(
-      title,
-      style: TextStyle(
-        fontSize: 18,
-        fontWeight: FontWeight.bold,
-        color: textColor,
-        letterSpacing: 0.5,
-      ),
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 16.5,
+              fontWeight: FontWeight.w800,
+              color: textColor,
+              letterSpacing: -0.2,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -770,25 +1001,20 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
   ) {
     final isUp = trend == 'up';
     final trendIcon = isUp
-        ? Icons.trending_up
-        : (trend == 'down' ? Icons.trending_down : Icons.remove);
+        ? Icons.trending_up_rounded
+        : (trend == 'down' ? Icons.trending_down_rounded : Icons.remove_rounded);
     final trendColor = isUp
-        ? Colors.green
-        : (trend == 'down' ? Colors.red : Colors.grey);
+        ? AppTheme.successColor
+        : (trend == 'down'
+              ? AppTheme.errorColor
+              : Theme.of(context).colorScheme.onSurfaceVariant);
 
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          if (!isDark)
-            BoxShadow(
-              color: Colors.grey.withValues(alpha: 0.08),
-              blurRadius: 15,
-              offset: const Offset(0, 5),
-            ),
-        ],
+      decoration: _dashboardCardDecoration(
+        context,
+        radius: 20,
+        cardColor: cardColor,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -800,12 +1026,23 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: accentColor.withValues(alpha: 0.1),
-                  shape: BoxShape.circle,
+                  color: accentColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(icon, color: accentColor, size: 18),
               ),
-              if (trend != 'flat') Icon(trendIcon, color: trendColor, size: 20),
+              if (trend != 'flat')
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: trendColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Icon(trendIcon, color: trendColor, size: 15),
+                ),
             ],
           ),
           const SizedBox(height: 12),
@@ -816,8 +1053,8 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
               value,
               maxLines: 1,
               style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
+                fontSize: 21,
+                fontWeight: FontWeight.w800,
                 color: textColor,
               ),
             ),
@@ -829,7 +1066,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 12,
-              color: isDark ? Colors.grey[400] : Colors.grey[600],
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -853,17 +1090,10 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
     return Container(
       height: 300,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          if (!isDark)
-            BoxShadow(
-              color: Colors.grey.withValues(alpha: 0.08),
-              blurRadius: 15,
-              offset: const Offset(0, 5),
-            ),
-        ],
+      decoration: _dashboardCardDecoration(
+        context,
+        radius: 22,
+        cardColor: cardColor,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -871,48 +1101,60 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Total Revenue',
-                    style: TextStyle(
-                      color: isDark ? Colors.grey[400] : Colors.grey[600],
-                      fontSize: 12,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Total Revenue',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        fontSize: 12,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '₹${chartData.totalRevenue}',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: textColor,
+                    const SizedBox(height: 4),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        '₹${chartData.totalRevenue}',
+                        maxLines: 1,
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: textColor,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color:
-                      (chartData.growthPercentage >= 0
-                              ? Colors.green
-                              : Colors.red)
-                          .withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  '${chartData.growthPercentage >= 0 ? '↑' : '↓'} ${chartData.growthPercentage.abs().toStringAsFixed(1)}% · 6M',
-                  style: TextStyle(
-                    color: chartData.growthPercentage >= 0
-                        ? Colors.green
-                        : Colors.red,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color:
+                        (chartData.growthPercentage >= 0
+                                ? Colors.green
+                                : Colors.red)
+                            .withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${chartData.growthPercentage >= 0 ? '↑' : '↓'} ${chartData.growthPercentage.abs().toStringAsFixed(1)}% · 6M',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: chartData.growthPercentage >= 0
+                          ? Colors.green
+                          : Colors.red,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
               ),
@@ -996,17 +1238,10 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
   ) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          if (Theme.of(context).brightness == Brightness.light)
-            BoxShadow(
-              color: Colors.grey.withValues(alpha: 0.08),
-              blurRadius: 15,
-              offset: const Offset(0, 5),
-            ),
-        ],
+      decoration: _dashboardCardDecoration(
+        context,
+        radius: 20,
+        cardColor: cardColor,
       ),
       child: Column(
         children: [
@@ -1021,7 +1256,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                     height: 80,
                     child: CircularProgressIndicator(
                       value: percent,
-                      backgroundColor: color.withValues(alpha: 0.1),
+                      backgroundColor: color.withValues(alpha: 0.12),
                       color: color,
                       strokeWidth: 8,
                       strokeCap: StrokeCap.round,
@@ -1043,8 +1278,10 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
           const SizedBox(height: 12),
           Text(
             title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: Colors.grey[600],
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
@@ -1067,27 +1304,28 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
     if (male.count == 0 && female.count == 0 && ageGroups.isEmpty) {
       return Container(
         padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: cardColor,
-          borderRadius: BorderRadius.circular(20),
+        decoration: _dashboardCardDecoration(
+          context,
+          radius: 20,
+          cardColor: cardColor,
         ),
-        child: const Center(child: Text('No demographic data yet')),
+        child: Center(
+          child: Text(
+            'No demographic data yet',
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
       );
     }
 
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          if (Theme.of(context).brightness == Brightness.light)
-            BoxShadow(
-              color: Colors.grey.withValues(alpha: 0.08),
-              blurRadius: 15,
-              offset: const Offset(0, 5),
-            ),
-        ],
+      decoration: _dashboardCardDecoration(
+        context,
+        radius: 22,
+        cardColor: cardColor,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1224,18 +1462,30 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
     bool isDark,
   ) {
     if (activities.isEmpty) {
-      return Center(
-        child: Text(
-          'No recent activities',
-          style: TextStyle(color: Colors.grey[500]),
+      return Container(
+        padding: const EdgeInsets.all(20),
+        decoration: _dashboardCardDecoration(
+          context,
+          radius: 20,
+          cardColor: cardColor,
+        ),
+        child: Center(
+          child: Text(
+            'No recent activities',
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
         ),
       );
     }
 
+    final borderColor = _resolvedBorderColor(context);
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(24),
+      decoration: _dashboardCardDecoration(
+        context,
+        radius: 22,
+        cardColor: cardColor,
       ),
       child: ListView.separated(
         shrinkWrap: true,
@@ -1243,7 +1493,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
         itemCount: activities.length,
         separatorBuilder: (c, i) => Divider(
           height: 1,
-          color: isDark ? Colors.grey[800] : Colors.grey[100],
+          color: borderColor.withValues(alpha: 0.6),
         ),
         itemBuilder: (context, index) {
           final activity = activities[index];
@@ -1254,7 +1504,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: _lightBlue.withValues(alpha: 0.1),
+                    color: _lightBlue.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
@@ -1279,7 +1529,10 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                       const SizedBox(height: 4),
                       Text(
                         activity.time,
-                        style: TextStyle(color: Colors.grey[500], fontSize: 12),
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontSize: 12,
+                        ),
                       ),
                     ],
                   ),
@@ -1302,11 +1555,19 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
     if (treatments.isEmpty) {
       return Container(
         padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: cardColor,
-          borderRadius: BorderRadius.circular(20),
+        decoration: _dashboardCardDecoration(
+          context,
+          radius: 20,
+          cardColor: cardColor,
         ),
-        child: const Center(child: Text('No treatment data available')),
+        child: Center(
+          child: Text(
+            'No treatment data available',
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
       );
     }
 
@@ -1314,17 +1575,10 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
 
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          if (!isDark)
-            BoxShadow(
-              color: Colors.grey.withValues(alpha: 0.08),
-              blurRadius: 15,
-              offset: const Offset(0, 5),
-            ),
-        ],
+      decoration: _dashboardCardDecoration(
+        context,
+        radius: 22,
+        cardColor: cardColor,
       ),
       child: Column(
         children: treatments.take(5).map((treatment) {
@@ -1401,27 +1655,28 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
     if (doctors.isEmpty) {
       return Container(
         padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: cardColor,
-          borderRadius: BorderRadius.circular(20),
+        decoration: _dashboardCardDecoration(
+          context,
+          radius: 20,
+          cardColor: cardColor,
         ),
-        child: const Center(child: Text('No doctor performance data')),
+        child: Center(
+          child: Text(
+            'No doctor performance data',
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
       );
     }
 
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          if (!isDark)
-            BoxShadow(
-              color: Colors.grey.withValues(alpha: 0.08),
-              blurRadius: 15,
-              offset: const Offset(0, 5),
-            ),
-        ],
+      decoration: _dashboardCardDecoration(
+        context,
+        radius: 22,
+        cardColor: cardColor,
       ),
       child: Column(
         children: doctors.map((doctor) {
@@ -1513,17 +1768,10 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
   ) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          if (Theme.of(context).brightness == Brightness.light)
-            BoxShadow(
-              color: Colors.grey.withValues(alpha: 0.08),
-              blurRadius: 15,
-              offset: const Offset(0, 5),
-            ),
-        ],
+      decoration: _dashboardCardDecoration(
+        context,
+        radius: 20,
+        cardColor: cardColor,
       ),
       child: Column(
         children: [
@@ -1538,7 +1786,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
           Text(
             'Retention Rate',
             style: TextStyle(
-              color: Colors.grey[600],
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
@@ -1602,17 +1850,10 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
   ) {
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          if (Theme.of(context).brightness == Brightness.light)
-            BoxShadow(
-              color: Colors.grey.withValues(alpha: 0.08),
-              blurRadius: 15,
-              offset: const Offset(0, 5),
-            ),
-        ],
+      decoration: _dashboardCardDecoration(
+        context,
+        radius: 20,
+        cardColor: cardColor,
       ),
       child: Column(
         children: [
@@ -1627,7 +1868,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
           Text(
             'Collection Rate',
             style: TextStyle(
-              color: Colors.grey[600],
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
@@ -1683,11 +1924,19 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
     if (peakHours.isEmpty) {
       return Container(
         padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: cardColor,
-          borderRadius: BorderRadius.circular(20),
+        decoration: _dashboardCardDecoration(
+          context,
+          radius: 20,
+          cardColor: cardColor,
         ),
-        child: const Center(child: Text('No peak hours data')),
+        child: Center(
+          child: Text(
+            'No peak hours data',
+            style: TextStyle(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
       );
     }
 
@@ -1697,17 +1946,10 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
 
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          if (!isDark)
-            BoxShadow(
-              color: Colors.grey.withValues(alpha: 0.08),
-              blurRadius: 15,
-              offset: const Offset(0, 5),
-            ),
-        ],
+      decoration: _dashboardCardDecoration(
+        context,
+        radius: 22,
+        cardColor: cardColor,
       ),
       child: Column(
         children: peakHours.map((hour) {
@@ -1809,24 +2051,29 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Text(
-                        'HOSPITAL DASHBOARD',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
+                    Flexible(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: const Text(
+                          'HOSPITAL DASHBOARD',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
@@ -1837,6 +2084,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: const Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
                             Icons.check_circle,
@@ -1885,54 +2133,112 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                   ],
                 ),
                 const SizedBox(height: 20),
-                Divider(color: Colors.white.withValues(alpha: 0.2)),
-                const SizedBox(height: 10),
+                Divider(color: Colors.white.withValues(alpha: 0.22)),
+                const SizedBox(height: 12),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'OPERATIONAL STATUS',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.6),
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'OPERATIONAL STATUS',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.7),
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 2),
-                        const Text(
-                          'Fully Operational',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
+                          const SizedBox(height: 2),
+                          const Text(
+                            'Fully Operational',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          'LAST UPDATED',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.6),
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: () {
+                        HapticUtils.light();
+                        _showCalendarScheduleSheet(context);
+                      },
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.28),
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        const Text(
-                          'Just now',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.calendar_month_rounded,
+                              size: 14,
+                              color: Colors.white,
+                            ),
+                            SizedBox(width: 6),
+                            Text(
+                              'Schedule',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    InkWell(
+                      onTap: () {
+                        HapticUtils.light();
+                        Get.toNamed(AppConstants.appointmentListManagement);
+                      },
+                      borderRadius: BorderRadius.circular(12),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.list_alt_rounded,
+                              size: 14,
+                              color: _primaryBlue,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'Visits',
+                              style: TextStyle(
+                                color: _primaryBlue,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -1961,12 +2267,10 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
       children: [
         Container(
           padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: cardColor,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(
-              color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
-            ),
+          decoration: _dashboardCardDecoration(
+            context,
+            radius: 20,
+            cardColor: cardColor,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1974,14 +2278,19 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Revenue Streams (This Month)',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: textColor,
+                  Expanded(
+                    child: Text(
+                      'Revenue Streams (This Month)',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     '₹${revTotal.toStringAsFixed(0)}',
                     style: TextStyle(
@@ -1999,7 +2308,9 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                   height: 10,
                   child: revTotal <= 0
                       ? Container(
-                          color: isDark ? Colors.grey[800] : Colors.grey[200],
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.surfaceContainerHighest,
                         )
                       : Row(
                           children: [
@@ -2070,7 +2381,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
           crossAxisCount: 2,
           crossAxisSpacing: 12,
           mainAxisSpacing: 12,
-          childAspectRatio: 1.55,
+          childAspectRatio: 1.38,
           children: [
             _buildEnterpriseTile(
               title: 'Chairside & Queue',
@@ -2166,83 +2477,131 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
     required bool isDark,
     required VoidCallback onTap,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: cardColor,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: isDark ? Colors.grey.shade800 : Colors.grey.shade200,
-          ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Expanded(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.grey[400] : Colors.grey[600],
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: cardColor,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: _resolvedBorderColor(context)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(13),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: Icon(icon, size: 15, color: accent),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ],
+              ),
+              Text(
+                primary,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: textColor,
                 ),
-                Icon(icon, size: 16, color: accent),
-              ],
-            ),
-            Text(
-              primary,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: textColor,
               ),
-            ),
-            Text(
-              secondary,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w500,
-                color: accent,
+              Text(
+                secondary,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: accent,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
   PreferredSizeWidget _buildFallbackAppBar(BuildContext context, bool isDark) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final appBarBg = _isPureDark(context)
+        ? AppTheme.pureDarkBackgroundColor
+        : scheme.surface;
+    final borderColor = _resolvedBorderColor(context);
+
     return AppBar(
       elevation: 0,
-      backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+      surfaceTintColor: Colors.transparent,
+      backgroundColor: appBarBg,
       leading: IconButton(
+        tooltip: 'Back to branches',
         icon: Icon(
           Icons.arrow_back_ios_new_rounded,
-          color: isDark ? Colors.white : Colors.black87,
+          color: scheme.onSurface,
+          size: 20,
         ),
         onPressed: _goToDashboard,
       ),
-      title: Text(
-        widget.hospitalName,
-        style: TextStyle(
-          color: isDark ? Colors.white : Colors.black87,
-          fontWeight: FontWeight.bold,
-          fontSize: 20,
+      title: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            widget.hospitalName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: scheme.onSurface,
+              fontWeight: FontWeight.w800,
+              fontSize: 17.5,
+            ),
+          ),
+          Text(
+            'Branch analytics & operations',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              fontSize: 11.5,
+            ),
+          ),
+        ],
+      ),
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1),
+        child: Divider(
+          height: 1,
+          thickness: 0.8,
+          color: borderColor.withValues(alpha: 0.65),
         ),
       ),
     );
@@ -2255,10 +2614,18 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.dashboard_outlined,
-              size: 56,
-              color: _primaryBlue.withValues(alpha: 0.7),
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: _primaryBlue.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.dashboard_outlined,
+                size: 36,
+                color: _primaryBlue,
+              ),
             ),
             const SizedBox(height: 16),
             Text(
@@ -2273,25 +2640,28 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
             Text(
               'Unable to find dashboard details for ${widget.hospitalName}.',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
               children: [
                 OutlinedButton.icon(
                   onPressed: _controller.loadDashboard,
-                  icon: const Icon(Icons.refresh_rounded),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
                   label: const Text('Retry'),
                 ),
-                const SizedBox(width: 12),
                 ElevatedButton.icon(
                   onPressed: _goToDashboard,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _primaryBlue,
                     foregroundColor: Colors.white,
                   ),
-                  icon: const Icon(Icons.dashboard_rounded),
+                  icon: const Icon(Icons.dashboard_rounded, size: 18),
                   label: const Text('Go to Dashboard'),
                 ),
               ],
@@ -2309,34 +2679,43 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
-              Icons.error_outline_rounded,
-              size: 48,
-              color: Colors.redAccent,
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: AppTheme.errorColor.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.error_outline_rounded,
+                size: 36,
+                color: AppTheme.errorColor,
+              ),
             ),
             const SizedBox(height: 16),
             Text(
               error,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.redAccent),
+              style: const TextStyle(color: AppTheme.errorColor),
             ),
             const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
               children: [
                 OutlinedButton.icon(
                   onPressed: _controller.loadDashboard,
-                  icon: const Icon(Icons.refresh_rounded),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
                   label: const Text('Retry'),
                 ),
-                const SizedBox(width: 12),
                 ElevatedButton.icon(
                   onPressed: _goToDashboard,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _primaryBlue,
                     foregroundColor: Colors.white,
                   ),
-                  icon: const Icon(Icons.dashboard_rounded),
+                  icon: const Icon(Icons.dashboard_rounded, size: 18),
                   label: const Text('Go to Dashboard'),
                 ),
               ],
@@ -2369,12 +2748,31 @@ class _LifetimeMiniCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        Theme.of(context).scaffoldBackgroundColor ==
+            AppTheme.pureDarkBackgroundColor;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Theme.of(context).colorScheme.outlineVariant),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor),
+        boxShadow: isDark || pureDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.025),
+                  blurRadius: 8,
+                  offset: const Offset(0, 3),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2405,7 +2803,7 @@ class _LifetimeMiniCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 11,
-              color: isDark ? Colors.grey[400] : Colors.grey[600],
+              color: scheme.onSurfaceVariant,
               fontWeight: FontWeight.w500,
             ),
           ),

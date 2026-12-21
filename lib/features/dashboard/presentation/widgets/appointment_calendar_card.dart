@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/treatment_formatter.dart';
 import '../../../shared/widgets/hospital_ui.dart';
@@ -65,8 +67,35 @@ class _AppointmentCalendarCardState extends State<AppointmentCalendarCard> {
     final selectedAppointments = _selectedDateKey != null
         ? (widget.appointmentsByDate[_selectedDateKey] ?? const [])
         : const <Map<String, dynamic>>[];
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final cardColor = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : isDark
+        ? AppTheme.darkThemeSurfaceColor
+        : AppTheme.lightThemeSurfaceColor;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
 
-    return Card(
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor),
+        boxShadow: isDark || pureDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+      ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(

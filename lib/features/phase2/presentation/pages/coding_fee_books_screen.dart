@@ -95,7 +95,7 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      useSafeArea: true,
+      backgroundColor: Colors.transparent,
       builder: (_) => _MapProcedureSheet(api: _api, proc: proc),
     );
     if (saved == true && mounted) unawaited(_loadOverview());
@@ -105,10 +105,71 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
     final saved = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      useSafeArea: true,
+      backgroundColor: Colors.transparent,
       builder: (_) => _CreateFeeBookSheet(api: _api),
     );
     if (saved == true && mounted) unawaited(_loadOverview());
+  }
+
+  Color _systemColor(String system, ColorScheme scheme) {
+    switch (system.trim().toUpperCase()) {
+      case 'ICD-10':
+        return AppTheme.tealAccent;
+      case 'SNODENT':
+        return AppTheme.tertiaryColor;
+      case 'CDT':
+      default:
+        return scheme.primary;
+    }
+  }
+
+  Color _tierColor(String tier, ColorScheme scheme) {
+    switch (tier.trim().toLowerCase()) {
+      case 'corporate':
+        return AppTheme.tertiaryColor;
+      case 'insurance':
+        return AppTheme.tealAccent;
+      case 'branch':
+        return AppTheme.warningColor;
+      default:
+        return scheme.primary;
+    }
+  }
+
+  void _openCodeDetail(Map<String, dynamic> c, String sym) {
+    final sys = (c['code_system'] ?? 'CDT').toString().trim();
+    final fee = double.tryParse('${c['default_fee'] ?? 0}') ?? 0;
+    final exempt = c['gst_exempt'] == true || c['gst_exempt'] == 1;
+
+    HospitalDetailSheet.show(
+      context,
+      title: '${c['code'] ?? ''} · ${c['title'] ?? 'Clinical Code'}',
+      subtitle: '$sys • ${c['category'] ?? 'General'}',
+      badge: exempt ? 'Exempt 0%' : 'Taxable',
+      icon: Icons.menu_book_rounded,
+      fields: [
+        HospitalDetailField(
+          label: 'Coding System',
+          value: sys,
+          icon: Icons.code_rounded,
+        ),
+        HospitalDetailField(
+          label: 'Category',
+          value: (c['category'] ?? 'General').toString(),
+          icon: Icons.category_outlined,
+        ),
+        HospitalDetailField(
+          label: 'SAC / HSN Code',
+          value: (c['gst_sac'] ?? '999312').toString(),
+          icon: Icons.receipt_long_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Default Tariff',
+          value: fee > 0 ? '$sym${fee.round()}' : 'As per procedure',
+          icon: Icons.payments_outlined,
+        ),
+      ],
+    );
   }
 
   @override
@@ -116,25 +177,67 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
     final sym = _auth.currencySymbol;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final pureDark =
         (Get.isRegistered<ThemeController>() &&
             Get.find<ThemeController>().isPureDark) ||
         theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
-    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final headerColor = pureDark
+        ? AppTheme.pureDarkSurfaceColor
+        : scheme.surface;
+    final cardColor = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surface;
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
     final canEdit = _auth.isSuperAdmin || _auth.isAdmin || _auth.isStaff;
 
+    final query = _search.trim().toLowerCase();
+    final visibleCodes = _codes.where((c) {
+      final sys = (c['code_system'] ?? 'CDT').toString().trim().toUpperCase();
+      final matchesSys = _systemFilter == 'ALL' || sys == _systemFilter;
+      if (!matchesSys) return false;
+      if (query.isEmpty) return true;
+      final code = (c['code'] ?? '').toString().toLowerCase();
+      final title = (c['title'] ?? '').toString().toLowerCase();
+      final cat = (c['category'] ?? '').toString().toLowerCase();
+      return code.contains(query) || title.contains(query) || cat.contains(query);
+    }).toList();
+
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
+      backgroundColor: theme.scaffoldBackgroundColor,
+      drawer: RoleBasedDrawer.forScreen(context),
       appBar: AppBar(
-        backgroundColor: cardColor,
+        backgroundColor: headerColor,
         surfaceTintColor: Colors.transparent,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
-        title: const Text('Coding & Fee Books'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Coding & Fee Books',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              'CDT, ICD-10 & procedure fee schedules',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
         // Preserved Refresh action for reuse (with theme_aware_app_bar import):
         // actions: [
         //   AppBarActionButton(
@@ -154,6 +257,21 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
             children: [
               TabBar(
                 controller: _tabController,
+                dividerColor: Colors.transparent,
+                labelColor: isDark
+                    ? Color.lerp(scheme.primary, Colors.white, 0.25)
+                    : scheme.primary,
+                unselectedLabelColor: scheme.onSurfaceVariant,
+                indicatorColor: scheme.primary,
+                indicatorWeight: 2.5,
+                labelStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+                unselectedLabelStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
                 tabs: const [
                   Tab(text: 'Codes'),
                   Tab(text: 'Fee Books'),
@@ -171,9 +289,15 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
       ),
       floatingActionButton: canEdit
           ? FloatingActionButton.extended(
-              onPressed: _openCreateBookSheet,
+              onPressed: () {
+                HapticUtils.light();
+                _openCreateBookSheet();
+              },
               icon: const Icon(Icons.add_rounded),
-              label: const Text('New Fee Book'),
+              label: const Text(
+                'New Fee Book',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             )
           : null,
       body: _loading
@@ -184,141 +308,184 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
                 // Tab 0: CDT / ICD-10 / SNODENT Catalog
                 Column(
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-                      child: TextField(
-                        controller: _searchCtrl,
-                        decoration: InputDecoration(
-                          hintText: 'Search D2391, K02.9, Extraction...',
-                          prefixIcon: const Icon(Icons.search_rounded),
-                          isDense: true,
-                          suffixIcon: _search.isNotEmpty
-                              ? IconButton(
-                                  icon: const Icon(Icons.close_rounded),
-                                  onPressed: () {
-                                    _searchCtrl.clear();
-                                    setState(() => _search = '');
+                    Container(
+                      color: headerColor,
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                      child: Column(
+                        children: [
+                          TextField(
+                            controller: _searchCtrl,
+                            onChanged: (v) => setState(() => _search = v),
+                            onSubmitted: (v) {
+                              setState(() => _search = v);
+                              _loadOverview();
+                            },
+                            decoration: InputDecoration(
+                              hintText:
+                                  'Search D2391, K02.9, Extraction...',
+                              prefixIcon: const Icon(Icons.search_rounded),
+                              isDense: true,
+                              fillColor: pureDark
+                                  ? AppTheme.pureDarkBackgroundColor
+                                  : (isDark
+                                        ? scheme.surfaceContainerHighest
+                                        : AppTheme.lightThemeBackgroundColor
+                                              .withValues(alpha: 0.7)),
+                              suffixIcon: _search.isNotEmpty
+                                  ? IconButton(
+                                      tooltip: 'Clear search',
+                                      icon: const Icon(
+                                        Icons.close_rounded,
+                                        size: 18,
+                                      ),
+                                      onPressed: () {
+                                        _searchCtrl.clear();
+                                        setState(() => _search = '');
+                                        _loadOverview();
+                                      },
+                                    )
+                                  : null,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            height: 40,
+                            child: ListView.separated(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.only(bottom: 4),
+                              itemCount: 4,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(width: 8),
+                              itemBuilder: (_, idx) {
+                                const systems = [
+                                  'ALL',
+                                  'CDT',
+                                  'ICD-10',
+                                  'SNODENT',
+                                ];
+                                final sys = systems[idx];
+                                final selected = _systemFilter == sys;
+                                final sysTone = sys == 'ALL'
+                                    ? scheme.primary
+                                    : _systemColor(sys, scheme);
+                                final chipInk = selected
+                                    ? (isDark
+                                          ? Color.lerp(
+                                              sysTone,
+                                              Colors.white,
+                                              0.25,
+                                            )!
+                                          : sysTone)
+                                    : scheme.onSurface;
+                                return ChoiceChip(
+                                  label: Text(
+                                    sys == 'ALL' ? 'All Systems' : sys,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: selected
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: chipInk,
+                                    ),
+                                  ),
+                                  selected: selected,
+                                  showCheckmark: false,
+                                  backgroundColor: pureDark
+                                      ? AppTheme.pureDarkContainerHigh
+                                      : headerColor,
+                                  selectedColor: sysTone.withValues(
+                                    alpha: isDark ? 0.22 : 0.12,
+                                  ),
+                                  side: BorderSide(
+                                    color: selected ? sysTone : borderColor,
+                                    width: selected ? 1.3 : 1,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  onSelected: (_) {
+                                    HapticUtils.selection();
+                                    setState(() => _systemFilter = sys);
                                     _loadOverview();
                                   },
-                                )
-                              : null,
-                        ),
-                        onSubmitted: (v) {
-                          setState(() => _search = v);
-                          _loadOverview();
-                        },
-                      ),
-                    ),
-                    SizedBox(
-                      height: 44,
-                      child: ListView(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        children: ['ALL', 'CDT', 'ICD-10', 'SNODENT']
-                            .map(
-                              (sys) {
-                                final selected = _systemFilter == sys;
-                                return Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: ChoiceChip(
-                                    label: Text(sys),
-                                    selected: selected,
-                                    showCheckmark: false,
-                                    backgroundColor: cardColor,
-                                    selectedColor: scheme.primary.withValues(
-                                      alpha: 0.14,
-                                    ),
-                                    side: BorderSide(
-                                      color: selected
-                                          ? scheme.primary
-                                          : borderColor,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(20),
-                                    ),
-                                    onSelected: (_) {
-                                      HapticUtils.selection();
-                                      setState(() => _systemFilter = sys);
-                                      _loadOverview();
-                                    },
-                                  ),
                                 );
                               },
-                            )
-                            .toList(),
+                            ),
+                          ),
+                        ],
                       ),
+                    ),
+                    Divider(
+                      height: 1,
+                      thickness: 0.8,
+                      color: borderColor.withValues(alpha: 0.45),
                     ),
                     Expanded(
-                      child: _codes.isEmpty
-                          ? const HospitalEmptyState(
-                              icon: Icons.menu_book_outlined,
-                              title: 'No matching clinical codes',
-                            )
-                          : ListView.builder(
-                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 84),
-                              itemCount: _codes.length,
-                              itemBuilder: (_, idx) {
-                                final c = _codes[idx];
-                                final fee =
-                                    double.tryParse(
-                                      '${c['default_fee'] ?? 0}',
-                                    ) ??
-                                    0;
-                                return Padding(
-                                  padding: const EdgeInsets.only(bottom: 8),
-                                  child: Material(
-                                    color: cardColor,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(16),
-                                      side: BorderSide(color: borderColor),
-                                    ),
-                                    clipBehavior: Clip.antiAlias,
-                                    child: ListTile(
-                                      leading: Container(
-                                        width: 42,
-                                        height: 42,
-                                        alignment: Alignment.center,
-                                        decoration: BoxDecoration(
-                                          color: scheme.primary.withValues(
-                                            alpha: 0.12,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            11,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          '${c['code_system'] ?? 'CDT'}'
-                                              .substring(0, 3),
-                                          style: TextStyle(
-                                            fontSize: 10.5,
-                                            fontWeight: FontWeight.w800,
-                                            color: scheme.primary,
-                                          ),
-                                        ),
-                                      ),
-                                      title: Text(
-                                        '${c['code']} · ${c['title']}',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                          fontSize: 13.5,
-                                        ),
-                                      ),
-                                      subtitle: Text(
-                                        '${c['category'] ?? ''} • SAC ${c['gst_sac'] ?? '999312'} • ${(c['gst_exempt'] == true || c['gst_exempt'] == 1) ? 'Exempt 0%' : 'Taxable'}',
-                                      ),
-                                      trailing: fee > 0
-                                          ? Text(
-                                              '$sym${fee.round()}',
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w800,
-                                                color: scheme.primary,
-                                              ),
-                                            )
-                                          : null,
-                                    ),
+                      child: visibleCodes.isEmpty
+                          ? RefreshIndicator(
+                              onRefresh: _loadOverview,
+                              child: ListView(
+                                physics:
+                                    const AlwaysScrollableScrollPhysics(),
+                                children: [
+                                  const SizedBox(height: 60),
+                                  HospitalEmptyState(
+                                    icon: Icons.menu_book_outlined,
+                                    title: 'No matching clinical codes',
+                                    subtitle:
+                                        _search.isNotEmpty ||
+                                            _systemFilter != 'ALL'
+                                        ? 'Try clearing your search or system filter.'
+                                        : 'Clinical code catalog is empty.',
+                                    action:
+                                        _search.isNotEmpty ||
+                                            _systemFilter != 'ALL'
+                                        ? OutlinedButton.icon(
+                                            onPressed: () {
+                                              _searchCtrl.clear();
+                                              setState(() {
+                                                _search = '';
+                                                _systemFilter = 'ALL';
+                                              });
+                                              _loadOverview();
+                                            },
+                                            icon: const Icon(
+                                              Icons.filter_alt_off_rounded,
+                                              size: 18,
+                                            ),
+                                            label: const Text('Clear Filters'),
+                                          )
+                                        : null,
                                   ),
-                                );
-                              },
+                                ],
+                              ),
+                            )
+                          : RefreshIndicator(
+                              onRefresh: _loadOverview,
+                              child: ListView.builder(
+                                physics: const AlwaysScrollableScrollPhysics(
+                                  parent: BouncingScrollPhysics(),
+                                ),
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  12,
+                                  16,
+                                  88,
+                                ),
+                                itemCount: visibleCodes.length,
+                                itemBuilder: (_, idx) {
+                                  final c = visibleCodes[idx];
+                                  return _buildCodeCard(
+                                    context,
+                                    c,
+                                    sym: sym,
+                                    isDark: isDark,
+                                    pureDark: pureDark,
+                                    cardColor: cardColor,
+                                    borderColor: borderColor,
+                                  );
+                                },
+                              ),
                             ),
                     ),
                   ],
@@ -326,117 +493,574 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
 
                 // Tab 1: Multi-Tier Fee Books
                 if (_feeBooks.isEmpty)
-                  const HospitalEmptyState(
-                    icon: Icons.layers_outlined,
-                    title: 'No fee books configured yet',
+                  RefreshIndicator(
+                    onRefresh: _loadOverview,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        const SizedBox(height: 60),
+                        HospitalEmptyState(
+                          icon: Icons.layers_outlined,
+                          title: 'No fee books configured yet',
+                          subtitle:
+                              'Create branch, insurance, or corporate tariff tiers.',
+                          action: canEdit
+                              ? FilledButton.icon(
+                                  onPressed: _openCreateBookSheet,
+                                  icon: const Icon(Icons.add_rounded),
+                                  label: const Text('New Fee Book'),
+                                )
+                              : null,
+                        ),
+                      ],
+                    ),
                   )
                 else
-                  ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 84),
-                    itemCount: _feeBooks.length,
-                    itemBuilder: (_, idx) {
-                      final b = _feeBooks[idx];
-                      final items = (b['items'] is List)
-                          ? (b['items'] as List).whereType<Map>().toList()
-                          : const <Map>[];
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        decoration: BoxDecoration(
-                          color: cardColor,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: borderColor),
-                        ),
-                        child: ExpansionTile(
-                          shape: const Border(),
-                          collapsedShape: const Border(),
-                          title: Text(
-                            '${b['name'] ?? 'Schedule'}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          subtitle: Text(
-                            '${(b['tier_type'] ?? 'standard').toString().toUpperCase()} • ${b['discount_pct'] ?? 0}% tier discount • ${items.length} overrides',
-                          ),
-                          children: items.isEmpty
-                              ? [
-                                  const Padding(
-                                    padding: EdgeInsets.all(14),
-                                    child: Text(
-                                      'Base tariff rules apply automatically.',
-                                    ),
-                                  ),
-                                ]
-                              : items
-                                    .map(
-                                      (it) => ListTile(
-                                        dense: true,
-                                        title: Text('${it['item_name'] ?? ''}'),
-                                        subtitle: Text(
-                                          'Code: ${it['code'] ?? '—'}',
-                                        ),
-                                        trailing: Text(
-                                          '$sym${it['fee'] ?? 0}',
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ),
-                                    )
-                                    .toList(),
-                        ),
-                      );
-                    },
+                  RefreshIndicator(
+                    onRefresh: _loadOverview,
+                    child: ListView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
+                      itemCount: _feeBooks.length,
+                      itemBuilder: (_, idx) {
+                        final b = _feeBooks[idx];
+                        return _buildFeeBookCard(
+                          context,
+                          b,
+                          sym: sym,
+                          isDark: isDark,
+                          pureDark: pureDark,
+                          cardColor: cardColor,
+                          borderColor: borderColor,
+                        );
+                      },
+                    ),
                   ),
 
                 // Tab 2: Procedure Coding Map
                 if (_procedures.isEmpty)
-                  const HospitalEmptyState(
-                    icon: Icons.link_outlined,
-                    title: 'No treatment procedures found',
+                  RefreshIndicator(
+                    onRefresh: _loadOverview,
+                    child: ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: const [
+                        SizedBox(height: 60),
+                        HospitalEmptyState(
+                          icon: Icons.link_outlined,
+                          title: 'No treatment procedures found',
+                          subtitle:
+                              'Mapped clinical procedures will appear here.',
+                        ),
+                      ],
+                    ),
                   )
                 else
-                  ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 84),
-                    itemCount: _procedures.length,
-                    itemBuilder: (_, idx) {
-                      final p = _procedures[idx];
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
-                        child: Material(
-                          color: cardColor,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            side: BorderSide(color: borderColor),
-                          ),
-                          clipBehavior: Clip.antiAlias,
-                          child: ListTile(
-                            title: Text(
-                              '${p['treatment_procedure'] ?? 'Procedure'}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            subtitle: Text(
-                              'CDT: ${p['cdt_code'] ?? '—'} • ICD-10: ${p['icd10_code'] ?? '—'} • SNODENT: ${p['snodent_code'] ?? '—'}',
-                            ),
-                            trailing: canEdit
-                                ? IconButton(
-                                    icon: Icon(
-                                      Icons.edit_rounded,
-                                      color: scheme.primary,
-                                    ),
-                                    onPressed: () {
-                                      HapticUtils.light();
-                                      _openMapProcedureSheet(p);
-                                    },
-                                  )
-                                : null,
-                          ),
-                        ),
-                      );
-                    },
+                  RefreshIndicator(
+                    onRefresh: _loadOverview,
+                    child: ListView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(
+                        parent: BouncingScrollPhysics(),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 88),
+                      itemCount: _procedures.length,
+                      itemBuilder: (_, idx) {
+                        final p = _procedures[idx];
+                        return _buildMappingCard(
+                          context,
+                          p,
+                          canEdit: canEdit,
+                          isDark: isDark,
+                          pureDark: pureDark,
+                          cardColor: cardColor,
+                          borderColor: borderColor,
+                        );
+                      },
+                    ),
                   ),
               ],
             ),
+    );
+  }
+
+  Widget _buildCodeCard(
+    BuildContext context,
+    Map<String, dynamic> c, {
+    required String sym,
+    required bool isDark,
+    required bool pureDark,
+    required Color cardColor,
+    required Color borderColor,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final sys = (c['code_system'] ?? 'CDT').toString().trim();
+    final sysShort = sys.length >= 3
+        ? sys.substring(0, 3).toUpperCase()
+        : (sys.isNotEmpty ? sys.toUpperCase() : 'CDT');
+    final sysTone = _systemColor(sys, scheme);
+    final fee = double.tryParse('${c['default_fee'] ?? 0}') ?? 0;
+    final exempt = c['gst_exempt'] == true || c['gst_exempt'] == 1;
+    final sac = (c['gst_sac'] ?? '999312').toString();
+    final category = (c['category'] ?? 'General').toString().trim();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            HapticUtils.light();
+            _openCodeDetail(c, sym);
+          },
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: borderColor),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: sysTone.withValues(
+                          alpha: isDark ? 0.18 : 0.12,
+                        ),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: sysTone.withValues(alpha: 0.28),
+                        ),
+                      ),
+                      child: Text(
+                        sysShort,
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: isDark
+                              ? Color.lerp(sysTone, Colors.white, 0.25)
+                              : sysTone,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${c['code'] ?? ''} · ${c['title'] ?? ''}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '$category • SAC $sac',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    if (fee > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(
+                            alpha: isDark ? 0.18 : 0.1,
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '$sym${fee.round()}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: isDark
+                                ? Color.lerp(
+                                    scheme.primary,
+                                    Colors.white,
+                                    0.25,
+                                  )
+                                : scheme.primary,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    HospitalStatusBadge(
+                      label: exempt ? 'GST Exempt 0%' : 'Taxable',
+                      color: exempt
+                          ? AppTheme.successColor
+                          : AppTheme.warningColor,
+                    ),
+                    const Spacer(),
+                    Text(
+                      sys,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: isDark
+                            ? Color.lerp(sysTone, Colors.white, 0.25)
+                            : sysTone,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFeeBookCard(
+    BuildContext context,
+    Map<String, dynamic> b, {
+    required String sym,
+    required bool isDark,
+    required bool pureDark,
+    required Color cardColor,
+    required Color borderColor,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final items = (b['items'] is List)
+        ? (b['items'] as List).whereType<Map>().toList()
+        : const <Map>[];
+    final tier = (b['tier_type'] ?? 'standard').toString().trim();
+    final tierTone = _tierColor(tier, scheme);
+    final payer = (b['payer_name'] ?? '').toString().trim();
+    final discount = b['discount_pct'] ?? 0;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor),
+      ),
+      child: Theme(
+        data: theme.copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          shape: const Border(),
+          collapsedShape: const Border(),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          leading: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: tierTone.withValues(alpha: isDark ? 0.18 : 0.12),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: tierTone.withValues(alpha: 0.28)),
+            ),
+            child: Icon(
+              Icons.layers_rounded,
+              color: isDark
+                  ? Color.lerp(tierTone, Colors.white, 0.25)
+                  : tierTone,
+              size: 20,
+            ),
+          ),
+          title: Text(
+            '${b['name'] ?? 'Schedule'}',
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w700,
+              fontSize: 14.5,
+            ),
+          ),
+          subtitle: Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                HospitalStatusBadge(
+                  label: tier.toUpperCase(),
+                  color: tierTone,
+                ),
+                Text(
+                  '$discount% tier off • ${items.length} overrides${payer.isNotEmpty ? ' • $payer' : ''}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          children: items.isEmpty
+              ? [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: pureDark
+                            ? AppTheme.pureDarkBackgroundColor
+                            : scheme.surfaceContainerHighest.withValues(
+                                alpha: isDark ? 0.5 : 0.45,
+                              ),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        'Base tariff rules apply automatically with $discount% tier discount.',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                ]
+              : [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: pureDark
+                            ? AppTheme.pureDarkBackgroundColor
+                            : scheme.surfaceContainerHighest.withValues(
+                                alpha: isDark ? 0.45 : 0.4,
+                              ),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        children: items
+                            .map(
+                              (it) => ListTile(
+                                dense: true,
+                                title: Text(
+                                  '${it['item_name'] ?? ''}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  'Code: ${it['code'] ?? '—'}',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                trailing: Text(
+                                  '$sym${it['fee'] ?? 0}',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    color: scheme.primary,
+                                  ),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ),
+                  ),
+                ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMappingCard(
+    BuildContext context,
+    Map<String, dynamic> p, {
+    required bool canEdit,
+    required bool isDark,
+    required bool pureDark,
+    required Color cardColor,
+    required Color borderColor,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final cdt = (p['cdt_code'] ?? '').toString().trim();
+    final icd = (p['icd10_code'] ?? '').toString().trim();
+    final sno = (p['snodent_code'] ?? '').toString().trim();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: canEdit
+              ? () {
+                  HapticUtils.light();
+                  _openMapProcedureSheet(p);
+                }
+              : null,
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: borderColor),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(
+                          alpha: isDark ? 0.18 : 0.12,
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        Icons.link_rounded,
+                        size: 18,
+                        color: scheme.primary,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        '${p['treatment_procedure'] ?? 'Procedure'}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                    if (canEdit) ...[
+                      const SizedBox(width: 8),
+                      Icon(
+                        Icons.edit_outlined,
+                        size: 17,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(width: 2),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 20,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: pureDark
+                        ? AppTheme.pureDarkBackgroundColor
+                        : scheme.surfaceContainerHighest.withValues(
+                            alpha: isDark ? 0.5 : 0.45,
+                          ),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _CodeMapCell(
+                          label: 'CDT',
+                          code: cdt,
+                          accent: scheme.primary,
+                        ),
+                      ),
+                      Expanded(
+                        child: _CodeMapCell(
+                          label: 'ICD-10',
+                          code: icd,
+                          accent: AppTheme.tealAccent,
+                        ),
+                      ),
+                      Expanded(
+                        child: _CodeMapCell(
+                          label: 'SNODENT',
+                          code: sno,
+                          accent: AppTheme.tertiaryColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CodeMapCell extends StatelessWidget {
+  const _CodeMapCell({
+    required this.label,
+    required this.code,
+    required this.accent,
+  });
+
+  final String label;
+  final String code;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final hasCode = code.isNotEmpty;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontSize: 10.5,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          hasCode ? code : '—',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontWeight: FontWeight.w700,
+            color: hasCode
+                ? (isDark ? Color.lerp(accent, Colors.white, 0.25) : accent)
+                : theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -488,58 +1112,98 @@ class _CreateFeeBookSheetState extends State<_CreateFeeBookSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        MediaQuery.of(context).viewInsets.bottom + 16,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final fieldStyle = Theme.of(
+      context,
+    ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500);
+
+    return HospitalFormSheetScaffold(
+      title: 'New Multi-Tier Fee Book',
+      subtitle: 'Configure branch, insurance, or corporate tariffs',
+      icon: Icons.layers_rounded,
+      submitLabel: 'Create Fee Book',
+      isSubmitting: _saving,
+      onSubmit: _save,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'New Multi-Tier Fee Book',
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w700),
+          const HospitalFormSectionHeader(
+            title: 'Schedule & Tier Details',
+            icon: Icons.tune_rounded,
+            topPadding: 0,
+          ),
+          TextField(
+            controller: _nameCtrl,
+            style: fieldStyle,
+            decoration: hospitalFormDecoration(
+              context,
+              labelText: 'Fee Book Name *',
+              hintText: 'e.g. Corporate Wellness 2026',
+              prefixIcon: Icons.layers_outlined,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                flex: 3,
+                child: DropdownButtonFormField<String>(
+                  style: fieldStyle,
+                  isExpanded: true,
+                  initialValue: _tierType,
+                  decoration: hospitalFormDecoration(
+                    context,
+                    labelText: 'Tier Type',
+                    prefixIcon: Icons.category_outlined,
+                  ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: 'standard',
+                      child: Text('Standard', overflow: TextOverflow.ellipsis),
+                    ),
+                    DropdownMenuItem(
+                      value: 'branch',
+                      child: Text('Branch', overflow: TextOverflow.ellipsis),
+                    ),
+                    DropdownMenuItem(
+                      value: 'insurance',
+                      child: Text('Insurance', overflow: TextOverflow.ellipsis),
+                    ),
+                    DropdownMenuItem(
+                      value: 'corporate',
+                      child: Text('Corporate', overflow: TextOverflow.ellipsis),
+                    ),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setState(() => _tierType = v);
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: TextField(
+                  controller: _discCtrl,
+                  style: fieldStyle,
+                  keyboardType: TextInputType.number,
+                  decoration: hospitalFormDecoration(
+                    context,
+                    labelText: 'Discount %',
+                    prefixIcon: Icons.percent_rounded,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           TextField(
-            controller: _nameCtrl,
-            decoration: const InputDecoration(labelText: 'Fee Book Name *'),
-          ),
-          const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
-            initialValue: _tierType,
-            decoration: const InputDecoration(labelText: 'Tier Type'),
-            items: const [
-              DropdownMenuItem(value: 'standard', child: Text('Standard')),
-              DropdownMenuItem(value: 'branch', child: Text('Branch')),
-              DropdownMenuItem(value: 'insurance', child: Text('Insurance')),
-              DropdownMenuItem(value: 'corporate', child: Text('Corporate')),
-            ],
-            onChanged: (v) {
-              if (v != null) setState(() => _tierType = v);
-            },
-          ),
-          const SizedBox(height: 10),
-          TextField(
-            controller: _discCtrl,
-            keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'Tier Discount %'),
-          ),
-          const SizedBox(height: 10),
-          TextField(
             controller: _payerCtrl,
-            decoration: const InputDecoration(
+            style: fieldStyle,
+            decoration: hospitalFormDecoration(
+              context,
               labelText: 'Corporate / Insurance Payer (Optional)',
+              hintText: 'e.g. Star Health / Infosys',
+              prefixIcon: Icons.business_outlined,
             ),
-          ),
-          const SizedBox(height: 14),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'Saving…' : 'Create Fee Book'),
           ),
         ],
       ),
@@ -605,45 +1269,56 @@ class _MapProcedureSheetState extends State<_MapProcedureSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        MediaQuery.of(context).viewInsets.bottom + 16,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+    final fieldStyle = Theme.of(
+      context,
+    ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500);
+
+    return HospitalFormSheetScaffold(
+      title: 'Map Clinical Codes',
+      subtitle: '${widget.proc['treatment_procedure'] ?? 'Procedure'}',
+      icon: Icons.link_rounded,
+      submitLabel: 'Save Mapping',
+      isSubmitting: _saving,
+      onSubmit: _save,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Map Codes: ${widget.proc['treatment_procedure'] ?? ''}',
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w700),
+          const HospitalFormSectionHeader(
+            title: 'Standard Terminologies',
+            icon: Icons.code_rounded,
+            topPadding: 0,
+          ),
+          TextField(
+            controller: _cdtCtrl,
+            style: fieldStyle,
+            decoration: hospitalFormDecoration(
+              context,
+              labelText: 'CDT Code',
+              hintText: 'e.g. D3330',
+              prefixIcon: Icons.medical_services_outlined,
+            ),
           ),
           const SizedBox(height: 12),
           TextField(
-            controller: _cdtCtrl,
-            decoration: const InputDecoration(
-              labelText: 'CDT Code (e.g. D3330)',
-            ),
-          ),
-          const SizedBox(height: 10),
-          TextField(
             controller: _icdCtrl,
-            decoration: const InputDecoration(
-              labelText: 'ICD-10 Code (e.g. K04.0)',
+            style: fieldStyle,
+            decoration: hospitalFormDecoration(
+              context,
+              labelText: 'ICD-10 Code',
+              hintText: 'e.g. K04.0',
+              prefixIcon: Icons.assignment_outlined,
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           TextField(
             controller: _snoCtrl,
-            decoration: const InputDecoration(labelText: 'SNODENT Code'),
-          ),
-          const SizedBox(height: 14),
-          FilledButton(
-            onPressed: _saving ? null : _save,
-            child: Text(_saving ? 'Saving…' : 'Save Code Mapping'),
+            style: fieldStyle,
+            decoration: hospitalFormDecoration(
+              context,
+              labelText: 'SNODENT Code',
+              hintText: 'Optional SNODENT identifier',
+              prefixIcon: Icons.tag_rounded,
+            ),
           ),
         ],
       ),

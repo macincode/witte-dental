@@ -845,6 +845,13 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
                               ),
                             ),
                             DropdownMenuItem(
+                              value: 70,
+                              child: Text(
+                                'Score ≥ 70',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            DropdownMenuItem(
                               value: 85,
                               child: Text(
                                 'Score ≥ 85',
@@ -1124,6 +1131,10 @@ class _ScannerParamChip<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final matchingCount = items.where((i) => i.value == value).length;
+    final safeValue = matchingCount == 1
+        ? value
+        : (items.isNotEmpty ? items.first.value : null);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
@@ -1134,7 +1145,7 @@ class _ScannerParamChip<T> extends StatelessWidget {
       child: DropdownButtonHideUnderline(
         child: DropdownButton<T>(
           isDense: true,
-          value: value,
+          value: safeValue,
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w700,

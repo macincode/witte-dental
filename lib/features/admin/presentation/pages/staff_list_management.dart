@@ -70,6 +70,8 @@ class _StafflistManagementState extends State<StafflistManagement> {
         .toString()
         .trim();
     final isActive = s['status'] == 1;
+    final staffId = int.tryParse(s['id']?.toString() ?? '') ?? 0;
+    final errorColor = Theme.of(context).colorScheme.error;
 
     HospitalDetailSheet.show(
       context,
@@ -105,8 +107,24 @@ class _StafflistManagementState extends State<StafflistManagement> {
         ),
       ],
       actions: [
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: errorColor,
+            side: BorderSide(color: errorColor.withValues(alpha: 0.4)),
+          ),
+          onPressed: () {
+            HapticUtils.medium();
+            Navigator.of(context).pop();
+            if (staffId > 0) {
+              _staffController.deleteStaffData(staffId);
+            }
+          },
+          icon: const Icon(Icons.delete_outline_rounded, size: 18),
+          label: const Text('Delete'),
+        ),
         FilledButton.icon(
           onPressed: () {
+            HapticUtils.light();
             Navigator.of(context).pop();
             AddStaffHelper.addStaffSheet(context, staffData: s);
           },
@@ -117,10 +135,331 @@ class _StafflistManagementState extends State<StafflistManagement> {
     );
   }
 
+  void _clearAllFilters() {
+    _searchController.clear();
+    _searchQuery.value = '';
+    _selectedCategory.value = 'All';
+    setState(() => _statusFilter = null);
+  }
+
+  List<String> _resolveCategories() {
+    final apiCats = _staffController.staffCategories
+        .map(
+          (c) =>
+              (c['category_name'] ??
+                      c['title'] ??
+                      c['name'] ??
+                      c['staff_category'] ??
+                      '')
+                  .toString()
+                  .trim(),
+        )
+        .where((c) => c.isNotEmpty);
+    final all = <String>{
+      ..._defaultRoleNames,
+      ...apiCats,
+      ..._staffController.adminStaffList
+          .map((s) => (s['staff_category'] ?? '').toString().trim())
+          .where((c) => c.isNotEmpty),
+    }.toList();
+    // Show populated roles before empty ones so active branch roles appear first.
+    final populated = all.where((r) => _countForRole(r) > 0).toList();
+    final empty = all.where((r) => _countForRole(r) == 0).toList();
+    return ['All', ...populated, ...empty];
+  }
+
+  int _countForRole(String role) {
+    final base = _statusFilter == null
+        ? _staffController.adminStaffList
+        : _staffController.adminStaffList
+              .where((s) => (s as Map)['status'] == _statusFilter)
+              .toList();
+    if (role == 'All') return base.length;
+    return base
+        .where((s) => ((s as Map)['staff_category'] ?? '').toString() == role)
+        .length;
+  }
+
+  IconData _iconForRole(String role) {
+    switch (role.trim().toLowerCase()) {
+      case 'all':
+        return Icons.groups_outlined;
+      case 'admin':
+        return Icons.admin_panel_settings_outlined;
+      case 'clinical assistant':
+        return Icons.medical_services_outlined;
+      case 'laboratory':
+        return Icons.biotech_outlined;
+      case 'radiology':
+        return Icons.qr_code_scanner_rounded;
+      case 'pharmacist':
+        return Icons.medication_outlined;
+      case 'auditor':
+        return Icons.fact_check_outlined;
+      case 'maid':
+        return Icons.cleaning_services_outlined;
+      case 'front desk':
+        return Icons.support_agent_rounded;
+      default:
+        return Icons.badge_outlined;
+    }
+  }
+
+  Future<void> _showCategoryFilterSheet() async {
+    HapticUtils.selection();
+    final roles = _resolveCategories();
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark =
+        (Get.isRegistered<ThemeController>() &&
+            Get.find<ThemeController>().isPureDark) ||
+        theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
+
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(ctx).height * 0.72,
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            border: pureDark
+                ? const Border(
+                    top: BorderSide(color: AppTheme.pureDarkBorderColor),
+                  )
+                : null,
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    margin: const EdgeInsets.only(top: 10),
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: scheme.onSurfaceVariant.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 14, 12),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(
+                            alpha: isDark ? 0.18 : 0.12,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: scheme.primary.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.category_rounded,
+                          color: scheme.primary,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Filter by Role Category',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              'Choose an RBAC role to filter staff',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (_selectedCategory.value != 'All')
+                        TextButton(
+                          onPressed: () => Navigator.of(ctx).pop('All'),
+                          child: const Text('Reset'),
+                        ),
+                    ],
+                  ),
+                ),
+                Divider(
+                  height: 1,
+                  thickness: 0.8,
+                  color: borderColor.withValues(alpha: 0.65),
+                ),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+                    itemCount: roles.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, idx) {
+                      final role = roles[idx];
+                      final count = _countForRole(role);
+                      final isSelected = _selectedCategory.value == role;
+                      final accent = isSelected
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant;
+                      return Material(
+                        color: isSelected
+                            ? scheme.primary.withValues(
+                                alpha: isDark ? 0.16 : 0.08,
+                              )
+                            : (pureDark
+                                  ? AppTheme.pureDarkContainerHigh
+                                  : scheme.surface),
+                        borderRadius: BorderRadius.circular(14),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () {
+                            HapticUtils.selection();
+                            Navigator.of(ctx).pop(role);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 11,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: isSelected
+                                    ? scheme.primary
+                                    : borderColor,
+                                width: isSelected ? 1.4 : 1,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(
+                                    color: accent.withValues(
+                                      alpha: isSelected
+                                          ? (isDark ? 0.22 : 0.14)
+                                          : (isDark ? 0.14 : 0.08),
+                                    ),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Icon(
+                                    _iconForRole(role),
+                                    size: 18,
+                                    color: isSelected
+                                        ? (isDark
+                                              ? Color.lerp(
+                                                  scheme.primary,
+                                                  Colors.white,
+                                                  0.25,
+                                                )
+                                              : scheme.primary)
+                                        : scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    role,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      fontWeight: isSelected
+                                          ? FontWeight.w700
+                                          : FontWeight.w600,
+                                      color: isSelected
+                                          ? (isDark
+                                                ? Color.lerp(
+                                                    scheme.primary,
+                                                    Colors.white,
+                                                    0.25,
+                                                  )
+                                                : scheme.primary)
+                                          : scheme.onSurface,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? scheme.primary.withValues(alpha: 0.18)
+                                        : (pureDark
+                                              ? AppTheme.pureDarkBackgroundColor
+                                              : scheme.surfaceContainerHighest),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    '$count',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                      color: isSelected
+                                          ? scheme.primary
+                                          : scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Icon(
+                                  isSelected
+                                      ? Icons.check_circle_rounded
+                                      : Icons.radio_button_unchecked_rounded,
+                                  size: 20,
+                                  color: isSelected
+                                      ? scheme.primary
+                                      : scheme.onSurfaceVariant.withValues(
+                                          alpha: 0.55,
+                                        ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (picked != null && mounted) {
+      _selectedCategory.value = picked;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final pureDark =
         (Get.isRegistered<ThemeController>() &&
             Get.find<ThemeController>().isPureDark) ||
@@ -137,7 +476,29 @@ class _StafflistManagementState extends State<StafflistManagement> {
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
-        title: Text(_screenTitle),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              _screenTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              'RBAC Categories & Branch Roster',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Divider(
@@ -186,117 +547,178 @@ class _StafflistManagementState extends State<StafflistManagement> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+          Container(
+            color: cardColor,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
             child: Row(
               children: [
                 Expanded(
-                  child: HospitalSearchField(
-                    controller: _searchController,
-                    hintText: 'Search by staff name, phone, category...',
-                    onChanged: (val) => _searchQuery.value = val,
-                  ),
+                  child: Obx(() {
+                    final hasQuery = _searchQuery.value.isNotEmpty;
+                    return TextField(
+                      controller: _searchController,
+                      onChanged: (val) => _searchQuery.value = val,
+                      decoration: InputDecoration(
+                        hintText: 'Search by staff name, phone, category...',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        isDense: true,
+                        fillColor: pureDark
+                            ? AppTheme.pureDarkBackgroundColor
+                            : (isDark
+                                  ? scheme.surfaceContainerHighest
+                                  : AppTheme.lightThemeBackgroundColor
+                                        .withValues(alpha: 0.7)),
+                        suffixIcon: hasQuery
+                            ? IconButton(
+                                tooltip: 'Clear search',
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  _searchQuery.value = '';
+                                },
+                              )
+                            : null,
+                      ),
+                    );
+                  }),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 10),
                 Obx(() {
-                  final apiCats = _staffController.staffCategories
-                      .map(
-                        (c) =>
-                            (c['category_name'] ??
-                                    c['title'] ??
-                                    c['name'] ??
-                                    c['staff_category'] ??
-                                    '')
-                                .toString()
-                                .trim(),
-                      )
-                      .where((c) => c.isNotEmpty);
-                  final cats = <String>{
-                    'All',
-                    ..._defaultRoleNames,
-                    ...apiCats,
-                    ..._staffController.adminStaffList
-                        .map((s) => (s['staff_category'] ?? '').toString())
-                        .where((c) => c.isNotEmpty),
-                  }.toList();
-                  return PopupMenuButton<String>(
-                    icon: Icon(
-                      Icons.tune,
-                      color: Theme.of(context).colorScheme.primary,
+                  final hasCat = _selectedCategory.value != 'All';
+                  return Material(
+                    color: hasCat
+                        ? scheme.primary
+                        : scheme.primary.withValues(
+                            alpha: isDark ? 0.18 : 0.1,
+                          ),
+                    borderRadius: BorderRadius.circular(12),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: _showCategoryFilterSheet,
+                      child: Container(
+                        height: 44,
+                        width: 44,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: hasCat
+                                ? scheme.primary
+                                : scheme.primary.withValues(alpha: 0.25),
+                          ),
+                        ),
+                        child: Icon(
+                          Icons.tune_rounded,
+                          size: 20,
+                          color: hasCat ? Colors.white : scheme.primary,
+                        ),
+                      ),
                     ),
-                    onSelected: (val) => _selectedCategory.value = val,
-                    itemBuilder: (_) => cats
-                        .map(
-                          (c) =>
-                              PopupMenuItem<String>(value: c, child: Text(c)),
-                        )
-                        .toList(),
                   );
                 }),
               ],
             ),
           ),
-          if (_showCategoryBar || _selectedCategory.value != 'All')
-            Obx(() {
-              final apiCats = _staffController.staffCategories
-                  .map(
-                    (c) =>
-                        (c['category_name'] ??
-                                c['title'] ??
-                                c['name'] ??
-                                c['staff_category'] ??
-                                '')
-                            .toString()
-                            .trim(),
-                  )
-                  .where((c) => c.isNotEmpty);
-              final roles = <String>{
-                'All',
-                ..._defaultRoleNames,
-                ...apiCats,
-                ..._staffController.adminStaffList
-                    .map((s) => (s['staff_category'] ?? '').toString().trim())
-                    .where((c) => c.isNotEmpty),
-              }.toList();
+          Obx(() {
+            final showStatusChip = _statusFilter != null;
+            final showBar =
+                _showCategoryBar || _selectedCategory.value != 'All';
+            if (!showStatusChip && !showBar) return const SizedBox.shrink();
 
-              int countFor(String role) {
-                final base = _statusFilter == null
-                    ? _staffController.adminStaffList
-                    : _staffController.adminStaffList
-                          .where((s) => (s as Map)['status'] == _statusFilter)
-                          .toList();
-                if (role == 'All') return base.length;
-                return base
-                    .where(
-                      (s) =>
-                          ((s as Map)['staff_category'] ?? '').toString() ==
-                          role,
-                    )
-                    .length;
-              }
+            final roles = _resolveCategories();
 
-              return SizedBox(
-                height: 46,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 15,
-                    vertical: 4,
-                  ),
-                  itemCount: roles.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (_, idx) {
-                    final role = roles[idx];
-                    final selected = _selectedCategory.value == role;
-                    return ChoiceChip(
-                      label: Text('$role (${countFor(role)})'),
-                      selected: selected,
-                      onSelected: (_) => _selectedCategory.value = role,
-                    );
-                  },
-                ),
-              );
-            }),
+            return ColoredBox(
+              color: cardColor,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (showStatusChip)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                      child: InputChip(
+                        label: Text(
+                          _statusFilter == 1
+                              ? 'Status: Active'
+                              : 'Status: Inactive',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        deleteIcon: const Icon(Icons.close_rounded, size: 15),
+                        onDeleted: () => setState(() => _statusFilter = null),
+                      ),
+                    ),
+                  if (showBar)
+                    SizedBox(
+                      height: 46,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                        itemCount: roles.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        itemBuilder: (_, idx) {
+                          final role = roles[idx];
+                          final count = _countForRole(role);
+                          final selected = _selectedCategory.value == role;
+                          final chipInk = selected
+                              ? (isDark
+                                    ? Color.lerp(
+                                        scheme.primary,
+                                        Colors.white,
+                                        0.25,
+                                      )!
+                                    : scheme.primary)
+                              : scheme.onSurface;
+                          return ChoiceChip(
+                            avatar: Icon(
+                              _iconForRole(role),
+                              size: 15,
+                              color: selected
+                                  ? chipInk
+                                  : scheme.onSurfaceVariant,
+                            ),
+                            label: Text(
+                              '$role ($count)',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: chipInk,
+                              ),
+                            ),
+                            selected: selected,
+                            showCheckmark: false,
+                            backgroundColor: pureDark
+                                ? AppTheme.pureDarkContainerHigh
+                                : cardColor,
+                            selectedColor: scheme.primary.withValues(
+                              alpha: isDark ? 0.22 : 0.12,
+                            ),
+                            side: BorderSide(
+                              color: selected ? scheme.primary : borderColor,
+                              width: selected ? 1.3 : 1,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            onSelected: (_) {
+                              HapticUtils.selection();
+                              _selectedCategory.value = role;
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            );
+          }),
+          Divider(
+            height: 1,
+            thickness: 0.8,
+            color: borderColor.withValues(alpha: 0.45),
+          ),
           Expanded(
             child: Obx(() {
               if (_staffController.isLoading.value &&
@@ -316,30 +738,48 @@ class _StafflistManagementState extends State<StafflistManagement> {
                         .toLowerCase();
                 final phone = (map['phone'] ?? '').toString().toLowerCase();
                 final cat = (map['staff_category'] ?? '').toString();
+                final empNo = (map['employee_number'] ?? '')
+                    .toString()
+                    .toLowerCase();
                 final matchesQuery =
                     query.isEmpty ||
                     name.contains(query) ||
                     phone.contains(query) ||
+                    empNo.contains(query) ||
                     cat.toLowerCase().contains(query);
                 final matchesCat =
                     categoryFilter == 'All' || cat == categoryFilter;
                 return matchesStatus && matchesQuery && matchesCat;
               }).toList();
 
+              final hasActiveFilters =
+                  query.isNotEmpty ||
+                  categoryFilter != 'All' ||
+                  _statusFilter != null;
+
               if (filtered.isEmpty) {
-                return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                return RefreshIndicator(
+                  onRefresh: _staffController.getStaffListData,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     children: [
-                      Icon(
-                        Icons.people_outline,
-                        size: 48,
-                        color: Colors.grey[400],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'No staff members found',
-                        style: TextStyle(color: Colors.grey[500]),
+                      const SizedBox(height: 60),
+                      HospitalEmptyState(
+                        icon: Icons.badge_outlined,
+                        title: 'No staff members found',
+                        subtitle: hasActiveFilters
+                            ? 'Try clearing your search, role category, or status filter.'
+                            : 'Add staff members to manage branch roles and access.',
+                        action: hasActiveFilters
+                            ? OutlinedButton.icon(
+                                onPressed: _clearAllFilters,
+                                icon: const Icon(
+                                  Icons.filter_alt_off_rounded,
+                                  size: 18,
+                                ),
+                                label: const Text('Clear Filters'),
+                              )
+                            : null,
                       ),
                     ],
                   ),
@@ -349,178 +789,21 @@ class _StafflistManagementState extends State<StafflistManagement> {
               return RefreshIndicator(
                 onRefresh: _staffController.getStaffListData,
                 child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 15,
-                    vertical: 8,
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
                   ),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   itemCount: filtered.length,
                   itemBuilder: (context, index) {
                     final staff = Map<String, dynamic>.from(
                       filtered[index] as Map,
                     );
-                    final staffName =
-                        (staff['name'] ??
-                                '${staff['first_name'] ?? ''} ${staff['surname'] ?? ''}')
-                            .toString()
-                            .trim();
-                    final category = (staff['staff_category'] ?? 'Staff')
-                        .toString();
-                    final phone = (staff['phone'] ?? '').toString();
-                    final email = (staff['email'] ?? '').toString();
-                    final empNo = (staff['employee_number'] ?? 'N/A')
-                        .toString();
-                    final isActive = staff['status'] == 1;
-
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Material(
-                        color: cardColor,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          side: BorderSide(color: borderColor),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () {
-                            HapticUtils.light();
-                            _openStaffDetail(context, staff);
-                          },
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      width: 44,
-                                      height: 44,
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        color: scheme.primary.withValues(
-                                          alpha: 0.12,
-                                        ),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: Text(
-                                        staffName.isNotEmpty
-                                            ? staffName[0].toUpperCase()
-                                            : 'S',
-                                        style: TextStyle(
-                                          color: scheme.primary,
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: 16,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            staffName,
-                                            style: theme.textTheme.titleMedium
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                          ),
-                                          Text(
-                                            '$category • $empNo',
-                                            style: theme.textTheme.bodySmall
-                                                ?.copyWith(
-                                                  color:
-                                                      scheme.onSurfaceVariant,
-                                                ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    HospitalStatusBadge(
-                                      label: isActive ? 'Active' : 'Inactive',
-                                      color: isActive
-                                          ? AppTheme.successColor
-                                          : AppTheme.warningColor,
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Phone: $phone  •  Email: $email',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: FilledButton.tonalIcon(
-                                        style: FilledButton.styleFrom(
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                          ),
-                                        ),
-                                        onPressed: () {
-                                          HapticUtils.light();
-                                          AddStaffHelper.addStaffSheet(
-                                            context,
-                                            staffData: staff,
-                                          );
-                                        },
-                                        icon: const Icon(
-                                          Icons.edit_rounded,
-                                          size: 16,
-                                        ),
-                                        label: const Text('Edit'),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: OutlinedButton.icon(
-                                        onPressed: () {
-                                          HapticUtils.medium();
-                                          final id =
-                                              int.tryParse(
-                                                staff['id']?.toString() ?? '',
-                                              ) ??
-                                              0;
-                                          if (id > 0) {
-                                            _staffController.deleteStaffData(
-                                              id,
-                                            );
-                                          }
-                                        },
-                                        style: OutlinedButton.styleFrom(
-                                          foregroundColor: scheme.error,
-                                          side: BorderSide(
-                                            color: scheme.error.withValues(
-                                              alpha: 0.35,
-                                            ),
-                                          ),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                          ),
-                                        ),
-                                        icon: const Icon(
-                                          Icons.delete_outline_rounded,
-                                          size: 16,
-                                        ),
-                                        label: const Text('Delete'),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
+                    return _buildStaffCard(
+                      context,
+                      staff,
+                      index: index,
+                      isDark: isDark,
+                      pureDark: pureDark,
                     );
                   },
                 ),
@@ -528,6 +811,209 @@ class _StafflistManagementState extends State<StafflistManagement> {
             }),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildStaffCard(
+    BuildContext context,
+    Map<String, dynamic> staff, {
+    required int index,
+    required bool isDark,
+    required bool pureDark,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final staffName =
+        (staff['name'] ??
+                '${staff['first_name'] ?? ''} ${staff['surname'] ?? ''}')
+            .toString()
+            .trim();
+    final category = (staff['staff_category'] ?? 'Staff').toString().trim();
+    final phone = (staff['phone'] ?? '').toString().trim();
+    final email = (staff['email'] ?? '').toString().trim();
+    final empNo = (staff['employee_number'] ?? 'N/A').toString().trim();
+    final isActive = staff['status'] == 1;
+    final statusLabel = isActive ? 'Active' : 'Inactive';
+
+    final accents = [
+      scheme.primary,
+      AppTheme.tealAccent,
+      AppTheme.tertiaryColor,
+      AppTheme.secondaryColor,
+    ];
+    final accent = accents[index % accents.length];
+    final initial = staffName.isNotEmpty ? staffName[0].toUpperCase() : 'S';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: pureDark ? AppTheme.pureDarkContainerHigh : scheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            HapticUtils.light();
+            _openStaffDetail(context, staff);
+          },
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: pureDark
+                    ? AppTheme.pureDarkBorderColor
+                    : scheme.outlineVariant,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: isDark ? 0.18 : 0.12),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: accent.withValues(alpha: 0.28),
+                        ),
+                      ),
+                      child: Text(
+                        initial,
+                        style: TextStyle(
+                          color: isDark
+                              ? Color.lerp(accent, Colors.white, 0.25)
+                              : accent,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            staffName.isNotEmpty ? staffName : 'Staff Member',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14.5,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.badge_outlined,
+                                size: 12.5,
+                                color: AppTheme.tealAccent,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  '$category • $empNo',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontSize: 11.5,
+                                    color: scheme.onSurfaceVariant,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    HospitalStatusBadge(label: statusLabel),
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+                if (phone.isNotEmpty || email.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: pureDark
+                          ? AppTheme.pureDarkBackgroundColor
+                          : scheme.surfaceContainerHighest.withValues(
+                              alpha: isDark ? 0.5 : 0.45,
+                            ),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (phone.isNotEmpty)
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.phone_outlined,
+                                size: 13,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  phone,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurface,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        if (phone.isNotEmpty && email.isNotEmpty)
+                          const SizedBox(height: 4),
+                        if (email.isNotEmpty)
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.email_outlined,
+                                size: 13,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  email,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -577,388 +1063,410 @@ class AddStaffHelper {
         int.tryParse(staffData?['staff_category_id']?.toString() ?? '') ?? 2;
     var selectedGender = (staffData?['gender'] ?? 'Male').toString();
     var submitting = false;
-
-    final hostTheme = Theme.of(context);
-    final hostPureDark =
-        (Get.isRegistered<ThemeController>() &&
-            Get.find<ThemeController>().isPureDark) ||
-        hostTheme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
-    final sheetColor = hostPureDark
-        ? AppTheme.pureDarkSurfaceColor
-        : hostTheme.colorScheme.surface;
+    var showPassword = false;
+    var showConfirmPassword = false;
+    final isEdit = staffData != null;
 
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(ctx).viewInsets.bottom,
-          ),
-          child: Container(
-            height: MediaQuery.of(ctx).size.height * 0.85,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: sheetColor,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(24),
-              ),
-              border: hostPureDark
-                  ? const Border(
-                      top: BorderSide(color: AppTheme.pureDarkBorderColor),
-                    )
-                  : null,
-            ),
-            child: Column(
+        builder: (ctx, setModalState) {
+          final fieldStyle = Theme.of(
+            ctx,
+          ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500);
+
+          Future<void> submitForm() async {
+            final phoneErr = AppConstants.validateFixedDigits(
+              phoneController.text,
+              length: 10,
+              label: 'Mobile number',
+            );
+            if (phoneErr != null) {
+              Get.snackbar(
+                'Validation Error',
+                phoneErr,
+                snackPosition: SnackPosition.BOTTOM,
+              );
+              return;
+            }
+            final aadharErr = AppConstants.validateFixedDigits(
+              aadharController.text,
+              length: 12,
+              label: 'Aadhaar number',
+            );
+            if (aadharErr != null) {
+              Get.snackbar(
+                'Validation Error',
+                aadharErr,
+                snackPosition: SnackPosition.BOTTOM,
+              );
+              return;
+            }
+            if (!isEdit) {
+              final pwErr = AppConstants.validateStrongPassword(
+                passwordController.text,
+              );
+              if (pwErr != null) {
+                Get.snackbar(
+                  'Password Error',
+                  pwErr,
+                  snackPosition: SnackPosition.BOTTOM,
+                );
+                return;
+              }
+            }
+
+            setModalState(() => submitting = true);
+            final fullName =
+                '${firstNameController.text.trim()} ${surnameController.text.trim()}'
+                    .trim();
+            final payload = <String, dynamic>{
+              if (isEdit) 'id': staffData['id'],
+              'name': fullName,
+              'first_name': firstNameController.text.trim(),
+              'surname': surnameController.text.trim(),
+              'staff_category_id': selectedCategoryId,
+              'phone': phoneController.text.trim(),
+              'email': emailController.text.trim(),
+              'aadhar_number': aadharController.text.trim(),
+              'age': int.tryParse(ageController.text.trim()) ?? 0,
+              if (dobController.text.trim().isNotEmpty)
+                'dob': dobController.text.trim(),
+              'gender': selectedGender,
+              'qualification': qualificationController.text.trim(),
+              'address': addressController.text.trim(),
+              if (!isEdit) ...{
+                'password': passwordController.text,
+                'confirm_password': confirmPasswordController.text,
+              },
+            };
+
+            final ok = isEdit
+                ? await staffController.updateStaffData(payload)
+                : await staffController.addStaffData(payload);
+            if (ok && ctx.mounted) {
+              Navigator.pop(ctx);
+            } else if (ctx.mounted) {
+              setModalState(() => submitting = false);
+            }
+          }
+
+          return HospitalFormSheetScaffold(
+            title: isEdit ? 'Update Staff' : 'Add Staff Member',
+            subtitle: 'RBAC category, credentials & branch access',
+            icon: Icons.badge_rounded,
+            submitLabel: isEdit ? 'Update Staff' : 'Add Staff',
+            isSubmitting: submitting,
+            onSubmit: submitForm,
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const HospitalFormSectionHeader(
+                  title: 'Personal Details',
+                  icon: Icons.person_outline_rounded,
+                  topPadding: 0,
+                ),
                 Row(
                   children: [
-                    Text(
-                      staffData != null ? 'Update Staff' : 'Add Staff Member',
-                      style: Theme.of(ctx).textTheme.titleLarge
-                          ?.copyWith(fontWeight: FontWeight.bold),
+                    Expanded(
+                      child: TextField(
+                        controller: firstNameController,
+                        style: fieldStyle,
+                        decoration: hospitalFormDecoration(
+                          ctx,
+                          labelText: 'First Name *',
+                          hintText: 'Arjun',
+                        ),
+                      ),
                     ),
-                    const Spacer(),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(ctx),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: surnameController,
+                        style: fieldStyle,
+                        decoration: hospitalFormDecoration(
+                          ctx,
+                          labelText: 'Surname',
+                          hintText: 'Nair',
+                        ),
+                      ),
                     ),
                   ],
                 ),
-                const Divider(),
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      children: [
-                        TextField(
-                          controller: firstNameController,
-                          decoration: const InputDecoration(
-                            labelText: 'First Name *',
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: surnameController,
-                          decoration: const InputDecoration(
-                            labelText: 'Surname',
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Obx(() {
-                          final categories = staffController.staffCategories;
-                          const fallback = <Map<String, dynamic>>[
-                            {'id': 1, 'name': 'Admin'},
-                            {'id': 2, 'name': 'Clinical Assistant'},
-                            {'id': 3, 'name': 'Laboratory'},
-                            {'id': 4, 'name': 'Radiology'},
-                            {'id': 5, 'name': 'Pharmacist'},
-                            {'id': 6, 'name': 'Auditor'},
-                            {'id': 7, 'name': 'Maid'},
-                          ];
-                          final items = categories.isNotEmpty
-                              ? categories
-                                    .whereType<Map>()
-                                    .map(Map<String, dynamic>.from)
-                                    .toList()
-                              : fallback;
-                          final validCategoryValue =
-                              items.any(
-                                (c) =>
-                                    int.tryParse(c['id'].toString()) ==
-                                    selectedCategoryId,
-                              )
-                              ? selectedCategoryId
-                              : int.tryParse(items.first['id'].toString());
-                          if (validCategoryValue != null &&
-                              validCategoryValue != selectedCategoryId) {
-                            selectedCategoryId = validCategoryValue;
-                          }
-                          return DropdownButtonFormField<int>(
-                            isExpanded: true,
-                            initialValue: validCategoryValue,
-                            decoration: const InputDecoration(
-                              labelText: 'Staff Category *',
-                            ),
-                            items: items
-                                .map(
-                                  (c) => DropdownMenuItem<int>(
-                                    value:
-                                        int.tryParse(c['id'].toString()) ?? 2,
-                                    child: Text(
-                                      (c['name'] ?? c['category_name'] ?? '')
-                                          .toString(),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: (val) {
-                              if (val != null) {
-                                setModalState(() => selectedCategoryId = val);
-                              }
-                            },
-                          );
-                        }),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: phoneController,
-                          keyboardType: TextInputType.phone,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(10),
-                          ],
-                          maxLength: 10,
-                          decoration: const InputDecoration(
-                            labelText: 'Phone (10 digits) *',
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: emailController,
-                          keyboardType: TextInputType.emailAddress,
-                          decoration: const InputDecoration(
-                            labelText: 'Email *',
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: aadharController,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            LengthLimitingTextInputFormatter(12),
-                          ],
-                          maxLength: 12,
-                          decoration: const InputDecoration(
-                            labelText: 'Aadhaar Number (12 digits) *',
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: TextField(
-                                controller: ageController,
-                                keyboardType: TextInputType.number,
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.digitsOnly,
-                                  LengthLimitingTextInputFormatter(3),
-                                ],
-                                decoration: const InputDecoration(
-                                  labelText: 'Age *',
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: TextField(
-                                controller: dobController,
-                                readOnly: true,
-                                decoration: const InputDecoration(
-                                  labelText: 'DOB (YYYY-MM-DD)',
-                                  suffixIcon: Icon(
-                                    Icons.calendar_today_rounded,
-                                    size: 18,
-                                  ),
-                                ),
-                                onTap: () async {
-                                  final initial =
-                                      DateTime.tryParse(
-                                        dobController.text.trim(),
-                                      ) ??
-                                      DateTime(1995);
-                                  final now = DateTime.now();
-                                  final pickedDate = await showDatePicker(
-                                    context: ctx,
-                                    initialDate: initial.isAfter(now)
-                                        ? now
-                                        : initial,
-                                    firstDate: DateTime(1900),
-                                    lastDate: now,
-                                  );
-                                  if (pickedDate != null) {
-                                    final computedAge =
-                                        AppConstants.calculateAgeFromDob(
-                                          pickedDate,
-                                        );
-                                    setModalState(() {
-                                      dobController.text =
-                                          '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}';
-                                      ageController.text = '$computedAge';
-                                    });
-                                  }
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        DropdownButtonFormField<String>(
-                          initialValue:
-                              [
-                                'Male',
-                                'Female',
-                                'Other',
-                              ].contains(selectedGender)
-                              ? selectedGender
-                              : 'Male',
-                          decoration: const InputDecoration(
-                            labelText: 'Gender',
-                          ),
-                          items: const ['Male', 'Female', 'Other']
-                              .map(
-                                (g) => DropdownMenuItem<String>(
-                                  value: g,
-                                  child: Text(g),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (val) {
-                            if (val != null) {
-                              setModalState(() => selectedGender = val);
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: qualificationController,
-                          decoration: const InputDecoration(
-                            labelText: 'Qualification',
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        TextField(
-                          controller: addressController,
-                          decoration: const InputDecoration(
-                            labelText: 'Address',
-                          ),
-                        ),
-                        if (staffData == null) ...[
-                          const SizedBox(height: 10),
-                          TextField(
-                            controller: passwordController,
-                            obscureText: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Password *',
-                              helperText:
-                                  '6-16 chars, 1 uppercase, 1 number, 1 symbol',
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          TextField(
-                            controller: confirmPasswordController,
-                            obscureText: true,
-                            decoration: const InputDecoration(
-                              labelText: 'Confirm Password *',
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: phoneController,
+                  style: fieldStyle,
+                  keyboardType: TextInputType.phone,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(10),
+                  ],
+                  maxLength: 10,
+                  decoration: hospitalFormDecoration(
+                    ctx,
+                    labelText: 'Phone (10 digits) *',
+                    hintText: 'Enter 10-digit mobile number',
+                    prefixIcon: Icons.phone_outlined,
                   ),
                 ),
                 const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton(
-                    onPressed: submitting
-                        ? null
-                        : () async {
-                            final phoneErr = AppConstants.validateFixedDigits(
-                              phoneController.text,
-                              length: 10,
-                              label: 'Mobile number',
-                            );
-                            if (phoneErr != null) {
-                              Get.snackbar(
-                                'Validation Error',
-                                phoneErr,
-                                snackPosition: SnackPosition.BOTTOM,
-                              );
-                              return;
-                            }
-                            final aadharErr = AppConstants.validateFixedDigits(
-                              aadharController.text,
-                              length: 12,
-                              label: 'Aadhaar number',
-                            );
-                            if (aadharErr != null) {
-                              Get.snackbar(
-                                'Validation Error',
-                                aadharErr,
-                                snackPosition: SnackPosition.BOTTOM,
-                              );
-                              return;
-                            }
-                            if (staffData == null) {
-                              final pwErr = AppConstants.validateStrongPassword(
-                                passwordController.text,
-                              );
-                              if (pwErr != null) {
-                                Get.snackbar(
-                                  'Password Error',
-                                  pwErr,
-                                  snackPosition: SnackPosition.BOTTOM,
-                                );
-                                return;
-                              }
-                            }
-
-                            setModalState(() => submitting = true);
-                            final fullName =
-                                '${firstNameController.text.trim()} ${surnameController.text.trim()}'
-                                    .trim();
-                            final payload = <String, dynamic>{
-                              if (staffData != null) 'id': staffData['id'],
-                              'name': fullName,
-                              'first_name': firstNameController.text.trim(),
-                              'surname': surnameController.text.trim(),
-                              'staff_category_id': selectedCategoryId,
-                              'phone': phoneController.text.trim(),
-                              'email': emailController.text.trim(),
-                              'aadhar_number': aadharController.text.trim(),
-                              'age':
-                                  int.tryParse(ageController.text.trim()) ?? 0,
-                              if (dobController.text.trim().isNotEmpty)
-                                'dob': dobController.text.trim(),
-                              'gender': selectedGender,
-                              'qualification': qualificationController.text
-                                  .trim(),
-                              'address': addressController.text.trim(),
-                              if (staffData == null) ...{
-                                'password': passwordController.text,
-                                'confirm_password':
-                                    confirmPasswordController.text,
-                              },
-                            };
-
-                            final ok = staffData != null
-                                ? await staffController.updateStaffData(payload)
-                                : await staffController.addStaffData(payload);
-                            if (ok && ctx.mounted) {
-                              Navigator.pop(ctx);
-                            } else if (ctx.mounted) {
-                              setModalState(() => submitting = false);
-                            }
-                          },
-                    child: submitting
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Text(staffData != null ? 'Update' : 'Submit'),
+                TextField(
+                  controller: emailController,
+                  style: fieldStyle,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: hospitalFormDecoration(
+                    ctx,
+                    labelText: 'Email *',
+                    hintText: 'staff@clinic.com',
+                    prefixIcon: Icons.email_outlined,
                   ),
                 ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextField(
+                        controller: ageController,
+                        style: fieldStyle,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(3),
+                        ],
+                        decoration: hospitalFormDecoration(
+                          ctx,
+                          labelText: 'Age *',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      flex: 3,
+                      child: TextField(
+                        controller: dobController,
+                        style: fieldStyle,
+                        readOnly: true,
+                        decoration: hospitalFormDecoration(
+                          ctx,
+                          labelText: 'DOB (YYYY-MM-DD)',
+                          prefixIcon: Icons.calendar_today_outlined,
+                        ),
+                        onTap: () async {
+                          final initial =
+                              DateTime.tryParse(dobController.text.trim()) ??
+                              DateTime(1995);
+                          final now = DateTime.now();
+                          final pickedDate = await showDatePicker(
+                            context: ctx,
+                            initialDate: initial.isAfter(now) ? now : initial,
+                            firstDate: DateTime(1900),
+                            lastDate: now,
+                          );
+                          if (pickedDate != null) {
+                            final computedAge =
+                                AppConstants.calculateAgeFromDob(pickedDate);
+                            setModalState(() {
+                              dobController.text =
+                                  '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}';
+                              ageController.text = '$computedAge';
+                            });
+                          }
+                        },
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  style: fieldStyle,
+                  initialValue:
+                      ['Male', 'Female', 'Other'].contains(selectedGender)
+                      ? selectedGender
+                      : 'Male',
+                  decoration: hospitalFormDecoration(
+                    ctx,
+                    labelText: 'Gender',
+                    prefixIcon: Icons.wc_rounded,
+                  ),
+                  items: const ['Male', 'Female', 'Other']
+                      .map(
+                        (g) =>
+                            DropdownMenuItem<String>(value: g, child: Text(g)),
+                      )
+                      .toList(),
+                  onChanged: (val) {
+                    if (val != null) {
+                      setModalState(() => selectedGender = val);
+                    }
+                  },
+                ),
+                const HospitalFormSectionHeader(
+                  title: 'Role & Credentials',
+                  icon: Icons.badge_outlined,
+                  topPadding: 18,
+                ),
+                Obx(() {
+                  final categories = staffController.staffCategories;
+                  const fallback = <Map<String, dynamic>>[
+                    {'id': 1, 'name': 'Admin'},
+                    {'id': 2, 'name': 'Clinical Assistant'},
+                    {'id': 3, 'name': 'Laboratory'},
+                    {'id': 4, 'name': 'Radiology'},
+                    {'id': 5, 'name': 'Pharmacist'},
+                    {'id': 6, 'name': 'Auditor'},
+                    {'id': 7, 'name': 'Maid'},
+                  ];
+                  final items = categories.isNotEmpty
+                      ? categories
+                            .whereType<Map>()
+                            .map(Map<String, dynamic>.from)
+                            .toList()
+                      : fallback;
+                  final validCategoryValue =
+                      items.any(
+                        (c) =>
+                            int.tryParse(c['id'].toString()) ==
+                            selectedCategoryId,
+                      )
+                      ? selectedCategoryId
+                      : int.tryParse(items.first['id'].toString());
+                  if (validCategoryValue != null &&
+                      validCategoryValue != selectedCategoryId) {
+                    selectedCategoryId = validCategoryValue;
+                  }
+                  return DropdownButtonFormField<int>(
+                    style: fieldStyle,
+                    isExpanded: true,
+                    initialValue: validCategoryValue,
+                    decoration: hospitalFormDecoration(
+                      ctx,
+                      labelText: 'Staff Category *',
+                      prefixIcon: Icons.category_outlined,
+                    ),
+                    items: items
+                        .map(
+                          (c) => DropdownMenuItem<int>(
+                            value: int.tryParse(c['id'].toString()) ?? 2,
+                            child: Text(
+                              (c['name'] ?? c['category_name'] ?? '')
+                                  .toString(),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) {
+                        setModalState(() => selectedCategoryId = val);
+                      }
+                    },
+                  );
+                }),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: aadharController,
+                  style: fieldStyle,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(12),
+                  ],
+                  maxLength: 12,
+                  decoration: hospitalFormDecoration(
+                    ctx,
+                    labelText: 'Aadhaar Number (12 digits) *',
+                    hintText: 'Enter 12-digit Aadhaar number',
+                    prefixIcon: Icons.credit_card_outlined,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: qualificationController,
+                  style: fieldStyle,
+                  decoration: hospitalFormDecoration(
+                    ctx,
+                    labelText: 'Qualification',
+                    hintText: 'Degree or diploma',
+                    prefixIcon: Icons.school_outlined,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: addressController,
+                  style: fieldStyle,
+                  maxLines: 2,
+                  minLines: 1,
+                  decoration: hospitalFormDecoration(
+                    ctx,
+                    labelText: 'Address',
+                    hintText: 'Residential or branch address',
+                    prefixIcon: Icons.location_on_outlined,
+                  ),
+                ),
+                if (!isEdit) ...[
+                  const HospitalFormSectionHeader(
+                    title: 'Account Security',
+                    icon: Icons.lock_outline_rounded,
+                    topPadding: 18,
+                  ),
+                  TextField(
+                    controller: passwordController,
+                    obscureText: !showPassword,
+                    style: fieldStyle,
+                    decoration: hospitalFormDecoration(
+                      ctx,
+                      labelText: 'Password *',
+                      helperText: '6-16 chars, 1 uppercase, 1 number, 1 symbol',
+                      prefixIcon: Icons.lock_outline_rounded,
+                      suffixIcon: IconButton(
+                        tooltip: showPassword
+                            ? 'Hide password'
+                            : 'Show password',
+                        icon: Icon(
+                          showPassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          size: 18,
+                        ),
+                        onPressed: () =>
+                            setModalState(() => showPassword = !showPassword),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: confirmPasswordController,
+                    obscureText: !showConfirmPassword,
+                    style: fieldStyle,
+                    decoration: hospitalFormDecoration(
+                      ctx,
+                      labelText: 'Confirm Password *',
+                      prefixIcon: Icons.verified_user_outlined,
+                      suffixIcon: IconButton(
+                        tooltip: showConfirmPassword
+                            ? 'Hide password'
+                            : 'Show password',
+                        icon: Icon(
+                          showConfirmPassword
+                              ? Icons.visibility_off_outlined
+                              : Icons.visibility_outlined,
+                          size: 18,
+                        ),
+                        onPressed: () => setModalState(
+                          () => showConfirmPassword = !showConfirmPassword,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ],
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

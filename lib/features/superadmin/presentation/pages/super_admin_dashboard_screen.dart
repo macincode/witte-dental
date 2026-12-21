@@ -3,9 +3,13 @@ import 'package:get/get.dart';
 
 import '../../../../core/constants/api_endpoints.dart';
 import '../../../../core/constants/app_constants.dart';
+import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/haptic_utils.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
+import '../../../shared/widgets/theme_aware_app_bar.dart';
 
 class SuperAdminDashboardScreen extends StatefulWidget {
   const SuperAdminDashboardScreen({super.key});
@@ -40,6 +44,15 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
   void dispose() {
     _tabController.dispose();
     super.dispose();
+  }
+
+  bool _isPureDark(BuildContext context) {
+    if (Get.isRegistered<ThemeController>() &&
+        Get.find<ThemeController>().isPureDark) {
+      return true;
+    }
+    return Theme.of(context).scaffoldBackgroundColor ==
+        AppTheme.pureDarkBackgroundColor;
   }
 
   List<Map<String, dynamic>> _asMapList(dynamic raw) {
@@ -197,6 +210,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
 
     final confirmed = await Get.dialog<bool>(
       AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text('$nextAction $name?'),
         content: Text(
           isSuspended
@@ -267,63 +281,125 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final pureDark = _isPureDark(context);
+    final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final tileBg = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.38 : 0.45);
+    final borderColor = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
 
     return Scaffold(
-      drawer: const RoleBasedDrawer(),
+      backgroundColor: theme.scaffoldBackgroundColor,
+      drawer: RoleBasedDrawer.forScreen(context),
       appBar: AppBar(
+        backgroundColor: cardColor,
+        surfaceTintColor: Colors.transparent,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
         leading: AppLogoDrawerButton.auto(context),
-        title: const Text('SaaS Platform Control'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'SaaS Platform Control',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              'Multi-tenant clinics & subscription tiers',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
         actions: [
-          IconButton(
+          AppBarActionButton(
             tooltip: 'Audit Logs',
-            icon: const Icon(Icons.fact_check_outlined),
-            onPressed: () => Get.toNamed(AppConstants.auditLogsRoute),
+            icon: Icons.fact_check_outlined,
+            onPressed: () {
+              HapticUtils.selection();
+              Get.toNamed(AppConstants.auditLogsRoute);
+            },
           ),
+          const SizedBox(width: 8),
           Stack(
+            clipBehavior: Clip.none,
             children: [
-              IconButton(
+              AppBarActionButton(
                 tooltip: 'Notifications',
-                icon: const Icon(Icons.notifications_outlined),
+                icon: Icons.notifications_outlined,
                 onPressed: () async {
+                  HapticUtils.selection();
                   await Get.toNamed(AppConstants.superAdminNotifications);
                   await _loadData();
                 },
               ),
               if (_unreadCount > 0)
                 Positioned(
-                  right: 8,
-                  top: 8,
+                  right: -2,
+                  top: -2,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 5,
-                      vertical: 1,
+                      vertical: 1.5,
                     ),
                     decoration: BoxDecoration(
-                      color: colorScheme.error,
+                      color: scheme.error,
                       borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: cardColor, width: 1.5),
                     ),
                     child: Text(
                       _unreadCount > 99 ? '99+' : '$_unreadCount',
                       style: TextStyle(
-                        color: colorScheme.onError,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
+                        color: scheme.onError,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
                 ),
             ],
           ),
+          const SizedBox(width: 12),
         ],
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: const [
-            Tab(text: 'Businesses'),
-            Tab(text: 'Subscription Plans'),
-          ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(kTextTabBarHeight + 1),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Divider(
+                height: 1,
+                thickness: 0.8,
+                color: borderColor.withValues(alpha: 0.65),
+              ),
+              TabBar(
+                controller: _tabController,
+                indicatorSize: TabBarIndicatorSize.label,
+                labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+                unselectedLabelStyle: const TextStyle(
+                  fontWeight: FontWeight.w500,
+                ),
+                tabs: [
+                  Tab(text: 'Businesses (${_businesses.length})'),
+                  Tab(text: 'Subscription Plans (${_plans.length})'),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
       body: _isLoading
@@ -332,40 +408,77 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_error!, textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: _loadData,
-                      child: const Text('Retry'),
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: cardColor,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: scheme.error.withValues(alpha: 0.4),
                     ),
-                  ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.error_outline_rounded,
+                        color: scheme.error,
+                        size: 32,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(_error!, textAlign: TextAlign.center),
+                      const SizedBox(height: 14),
+                      FilledButton.icon(
+                        onPressed: _loadData,
+                        icon: const Icon(Icons.refresh_rounded, size: 17),
+                        label: const Text('Retry'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             )
-          : RefreshIndicator(
-              onRefresh: _loadData,
-              child: Column(
-                children: [
-                  _buildOverviewCards(context),
-                  Expanded(
-                    child: TabBarView(
-                      controller: _tabController,
-                      children: [
-                        _buildBusinessesTab(context),
-                        _buildPlansTab(context),
-                      ],
-                    ),
+          : Column(
+              children: [
+                _buildOverviewCards(
+                  context,
+                  cardColor: cardColor,
+                  borderColor: borderColor,
+                  pureDark: pureDark,
+                ),
+                Expanded(
+                  child: TabBarView(
+                    controller: _tabController,
+                    children: [
+                      _buildBusinessesTab(
+                        context,
+                        cardColor: cardColor,
+                        tileBg: tileBg,
+                        borderColor: borderColor,
+                        pureDark: pureDark,
+                      ),
+                      _buildPlansTab(
+                        context,
+                        cardColor: cardColor,
+                        tileBg: tileBg,
+                        borderColor: borderColor,
+                        pureDark: pureDark,
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
     );
   }
 
-  Widget _buildOverviewCards(BuildContext context) {
+  Widget _buildOverviewCards(
+    BuildContext context, {
+    required Color cardColor,
+    required Color borderColor,
+    required bool pureDark,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
     final totalBiz = (_overview['total_businesses'] ?? _businesses.length)
         .toString();
     final activeBiz =
@@ -382,170 +495,411 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
     final totalUsers = (_overview['total_users'] ?? '-').toString();
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       child: Column(
         children: [
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: _StatTile(
-                    label: 'Total Businesses',
-                    value: totalBiz,
-                    icon: Icons.apartment_rounded,
-                  ),
+          Row(
+            children: [
+              Expanded(
+                child: _StatTile(
+                  label: 'Total Businesses',
+                  value: totalBiz,
+                  icon: Icons.apartment_rounded,
+                  accent: scheme.primary,
+                  cardColor: cardColor,
+                  borderColor: borderColor,
+                  pureDark: pureDark,
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _StatTile(
-                    label: 'Active Tenants',
-                    value: activeBiz,
-                    icon: Icons.verified_rounded,
-                  ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _StatTile(
+                  label: 'Active Tenants',
+                  value: activeBiz,
+                  icon: Icons.verified_rounded,
+                  accent: AppTheme.successColor,
+                  cardColor: cardColor,
+                  borderColor: borderColor,
+                  pureDark: pureDark,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: _StatTile(
-                    label: 'Hospital Branches',
-                    value: totalHospitals,
-                    icon: Icons.local_hospital_rounded,
-                  ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _StatTile(
+                  label: 'Hospital Branches',
+                  value: totalHospitals,
+                  icon: Icons.local_hospital_rounded,
+                  accent: AppTheme.tealAccent,
+                  cardColor: cardColor,
+                  borderColor: borderColor,
+                  pureDark: pureDark,
                 ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _StatTile(
-                    label: 'Platform Users',
-                    value: totalUsers,
-                    icon: Icons.people_outline_rounded,
-                  ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _StatTile(
+                  label: 'Platform Users',
+                  value: totalUsers,
+                  icon: Icons.people_outline_rounded,
+                  accent: AppTheme.tertiaryColor,
+                  cardColor: cardColor,
+                  borderColor: borderColor,
+                  pureDark: pureDark,
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _buildBusinessesTab(BuildContext context) {
+  Widget _buildBusinessesTab(
+    BuildContext context, {
+    required Color cardColor,
+    required Color tileBg,
+    required Color borderColor,
+    required bool pureDark,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     final items = _filteredBusinesses;
+    final activeCount = _businesses
+        .where(
+          (b) => (b['status'] ?? 'active').toString().toLowerCase() == 'active',
+        )
+        .length;
+    final suspendedCount = _businesses
+        .where((b) => (b['status'] ?? '').toString().toLowerCase() == 'suspended')
+        .length;
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: HospitalSearchField(
-                  hintText: 'Search business or email...',
-                  onChanged: (v) => setState(() => _searchQuery = v),
-                ),
-              ),
-              const SizedBox(width: 8),
-              DropdownButton<String>(
-                value: _statusFilter,
-                items: const [
-                  DropdownMenuItem(value: 'all', child: Text('All')),
-                  DropdownMenuItem(value: 'active', child: Text('Active')),
-                  DropdownMenuItem(
-                    value: 'suspended',
-                    child: Text('Suspended'),
-                  ),
-                ],
-                onChanged: (val) {
-                  if (val != null) setState(() => _statusFilter = val);
-                },
-              ),
-            ],
-          ),
+    return RefreshIndicator(
+      color: scheme.primary,
+      onRefresh: _loadData,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
         ),
-        Expanded(
-          child: items.isEmpty
-              ? const HospitalEmptyState(
-                  icon: Icons.apartment_outlined,
-                  title: 'No businesses match your filter',
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.all(12),
-                  itemCount: items.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (context, index) {
-                    final biz = items[index];
-                    final status = (biz['status'] ?? 'active')
-                        .toString()
-                        .toLowerCase();
-                    final isSuspended = status == 'suspended';
-                    final planName =
-                        (biz['plan_name'] ??
-                                (biz['plan'] is Map
-                                    ? (biz['plan'] as Map)['name']
-                                    : biz['subscription_plan']) ??
-                                'Standard')
-                            .toString();
-
-                    return Card(
-                      child: ListTile(
-                        onTap: () => _openBusinessDetail(biz),
-                        leading: CircleAvatar(
-                          backgroundColor:
-                              (isSuspended ? Colors.red : Colors.green)
-                                  .withValues(alpha: 0.14),
-                          child: Icon(
-                            isSuspended ? Icons.block : Icons.business,
-                            color: isSuspended ? Colors.red : Colors.green,
-                          ),
-                        ),
-                        title: Text(
-                          (biz['name'] ?? 'Unnamed Business').toString(),
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        subtitle: Text(
-                          '${biz['email'] ?? 'No email'} • Plan: $planName'
-                          '${biz['hospitals_count'] != null ? ' • ${biz['hospitals_count']} branches' : ''}',
-                        ),
-                        trailing: HospitalStatusBadge(
-                          label: isSuspended ? 'Suspended' : 'Active',
-                        ),
-                      ),
-                    );
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        children: [
+          HospitalSearchField(
+            hintText: 'Search business name or email...',
+            onChanged: (v) => setState(() => _searchQuery = v),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final f in [
+                ('all', 'All (${_businesses.length})'),
+                ('active', 'Active ($activeCount)'),
+                ('suspended', 'Suspended ($suspendedCount)'),
+              ])
+                ChoiceChip(
+                  label: Text(f.$2),
+                  selected: _statusFilter == f.$1,
+                  showCheckmark: false,
+                  visualDensity: VisualDensity.compact,
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+                  backgroundColor: cardColor,
+                  selectedColor: scheme.primary.withValues(alpha: 0.16),
+                  side: BorderSide(
+                    color: _statusFilter == f.$1
+                        ? scheme.primary
+                        : borderColor,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  labelStyle: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: _statusFilter == f.$1
+                        ? FontWeight.w700
+                        : FontWeight.w600,
+                    color: _statusFilter == f.$1
+                        ? scheme.primary
+                        : scheme.onSurface,
+                  ),
+                  onSelected: (_) {
+                    HapticUtils.selection();
+                    setState(() => _statusFilter = f.$1);
                   },
                 ),
-        ),
-      ],
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (items.isEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 30),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: borderColor),
+              ),
+              child: Column(
+                children: [
+                  const HospitalEmptyState(
+                    icon: Icons.apartment_outlined,
+                    title: 'No businesses match your filter',
+                    subtitle: 'Try adjusting your status chip or search term.',
+                  ),
+                  if (_statusFilter != 'all' || _searchQuery.trim().isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        HapticUtils.selection();
+                        setState(() {
+                          _statusFilter = 'all';
+                          _searchQuery = '';
+                        });
+                      },
+                      icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
+                      label: const Text('Reset Filters'),
+                    ),
+                  ],
+                ],
+              ),
+            )
+          else ...[
+            HospitalSectionHeader(
+              title: 'Tenant Organizations (${items.length})',
+              subtitle: 'Tap any tenant to inspect branches or toggle status',
+            ),
+            const SizedBox(height: 10),
+            for (final biz in items)
+              _buildBusinessCard(
+                context,
+                biz: biz,
+                cardColor: cardColor,
+                tileBg: tileBg,
+                borderColor: borderColor,
+                pureDark: pureDark,
+              ),
+          ],
+        ],
+      ),
     );
   }
 
-  Widget _buildPlansTab(BuildContext context) {
-    if (_plans.isEmpty) {
-      return const HospitalEmptyState(
-        icon: Icons.workspace_premium_outlined,
-        title: 'No SaaS plans available',
-      );
-    }
+  Widget _buildBusinessCard(
+    BuildContext context, {
+    required Map<String, dynamic> biz,
+    required Color cardColor,
+    required Color tileBg,
+    required Color borderColor,
+    required bool pureDark,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final status = (biz['status'] ?? 'active').toString().toLowerCase();
+    final isSuspended = status == 'suspended';
+    final statusColor = isSuspended
+        ? AppTheme.errorColor
+        : AppTheme.successColor;
+    final planName =
+        (biz['plan_name'] ??
+                (biz['plan'] is Map
+                    ? (biz['plan'] as Map)['name']
+                    : biz['subscription_plan']) ??
+                'Standard')
+            .toString();
 
-    return ListView.separated(
-      padding: const EdgeInsets.all(12),
-      itemCount: _plans.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
-        final plan = _plans[index];
-        final name = (plan['name'] ?? 'Plan').toString();
-        final price = (plan['price'] ?? plan['monthly_price'] ?? 0).toString();
-        final maxHospitals = (plan['max_hospitals'] ?? '-').toString();
-        final maxUsers = (plan['max_users'] ?? '-').toString();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            HapticUtils.selection();
+            _openBusinessDetail(biz);
+          },
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: isSuspended
+                    ? AppTheme.errorColor.withValues(alpha: 0.45)
+                    : borderColor,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: pureDark ? 0.22 : 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    isSuspended
+                        ? Icons.block_rounded
+                        : Icons.apartment_rounded,
+                    color: statusColor,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          HospitalStatusBadge(
+                            label: isSuspended ? 'Suspended' : 'Active',
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: tileBg,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              planName,
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        (biz['name'] ?? 'Unnamed Business').toString(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${biz['email'] ?? 'No email'}${biz['hospitals_count'] != null ? ' • ${biz['hospitals_count']} branches' : ''}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: tileBg,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-        return Card(
-          child: ListTile(
-            onTap: () => HospitalDetailSheet.show(
+  Widget _buildPlansTab(
+    BuildContext context, {
+    required Color cardColor,
+    required Color tileBg,
+    required Color borderColor,
+    required bool pureDark,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return RefreshIndicator(
+      color: scheme.primary,
+      onRefresh: _loadData,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(
+          parent: BouncingScrollPhysics(),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: [
+          if (_plans.isEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 30),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: borderColor),
+              ),
+              child: const HospitalEmptyState(
+                icon: Icons.workspace_premium_outlined,
+                title: 'No SaaS plans available',
+                subtitle: 'Active subscription tiers will appear here.',
+              ),
+            )
+          else ...[
+            HospitalSectionHeader(
+              title: 'Subscription Tiers (${_plans.length})',
+              subtitle: 'Tap a plan to inspect branch and user seat limits',
+            ),
+            const SizedBox(height: 10),
+            for (final plan in _plans)
+              _buildPlanCard(
+                context,
+                plan: plan,
+                cardColor: cardColor,
+                tileBg: tileBg,
+                borderColor: borderColor,
+                pureDark: pureDark,
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPlanCard(
+    BuildContext context, {
+    required Map<String, dynamic> plan,
+    required Color cardColor,
+    required Color tileBg,
+    required Color borderColor,
+    required bool pureDark,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final name = (plan['name'] ?? 'Plan').toString();
+    final price = (plan['price'] ?? plan['monthly_price'] ?? 0).toString();
+    final maxHospitals = (plan['max_hospitals'] ?? '-').toString();
+    final maxUsers = (plan['max_users'] ?? '-').toString();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            HapticUtils.selection();
+            HospitalDetailSheet.show(
               context,
               title: name,
               subtitle: 'SaaS Subscription Plan',
@@ -568,24 +922,94 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
                   icon: Icons.people_outline_rounded,
                 ),
               ],
+            );
+          },
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: borderColor),
             ),
-            leading: const CircleAvatar(
-              child: Icon(Icons.workspace_premium_outlined),
-            ),
-            title: Text(
-              name,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(
-              'Max Branches: $maxHospitals • Max Users: $maxUsers',
-            ),
-            trailing: Text(
-              '₹$price/mo',
-              style: const TextStyle(fontWeight: FontWeight.bold),
+            child: Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: scheme.primary.withValues(
+                      alpha: pureDark ? 0.22 : 0.12,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.workspace_premium_outlined,
+                    color: scheme.primary,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Max Branches: $maxHospitals • Max Users: $maxUsers',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.tealAccent.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Text(
+                    '₹$price/mo',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.tealAccent,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: tileBg,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
@@ -595,51 +1019,71 @@ class _StatTile extends StatelessWidget {
     required this.label,
     required this.value,
     required this.icon,
+    required this.accent,
+    required this.cardColor,
+    required this.borderColor,
+    required this.pureDark,
   });
 
   final String label;
   final String value;
   final IconData icon;
+  final Color accent;
+  final Color cardColor;
+  final Color borderColor;
+  final bool pureDark;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        child: Row(
-          children: [
-            CircleAvatar(
-              radius: 18,
-              backgroundColor: scheme.primaryContainer,
-              child: Icon(icon, size: 18, color: scheme.onPrimaryContainer),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: pureDark ? 0.22 : 0.12),
+              borderRadius: BorderRadius.circular(10),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    value,
-                    style: const TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+            child: Icon(icon, size: 18, color: accent),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  value,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
                   ),
-                  Text(
-                    label,
-                    style: Theme.of(context).textTheme.bodySmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 10.5,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -1307,8 +1307,9 @@ class _PayslipScreenState extends State<PayslipScreen> {
     final active = _activeSlip;
 
     return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
       drawer: !widget.embedded && widget.initialSalaryRecord == null
-          ? const RoleBasedDrawer()
+          ? RoleBasedDrawer.forScreen(context)
           : null,
       appBar: AppBar(
         backgroundColor: cardColor,
@@ -1324,7 +1325,30 @@ class _PayslipScreenState extends State<PayslipScreen> {
             : (widget.initialSalaryRecord == null
                   ? AppLogoDrawerButton.auto(context)
                   : null),
-        title: const Text('Salary Payslip'),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Salary Payslip',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              'Monthly salary & PDF statement',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+                fontSize: 11,
+              ),
+            ),
+          ],
+        ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Divider(
@@ -1385,16 +1409,33 @@ class _PayslipScreenState extends State<PayslipScreen> {
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(_error!, textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    FilledButton(
-                      onPressed: _loadData,
-                      child: const Text('Retry'),
+                child: Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: cardColor,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: scheme.error.withValues(alpha: 0.4),
                     ),
-                  ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.error_outline_rounded,
+                        color: scheme.error,
+                        size: 32,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(_error!, textAlign: TextAlign.center),
+                      const SizedBox(height: 14),
+                      FilledButton.icon(
+                        onPressed: _loadData,
+                        icon: const Icon(Icons.refresh_rounded, size: 17),
+                        label: const Text('Retry'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             )
@@ -1402,25 +1443,51 @@ class _PayslipScreenState extends State<PayslipScreen> {
           ? const HospitalEmptyState(
               icon: Icons.receipt_long_outlined,
               title: 'Payslip not generated yet',
-              subtitle: 'Once payroll processes salary for this period, your payslip PDF will appear here.',
+              subtitle:
+                  'Once payroll processes salary for this period, your payslip PDF will appear here.',
             )
           : Column(
               children: [
                 if (_slips.length > 1)
                   Container(
-                    height: 52,
-                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    height: 54,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    decoration: BoxDecoration(
+                      color: cardColor,
+                      border: Border(bottom: BorderSide(color: borderColor)),
+                    ),
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       itemCount: _slips.length,
                       separatorBuilder: (_, __) => const SizedBox(width: 8),
                       itemBuilder: (_, idx) {
+                        final selected = _selectedSlipIndex == idx;
                         return ChoiceChip(
                           label: Text(_slipTitle(_slips[idx])),
-                          selected: _selectedSlipIndex == idx,
-                          onSelected: (_) =>
-                              setState(() => _selectedSlipIndex = idx),
+                          selected: selected,
+                          showCheckmark: false,
+                          backgroundColor: pureDark
+                              ? AppTheme.pureDarkContainerHigh
+                              : scheme.surface,
+                          selectedColor: scheme.primary.withValues(alpha: 0.16),
+                          side: BorderSide(
+                            color: selected ? scheme.primary : borderColor,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(11),
+                          ),
+                          labelStyle: TextStyle(
+                            fontSize: 12,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w600,
+                            color: selected ? scheme.primary : scheme.onSurface,
+                          ),
+                          onSelected: (_) {
+                            HapticUtils.selection();
+                            setState(() => _selectedSlipIndex = idx);
+                          },
                         );
                       },
                     ),

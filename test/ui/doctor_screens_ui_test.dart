@@ -1043,6 +1043,16 @@ void main() {
       expect(find.text('Estimated Impact'), findsOneWidget);
       Navigator.pop(Get.context!);
       await tester.pumpAndSettle();
+
+      // Verify navigating from WitteScannerBottomDockBar with min_score: 70 does not throw
+      unawaited(
+        Get.to<void>(
+          () => const WitteScannerScreen(),
+          arguments: const {'min_score': 70, 'scope': 'revenue', 'days': 30},
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Score ≥ 70'), findsOneWidget);
     },
   );
 

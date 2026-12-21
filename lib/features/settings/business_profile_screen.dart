@@ -19,9 +19,6 @@ class BusinessProfileScreen extends StatefulWidget {
 }
 
 class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
-  static const Color _primaryBlue = Color(0xFF145BD9);
-  static const Color _lightBlue = Color(0xFF07BDFF);
-
   final ApiServices _api = Get.find<ApiServices>();
   final _formKey = GlobalKey<FormState>();
 
@@ -424,12 +421,15 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
         (Get.isRegistered<ThemeController>() &&
             Get.find<ThemeController>().isPureDark) ||
         theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
-    final cardColor = pureDark
+    final headerColor = pureDark
         ? AppTheme.pureDarkSurfaceColor
-        : (isDark ? scheme.surface : Colors.white);
+        : scheme.surface;
+    final cardColor = pureDark
+        ? AppTheme.pureDarkContainerHigh
+        : scheme.surface;
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
-        : (isDark ? scheme.outlineVariant : Colors.grey.shade200);
+        : scheme.outlineVariant;
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -440,11 +440,31 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
         leading: AppLogoDrawerButton.auto(context),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        backgroundColor: cardColor,
+        backgroundColor: headerColor,
         foregroundColor: scheme.onSurface,
-        title: const Text(
-          'Business Profile',
-          style: TextStyle(fontWeight: FontWeight.bold),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Business Profile',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Text(
+              'Clinic Identity, Address & Tax IDs',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+                fontSize: 11,
+              ),
+            ),
+          ],
         ),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
@@ -469,16 +489,18 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
         // ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: _primaryBlue))
+          ? Center(child: CircularProgressIndicator(color: scheme.primary))
           : _loadError != null && _originalData.isEmpty
           ? _buildErrorState()
           : RefreshIndicator(
-              color: _primaryBlue,
+              color: scheme.primary,
               onRefresh: _loadProfile,
               child: Form(
                 key: _formKey,
                 child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                   children: [
                     if (_loadError != null) ...[
@@ -486,10 +508,12 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
                       const SizedBox(height: 16),
                     ],
                     _buildHeroCard(),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
                     _buildSectionCard(
                       cardColor: cardColor,
                       borderColor: borderColor,
+                      isDark: isDark,
+                      accent: scheme.primary,
                       icon: Icons.business_rounded,
                       title: 'Business & Contact Details',
                       subtitle:
@@ -500,26 +524,29 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
                           label: 'Business / Clinic Name *',
                           icon: Icons.storefront_rounded,
                           isDark: isDark,
+                          pureDark: pureDark,
                           onChanged: (_) => setState(() {}),
                           validator: (v) => (v == null || v.trim().isEmpty)
                               ? 'Business name is required'
                               : null,
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         _buildField(
                           controller: _ownerNameCtrl,
                           label: 'Owner / Primary Contact Name',
                           icon: Icons.person_outline_rounded,
                           isDark: isDark,
+                          pureDark: pureDark,
                           onChanged: (_) => setState(() {}),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         _buildField(
                           controller: _emailCtrl,
                           label: 'Contact Email',
                           icon: Icons.email_outlined,
                           keyboardType: TextInputType.emailAddress,
                           isDark: isDark,
+                          pureDark: pureDark,
                           validator: (v) {
                             final text = (v ?? '').trim();
                             if (text.isEmpty) return null;
@@ -529,7 +556,7 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
                             return null;
                           },
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         Row(
                           children: [
                             Expanded(
@@ -540,9 +567,10 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
                                 icon: Icons.phone_outlined,
                                 keyboardType: TextInputType.phone,
                                 isDark: isDark,
+                                pureDark: pureDark,
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 10),
                             Expanded(
                               flex: 2,
                               child: _buildField(
@@ -550,16 +578,19 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
                                 label: 'Patient Prefix',
                                 icon: Icons.badge_outlined,
                                 isDark: isDark,
+                                pureDark: pureDark,
                               ),
                             ),
                           ],
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     _buildSectionCard(
                       cardColor: cardColor,
                       borderColor: borderColor,
+                      isDark: isDark,
+                      accent: AppTheme.tealAccent,
                       icon: Icons.location_on_outlined,
                       title: 'Address & Coordinates',
                       subtitle: 'Structured clinic address and map coordinates',
@@ -569,10 +600,14 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
                             width: double.infinity,
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: _primaryBlue.withValues(alpha: 0.07),
+                              color: AppTheme.tealAccent.withValues(
+                                alpha: isDark ? 0.14 : 0.08,
+                              ),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(
-                                color: _primaryBlue.withValues(alpha: 0.18),
+                                color: AppTheme.tealAccent.withValues(
+                                  alpha: 0.25,
+                                ),
                               ),
                             ),
                             child: Row(
@@ -581,25 +616,23 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
                                 const Icon(
                                   Icons.place_rounded,
                                   size: 18,
-                                  color: _primaryBlue,
+                                  color: AppTheme.tealAccent,
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
                                     _formattedAddressPreview,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      height: 1.35,
-                                      color: isDark
-                                          ? Colors.white70
-                                          : Colors.black87,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      height: 1.4,
+                                      color: scheme.onSurface,
+                                      fontWeight: FontWeight.w500,
                                     ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 12),
                         ],
                         _buildField(
                           controller: _streetCtrl,
@@ -607,9 +640,10 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
                           icon: Icons.home_work_outlined,
                           maxLines: 2,
                           isDark: isDark,
+                          pureDark: pureDark,
                           onChanged: (_) => setState(() {}),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         Row(
                           children: [
                             Expanded(
@@ -618,22 +652,24 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
                                 label: 'City',
                                 icon: Icons.location_city_rounded,
                                 isDark: isDark,
+                                pureDark: pureDark,
                                 onChanged: (_) => setState(() {}),
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: _buildField(
                                 controller: _stateCtrl,
                                 label: 'State',
                                 icon: Icons.map_outlined,
                                 isDark: isDark,
+                                pureDark: pureDark,
                                 onChanged: (_) => setState(() {}),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         Row(
                           children: [
                             Expanded(
@@ -642,22 +678,24 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
                                 label: 'Postal / PIN Code',
                                 icon: Icons.markunread_mailbox_outlined,
                                 isDark: isDark,
+                                pureDark: pureDark,
                                 onChanged: (_) => setState(() {}),
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: _buildField(
                                 controller: _countryCtrl,
                                 label: 'Country',
                                 icon: Icons.public_rounded,
                                 isDark: isDark,
+                                pureDark: pureDark,
                                 onChanged: (_) => setState(() {}),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
                         Row(
                           children: [
                             Expanded(
@@ -671,6 +709,7 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
                                       signed: true,
                                     ),
                                 isDark: isDark,
+                                pureDark: pureDark,
                                 validator: (v) {
                                   final text = (v ?? '').trim();
                                   if (text.isEmpty) return null;
@@ -684,7 +723,7 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
                                 },
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: _buildField(
                                 controller: _lngCtrl,
@@ -696,6 +735,7 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
                                       signed: true,
                                     ),
                                 isDark: isDark,
+                                pureDark: pureDark,
                                 validator: (v) {
                                   final text = (v ?? '').trim();
                                   if (text.isEmpty) return null;
@@ -713,10 +753,12 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     _buildSectionCard(
                       cardColor: cardColor,
                       borderColor: borderColor,
+                      isDark: isDark,
+                      accent: AppTheme.tertiaryColor,
                       icon: Icons.receipt_long_outlined,
                       title: 'Tax & Registration',
                       subtitle: 'Billing tax IDs and compliance metadata',
@@ -729,66 +771,82 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
                                 label: 'GST / Tax ID',
                                 icon: Icons.confirmation_number_outlined,
                                 isDark: isDark,
+                                pureDark: pureDark,
                               ),
                             ),
-                            const SizedBox(width: 12),
+                            const SizedBox(width: 10),
                             Expanded(
                               child: _buildField(
                                 controller: _panCtrl,
                                 label: 'PAN / Reg. No.',
                                 icon: Icons.assignment_ind_outlined,
                                 isDark: isDark,
+                                pureDark: pureDark,
                               ),
                             ),
                           ],
                         ),
                         if (_extraTaxEntries.isNotEmpty) ...[
-                          const SizedBox(height: 14),
-                          ..._extraTaxEntries.map(
-                            (entry) => Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Text(
-                                    _formatLabel(entry.key),
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: isDark
-                                          ? Colors.grey[400]
-                                          : Colors.grey[600],
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: pureDark
+                                  ? AppTheme.pureDarkBackgroundColor
+                                  : scheme.surfaceContainerHighest.withValues(
+                                      alpha: isDark ? 0.45 : 0.4,
                                     ),
-                                  ),
-                                  Flexible(
-                                    child: Text(
-                                      entry.value.toString(),
-                                      textAlign: TextAlign.end,
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Column(
+                              children: _extraTaxEntries
+                                  .map(
+                                    (entry) => Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 4,
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.spaceBetween,
+                                        children: [
+                                          Text(
+                                            _formatLabel(entry.key),
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                                  color:
+                                                      scheme.onSurfaceVariant,
+                                                ),
+                                          ),
+                                          const SizedBox(width: 12),
+                                          Flexible(
+                                            child: Text(
+                                              entry.value.toString(),
+                                              textAlign: TextAlign.end,
+                                              style: theme.textTheme.bodySmall
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ),
-                                ],
-                              ),
+                                  )
+                                  .toList(),
                             ),
                           ),
                         ],
                       ],
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 22),
                     SizedBox(
                       height: 50,
-                      child: ElevatedButton.icon(
+                      child: FilledButton.icon(
                         onPressed: _saving ? null : _saveProfile,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: _primaryBlue,
-                          foregroundColor: Colors.white,
+                        style: FilledButton.styleFrom(
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(14),
                           ),
-                          elevation: 0,
                         ),
                         icon: _saving
                             ? const SizedBox(
@@ -804,7 +862,7 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
                           _saving ? 'Saving...' : 'Save Business Profile',
                           style: const TextStyle(
                             fontSize: 15,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -837,6 +895,9 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
   }
 
   Widget _buildHeroCard() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final displayName = _nameCtrl.text.trim().isEmpty
         ? 'Business Profile'
         : _nameCtrl.text.trim();
@@ -847,120 +908,173 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
     final isActive = statusLabel.toLowerCase() == 'active';
     final formattedCreated = _formatDate(_createdAt);
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        gradient: const LinearGradient(
-          colors: [_primaryBlue, _lightBlue],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: isDark
+                ? const [
+                    Color(0xFF0A1D45),
+                    Color(0xFF145BD9),
+                    Color(0xFF0284C7),
+                  ]
+                : const [
+                    Color(0xFF0F2D6B),
+                    Color(0xFF145BD9),
+                    Color(0xFF0EA5E9),
+                  ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          boxShadow: isDark
+              ? null
+              : [
+                  BoxShadow(
+                    color: scheme.primary.withValues(alpha: 0.22),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: _primaryBlue.withValues(alpha: 0.28),
-            blurRadius: 16,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  typeLabel.toUpperCase(),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
+        child: Stack(
+          children: [
+            Positioned(
+              right: -28,
+              top: -32,
+              child: IgnorePointer(
+                child: Container(
+                  width: 120,
+                  height: 120,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.08),
                   ),
                 ),
               ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: isActive
-                      ? Colors.greenAccent.shade400
-                      : Colors.orangeAccent,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  statusLabel.toUpperCase(),
-                  style: const TextStyle(
-                    color: Colors.black87,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Text(
-            displayName,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 21,
-              fontWeight: FontWeight.bold,
             ),
-          ),
-          if (_slug.isNotEmpty) ...[
-            const SizedBox(height: 4),
-            Text(
-              '@$_slug',
-              style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.8),
-                fontSize: 12,
+            Positioned(
+              left: -24,
+              bottom: -36,
+              child: IgnorePointer(
+                child: Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.05),
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          typeLabel.toUpperCase(),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                      const Spacer(),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color:
+                              (isActive
+                                      ? AppTheme.successColor
+                                      : AppTheme.warningColor)
+                                  .withValues(alpha: 0.9),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          statusLabel.toUpperCase(),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    displayName,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  if (_slug.isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      '@$_slug',
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.8),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (_ownerNameCtrl.text.trim().isNotEmpty)
+                        _buildHeroChip(
+                          Icons.person_outline_rounded,
+                          _ownerNameCtrl.text.trim(),
+                        ),
+                      if (_branchCount > 0)
+                        _buildHeroChip(
+                          Icons.local_hospital_outlined,
+                          '$_branchCount ${_branchCount == 1 ? 'Branch' : 'Branches'}',
+                        ),
+                      if (_subscriptionPlan.isNotEmpty)
+                        _buildHeroChip(
+                          Icons.workspace_premium_outlined,
+                          _subscriptionStatus.isNotEmpty
+                              ? '$_subscriptionPlan (${_formatLabel(_subscriptionStatus)})'
+                              : _subscriptionPlan,
+                        ),
+                      if (formattedCreated.isNotEmpty)
+                        _buildHeroChip(
+                          Icons.calendar_today_outlined,
+                          'Since $formattedCreated',
+                        ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ],
-          const SizedBox(height: 14),
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            children: [
-              if (_ownerNameCtrl.text.trim().isNotEmpty)
-                _buildHeroChip(
-                  Icons.person_outline_rounded,
-                  _ownerNameCtrl.text.trim(),
-                ),
-              if (_branchCount > 0)
-                _buildHeroChip(
-                  Icons.local_hospital_outlined,
-                  '$_branchCount ${_branchCount == 1 ? 'Branch' : 'Branches'}',
-                ),
-              if (_subscriptionPlan.isNotEmpty)
-                _buildHeroChip(
-                  Icons.workspace_premium_outlined,
-                  _subscriptionStatus.isNotEmpty
-                      ? '$_subscriptionPlan (${_formatLabel(_subscriptionStatus)})'
-                      : _subscriptionPlan,
-                ),
-              if (formattedCreated.isNotEmpty)
-                _buildHeroChip(
-                  Icons.calendar_today_outlined,
-                  'Since $formattedCreated',
-                ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -969,20 +1083,25 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.16),
+        color: Colors.white.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 14, color: Colors.white),
           const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -993,24 +1112,30 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
   Widget _buildSectionCard({
     required Color cardColor,
     required Color borderColor,
+    required bool isDark,
+    required Color accent,
     required IconData icon,
     required String title,
     required String subtitle,
     required List<Widget> children,
   }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: cardColor,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.03),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1018,12 +1143,20 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(10),
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: _primaryBlue.withValues(alpha: 0.1),
+                  color: accent.withValues(alpha: isDark ? 0.18 : 0.12),
                   borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: accent.withValues(alpha: 0.25)),
                 ),
-                child: Icon(icon, color: _primaryBlue, size: 20),
+                child: Icon(
+                  icon,
+                  color: isDark
+                      ? Color.lerp(accent, Colors.white, 0.25)
+                      : accent,
+                  size: 20,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1032,22 +1165,30 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: Theme.of(context).textTheme.bodySmall,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
+          Divider(
+            height: 1,
+            thickness: 0.7,
+            color: borderColor.withValues(alpha: 0.55),
+          ),
+          const SizedBox(height: 14),
           ...children,
         ],
       ),
@@ -1059,20 +1200,21 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
     required String label,
     required IconData icon,
     required bool isDark,
+    required bool pureDark,
     int maxLines = 1,
     TextInputType? keyboardType,
     ValueChanged<String>? onChanged,
     String? Function(String?)? validator,
   }) {
-    final pureDark =
-        Theme.of(context).scaffoldBackgroundColor ==
-        AppTheme.pureDarkBackgroundColor;
+    final scheme = Theme.of(context).colorScheme;
     final fillColor = pureDark
-        ? AppTheme.pureDarkContainerHigh
-        : (isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8F9FD));
+        ? AppTheme.pureDarkBackgroundColor
+        : (isDark
+              ? scheme.surfaceContainerHighest.withValues(alpha: 0.45)
+              : AppTheme.lightThemeBackgroundColor.withValues(alpha: 0.6));
     final fieldBorderColor = pureDark
         ? AppTheme.pureDarkBorderColor
-        : Theme.of(context).colorScheme.outlineVariant;
+        : scheme.outlineVariant;
 
     return TextFormField(
       controller: controller,
@@ -1082,45 +1224,48 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
       validator: validator,
       decoration: InputDecoration(
         labelText: label,
-        prefixIcon: Icon(icon, size: 20),
+        isDense: true,
+        prefixIcon: Icon(icon, size: 19, color: scheme.onSurfaceVariant),
         filled: true,
         fillColor: fillColor,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(13),
           borderSide: BorderSide(color: fieldBorderColor),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(13),
           borderSide: BorderSide(color: fieldBorderColor),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: _primaryBlue, width: 1.5),
+          borderRadius: BorderRadius.circular(13),
+          borderSide: BorderSide(color: scheme.primary, width: 1.5),
         ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
-          vertical: 14,
+          vertical: 13,
         ),
       ),
     );
   }
 
   Widget _buildInlineErrorBanner() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.red.withValues(alpha: 0.08),
+        color: scheme.error.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.red.withValues(alpha: 0.25)),
+        border: Border.all(color: scheme.error.withValues(alpha: 0.25)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.error_outline_rounded, color: Colors.redAccent),
+          Icon(Icons.error_outline_rounded, color: scheme.error),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               _loadError ?? '',
-              style: const TextStyle(color: Colors.redAccent, fontSize: 13),
+              style: theme.textTheme.bodySmall?.copyWith(color: scheme.error),
             ),
           ),
           TextButton(onPressed: _loadProfile, child: const Text('Retry')),
@@ -1130,6 +1275,8 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
   }
 
   Widget _buildErrorState() {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -1139,32 +1286,34 @@ class _BusinessProfileScreenState extends State<BusinessProfileScreen> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: Colors.red.withValues(alpha: 0.1),
+                color: scheme.error.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.error_outline_rounded,
                 size: 40,
-                color: Colors.redAccent,
+                color: scheme.error,
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Unable to load business profile',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
               _loadError ?? '',
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 24),
-            ElevatedButton.icon(
+            FilledButton.icon(
               onPressed: _loadProfile,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _primaryBlue,
-                foregroundColor: Colors.white,
+              style: FilledButton.styleFrom(
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(12),
                 ),

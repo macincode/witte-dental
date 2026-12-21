@@ -10,7 +10,6 @@ import 'package:witte_dental_pms/features/admin/presentation/pages/inventory_lis
 import 'package:witte_dental_pms/features/inventory/data/api/inventory_api_service.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
-import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
 import '../../../shared/widgets/network_aware_widget.dart';
 
@@ -117,6 +116,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
     final pureDark =
         (Get.isRegistered<ThemeController>() &&
             Get.find<ThemeController>().isPureDark) ||
@@ -141,7 +141,29 @@ class _InventoryScreenState extends State<InventoryScreen> {
           leadingWidth: AppLogoDrawerButton.barLeadingWidth,
           titleSpacing: AppLogoDrawerButton.barTitleSpacing,
           leading: AppLogoDrawerButton.auto(context),
-          title: const Text('Inventory'),
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Inventory',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                'Stock Levels & Clinical Supplies',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(1),
             child: Divider(
@@ -150,28 +172,18 @@ class _InventoryScreenState extends State<InventoryScreen> {
               color: borderColor.withValues(alpha: 0.65),
             ),
           ),
-          actions: [
-            AppBarActionButton(
-              icon: Icons.list_alt_rounded,
-              tooltip: 'Full Inventory List',
-              isAccent: true,
-              onPressed: () {
-                HapticUtils.light();
-                Get.toNamed(AppConstants.inventoryListManagement);
-              },
-            ),
-            // Preserved Refresh action for reuse:
-            // const SizedBox(width: 8),
-            // AppBarActionButton(
-            //   icon: Icons.refresh_rounded,
-            //   tooltip: 'Refresh',
-            //   onPressed: () {
-            //     HapticUtils.light();
-            //     _loadData();
-            //   },
-            // ),
-            const SizedBox(width: 12),
-          ],
+          // Preserved Refresh action for reuse:
+          // actions: [
+          //   AppBarActionButton(
+          //     icon: Icons.refresh_rounded,
+          //     tooltip: 'Refresh',
+          //     onPressed: () {
+          //       HapticUtils.light();
+          //       _loadData();
+          //     },
+          //   ),
+          //   const SizedBox(width: 12),
+          // ],
         ),
         body: RefreshIndicator(
           onRefresh: _loadData,
@@ -259,24 +271,36 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     icon: Icons.warning_amber_rounded,
                     count: '$lowStockCount',
                     accentColor: AppTheme.warningColor,
-                    onTap: () =>
-                        Get.toNamed(AppConstants.inventoryListManagement),
+                    onTap: () => Get.toNamed(
+                      AppConstants.inventoryListManagement,
+                      arguments: const {
+                        'stockFilter': 'low',
+                        'title': 'Low Stock Items',
+                      },
+                    ),
                   ),
                   DashboardCard(
                     title: 'Out of Stock',
                     icon: Icons.remove_shopping_cart_rounded,
                     count: '$outOfStockCount',
                     accentColor: AppTheme.errorColor,
-                    onTap: () =>
-                        Get.toNamed(AppConstants.inventoryListManagement),
+                    onTap: () => Get.toNamed(
+                      AppConstants.inventoryListManagement,
+                      arguments: const {
+                        'stockFilter': 'out',
+                        'title': 'Out of Stock Items',
+                      },
+                    ),
                   ),
                   DashboardCard(
                     title: 'Categories',
                     icon: Icons.category_rounded,
                     count: '${_categories.length}',
                     accentColor: AppTheme.tealAccent,
-                    onTap: () =>
-                        Get.toNamed(AppConstants.inventoryListManagement),
+                    onTap: () => Get.toNamed(
+                      AppConstants.inventoryListManagement,
+                      arguments: const {'title': 'Inventory by Category'},
+                    ),
                   ),
                 ]),
                 const SizedBox(height: 18),
@@ -296,67 +320,130 @@ class _InventoryScreenState extends State<InventoryScreen> {
                 else
                   ...preview.map((raw) {
                     final item = Map<String, dynamic>.from(raw as Map);
-                    final avail = _avail(item);
-                    final badgeColor = avail <= 0
-                        ? AppTheme.errorColor
-                        : avail <= 10
-                        ? AppTheme.warningColor
-                        : AppTheme.successColor;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
-                      child: Material(
-                        color: cardColor,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          side: BorderSide(color: borderColor),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: ListTile(
-                          onTap: () {
-                            HapticUtils.light();
-                            _openDetail(item);
-                          },
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          leading: Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: scheme.primary.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              Icons.inventory_2_rounded,
-                              color: scheme.primary,
-                              size: 21,
-                            ),
-                          ),
-                          title: Text(
-                            (item['material_name'] ?? 'Item').toString(),
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(
-                              '${item['category_name'] ?? 'Uncategorized'} • Avail: $avail',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          trailing: HospitalStatusBadge(
-                            label: _stockLabel(avail),
-                            color: badgeColor,
-                          ),
-                        ),
-                      ),
+                    return _buildInventoryPreviewCard(
+                      context,
+                      item,
+                      isDark: isDark,
+                      pureDark: pureDark,
                     );
                   }),
               ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInventoryPreviewCard(
+    BuildContext context,
+    Map<String, dynamic> item, {
+    required bool isDark,
+    required bool pureDark,
+  }) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final avail = _avail(item);
+    final statusLabel = _stockLabel(avail);
+    final statusTone = AppTheme.statusColor(statusLabel);
+    final name = (item['material_name'] ?? 'Supply Item').toString().trim();
+    final category = (item['category_name'] ?? 'Uncategorized')
+        .toString()
+        .trim();
+    final make = (item['make'] ?? '').toString().trim();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: pureDark ? AppTheme.pureDarkContainerHigh : scheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () {
+            HapticUtils.light();
+            _openDetail(item);
+          },
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: pureDark
+                    ? AppTheme.pureDarkBorderColor
+                    : scheme.outlineVariant,
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: statusTone.withValues(alpha: isDark ? 0.18 : 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: statusTone.withValues(alpha: 0.28),
+                    ),
+                  ),
+                  child: Icon(
+                    Icons.inventory_2_rounded,
+                    color: isDark
+                        ? Color.lerp(statusTone, Colors.white, 0.25)
+                        : statusTone,
+                    size: 21,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name.isNotEmpty ? name : 'Supply Item',
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14.5,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        make.isNotEmpty
+                            ? '$category • $make'
+                            : '$category • Avail: $avail units',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      if (make.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          'Available: $avail units',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: isDark
+                                ? Color.lerp(statusTone, Colors.white, 0.25)
+                                : statusTone,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                HospitalStatusBadge(label: statusLabel, color: statusTone),
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 20,
+                  color: scheme.onSurfaceVariant,
+                ),
+              ],
+            ),
           ),
         ),
       ),

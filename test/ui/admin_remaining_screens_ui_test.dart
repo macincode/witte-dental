@@ -10,17 +10,23 @@ import 'package:witte_dental_pms/core/services/security_service.dart';
 import 'package:witte_dental_pms/core/storage/hive_service.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/admin_settings_screen.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/doctor_list_management.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/doctor_screen.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/hospital_branches_screen.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/inquiries_screen.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/inventory_list_management.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/inventory_screen.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/pharmacy_list_management.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/pharmacy_screen.dart';
+import 'package:witte_dental_pms/features/admin/presentation/pages/staff_list_management.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/staff_screen.dart';
 import 'package:witte_dental_pms/features/auth/data/api/auth_api_service.dart';
 import 'package:witte_dental_pms/features/auth/data/models/user_model.dart';
 import 'package:witte_dental_pms/features/auth/domain/repositories/auth_repository.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/clinical_ops/presentation/pages/chairside_queue_screen.dart';
+import 'package:witte_dental_pms/features/dashboard/data/models/hospital_dashboard_response.dart';
+import 'package:witte_dental_pms/features/dashboard/presentation/screens/hospital_dashboard_screen.dart';
 import 'package:witte_dental_pms/features/phase2/presentation/pages/coding_fee_books_screen.dart';
 import 'package:witte_dental_pms/features/phase2/presentation/pages/flying_roster_screen.dart';
 import 'package:witte_dental_pms/features/phase2/presentation/pages/hq_command_screen.dart';
@@ -98,6 +104,130 @@ class _StubAdminAuthController extends AuthController {
 
   @override
   Future<void> refreshBranchLocalization() async {}
+
+  @override
+  Future<HospitalDashboardResponse> loadHospitalDashboard(
+    int hospitalId, {
+    String? month,
+  }) async {
+    return HospitalDashboardResponse.fromJson({
+      'status': true,
+      'message': 'OK',
+      'data': {
+        'hospital_id': hospitalId.toString(),
+        'stats': {
+          'total_patients': 240,
+          'today_appointments': 14,
+          'monthly_revenue': 185000,
+          'monthly_appointments': 180,
+          'active_staff': 12,
+          'pending_appointments': 5,
+          'completed_treatments': 120,
+          'lifetime_patients': 1420,
+          'lifetime_appointments': 3900,
+          'lifetime_revenue': 4850000,
+          'trends': {
+            'patients': {'direction': 'up', 'percentage': 12},
+            'revenue': {'direction': 'up', 'percentage': 18},
+            'appointments': {'direction': 'up', 'percentage': 9},
+          },
+        },
+        'today_appointments': [
+          {
+            'patient_name': 'Meera Nair',
+            'doctor_name': 'Karthik Rao',
+            'treatment': 'Root Canal',
+            'appointment_date': '2026-12-21',
+            'appointment_time': '10:30 AM',
+            'status': 'confirmed',
+          },
+        ],
+        'upcoming_appointments': [
+          {
+            'patient_name': 'Rohan Iyer',
+            'doctor_name': 'Karthik Rao',
+            'treatment': 'Aligner Check',
+            'appointment_date': '2026-12-22',
+            'appointment_time': '11:00 AM',
+            'status': 'scheduled',
+          },
+        ],
+        'recent_activities': [
+          {'message': 'Invoice #INV-204 paid', 'time': '5m ago'},
+        ],
+        'calendar_data': {'current_month': month ?? '2026-12'},
+        'revenue_chart': {
+          'total_revenue': 640000,
+          'growth_percentage': 14.5,
+          'monthly_data': [
+            {'month': 'Oct', 'revenue': 190000},
+            {'month': 'Nov', 'revenue': 210000},
+            {'month': 'Dec', 'revenue': 240000},
+          ],
+        },
+        'quick_stats': {
+          'popular_treatments': [
+            {'name': 'Scaling & Polishing', 'count': 42, 'percentage': 32},
+          ],
+          'patient_demographics': {
+            'gender_distribution': {
+              'male': {'count': 110, 'percentage': 45.8},
+              'female': {'count': 130, 'percentage': 54.2},
+            },
+            'age_groups': [
+              {'range': '25-40', 'count': 120, 'percentage': 50.0},
+            ],
+          },
+        },
+        'top_treatments': [
+          {'name': 'Root Canal', 'count': 34, 'revenue': 170000},
+        ],
+        'doctor_performance': [
+          {
+            'name': 'Dr. Karthik Rao',
+            'rating': 4.9,
+            'patients_treated': 96,
+            'revenue': 240000,
+          },
+        ],
+        'patient_retention': {
+          'retention_rate': 78,
+          'new_patients_this_month': 28,
+          'returning_patients': 94,
+        },
+        'payment_stats': {
+          'collection_rate': 91,
+          'collected_this_month': 185000,
+          'pending_payments': 18000,
+        },
+        'peak_hours': [
+          {'time': '10-12 PM', 'appointments': 48},
+        ],
+        'delay_stats': {'on_time_percentage': 92},
+        'enterprise_pulse': {
+          'clinic_revenue_month': 140000,
+          'pharmacy_revenue_month': 30000,
+          'membership_revenue_month': 15000,
+          'emi_revenue_month': 0,
+          'chairside_waiting': 3,
+          'chairside_seated': 2,
+          'waitlist_waiting': 4,
+          'tele_today': 2,
+          'active_memberships': 48,
+          'cash_shift_status': 'open',
+          'expected_drawer_cash': 18500,
+          'crm_active_leads': 19,
+          'nps_score': 94,
+          'crm_overdue_sla': 1,
+          'nps_open_tickets': 2,
+          'ot_today': 1,
+          'fefo_expiring_30d': 3,
+          'biomedical_due_soon': 1,
+          'pending_refills': 5,
+        },
+      },
+    });
+  }
 }
 
 class _StubAdminSecurityService extends SecurityService {
@@ -180,9 +310,11 @@ class _StubAdminApiServices extends ApiServices {
               'id': 1,
               'material_name': 'Nitrile Gloves',
               'category_name': 'Consumables',
+              'make': 'MedPro',
               'stock_available': 42,
               'stock_in': 50,
               'stock_out': 8,
+              'condition_status': 'Good',
             },
           ],
         },
@@ -339,6 +471,10 @@ class _StubAdminApiServices extends ApiServices {
               'first_name': 'Priya',
               'surname': 'Menon',
               'department_name': 'Endodontics',
+              'qualification': 'MDS',
+              'specialist': 'Root Canal',
+              'employee_number': 'DOC-101',
+              'phone': '9876543210',
               'status': 1,
             },
           ],
@@ -357,6 +493,9 @@ class _StubAdminApiServices extends ApiServices {
               'first_name': 'Arjun',
               'surname': 'Nair',
               'staff_category': 'Front Desk',
+              'employee_number': 'STF-201',
+              'phone': '9876511122',
+              'email': 'arjun@wittedental.test',
               'status': 1,
             },
           ],
@@ -511,6 +650,8 @@ void main() {
       );
       expect(find.text('Inventory'), findsOneWidget);
       expect(find.text('Nitrile Gloves'), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsWidgets);
+      expect(find.byIcon(Icons.list_alt_rounded), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       Get.reset();
@@ -522,6 +663,8 @@ void main() {
       );
       expect(find.text('Pharmacy'), findsOneWidget);
       expect(find.text('Amoxicillin 500mg'), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsWidgets);
+      expect(find.byIcon(Icons.list_alt_rounded), findsNothing);
     },
   );
 
@@ -581,6 +724,8 @@ void main() {
       );
       expect(find.text('Doctors'), findsOneWidget);
       expect(find.textContaining('Priya'), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsWidgets);
+      expect(find.byIcon(Icons.list_alt_rounded), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       Get.reset();
@@ -592,6 +737,8 @@ void main() {
       );
       expect(find.text('Staff'), findsOneWidget);
       expect(find.textContaining('Arjun'), findsOneWidget);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsWidgets);
+      expect(find.byIcon(Icons.list_alt_rounded), findsNothing);
 
       await tester.pumpWidget(const SizedBox.shrink());
       Get.reset();
@@ -657,6 +804,370 @@ void main() {
       );
       expect(find.text('Witte Scanner'), findsOneWidget);
       expect(find.text('Unpaid Crown Balance'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'DoctorlistManagement, StafflistManagement, and InventorylistManagement render cohesive cards and filters across all themes',
+    (tester) async {
+      for (final theme in [
+        AppTheme.lightTheme,
+        AppTheme.darkTheme,
+        AppTheme.pureDarkTheme,
+      ]) {
+        await pumpAdminScreen(
+          tester,
+          screen: const DoctorlistManagement(),
+          theme: theme,
+        );
+        expect(find.text('Doctor List'), findsOneWidget);
+        expect(find.textContaining('Priya Menon'), findsOneWidget);
+        expect(find.text('Endodontics'), findsOneWidget);
+        expect(find.text('DOC-101'), findsOneWidget);
+        expect(find.byIcon(Icons.chevron_right_rounded), findsWidgets);
+        expect(find.text('View'), findsNothing);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        Get.reset();
+
+        await pumpAdminScreen(
+          tester,
+          screen: const StafflistManagement(),
+          theme: theme,
+        );
+        expect(find.text('Staff List'), findsOneWidget);
+        expect(find.text('Arjun Nair'), findsOneWidget);
+        expect(find.text('Front Desk • STF-201'), findsOneWidget);
+        expect(find.byIcon(Icons.chevron_right_rounded), findsWidgets);
+        expect(find.text('View'), findsNothing);
+        expect(find.text('Edit'), findsNothing);
+        expect(find.text('Delete'), findsNothing);
+
+        await tester.tap(find.text('Arjun Nair'));
+        await tester.pumpAndSettle();
+        expect(find.text('Edit Staff'), findsOneWidget);
+        expect(find.text('Delete'), findsOneWidget);
+        await tester.tapAt(const Offset(20, 20));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.tune_rounded));
+        await tester.pumpAndSettle();
+        expect(find.text('Filter by Role Category'), findsOneWidget);
+        expect(find.text('Front Desk'), findsOneWidget);
+        await tester.tap(find.text('Front Desk'));
+        await tester.pumpAndSettle();
+        expect(find.text('Arjun Nair'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        Get.reset();
+
+        await pumpAdminScreen(
+          tester,
+          screen: const InventorylistManagement(),
+          theme: theme,
+        );
+        expect(find.text('Inventory List'), findsOneWidget);
+        expect(find.text('Nitrile Gloves'), findsOneWidget);
+        expect(find.text('Consumables • MedPro'), findsOneWidget);
+        expect(find.byIcon(Icons.chevron_right_rounded), findsWidgets);
+        expect(find.text('Update Stock'), findsNothing);
+        expect(find.text('Delete'), findsNothing);
+
+        await tester.tap(find.text('Nitrile Gloves'));
+        await tester.pumpAndSettle();
+        expect(find.text('Update Stock'), findsOneWidget);
+        expect(find.text('Delete'), findsOneWidget);
+        await tester.tapAt(const Offset(20, 20));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.tune_rounded));
+        await tester.pumpAndSettle();
+        expect(find.text('Filter by Stock Level'), findsOneWidget);
+        expect(find.text('In Stock (> 10 units)'), findsOneWidget);
+        await tester.tap(find.text('In Stock (> 10 units)'));
+        await tester.pumpAndSettle();
+        expect(find.text('Nitrile Gloves'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        Get.reset();
+
+        await pumpAdminScreen(
+          tester,
+          screen: const PharmacylistManagement(),
+          theme: theme,
+        );
+        expect(find.text('All Medicines List'), findsOneWidget);
+        expect(find.text('Amoxicillin 500mg'), findsOneWidget);
+        expect(find.byIcon(Icons.chevron_right_rounded), findsWidgets);
+        expect(find.byIcon(Icons.edit_rounded), findsNothing);
+        expect(find.byIcon(Icons.delete_outline_rounded), findsNothing);
+
+        await tester.tap(find.text('Amoxicillin 500mg'));
+        await tester.pumpAndSettle();
+        expect(find.text('Edit Medicine'), findsOneWidget);
+        expect(find.text('Delete'), findsOneWidget);
+        await tester.tapAt(const Offset(20, 20));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byIcon(Icons.tune_rounded));
+        await tester.pumpAndSettle();
+        expect(find.text('Filter by Stock Level'), findsOneWidget);
+        await tester.tap(find.text('In Stock (> 10 units)'));
+        await tester.pumpAndSettle();
+        expect(find.text('Amoxicillin 500mg'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        Get.reset();
+      }
+    },
+  );
+
+  testWidgets(
+    'Enhanced Add Doctor, Staff, Inventory, and Medicine bottom sheets render cleanly',
+    (tester) async {
+      await pumpAdminScreen(
+        tester,
+        screen: const DoctorlistManagement(),
+        theme: AppTheme.pureDarkTheme,
+      );
+      await tester.tap(find.byTooltip('Add Doctor'));
+      await tester.pumpAndSettle();
+      expect(find.text('Basic Information'), findsOneWidget);
+      expect(find.text('Clinical Practice & Fees'), findsOneWidget);
+      expect(find.text('Account Security'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      Get.reset();
+
+      await pumpAdminScreen(
+        tester,
+        screen: const StafflistManagement(),
+        theme: AppTheme.lightTheme,
+      );
+      await tester.tap(find.byTooltip('Add Staff'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add Staff Member'), findsOneWidget);
+      expect(find.text('Personal Details'), findsOneWidget);
+      expect(find.text('Role & Credentials'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      Get.reset();
+
+      await pumpAdminScreen(
+        tester,
+        screen: const InventorylistManagement(),
+        theme: AppTheme.pureDarkTheme,
+      );
+      await tester.tap(find.byTooltip('Add Item'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add Inventory Item'), findsOneWidget);
+      expect(find.text('Stock Ledger & Condition'), findsOneWidget);
+      expect(find.textContaining('Net Available:'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      Get.reset();
+
+      await pumpAdminScreen(
+        tester,
+        screen: const PharmacylistManagement(),
+        theme: AppTheme.pureDarkTheme,
+      );
+      await tester.tap(find.byTooltip('Add Medicine'));
+      await tester.pumpAndSettle();
+      expect(find.text('Medicine & Pricing Details'), findsOneWidget);
+      expect(find.textContaining('Formulary Stock:'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+    },
+  );
+
+  testWidgets(
+    'Navigating from DoctorScreen to DoctorlistManagement does not trigger Obx setState during build',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(412, 915));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      Get
+        ..put<ApiServices>(_StubAdminApiServices())
+        ..put<AuthController>(_StubAdminAuthController())
+        ..put<ThemeController>(
+          _StubAdminThemeController(mode: AppThemeMode.light),
+        );
+
+      await tester.pumpWidget(
+        GetMaterialApp(
+          theme: AppTheme.lightTheme,
+          home: const DoctorScreen(),
+          getPages: [
+            GetPage(
+              name: AppConstants.doctorListManagement,
+              page: () => const DoctorlistManagement(),
+            ),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Doctors'), findsOneWidget);
+
+      await tester.tap(find.text('View All').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Doctor List'), findsOneWidget);
+      expect(find.textContaining('Priya Menon'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'CodingFeeBooksScreen and BusinessProfileScreen render enhanced UI across all themes',
+    (tester) async {
+      for (final theme in [
+        AppTheme.lightTheme,
+        AppTheme.darkTheme,
+        AppTheme.pureDarkTheme,
+      ]) {
+        await pumpAdminScreen(
+          tester,
+          screen: const CodingFeeBooksScreen(),
+          theme: theme,
+        );
+        expect(find.text('Coding & Fee Books'), findsOneWidget);
+        expect(find.text('All Systems'), findsOneWidget);
+        expect(find.text('D2391 · Resin Composite 1-Surface'), findsOneWidget);
+        expect(find.text('GST Exempt 0%'), findsOneWidget);
+
+        await tester.tap(find.text('D2391 · Resin Composite 1-Surface'));
+        await tester.pumpAndSettle();
+        expect(find.text('Coding System'), findsOneWidget);
+        await tester.tapAt(const Offset(20, 20));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Fee Books'));
+        await tester.pumpAndSettle();
+        expect(find.text('Standard Tariff 2026'), findsOneWidget);
+
+        await tester.tap(find.text('Mapping'));
+        await tester.pumpAndSettle();
+        expect(find.text('Root Canal Molar'), findsOneWidget);
+        expect(find.text('D3330'), findsOneWidget);
+
+        await tester.tap(find.text('Root Canal Molar'));
+        await tester.pumpAndSettle();
+        expect(find.text('Map Clinical Codes'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('New Fee Book'));
+        await tester.pumpAndSettle();
+        expect(find.text('New Multi-Tier Fee Book'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        Get.reset();
+
+        await pumpAdminScreen(
+          tester,
+          screen: const BusinessProfileScreen(),
+          theme: theme,
+        );
+        expect(find.text('Business Profile'), findsOneWidget);
+        expect(find.text('Clinic Identity, Address & Tax IDs'), findsOneWidget);
+        expect(find.text('Witte Dental Group'), findsWidgets);
+        expect(find.text('Business & Contact Details'), findsOneWidget);
+        expect(find.text('Address & Coordinates'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Save Business Profile'),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Tax & Registration'), findsOneWidget);
+        expect(find.text('Save Business Profile'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        Get.reset();
+      }
+    },
+  );
+
+  testWidgets(
+    'HospitalBranchesScreen and HospitalDashboardScreen render enhanced UI across Light Dark and Pure Dark',
+    (tester) async {
+      for (final theme in [
+        AppTheme.lightTheme,
+        AppTheme.darkTheme,
+        AppTheme.pureDarkTheme,
+      ]) {
+        await pumpAdminScreen(
+          tester,
+          screen: const HospitalBranchesScreen(),
+          theme: theme,
+        );
+        expect(find.text('Hospital Branches'), findsOneWidget);
+        expect(find.text('CURRENT WORKSPACE'), findsOneWidget);
+        expect(find.text('Witte Main Clinic'), findsOneWidget);
+        expect(find.text('Witte Anna Nagar'), findsOneWidget);
+
+        await tester.tap(find.text('Main'));
+        await tester.pumpAndSettle();
+        expect(find.text('Witte Main Clinic'), findsOneWidget);
+        expect(find.text('Witte Anna Nagar'), findsNothing);
+
+        await tester.enterText(find.byType(TextField), 'NonexistentBranch');
+        await tester.pumpAndSettle();
+        expect(find.text('No hospital branches found'), findsOneWidget);
+        await tester.tap(find.text('Clear Filters'));
+        await tester.pumpAndSettle();
+        expect(find.text('Witte Anna Nagar'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        Get.reset();
+
+        await pumpAdminScreen(
+          tester,
+          screen: const HospitalDashboardScreen(
+            hospitalId: 1,
+            hospitalName: 'Witte Main Clinic',
+          ),
+          theme: theme,
+        );
+        expect(find.text('Witte Main Clinic'), findsWidgets);
+        expect(find.text('Branch analytics & operations'), findsOneWidget);
+        expect(find.text('HOSPITAL DASHBOARD'), findsOneWidget);
+        expect(find.text('Lifetime Practice Overview'), findsOneWidget);
+        expect(find.text('Performance Trends'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Calendar & Schedule'));
+        await tester.pumpAndSettle();
+        expect(find.textContaining('Branch Schedule'), findsOneWidget);
+        expect(find.text('All Visits'), findsWidgets);
+        Navigator.of(tester.element(find.text('All Visits').last)).pop();
+        await tester.pumpAndSettle();
+
+        await tester.scrollUntilVisible(
+          find.text('Meera Nair'),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Meera Nair'), findsWidgets);
+
+        await tester.scrollUntilVisible(
+          find.text('Revenue Streams (This Month)'),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Revenue Streams (This Month)'), findsOneWidget);
+
+        await tester.pumpWidget(const SizedBox.shrink());
+        Get.reset();
+      }
     },
   );
 }

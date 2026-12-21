@@ -146,11 +146,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
-## [Unreleased] — 2026-12-21 — Doctor Lab Cases, Operational Modules, Chairside Queue, Witte Scanner & Clinical Timeline Overhaul
+## [1.0.1+2] — 2026-12-21 — Doctor Lab Cases, Operational Modules, Chairside Queue, Witte Scanner & Clinical Timeline Overhaul (`cf46fb1`)
 
 ### 🎨 Clinical Operations, Doctor Modules, Scanner Controls & Timeline Unification — by @Karthick
 
-**Commit**: *Pending (uncommitted)*. Comprehensive UI/UX enhancements across Lab Cases, Doctor operational/phase-2 modules, Chairside Queue, Witte Scanner & bottom dock bar, and Clinical/Consultation Timelines on top of [`0ee7278`](https://github.com/macincode/witte-dental/commit/0ee72789976c6515975e2b6ad62013fdbefb6cb9); no backend, API contract, data model, controller business-logic, permission, or database changes.
+**Commit**: [`cf46fb1`](https://github.com/macincode/witte-dental/commit/cf46fb1cc291b47ffa9cc6f2d65b070e1a70e45f). Comprehensive UI/UX enhancements across Lab Cases, Doctor operational/phase-2 modules, Chairside Queue, Witte Scanner & bottom dock bar, and Clinical/Consultation Timelines on top of [`0ee7278`](https://github.com/macincode/witte-dental/commit/0ee72789976c6515975e2b6ad62013fdbefb6cb9); no backend, API contract, data model, controller business-logic, permission, or database changes.
 
 #### 🔬 Lab Cases & Attachment Sheets
 - **Lab Cases Cards, New Case Form & Prep/Shade/AWB Modal** (`lib/features/clinical_ops/presentation/pages/clinical_ops_screen.dart`, `lib/features/phase2/presentation/widgets/lab_case_attachments_sheet.dart`):
@@ -185,3 +185,50 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - **Verified Checks**:
   - `flutter analyze` across modified Doctor, Clinical Ops, Phase-2, Timeline, and test files: **0 issues found**.
   - `flutter test test/ui`: **69 / 69 tests passed**.
+
+---
+
+## [Unreleased] — 2026-12-21 — Staff Workspace, Super Admin, Admin Management, Coding/Profile & Branch Analytics Overhaul
+
+### 🎨 Multi-Role UI/UX Polish, Form Sheet Unification & Branch Dashboard Enhancements — by @Karthick
+
+**Commit**: *Pending (uncommitted)*. UI/UX, form modal standardization, Pure Dark OLED parity, layout/lifecycle fixes, and widget test updates on top of [`cf46fb1`](https://github.com/macincode/witte-dental/commit/cf46fb1cc291b47ffa9cc6f2d65b070e1a70e45f); no backend, API contract, data model, controller business-logic, permission, or database changes.
+
+#### 🧱 Shared Form & Modal Primitives
+- **Unified Sheet Scaffold & Form Styling** (`lib/features/shared/widgets/hospital_ui.dart`):
+  - Added `HospitalFormSheetScaffold`, `HospitalFormSectionHeader`, and `hospitalFormDecoration` for consistent drag handles, sectioned modal headers, themed `Light` / `Dark` / `Pure Dark` fields, and pinned submit footers across Admin & Phase-2 creation/edit flows.
+
+#### 👥 Staff Workspace & Payroll Modules
+- **Staff Home, Details, Payslip & Supply Chain** (`lib/features/staff/presentation/pages/staff_dashboard_screen.dart`, `lib/features/staff/presentation/screens/staff_details_screen.dart`, `lib/features/payroll/payslip_screen.dart`, `lib/features/phase2/presentation/pages/supply_chain_screen.dart`):
+  - Redesigned `StaffDashboardScreen` with `AppLogoDrawerButton.auto(context)`, `AppBarNotificationButton`, active branch subtitle, hero workspace card (`Staff Workspace`, role pill, `Chair Queue` & `Inquiries` actions), 2-column `Department Overview` metric cards, 6-item `Workspace Shortcuts` strip (`Shift Clock`, `Waitlist`, `Tele-Care`, `Witte Scanner`, `Supply FEFO`, `AI Co-Pilot`), and circular `Ask AI` FAB.
+  - Polished `StaffDetailsScreen` (`Pure Dark` card parity and `_buildInfoRow`), `PayslipScreen` (`RoleBasedDrawer.forScreen(context)`, 2-line `Monthly salary & PDF statement` subtitle, bordered retry card, and month `ChoiceChip` bar), and `SupplyChainScreen` (`RoleBasedDrawer.forScreen(context)` and `Batch expiry alerts & branch transfers` subtitle).
+
+#### 🛡️ Super Admin Screens
+- **Super Admin Dashboard & Notifications** (`lib/features/superadmin/presentation/pages/super_admin_dashboard_screen.dart`, `lib/features/superadmin/presentation/pages/admin_notifications_screen.dart`):
+  - Upgraded `SuperAdminDashboardScreen` across `Overview`, `Businesses`, and `Subscription Plans` tabs with `Pure Dark` surfaces/borders, platform KPI cards, `ChoiceChip` filters with `Reset Filters`, business/plan cards, and `HospitalDetailSheet.show` inspection modals.
+  - Upgraded `AdminNotificationsScreen` with `ChoiceChip` read-state filters, bordered notification cards, styled retry view, and `HospitalDetailSheet.show` with `Mark as Read` action.
+
+#### 🏥 Admin Directory, Catalog, Coding, Profile & Branch Flows
+- **Doctors, Staff, Inventory & Pharmacy Management** (`lib/features/admin/presentation/pages/doctor_screen.dart`, `lib/features/admin/presentation/pages/doctor_list_management.dart`, `lib/features/admin/presentation/pages/staff_screen.dart`, `lib/features/admin/presentation/pages/staff_list_management.dart`, `lib/features/admin/presentation/pages/inventory_screen.dart`, `lib/features/admin/presentation/pages/inventory_list_management.dart`, `lib/features/admin/presentation/pages/pharmacy_screen.dart`, `lib/features/admin/presentation/pages/pharmacy_list_management.dart`):
+  - Added trailing `Icons.chevron_right_rounded` affordances on hub & listing cards, commented out redundant AppBar list-opening actions, and moved Edit/Delete actions from Staff, Inventory, and Pharmacy list cards into `HospitalDetailSheet` `actions` modals.
+  - Added styled `ChoiceChip` role/category filters and migrated Add/Edit Doctor, Staff, Inventory, and Medicine modal bottom sheets onto `HospitalFormSheetScaffold` and `HospitalFormSectionHeader`.
+- **Coding & Fee Books & Business Profile** (`lib/features/phase2/presentation/pages/coding_fee_books_screen.dart`, `lib/features/settings/business_profile_screen.dart`):
+  - Redesigned `CodingFeeBooksScreen` across `Codes`, `Fee Books`, and `Mapping` tabs with `ChoiceChip` filters, `Clear Filters` empty states, `_buildCodeCard`, `_buildFeeBookCard`, `_buildMappingCard`, `_CodeMapCell`, `HospitalDetailSheet.show`, and `HospitalFormSheetScaffold` modals (`New Fee Book`, `Map Clinical Codes`), and standardized `BusinessProfileScreen` across `Light`, `Dark`, and `Pure Dark`.
+- **Hospital Branches & Branch Dashboard** (`lib/features/admin/presentation/pages/hospital_branches_screen.dart`, `lib/features/dashboard/presentation/screens/hospital_dashboard_screen.dart`, `lib/features/dashboard/presentation/widgets/appointment_calendar_card.dart`):
+  - Enhanced `HospitalBranchesScreen` with a 2-line subtitle, `_ActiveBranchBanner` (`CURRENT WORKSPACE` + quick `Open` CTA), clearable search, `All Clinics` / `Main` / `Branches` filter pills, safe `_BranchItem.fromDynamic` parsing, and `_BranchDirectoryCard` tiles with `MAIN` / `ACTIVE` `HospitalStatusBadge`s and chevrons.
+  - Upgraded `HospitalDashboardScreen` and `AppointmentCalendarCard` with `Pure Dark` container/border parity, overflow-safe hero badge & revenue chart headers, quick `Schedule` / `Visits` hero buttons, and a themed `Branch Schedule` calendar bottom sheet.
+
+#### 🐛 Fixed
+- **Witte Scanner Dropdown Assertion** (`lib/features/phase2/presentation/pages/witte_scanner_screen.dart`):
+  - Added the `Score ≥ 70` option and guarded `_ScannerParamChip<T>` against duplicate or missing `DropdownButton` values when launched from `WitteScannerBottomDockBar` with `min_score: 70`.
+- **Doctor List Build-Phase `Obx` & Branch Dashboard `AppBar` Layout** (`lib/features/admin/presentation/pages/doctor_screen.dart`, `lib/features/admin/presentation/pages/doctor_list_management.dart`, `lib/features/dashboard/presentation/screens/hospital_dashboard_screen.dart`):
+  - Deferred `getDoctorListData` calls in `DoctorScreen` and `DoctorlistManagement` with `WidgetsBinding.instance.addPostFrameCallback` to prevent `setState() or markNeedsBuild() called during build`.
+  - Wrapped `HospitalDashboardScreen` loading/error/empty states in `Scaffold(appBar: _buildFallbackAppBar)` to eliminate unbounded-height `RenderFlex` errors.
+
+#### 🧪 Verified & Widget Tests
+- **Tests Added / Updated** (`test/ui/staff_dashboard_ui_test.dart`, `test/ui/super_admin_screens_ui_test.dart`, `test/ui/admin_remaining_screens_ui_test.dart`, `test/ui/doctor_screens_ui_test.dart`):
+  - Added `staff_dashboard_ui_test.dart` and `super_admin_screens_ui_test.dart` across `Light`, `Dark`, and `Pure Dark` themes.
+  - Expanded `admin_remaining_screens_ui_test.dart` for Doctor/Staff/Inventory/Pharmacy hub & list screens, `CodingFeeBooksScreen`, `BusinessProfileScreen`, `HospitalBranchesScreen`, and `HospitalDashboardScreen`, and added `min_score: 70` navigation coverage in `doctor_screens_ui_test.dart`.
+- **Verified Checks**:
+  - `flutter analyze` across modified files: **0 issues found**.
+  - `flutter test test/ui`: **79 / 79 tests passed**.
