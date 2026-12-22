@@ -337,8 +337,7 @@ class _TeleDentistryScreenState extends State<TeleDentistryScreen>
             HospitalEmptyState(
               icon: Icons.videocam_outlined,
               title: 'No video consults scheduled yet',
-              subtitle:
-                  'Tap New Video Consult below to request an online dental consultation.',
+              subtitle: 'Tap New Video Consult below to request an online dental consultation.',
             ),
           ],
         ),
@@ -545,8 +544,7 @@ class _TeleDentistryScreenState extends State<TeleDentistryScreen>
             HospitalEmptyState(
               icon: Icons.favorite_outline_rounded,
               title: 'No post-op or recall check-ins queued',
-              subtitle:
-                  'Follow-up recovery check-ins from your dentist will appear here.',
+              subtitle: 'Follow-up recovery check-ins from your dentist will appear here.',
             ),
           ],
         ),
@@ -638,17 +636,15 @@ class _TeleDentistryScreenState extends State<TeleDentistryScreen>
               final redFlag = pain || swelling || bleeding;
               final status = (j['status'] ?? 'pending').toString();
               final badgeLabel = redFlag ? 'Red Flag' : status;
-              final journeyType =
-                  (j['journey_type'] ?? 'Recovery Check-In').toString();
+              final journeyType = (j['journey_type'] ?? 'Recovery Check-In')
+                  .toString();
               final patientName = (j['patient_name'] ?? 'Patient').toString();
               final rawDue = (j['due_at'] ?? '').toString();
               final formattedDue = formatDisplayDate(rawDue);
               final comfort = j['symptom_score'];
               final notes = (j['patient_notes'] ?? '').toString().trim();
 
-              final title = _auth.isPatient
-                  ? journeyType
-                  : patientName;
+              final title = _auth.isPatient ? journeyType : patientName;
               final subtitleParts = <String>[
                 if (!_auth.isPatient && journeyType.isNotEmpty) journeyType,
                 if (formattedDue.isNotEmpty && formattedDue != '-')
@@ -831,7 +827,9 @@ class _TeleRecordCard extends StatelessWidget {
     );
     final chevronBg = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.45 : 0.55);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.45 : 0.55,
+          );
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -1111,7 +1109,8 @@ class _CreateTeleConsultSheetState extends State<_CreateTeleConsultSheet> {
                       (p) => DropdownMenuItem(
                         value: '${p['id']}',
                         child: Text(
-                          '${p['first_name'] ?? ''} ${p['surname'] ?? ''}'.trim(),
+                          '${p['first_name'] ?? ''} ${p['surname'] ?? ''}'
+                              .trim(),
                         ),
                       ),
                     )

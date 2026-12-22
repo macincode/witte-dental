@@ -210,10 +210,7 @@ void main() {
 
       expect(find.text('Super Admin'), findsOneWidget);
       expect(find.text('SaaS Dashboard'), findsOneWidget);
-      expect(
-        find.text('Platform clinics, tenants & plans'),
-        findsOneWidget,
-      );
+      expect(find.text('Platform clinics, tenants & plans'), findsOneWidget);
       expect(find.text('GOVERNANCE & ACCOUNT'), findsOneWidget);
       expect(find.byIcon(Icons.tune_rounded), findsNothing);
       expect(find.byIcon(Icons.logout_rounded), findsOneWidget);
@@ -536,10 +533,7 @@ void main() {
       // Root navbar route keeps the drawer button and Scaffold drawer.
       expect(find.byType(AppLogoDrawerButton), findsOneWidget);
       expect(find.byType(AppBarBackButton), findsNothing);
-      expect(
-        tester.widget<Scaffold>(find.byType(Scaffold)).drawer,
-        isNotNull,
-      );
+      expect(tester.widget<Scaffold>(find.byType(Scaffold)).drawer, isNotNull);
 
       // Pushing a non-navbar patient screen switches to AppBarBackButton.
       unawaited(Get.toNamed(AppConstants.patientEnquiryRoute));
@@ -548,10 +542,7 @@ void main() {
       expect(find.text('Clinic Enquiry'), findsOneWidget);
       expect(find.byType(AppBarBackButton), findsOneWidget);
       expect(find.byType(AppLogoDrawerButton), findsNothing);
-      expect(
-        tester.widget<Scaffold>(find.byType(Scaffold)).drawer,
-        isNull,
-      );
+      expect(tester.widget<Scaffold>(find.byType(Scaffold)).drawer, isNull);
 
       // Tapping Back pops to the root navbar screen.
       await tester.tap(find.byType(AppBarBackButton));
@@ -642,10 +633,7 @@ void main() {
                   appBar: ThemeAwareAppBar(
                     title: 'Patient Home',
                     showDrawerLogo: true,
-                    actions: [
-                      AppBarNotificationButton(),
-                      SizedBox(width: 12),
-                    ],
+                    actions: [AppBarNotificationButton(), SizedBox(width: 12)],
                   ),
                 ),
               ),

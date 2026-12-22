@@ -588,9 +588,7 @@ class _StafflistManagementState extends State<StafflistManagement> {
                   return Material(
                     color: hasCat
                         ? scheme.primary
-                        : scheme.primary.withValues(
-                            alpha: isDark ? 0.18 : 0.1,
-                          ),
+                        : scheme.primary.withValues(alpha: isDark ? 0.18 : 0.1),
                     borderRadius: BorderRadius.circular(12),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(12),
@@ -1073,9 +1071,8 @@ class AddStaffHelper {
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) {
-          final fieldStyle = Theme.of(
-            ctx,
-          ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500);
+          final fieldStyle = Theme.of(ctx).textTheme.bodyMedium
+              ?.copyWith(fontWeight: FontWeight.w500);
 
           Future<void> submitForm() async {
             final phoneErr = AppConstants.validateFixedDigits(

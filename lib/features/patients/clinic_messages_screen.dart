@@ -305,8 +305,7 @@ class _ClinicMessagesScreenState extends State<ClinicMessagesScreen> {
                               HospitalEmptyState(
                                 icon: Icons.mark_chat_unread_outlined,
                                 title: 'No encrypted messages yet.',
-                                subtitle:
-                                    'Start a conversation using the secure message box below.',
+                                subtitle: 'Start a conversation using the secure message box below.',
                               ),
                             ],
                           )
@@ -321,10 +320,12 @@ class _ClinicMessagesScreenState extends State<ClinicMessagesScreen> {
                               final mine = _isPatient
                                   ? m['sender_type'] == 'patient'
                                   : m['sender_type'] != 'patient';
-                              final senderName =
-                                  (m['sender_name'] ?? '').toString().trim();
-                              final channel =
-                                  (m['channel'] ?? 'in_app').toString().trim();
+                              final senderName = (m['sender_name'] ?? '')
+                                  .toString()
+                                  .trim();
+                              final channel = (m['channel'] ?? 'in_app')
+                                  .toString()
+                                  .trim();
                               final metaText = [
                                 if (senderName.isNotEmpty) senderName,
                                 channel,
@@ -405,7 +406,9 @@ class _ClinicMessagesScreenState extends State<ClinicMessagesScreen> {
                   decoration: BoxDecoration(
                     color: cardColor,
                     border: Border(
-                      top: BorderSide(color: borderColor.withValues(alpha: 0.8)),
+                      top: BorderSide(
+                        color: borderColor.withValues(alpha: 0.8),
+                      ),
                     ),
                   ),
                   child: SafeArea(

@@ -223,9 +223,8 @@ class _AdminSettingsScreenState extends State<AdminSettingsScreen> {
                       children: [
                         Text(
                           'AI Clinical Summary Settings',
-                          style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
+                          style: Theme.of(ctx).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w800),
                         ),
                         Text(
                           'Configure Gemini API key and model for structured clinical reports.',

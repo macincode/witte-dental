@@ -141,7 +141,9 @@ class _PatientEstimatesInsuranceTabState
         : scheme.outlineVariant;
     final chevronBg = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.45 : 0.55);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.45 : 0.55,
+          );
 
     return RefreshIndicator(
       color: scheme.primary,
@@ -201,8 +203,9 @@ class _PatientEstimatesInsuranceTabState
                       .trim();
               final taxAmt = double.tryParse('${est['tax_amount'] ?? 0}') ?? 0;
               final taxMode = (est['tax_mode'] ?? 'inclusive').toString();
-              final modeLabel =
-                  taxMode == 'exclusive' ? 'Excl. GST' : 'Incl. GST';
+              final modeLabel = taxMode == 'exclusive'
+                  ? 'Excl. GST'
+                  : 'Incl. GST';
               final cgst =
                   double.tryParse('${est['cgst_amount'] ?? taxAmt / 2}') ??
                   (taxAmt / 2);
@@ -301,7 +304,9 @@ class _PatientEstimatesInsuranceTabState
                                   ),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
-                                    color: scheme.primary.withValues(alpha: 0.2),
+                                    color: scheme.primary.withValues(
+                                      alpha: 0.2,
+                                    ),
                                   ),
                                 ),
                                 child: Icon(

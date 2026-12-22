@@ -140,7 +140,9 @@ class _WitteScannerBottomDockBarState extends State<WitteScannerBottomDockBar> {
     final scheme = theme.colorScheme;
     final pureDark =
         theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
-    final dockSurface = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
+    final dockSurface = pureDark
+        ? AppTheme.pureDarkSurfaceColor
+        : scheme.surface;
     final dockBorder = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
@@ -317,8 +319,7 @@ class _WitteScannerBottomDockBarState extends State<WitteScannerBottomDockBar> {
                                     Icons.close_rounded,
                                     size: 15,
                                   ),
-                                  onPressed: () =>
-                                      setState(_queryCtrl.clear),
+                                  onPressed: () => setState(_queryCtrl.clear),
                                 )
                               : null,
                           enabledBorder: OutlineInputBorder(
@@ -393,7 +394,9 @@ class _MiniSelect<T> extends StatelessWidget {
     final bg = pureDark
         ? AppTheme.pureDarkContainerHigh
         : scheme.surfaceContainerHighest.withValues(alpha: 0.55);
-    final border = pureDark ? AppTheme.pureDarkBorderColor : scheme.outlineVariant;
+    final border = pureDark
+        ? AppTheme.pureDarkBorderColor
+        : scheme.outlineVariant;
 
     return Container(
       height: 28,
@@ -409,7 +412,9 @@ class _MiniSelect<T> extends StatelessWidget {
         child: DropdownButton<T>(
           isDense: true,
           value: value,
-          dropdownColor: pureDark ? AppTheme.pureDarkContainerHigh : scheme.surface,
+          dropdownColor: pureDark
+              ? AppTheme.pureDarkContainerHigh
+              : scheme.surface,
           icon: Icon(
             Icons.keyboard_arrow_down_rounded,
             size: 14,

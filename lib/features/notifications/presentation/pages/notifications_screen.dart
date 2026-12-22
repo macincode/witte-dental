@@ -384,7 +384,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
     final tileBg = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.38 : 0.55);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.38 : 0.55,
+          );
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
@@ -835,7 +837,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: unread ? FontWeight.w800 : FontWeight.w600,
+                          fontWeight: unread
+                              ? FontWeight.w800
+                              : FontWeight.w600,
                           height: 1.25,
                         ),
                       ),

@@ -85,7 +85,8 @@ class _MembershipsScreenState extends State<MembershipsScreen> {
           _api.get('${ApiEndpoints.memberships}/patient/$pid')
         else
           _api.get(ApiEndpoints.membershipsAll),
-        if (isClinic && _patients.isEmpty) _api.get(ApiEndpoints.getPatientList),
+        if (isClinic && _patients.isEmpty)
+          _api.get(ApiEndpoints.getPatientList),
       ];
       final res = await Future.wait(futures);
 
@@ -302,7 +303,9 @@ class _MembershipsScreenState extends State<MembershipsScreen> {
         : scheme.outlineVariant;
     final mutedSurface = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.45 : 0.55);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.45 : 0.55,
+          );
 
     final isClinic = !_auth.isPatient;
     final sym = _auth.currencySymbol;
@@ -488,15 +491,15 @@ class _MembershipsScreenState extends State<MembershipsScreen> {
                         ],
                         HospitalSectionHeader(
                           title: 'Active Enrollments (${_memberships.length})',
-                          subtitle: 'Track included service quotas and renewals',
+                          subtitle:
+                              'Track included service quotas and renewals',
                         ),
                         const SizedBox(height: 10),
                         if (_memberships.isEmpty)
                           const HospitalEmptyState(
                             icon: Icons.card_membership_outlined,
                             title: 'No active membership enrollments yet',
-                            subtitle:
-                                'Explore the care plans above to unlock checkups and member savings.',
+                            subtitle: 'Explore the care plans above to unlock checkups and member savings.',
                           )
                         else
                           ..._memberships.map((m) {
@@ -1016,9 +1019,8 @@ class _MembershipsScreenState extends State<MembershipsScreen> {
                 decoration: BoxDecoration(
                   color: active
                       ? Theme.of(context).colorScheme.primary
-                      : Theme.of(
-                          context,
-                        ).colorScheme.outlineVariant.withValues(alpha: 0.7),
+                      : Theme.of(context).colorScheme.outlineVariant
+                            .withValues(alpha: 0.7),
                   borderRadius: BorderRadius.circular(99),
                 ),
               );

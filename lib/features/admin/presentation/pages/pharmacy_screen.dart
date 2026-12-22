@@ -306,7 +306,9 @@ class _PharmacyScreenState extends State<PharmacyScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final avail =
-        int.tryParse((item['available_stock'] ?? item['stock'] ?? 0).toString()) ??
+        int.tryParse(
+          (item['available_stock'] ?? item['stock'] ?? 0).toString(),
+        ) ??
         0;
     final stockLabel = avail <= 0
         ? 'Out of Stock'

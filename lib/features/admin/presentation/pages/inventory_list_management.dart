@@ -346,7 +346,8 @@ class _InventorylistManagementState extends State<InventorylistManagement> {
                                     Icon(
                                       isSelected
                                           ? Icons.check_circle_rounded
-                                          : Icons.radio_button_unchecked_rounded,
+                                          : Icons
+                                                .radio_button_unchecked_rounded,
                                       size: 20,
                                       color: isSelected
                                           ? tone
@@ -689,7 +690,11 @@ class _InventorylistManagementState extends State<InventorylistManagement> {
                       final selected = _selectedCategory == c;
                       final chipInk = selected
                           ? (isDark
-                                ? Color.lerp(scheme.primary, Colors.white, 0.25)!
+                                ? Color.lerp(
+                                    scheme.primary,
+                                    Colors.white,
+                                    0.25,
+                                  )!
                                 : scheme.primary)
                           : scheme.onSurface;
                       return ChoiceChip(

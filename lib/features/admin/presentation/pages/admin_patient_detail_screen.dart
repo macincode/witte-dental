@@ -378,10 +378,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
             isAccent: true,
             onPressed: () {
               HapticUtils.light();
-              AddPatientHelper.addPatientSheet(
-                context,
-                patientData: _patient,
-              );
+              AddPatientHelper.addPatientSheet(context, patientData: _patient);
             },
           ),
           // Preserved Refresh action for reuse:
@@ -731,10 +728,34 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
         : scheme.outlineVariant;
 
     final quickMetrics = [
-      ('Visits', '${_appointments.length}', Icons.event_note_rounded, 2, scheme.primary),
-      ('Rx', '${_prescriptions.length}', Icons.medication_rounded, 3, AppTheme.tealAccent),
-      ('Lab Cases', '${_labCases.length}', Icons.biotech_rounded, 5, AppTheme.warningColor),
-      ('DICOM', '${_dicomFiles.length}', Icons.view_in_ar_rounded, 7, const Color(0xFF0EA5E9)),
+      (
+        'Visits',
+        '${_appointments.length}',
+        Icons.event_note_rounded,
+        2,
+        scheme.primary,
+      ),
+      (
+        'Rx',
+        '${_prescriptions.length}',
+        Icons.medication_rounded,
+        3,
+        AppTheme.tealAccent,
+      ),
+      (
+        'Lab Cases',
+        '${_labCases.length}',
+        Icons.biotech_rounded,
+        5,
+        AppTheme.warningColor,
+      ),
+      (
+        'DICOM',
+        '${_dicomFiles.length}',
+        Icons.view_in_ar_rounded,
+        7,
+        const Color(0xFF0EA5E9),
+      ),
     ];
 
     return ListView(
@@ -856,10 +877,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                   ),
                 )
               else if (_aiError != null)
-                Text(
-                  _aiError!,
-                  style: TextStyle(color: scheme.error),
-                )
+                Text(_aiError!, style: TextStyle(color: scheme.error))
               else if (_aiSummary != null && _aiSummary!.trim().isNotEmpty)
                 HospitalFormattedSummary(rawSummary: _aiSummary!)
               else
@@ -918,10 +936,7 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
 
             Widget buildPill(String text, Color accent) {
               return Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: accent.withValues(alpha: isDark ? 0.18 : 0.1),
                   borderRadius: BorderRadius.circular(999),
@@ -932,7 +947,9 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
-                    color: isDark ? Color.lerp(accent, Colors.white, 0.28) : accent,
+                    color: isDark
+                        ? Color.lerp(accent, Colors.white, 0.28)
+                        : accent,
                   ),
                 ),
               );

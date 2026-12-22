@@ -250,7 +250,9 @@ class _WaitlistScreenState extends State<WaitlistScreen> {
         : scheme.outlineVariant;
     final chevronBg = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.45 : 0.55);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.45 : 0.55,
+          );
 
     final waitingCount = _entries
         .where((e) => (e['status'] ?? 'waiting').toString() == 'waiting')

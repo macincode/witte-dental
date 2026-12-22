@@ -967,15 +967,11 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: (isLocked
-                              ? scheme.error
-                              : AppTheme.warningColor)
+                      color: (isLocked ? scheme.error : AppTheme.warningColor)
                           .withValues(alpha: isDark ? 0.16 : 0.1),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: (isLocked
-                                ? scheme.error
-                                : AppTheme.warningColor)
+                        color: (isLocked ? scheme.error : AppTheme.warningColor)
                             .withValues(alpha: 0.35),
                       ),
                     ),

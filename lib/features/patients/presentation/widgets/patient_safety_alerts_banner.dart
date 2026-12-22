@@ -155,9 +155,8 @@ class _PatientSafetyAlertsBannerState extends State<PatientSafetyAlertsBanner> {
                     Expanded(
                       child: Text(
                         'Add Clinical Alert / Drug Allergy',
-                        style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
+                        style: Theme.of(ctx).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w800),
                       ),
                     ),
                   ],

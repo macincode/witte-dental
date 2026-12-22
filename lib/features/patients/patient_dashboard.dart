@@ -155,22 +155,23 @@ class _PatientDashboardState extends State<PatientDashboard> {
               .whereType<Map>()
               .map(Map<String, dynamic>.from)
               .toList();
-          _upcomingAppointments = rawList.where((item) {
-            final status = formatWebAppointmentStatus(
-              item,
-              allAppointments: rawList,
-            ).label.toLowerCase();
-            return !status.contains('complete') && !status.contains('cancel');
-          }).toList()
-            ..sort((a, b) {
-              final da = formatAppointmentDate(
-                a['appointment_date'] ?? a['date'],
-              );
-              final db = formatAppointmentDate(
-                b['appointment_date'] ?? b['date'],
-              );
-              return da.compareTo(db);
-            });
+          _upcomingAppointments =
+              rawList.where((item) {
+                final status = formatWebAppointmentStatus(
+                  item,
+                  allAppointments: rawList,
+                ).label.toLowerCase();
+                return !status.contains('complete') &&
+                    !status.contains('cancel');
+              }).toList()..sort((a, b) {
+                final da = formatAppointmentDate(
+                  a['appointment_date'] ?? a['date'],
+                );
+                final db = formatAppointmentDate(
+                  b['appointment_date'] ?? b['date'],
+                );
+                return da.compareTo(db);
+              });
         } else {
           _upcomingAppointments = [];
         }
@@ -1278,7 +1279,9 @@ class _PatientDashboardState extends State<PatientDashboard> {
     final status = (next['appointment_status'] ?? 'Scheduled').toString();
     final metaSurface = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.35 : 0.45);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.35 : 0.45,
+          );
 
     return Material(
       color: cardColor,

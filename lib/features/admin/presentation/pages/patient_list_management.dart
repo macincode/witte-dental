@@ -155,7 +155,9 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
     final selectedValue = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
-      backgroundColor: pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface,
+      backgroundColor: pureDark
+          ? AppTheme.pureDarkSurfaceColor
+          : scheme.surface,
       builder: (ctx) => SafeArea(
         top: false,
         child: Column(
@@ -1322,14 +1324,15 @@ class AddPatientHelper {
                                             fillColor: fieldFill,
                                             borderColor: borderColor,
                                           ),
-                                          items: const ['Male', 'Female', 'Others']
-                                              .map(
-                                                (e) => DropdownMenuItem(
-                                                  value: e,
-                                                  child: Text(e),
-                                                ),
-                                              )
-                                              .toList(),
+                                          items:
+                                              const ['Male', 'Female', 'Others']
+                                                  .map(
+                                                    (e) => DropdownMenuItem(
+                                                      value: e,
+                                                      child: Text(e),
+                                                    ),
+                                                  )
+                                                  .toList(),
                                           onChanged: (value) {
                                             setModalState(
                                               () => selectedGender = value,

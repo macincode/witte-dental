@@ -506,9 +506,10 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
                                         showCheckmark: false,
                                         visualDensity: VisualDensity.compact,
                                         backgroundColor: cardColor,
-                                        selectedColor: scheme.primary.withValues(
-                                          alpha: pureDark ? 0.22 : 0.14,
-                                        ),
+                                        selectedColor: scheme.primary
+                                            .withValues(
+                                              alpha: pureDark ? 0.22 : 0.14,
+                                            ),
                                         labelStyle: TextStyle(
                                           color: selected
                                               ? scheme.primary
@@ -616,9 +617,13 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
       item,
       allAppointments: _appointments,
     );
-    final rawDate = formatAppointmentDate(item['appointment_date'] ?? item['date']);
+    final rawDate = formatAppointmentDate(
+      item['appointment_date'] ?? item['date'],
+    );
     final parsedDate = DateTime.tryParse(rawDate);
-    final dayText = parsedDate != null ? DateFormat('dd').format(parsedDate) : '';
+    final dayText = parsedDate != null
+        ? DateFormat('dd').format(parsedDate)
+        : '';
     final monthText = parsedDate != null
         ? DateFormat('MMM').format(parsedDate).toUpperCase()
         : '';
@@ -632,7 +637,9 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
     );
     final chevronBg = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.35 : 0.45);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.35 : 0.45,
+          );
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -873,7 +880,9 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface,
+      backgroundColor: pureDark
+          ? AppTheme.pureDarkSurfaceColor
+          : scheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -889,9 +898,8 @@ class _PatientAppointmentsScreenState extends State<PatientAppointmentsScreen> {
             children: [
               Text(
                 'Clinical Summary • ${info.aptId}',
-                style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
+                style: Theme.of(ctx).textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 4),
               Text(
@@ -1415,7 +1423,9 @@ class _PatientPrescriptionsScreenState
     );
     final chevronBg = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.35 : 0.45);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.35 : 0.45,
+          );
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -1835,8 +1845,7 @@ class _PatientHistoryScreenState extends State<PatientHistoryScreen> {
                           HospitalEmptyState(
                             icon: Icons.health_and_safety_outlined,
                             title: 'No medical history records.',
-                            subtitle:
-                                'Your health screening questionnaires will appear here once recorded by the clinic.',
+                            subtitle: 'Your health screening questionnaires will appear here once recorded by the clinic.',
                           ),
                         ],
                       )
@@ -1970,9 +1979,7 @@ class _PatientHistoryScreenState extends State<PatientHistoryScreen> {
                                             decoration: BoxDecoration(
                                               color: AppTheme.warningColor
                                                   .withValues(
-                                                    alpha: pureDark
-                                                        ? 0.2
-                                                        : 0.1,
+                                                    alpha: pureDark ? 0.2 : 0.1,
                                                   ),
                                               borderRadius:
                                                   BorderRadius.circular(8),
@@ -2321,8 +2328,7 @@ class PatientFamilyScreen extends StatelessWidget {
               child: HospitalEmptyState(
                 icon: Icons.family_restroom_rounded,
                 title: 'No linked family profiles',
-                subtitle:
-                    'Family members registered under your mobile number will appear here.',
+                subtitle: 'Family members registered under your mobile number will appear here.',
               ),
             ),
           );
@@ -2628,9 +2634,7 @@ class _PatientEnquiryScreenState extends State<PatientEnquiryScreen> {
             decoration: BoxDecoration(
               color: scheme.primary.withValues(alpha: pureDark ? 0.14 : 0.07),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: scheme.primary.withValues(alpha: 0.25),
-              ),
+              border: Border.all(color: scheme.primary.withValues(alpha: 0.25)),
             ),
             child: Row(
               children: [
@@ -2709,8 +2713,7 @@ class _PatientEnquiryScreenState extends State<PatientEnquiryScreen> {
                   textInputAction: TextInputAction.newline,
                   decoration: const InputDecoration(
                     labelText: 'Enquiry Message',
-                    hintText:
-                        'Describe your question, preferred timing, or request...',
+                    hintText: 'Describe your question, preferred timing, or request...',
                     alignLabelWithHint: true,
                   ),
                 ),

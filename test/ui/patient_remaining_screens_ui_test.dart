@@ -416,9 +416,7 @@ void main() {
       ]) {
         await pumpScreen(
           tester,
-          screen: LegalDocumentScreen(
-            onRequestAccountDeletion: () {},
-          ),
+          screen: LegalDocumentScreen(onRequestAccountDeletion: () {}),
           size: const Size(390, 844),
           theme: theme,
         );
@@ -477,15 +475,10 @@ void main() {
   testWidgets(
     'MedicalReportsSection and ClinicalOpsScreen lab_cases render modern cards across themes',
     (tester) async {
-      for (final theme in [
-        AppTheme.lightTheme,
-        AppTheme.pureDarkTheme,
-      ]) {
+      for (final theme in [AppTheme.lightTheme, AppTheme.pureDarkTheme]) {
         await pumpScreen(
           tester,
-          screen: const Scaffold(
-            body: MedicalReportsSection(patientId: 10),
-          ),
+          screen: const Scaffold(body: MedicalReportsSection(patientId: 10)),
           size: const Size(390, 844),
           theme: theme,
         );
@@ -577,10 +570,7 @@ void main() {
   testWidgets(
     'MembershipsScreen renders dedicated Memberships & Plans and Enrollments without Loyalty tabs',
     (tester) async {
-      for (final theme in [
-        AppTheme.lightTheme,
-        AppTheme.pureDarkTheme,
-      ]) {
+      for (final theme in [AppTheme.lightTheme, AppTheme.pureDarkTheme]) {
         await pumpScreen(
           tester,
           screen: const MembershipsScreen(),
@@ -603,10 +593,7 @@ void main() {
   testWidgets(
     'LoyaltyMembershipScreen renders dedicated 3-tab Loyalty & Refills flow across themes',
     (tester) async {
-      for (final theme in [
-        AppTheme.lightTheme,
-        AppTheme.pureDarkTheme,
-      ]) {
+      for (final theme in [AppTheme.lightTheme, AppTheme.pureDarkTheme]) {
         await pumpScreen(
           tester,
           screen: const LoyaltyMembershipScreen(),
@@ -642,10 +629,7 @@ void main() {
   testWidgets(
     'TeleDentistryScreen renders Video Consults, Post-Op & Recalls filters, and unified cards across themes',
     (tester) async {
-      for (final theme in [
-        AppTheme.lightTheme,
-        AppTheme.pureDarkTheme,
-      ]) {
+      for (final theme in [AppTheme.lightTheme, AppTheme.pureDarkTheme]) {
         await pumpScreen(
           tester,
           screen: const TeleDentistryScreen(),
@@ -671,7 +655,8 @@ void main() {
         await tester.tap(find.text('Check-In').last);
         await tester.pumpAndSettle();
         expect(find.text('Post-Op Symptom Check-In'), findsOneWidget);
-        Navigator.of(tester.element(find.text('Post-Op Symptom Check-In'))).pop();
+        Navigator.of(tester.element(find.text('Post-Op Symptom Check-In')))
+            .pop();
         await tester.pumpAndSettle();
 
         await tester.pumpWidget(const SizedBox.shrink());

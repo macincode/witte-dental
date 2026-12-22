@@ -687,8 +687,7 @@ class _MedicalReportsSectionState extends State<MedicalReportsSection> {
             const HospitalEmptyState(
               icon: Icons.folder_copy_outlined,
               title: 'No medical reports found',
-              subtitle:
-                  'Uploaded X-rays, lab reports, and scanned documents will appear here.',
+              subtitle: 'Uploaded X-rays, lab reports, and scanned documents will appear here.',
             )
           else
             ...filtered.map((r) {

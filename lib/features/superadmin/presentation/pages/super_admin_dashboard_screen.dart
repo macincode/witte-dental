@@ -288,7 +288,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
     final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
     final tileBg = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.38 : 0.45);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.38 : 0.45,
+          );
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
@@ -574,7 +576,9 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
         )
         .length;
     final suspendedCount = _businesses
-        .where((b) => (b['status'] ?? '').toString().toLowerCase() == 'suspended')
+        .where(
+          (b) => (b['status'] ?? '').toString().toLowerCase() == 'suspended',
+        )
         .length;
 
     return RefreshIndicator(
@@ -609,9 +613,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
                   backgroundColor: cardColor,
                   selectedColor: scheme.primary.withValues(alpha: 0.16),
                   side: BorderSide(
-                    color: _statusFilter == f.$1
-                        ? scheme.primary
-                        : borderColor,
+                    color: _statusFilter == f.$1 ? scheme.primary : borderColor,
                   ),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(11),
@@ -648,7 +650,8 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
                     title: 'No businesses match your filter',
                     subtitle: 'Try adjusting your status chip or search term.',
                   ),
-                  if (_statusFilter != 'all' || _searchQuery.trim().isNotEmpty) ...[
+                  if (_statusFilter != 'all' ||
+                      _searchQuery.trim().isNotEmpty) ...[
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: () {
@@ -736,13 +739,13 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: pureDark ? 0.22 : 0.12),
+                    color: statusColor.withValues(
+                      alpha: pureDark ? 0.22 : 0.12,
+                    ),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
-                    isSuspended
-                        ? Icons.block_rounded
-                        : Icons.apartment_rounded,
+                    isSuspended ? Icons.block_rounded : Icons.apartment_rounded,
                     color: statusColor,
                     size: 20,
                   ),

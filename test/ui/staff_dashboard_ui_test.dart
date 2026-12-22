@@ -64,8 +64,7 @@ class _StubStaffAuthController extends AuthController {
   Map<String, dynamic>? get currentHospital => _mockHospital.value;
 
   @override
-  bool hasModuleAccess(String module) =>
-      enableTimeline || module != 'timeline';
+  bool hasModuleAccess(String module) => enableTimeline || module != 'timeline';
 
   @override
   Future<void> refreshBranchLocalization() async {}
@@ -346,7 +345,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Supply Chain & FEFO'), findsOneWidget);
-      expect(find.text('Batch expiry alerts & branch transfers'), findsOneWidget);
+      expect(
+        find.text('Batch expiry alerts & branch transfers'),
+        findsOneWidget,
+      );
 
       await tester.pumpWidget(
         GetMaterialApp(
@@ -385,9 +387,7 @@ void main() {
       await tester.pumpWidget(
         GetMaterialApp(
           theme: AppTheme.pureDarkTheme,
-          home: Builder(
-            builder: (_) => const SizedBox.shrink(),
-          ),
+          home: Builder(builder: (_) => const SizedBox.shrink()),
         ),
       );
       await tester.pumpAndSettle();

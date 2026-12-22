@@ -760,593 +760,631 @@ class _ClinicalOpsScreenState extends State<ClinicalOpsScreen> {
       );
       final stageOptions = _mergeOptions(_labCaseStages, stage);
 
-      final saved = await showModalBottomSheet<bool>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        backgroundColor: Colors.transparent,
-        builder: (ctx) {
-          return StatefulBuilder(
-            builder: (ctx, setModalState) {
-              final tokens = _sheetThemeTokens(ctx);
-              final theme = Theme.of(ctx);
-              final scheme = theme.colorScheme;
-              final inputTextStyle = theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: scheme.onSurface,
-              );
+      final saved =
+          await showModalBottomSheet<bool>(
+            context: context,
+            isScrollControlled: true,
+            useSafeArea: true,
+            backgroundColor: Colors.transparent,
+            builder: (ctx) {
+              return StatefulBuilder(
+                builder: (ctx, setModalState) {
+                  final tokens = _sheetThemeTokens(ctx);
+                  final theme = Theme.of(ctx);
+                  final scheme = theme.colorScheme;
+                  final inputTextStyle = theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface,
+                  );
 
-              return Padding(
-                padding: EdgeInsets.only(
-                  bottom: MediaQuery.of(ctx).viewInsets.bottom,
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: Container(
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.of(ctx).size.height * 0.9,
+                  return Padding(
+                    padding: EdgeInsets.only(
+                      bottom: MediaQuery.of(ctx).viewInsets.bottom,
                     ),
-                    decoration: BoxDecoration(
-                      color: tokens.sheetBg,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(24),
-                      ),
-                      border: Border(
-                        top: BorderSide(color: tokens.borderColor),
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _buildModalHeader(
-                          ctx,
-                          icon: Icons.biotech_rounded,
-                          title: existing == null
-                              ? 'New Lab Case'
-                              : 'Update Lab Case',
-                          subtitle:
-                              'Prosthesis specs, VITA shade & dental lab schedule',
-                          sectionBg: tokens.sectionBg,
-                          borderColor: tokens.borderColor,
-                          isDark: tokens.isDark,
+                    child: SafeArea(
+                      top: false,
+                      child: Container(
+                        constraints: BoxConstraints(
+                          maxHeight: MediaQuery.of(ctx).size.height * 0.9,
                         ),
-                        Flexible(
-                          child: SingleChildScrollView(
-                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                _buildModalSection(
-                                  ctx,
-                                  title: 'Case & Patient',
-                                  icon: Icons.badge_outlined,
-                                  sectionBg: tokens.sectionBg,
-                                  borderColor: tokens.borderColor,
-                                  children: [
-                                    TextField(
-                                      style: inputTextStyle,
-                                      controller: caseCodeCtrl,
-                                      decoration: _modalInputDecoration(
-                                        ctx,
-                                        label: 'Case Code *',
-                                        hint: 'e.g. LC-261221-001',
-                                        icon: Icons.tag_rounded,
-                                        fillColor: tokens.fieldFill,
-                                        borderColor: tokens.borderColor,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 12),
-                                    TextField(
-                                      style: inputTextStyle,
-                                      controller: patientNameCtrl,
-                                      readOnly: _patients.isNotEmpty,
-                                      decoration: _modalInputDecoration(
-                                        ctx,
-                                        label: 'Patient Name *',
-                                        hint: _patients.isNotEmpty
-                                            ? 'Tap to select patient'
-                                            : 'Enter patient name',
-                                        icon: Icons.person_outline_rounded,
-                                        fillColor: tokens.fieldFill,
-                                        borderColor: tokens.borderColor,
-                                        suffixIcon: IconButton(
-                                          tooltip: 'Select Patient',
-                                          icon: Icon(
-                                            Icons.person_search_rounded,
-                                            color: scheme.primary,
-                                          ),
-                                          onPressed: () async {
-                                            final picked =
-                                                await _pickPatientDialog(
-                                                  ctx,
-                                                  patientNameCtrl.text,
-                                                );
-                                            if (picked != null) {
-                                              setModalState(() {
-                                                patientId =
-                                                    (picked['patientId'] ?? '')
-                                                        .toString();
-                                                patientRegNo =
-                                                    (picked['patientRegNo'] ??
-                                                            '')
-                                                        .toString();
-                                                globalPatientId =
-                                                    (picked['globalPatientId'] ??
-                                                            '')
-                                                        .toString();
-                                                patientPhone =
-                                                    (picked['patientPhone'] ??
-                                                            '')
-                                                        .toString();
-                                                patientNameCtrl.text =
-                                                    (picked['patientName'] ??
-                                                            '')
-                                                        .toString();
-                                              });
-                                            }
-                                          },
-                                        ),
-                                      ),
-                                      onTap: _patients.isEmpty
-                                          ? null
-                                          : () async {
-                                              final picked =
-                                                  await _pickPatientDialog(
-                                                    ctx,
-                                                    patientNameCtrl.text,
-                                                  );
-                                              if (picked != null) {
-                                                setModalState(() {
-                                                  patientId =
-                                                      (picked['patientId'] ??
-                                                              '')
-                                                          .toString();
-                                                  patientRegNo =
-                                                      (picked['patientRegNo'] ??
-                                                              '')
-                                                          .toString();
-                                                  globalPatientId =
-                                                      (picked['globalPatientId'] ??
-                                                              '')
-                                                          .toString();
-                                                  patientPhone =
-                                                      (picked['patientPhone'] ??
-                                                              '')
-                                                          .toString();
-                                                  patientNameCtrl.text =
-                                                      (picked['patientName'] ??
-                                                              '')
-                                                          .toString();
-                                                });
-                                              }
-                                            },
-                                    ),
-                                    if (doctorOptions.isNotEmpty) ...[
-                                      const SizedBox(height: 12),
-                                      DropdownButtonFormField<String>(
-                                        style: inputTextStyle,
-                                        initialValue: doctorName.isEmpty
-                                            ? null
-                                            : doctorName,
-                                        isExpanded: true,
-                                        dropdownColor: tokens.sheetBg,
-                                        decoration: _modalInputDecoration(
-                                          ctx,
-                                          label: 'Prescribing Doctor',
-                                          icon: Icons.medical_services_outlined,
-                                          fillColor: tokens.fieldFill,
-                                          borderColor: tokens.borderColor,
-                                        ),
-                                        items: doctorOptions
-                                            .map(
-                                              (d) => DropdownMenuItem(
-                                                value: d,
-                                                child: Text(
-                                                  d,
-                                                  overflow:
-                                                      TextOverflow.ellipsis,
-                                                ),
-                                              ),
-                                            )
-                                            .toList(),
-                                        onChanged: (v) {
-                                          if (v != null) {
-                                            setModalState(() => doctorName = v);
-                                          }
-                                        },
-                                      ),
-                                    ],
-                                  ],
+                        decoration: BoxDecoration(
+                          color: tokens.sheetBg,
+                          borderRadius: const BorderRadius.vertical(
+                            top: Radius.circular(24),
+                          ),
+                          border: Border(
+                            top: BorderSide(color: tokens.borderColor),
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _buildModalHeader(
+                              ctx,
+                              icon: Icons.biotech_rounded,
+                              title: existing == null
+                                  ? 'New Lab Case'
+                                  : 'Update Lab Case',
+                              subtitle: 'Prosthesis specs, VITA shade & dental lab schedule',
+                              sectionBg: tokens.sectionBg,
+                              borderColor: tokens.borderColor,
+                              isDark: tokens.isDark,
+                            ),
+                            Flexible(
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.fromLTRB(
+                                  16,
+                                  14,
+                                  16,
+                                  16,
                                 ),
-                                const SizedBox(height: 12),
-                                _buildModalSection(
-                                  ctx,
-                                  title: 'Prosthesis & Shade',
-                                  icon: Icons.palette_outlined,
-                                  sectionBg: tokens.sectionBg,
-                                  borderColor: tokens.borderColor,
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
                                   children: [
-                                    DropdownButtonFormField<String>(
-                                      style: inputTextStyle,
-                                      initialValue: caseType,
-                                      isExpanded: true,
-                                      dropdownColor: tokens.sheetBg,
-                                      decoration: _modalInputDecoration(
-                                        ctx,
-                                        label: 'Prosthesis / Case Type *',
-                                        icon: Icons.biotech_outlined,
-                                        fillColor: tokens.fieldFill,
-                                        borderColor: tokens.borderColor,
-                                      ),
-                                      items: caseTypeOptions
-                                          .map(
-                                            (s) => DropdownMenuItem(
-                                              value: s,
-                                              child: Text(
-                                                s,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          )
-                                          .toList(),
-                                      onChanged: (v) {
-                                        if (v != null) {
-                                          setModalState(() => caseType = v);
-                                        }
-                                      },
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Row(
+                                    _buildModalSection(
+                                      ctx,
+                                      title: 'Case & Patient',
+                                      icon: Icons.badge_outlined,
+                                      sectionBg: tokens.sectionBg,
+                                      borderColor: tokens.borderColor,
                                       children: [
-                                        Expanded(
-                                          flex: 3,
-                                          child: TextField(
+                                        TextField(
+                                          style: inputTextStyle,
+                                          controller: caseCodeCtrl,
+                                          decoration: _modalInputDecoration(
+                                            ctx,
+                                            label: 'Case Code *',
+                                            hint: 'e.g. LC-261221-001',
+                                            icon: Icons.tag_rounded,
+                                            fillColor: tokens.fieldFill,
+                                            borderColor: tokens.borderColor,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 12),
+                                        TextField(
+                                          style: inputTextStyle,
+                                          controller: patientNameCtrl,
+                                          readOnly: _patients.isNotEmpty,
+                                          decoration: _modalInputDecoration(
+                                            ctx,
+                                            label: 'Patient Name *',
+                                            hint: _patients.isNotEmpty
+                                                ? 'Tap to select patient'
+                                                : 'Enter patient name',
+                                            icon: Icons.person_outline_rounded,
+                                            fillColor: tokens.fieldFill,
+                                            borderColor: tokens.borderColor,
+                                            suffixIcon: IconButton(
+                                              tooltip: 'Select Patient',
+                                              icon: Icon(
+                                                Icons.person_search_rounded,
+                                                color: scheme.primary,
+                                              ),
+                                              onPressed: () async {
+                                                final picked =
+                                                    await _pickPatientDialog(
+                                                      ctx,
+                                                      patientNameCtrl.text,
+                                                    );
+                                                if (picked != null) {
+                                                  setModalState(() {
+                                                    patientId =
+                                                        (picked['patientId'] ??
+                                                                '')
+                                                            .toString();
+                                                    patientRegNo =
+                                                        (picked['patientRegNo'] ??
+                                                                '')
+                                                            .toString();
+                                                    globalPatientId =
+                                                        (picked['globalPatientId'] ??
+                                                                '')
+                                                            .toString();
+                                                    patientPhone =
+                                                        (picked['patientPhone'] ??
+                                                                '')
+                                                            .toString();
+                                                    patientNameCtrl.text =
+                                                        (picked['patientName'] ??
+                                                                '')
+                                                            .toString();
+                                                  });
+                                                }
+                                              },
+                                            ),
+                                          ),
+                                          onTap: _patients.isEmpty
+                                              ? null
+                                              : () async {
+                                                  final picked =
+                                                      await _pickPatientDialog(
+                                                        ctx,
+                                                        patientNameCtrl.text,
+                                                      );
+                                                  if (picked != null) {
+                                                    setModalState(() {
+                                                      patientId =
+                                                          (picked['patientId'] ??
+                                                                  '')
+                                                              .toString();
+                                                      patientRegNo =
+                                                          (picked['patientRegNo'] ??
+                                                                  '')
+                                                              .toString();
+                                                      globalPatientId =
+                                                          (picked['globalPatientId'] ??
+                                                                  '')
+                                                              .toString();
+                                                      patientPhone =
+                                                          (picked['patientPhone'] ??
+                                                                  '')
+                                                              .toString();
+                                                      patientNameCtrl.text =
+                                                          (picked['patientName'] ??
+                                                                  '')
+                                                              .toString();
+                                                    });
+                                                  }
+                                                },
+                                        ),
+                                        if (doctorOptions.isNotEmpty) ...[
+                                          const SizedBox(height: 12),
+                                          DropdownButtonFormField<String>(
                                             style: inputTextStyle,
-                                            controller: toothCtrl,
+                                            initialValue: doctorName.isEmpty
+                                                ? null
+                                                : doctorName,
+                                            isExpanded: true,
+                                            dropdownColor: tokens.sheetBg,
                                             decoration: _modalInputDecoration(
                                               ctx,
-                                              label: 'Tooth Number(s)',
-                                              hint: 'e.g. 16, 26',
-                                              icon: Icons.grid_on_rounded,
+                                              label: 'Prescribing Doctor',
+                                              icon: Icons
+                                                  .medical_services_outlined,
                                               fillColor: tokens.fieldFill,
                                               borderColor: tokens.borderColor,
                                             ),
+                                            items: doctorOptions
+                                                .map(
+                                                  (d) => DropdownMenuItem(
+                                                    value: d,
+                                                    child: Text(
+                                                      d,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                )
+                                                .toList(),
+                                            onChanged: (v) {
+                                              if (v != null) {
+                                                setModalState(
+                                                  () => doctorName = v,
+                                                );
+                                              }
+                                            },
                                           ),
+                                        ],
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    _buildModalSection(
+                                      ctx,
+                                      title: 'Prosthesis & Shade',
+                                      icon: Icons.palette_outlined,
+                                      sectionBg: tokens.sectionBg,
+                                      borderColor: tokens.borderColor,
+                                      children: [
+                                        DropdownButtonFormField<String>(
+                                          style: inputTextStyle,
+                                          initialValue: caseType,
+                                          isExpanded: true,
+                                          dropdownColor: tokens.sheetBg,
+                                          decoration: _modalInputDecoration(
+                                            ctx,
+                                            label: 'Prosthesis / Case Type *',
+                                            icon: Icons.biotech_outlined,
+                                            fillColor: tokens.fieldFill,
+                                            borderColor: tokens.borderColor,
+                                          ),
+                                          items: caseTypeOptions
+                                              .map(
+                                                (s) => DropdownMenuItem(
+                                                  value: s,
+                                                  child: Text(
+                                                    s,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              )
+                                              .toList(),
+                                          onChanged: (v) {
+                                            if (v != null) {
+                                              setModalState(() => caseType = v);
+                                            }
+                                          },
                                         ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          flex: 2,
-                                          child:
-                                              DropdownButtonFormField<String>(
+                                        const SizedBox(height: 12),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              flex: 3,
+                                              child: TextField(
                                                 style: inputTextStyle,
-                                                initialValue: shade,
-                                                isExpanded: true,
-                                                dropdownColor: tokens.sheetBg,
+                                                controller: toothCtrl,
                                                 decoration:
                                                     _modalInputDecoration(
                                                       ctx,
-                                                      label: 'Shade',
+                                                      label: 'Tooth Number(s)',
+                                                      hint: 'e.g. 16, 26',
+                                                      icon:
+                                                          Icons.grid_on_rounded,
                                                       fillColor:
                                                           tokens.fieldFill,
                                                       borderColor:
                                                           tokens.borderColor,
                                                     ),
-                                                items: shadeOptions
-                                                    .map(
-                                                      (s) => DropdownMenuItem(
-                                                        value: s,
-                                                        child: Text(s),
-                                                      ),
-                                                    )
-                                                    .toList(),
-                                                onChanged: (v) {
-                                                  if (v != null) {
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              flex: 2,
+                                              child:
+                                                  DropdownButtonFormField<
+                                                    String
+                                                  >(
+                                                    style: inputTextStyle,
+                                                    initialValue: shade,
+                                                    isExpanded: true,
+                                                    dropdownColor:
+                                                        tokens.sheetBg,
+                                                    decoration:
+                                                        _modalInputDecoration(
+                                                          ctx,
+                                                          label: 'Shade',
+                                                          fillColor:
+                                                              tokens.fieldFill,
+                                                          borderColor: tokens
+                                                              .borderColor,
+                                                        ),
+                                                    items: shadeOptions
+                                                        .map(
+                                                          (s) =>
+                                                              DropdownMenuItem(
+                                                                value: s,
+                                                                child: Text(s),
+                                                              ),
+                                                        )
+                                                        .toList(),
+                                                    onChanged: (v) {
+                                                      if (v != null) {
+                                                        setModalState(
+                                                          () => shade = v,
+                                                        );
+                                                      }
+                                                    },
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 12),
+                                    _buildModalSection(
+                                      ctx,
+                                      title: 'Lab, Dates & Workflow',
+                                      icon: Icons.local_hospital_outlined,
+                                      sectionBg: tokens.sectionBg,
+                                      borderColor: tokens.borderColor,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              flex: 2,
+                                              child: TextField(
+                                                style: inputTextStyle,
+                                                controller: labNameCtrl,
+                                                decoration:
+                                                    _modalInputDecoration(
+                                                      ctx,
+                                                      label:
+                                                          'Dental Lab Name *',
+                                                      hint: 'Lab partner name',
+                                                      icon: Icons
+                                                          .storefront_outlined,
+                                                      fillColor:
+                                                          tokens.fieldFill,
+                                                      borderColor:
+                                                          tokens.borderColor,
+                                                    ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: TextField(
+                                                style: inputTextStyle,
+                                                controller: labFeeCtrl,
+                                                keyboardType:
+                                                    const TextInputType.numberWithOptions(
+                                                      decimal: true,
+                                                    ),
+                                                inputFormatters: [
+                                                  FilteringTextInputFormatter.allow(
+                                                    RegExp('[0-9.]'),
+                                                  ),
+                                                ],
+                                                decoration:
+                                                    _modalInputDecoration(
+                                                      ctx,
+                                                      label: 'Lab Fee',
+                                                      hint: '₹',
+                                                      fillColor:
+                                                          tokens.fieldFill,
+                                                      borderColor:
+                                                          tokens.borderColor,
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 12),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: TextField(
+                                                style: inputTextStyle,
+                                                controller: sentDateCtrl,
+                                                readOnly: true,
+                                                decoration: _modalInputDecoration(
+                                                  ctx,
+                                                  label: 'Sent Date',
+                                                  fillColor: tokens.fieldFill,
+                                                  borderColor:
+                                                      tokens.borderColor,
+                                                  suffixIcon: const Icon(
+                                                    Icons
+                                                        .calendar_today_outlined,
+                                                    size: 17,
+                                                  ),
+                                                ),
+                                                onTap: () async {
+                                                  final picked =
+                                                      await _pickIsoDate(
+                                                        ctx,
+                                                        sentDateCtrl.text,
+                                                      );
+                                                  if (picked != null) {
                                                     setModalState(
-                                                      () => shade = v,
+                                                      () => sentDateCtrl.text =
+                                                          picked,
                                                     );
                                                   }
                                                 },
                                               ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 12),
-                                _buildModalSection(
-                                  ctx,
-                                  title: 'Lab, Dates & Workflow',
-                                  icon: Icons.local_hospital_outlined,
-                                  sectionBg: tokens.sectionBg,
-                                  borderColor: tokens.borderColor,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          flex: 2,
-                                          child: TextField(
-                                            style: inputTextStyle,
-                                            controller: labNameCtrl,
-                                            decoration: _modalInputDecoration(
-                                              ctx,
-                                              label: 'Dental Lab Name *',
-                                              hint: 'Lab partner name',
-                                              icon: Icons.storefront_outlined,
-                                              fillColor: tokens.fieldFill,
-                                              borderColor: tokens.borderColor,
                                             ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: TextField(
-                                            style: inputTextStyle,
-                                            controller: labFeeCtrl,
-                                            keyboardType:
-                                                const TextInputType.numberWithOptions(
-                                                  decimal: true,
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: TextField(
+                                                style: inputTextStyle,
+                                                controller: dueDateCtrl,
+                                                readOnly: true,
+                                                decoration: _modalInputDecoration(
+                                                  ctx,
+                                                  label: 'Expected Due Date',
+                                                  fillColor: tokens.fieldFill,
+                                                  borderColor:
+                                                      tokens.borderColor,
+                                                  suffixIcon: const Icon(
+                                                    Icons
+                                                        .event_available_outlined,
+                                                    size: 17,
+                                                  ),
                                                 ),
-                                            inputFormatters: [
-                                              FilteringTextInputFormatter.allow(
-                                                RegExp('[0-9.]'),
+                                                onTap: () async {
+                                                  final picked =
+                                                      await _pickIsoDate(
+                                                        ctx,
+                                                        dueDateCtrl.text,
+                                                      );
+                                                  if (picked != null) {
+                                                    setModalState(
+                                                      () => dueDateCtrl.text =
+                                                          picked,
+                                                    );
+                                                  }
+                                                },
                                               ),
-                                            ],
-                                            decoration: _modalInputDecoration(
-                                              ctx,
-                                              label: 'Lab Fee',
-                                              hint: '₹',
-                                              fillColor: tokens.fieldFill,
-                                              borderColor: tokens.borderColor,
                                             ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 12),
+                                        DropdownButtonFormField<String>(
+                                          style: inputTextStyle,
+                                          initialValue: stage,
+                                          isExpanded: true,
+                                          dropdownColor: tokens.sheetBg,
+                                          decoration: _modalInputDecoration(
+                                            ctx,
+                                            label: 'Workflow Stage *',
+                                            icon: Icons.timeline_rounded,
+                                            fillColor: tokens.fieldFill,
+                                            borderColor: tokens.borderColor,
+                                          ),
+                                          items: stageOptions
+                                              .map(
+                                                (s) => DropdownMenuItem(
+                                                  value: s,
+                                                  child: Text(
+                                                    s,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              )
+                                              .toList(),
+                                          onChanged: (v) {
+                                            if (v != null) {
+                                              setModalState(() => stage = v);
+                                            }
+                                          },
+                                        ),
+                                        const SizedBox(height: 12),
+                                        TextField(
+                                          style: inputTextStyle,
+                                          controller: notesCtrl,
+                                          maxLines: 2,
+                                          decoration: _modalInputDecoration(
+                                            ctx,
+                                            label: 'Notes / Instructions',
+                                            hint: 'Occlusal clearance, margin notes, special prep...',
+                                            icon: Icons.notes_rounded,
+                                            fillColor: tokens.fieldFill,
+                                            borderColor: tokens.borderColor,
                                           ),
                                         ),
                                       ],
-                                    ),
-                                    const SizedBox(height: 12),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: TextField(
-                                            style: inputTextStyle,
-                                            controller: sentDateCtrl,
-                                            readOnly: true,
-                                            decoration: _modalInputDecoration(
-                                              ctx,
-                                              label: 'Sent Date',
-                                              fillColor: tokens.fieldFill,
-                                              borderColor: tokens.borderColor,
-                                              suffixIcon: const Icon(
-                                                Icons.calendar_today_outlined,
-                                                size: 17,
-                                              ),
-                                            ),
-                                            onTap: () async {
-                                              final picked = await _pickIsoDate(
-                                                ctx,
-                                                sentDateCtrl.text,
-                                              );
-                                              if (picked != null) {
-                                                setModalState(
-                                                  () => sentDateCtrl.text =
-                                                      picked,
-                                                );
-                                              }
-                                            },
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Expanded(
-                                          child: TextField(
-                                            style: inputTextStyle,
-                                            controller: dueDateCtrl,
-                                            readOnly: true,
-                                            decoration: _modalInputDecoration(
-                                              ctx,
-                                              label: 'Expected Due Date',
-                                              fillColor: tokens.fieldFill,
-                                              borderColor: tokens.borderColor,
-                                              suffixIcon: const Icon(
-                                                Icons.event_available_outlined,
-                                                size: 17,
-                                              ),
-                                            ),
-                                            onTap: () async {
-                                              final picked = await _pickIsoDate(
-                                                ctx,
-                                                dueDateCtrl.text,
-                                              );
-                                              if (picked != null) {
-                                                setModalState(
-                                                  () => dueDateCtrl.text =
-                                                      picked,
-                                                );
-                                              }
-                                            },
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 12),
-                                    DropdownButtonFormField<String>(
-                                      style: inputTextStyle,
-                                      initialValue: stage,
-                                      isExpanded: true,
-                                      dropdownColor: tokens.sheetBg,
-                                      decoration: _modalInputDecoration(
-                                        ctx,
-                                        label: 'Workflow Stage *',
-                                        icon: Icons.timeline_rounded,
-                                        fillColor: tokens.fieldFill,
-                                        borderColor: tokens.borderColor,
-                                      ),
-                                      items: stageOptions
-                                          .map(
-                                            (s) => DropdownMenuItem(
-                                              value: s,
-                                              child: Text(
-                                                s,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          )
-                                          .toList(),
-                                      onChanged: (v) {
-                                        if (v != null) {
-                                          setModalState(() => stage = v);
-                                        }
-                                      },
-                                    ),
-                                    const SizedBox(height: 12),
-                                    TextField(
-                                      style: inputTextStyle,
-                                      controller: notesCtrl,
-                                      maxLines: 2,
-                                      decoration: _modalInputDecoration(
-                                        ctx,
-                                        label: 'Notes / Instructions',
-                                        hint:
-                                            'Occlusal clearance, margin notes, special prep...',
-                                        icon: Icons.notes_rounded,
-                                        fillColor: tokens.fieldFill,
-                                        borderColor: tokens.borderColor,
-                                      ),
                                     ),
                                   ],
                                 ),
-                              ],
+                              ),
                             ),
-                          ),
-                        ),
-                        _buildModalFooter(
-                          ctx,
-                          sheetBg: tokens.sheetBg,
-                          borderColor: tokens.borderColor,
-                          busy: submitting,
-                          submitLabel: submitting
-                              ? 'Saving...'
-                              : (existing == null ? 'Save Lab Case' : 'Update'),
-                          submitIcon: existing == null
-                              ? Icons.check_circle_outline_rounded
-                              : Icons.check_rounded,
-                          onSubmit: () async {
-                            if (patientNameCtrl.text.trim().isEmpty ||
-                                labNameCtrl.text.trim().isEmpty) {
-                              Get.snackbar(
-                                'Validation',
-                                'Please select Patient Name and enter Dental Lab Name.',
-                                snackPosition: SnackPosition.BOTTOM,
-                              );
-                              return;
-                            }
-                            setModalState(() => submitting = true);
-                            try {
-                              final payload = <String, dynamic>{
-                                ...?existing,
-                                'caseCode': caseCodeCtrl.text.trim().isEmpty
-                                    ? 'LC-$dateStamp-$seq'
-                                    : caseCodeCtrl.text.trim(),
-                                if (patientId.isNotEmpty)
-                                  'patientId': patientId,
-                                if (patientRegNo.isNotEmpty)
-                                  'patientRegNo': patientRegNo,
-                                if (globalPatientId.isNotEmpty)
-                                  'globalPatientId': globalPatientId,
-                                if (patientPhone.isNotEmpty)
-                                  'patientPhone': patientPhone,
-                                'patientName': patientNameCtrl.text.trim(),
-                                'doctorName': doctorName,
-                                'toothNumber': toothCtrl.text.trim(),
-                                'caseType': caseType,
-                                'shade': shade,
-                                'labName': labNameCtrl.text.trim(),
-                                'labFee': labFeeCtrl.text.trim(),
-                                'sentDate': sentDateCtrl.text.trim(),
-                                'dueDate': dueDateCtrl.text.trim(),
-                                'stage': stage,
-                                'status': stage,
-                                'notes': notesCtrl.text.trim(),
-                                'createdAt':
-                                    existing?['createdAt'] ??
-                                    DateTime.now().toIso8601String(),
-                                'updatedAt': DateTime.now().toIso8601String(),
-                              };
-
-                              final url = existing == null
-                                  ? '${ApiEndpoints.clinicalOpsBase}/${widget.module}'
-                                  : '${ApiEndpoints.clinicalOpsBase}/${widget.module}/${Uri.encodeComponent(existing['id'].toString())}';
-                              final reqOpts = Options(
-                                validateStatus: (s) => s != null && s <= 500,
-                                extra: const {'suppressErrorPage': true},
-                              );
-                              final res = existing == null
-                                  ? await _api.post(
-                                      url,
-                                      data: payload,
-                                      options: reqOpts,
-                                    )
-                                  : await _api.put(
-                                      url,
-                                      data: payload,
-                                      options: reqOpts,
-                                    );
-                              final body = res.data;
-                              final okStatus =
-                                  res.statusCode != null &&
-                                  res.statusCode! < 300 &&
-                                  !(body is Map && body['status'] == false);
-
-                              if (okStatus) {
-                                if (ctx.mounted) {
-                                  Navigator.of(ctx).pop(true);
+                            _buildModalFooter(
+                              ctx,
+                              sheetBg: tokens.sheetBg,
+                              borderColor: tokens.borderColor,
+                              busy: submitting,
+                              submitLabel: submitting
+                                  ? 'Saving...'
+                                  : (existing == null
+                                        ? 'Save Lab Case'
+                                        : 'Update'),
+                              submitIcon: existing == null
+                                  ? Icons.check_circle_outline_rounded
+                                  : Icons.check_rounded,
+                              onSubmit: () async {
+                                if (patientNameCtrl.text.trim().isEmpty ||
+                                    labNameCtrl.text.trim().isEmpty) {
+                                  Get.snackbar(
+                                    'Validation',
+                                    'Please select Patient Name and enter Dental Lab Name.',
+                                    snackPosition: SnackPosition.BOTTOM,
+                                  );
+                                  return;
                                 }
-                              } else {
-                                Get.snackbar(
-                                  'Error',
-                                  ApiServices.extractErrorMessage(body),
-                                  snackPosition: SnackPosition.BOTTOM,
-                                );
-                              }
-                            } on DioException catch (e) {
-                              Get.snackbar(
-                                'Error',
-                                ApiServices.extractErrorMessage(
-                                  e.response?.data,
-                                  fallback:
-                                      e.message ?? 'Failed to save lab case',
-                                ),
-                                snackPosition: SnackPosition.BOTTOM,
-                              );
-                            } catch (e) {
-                              Get.snackbar(
-                                'Error',
-                                'Failed to save lab case: $e',
-                                snackPosition: SnackPosition.BOTTOM,
-                              );
-                            } finally {
-                              if (ctx.mounted) {
-                                setModalState(() => submitting = false);
-                              }
-                            }
-                          },
+                                setModalState(() => submitting = true);
+                                try {
+                                  final payload = <String, dynamic>{
+                                    ...?existing,
+                                    'caseCode': caseCodeCtrl.text.trim().isEmpty
+                                        ? 'LC-$dateStamp-$seq'
+                                        : caseCodeCtrl.text.trim(),
+                                    if (patientId.isNotEmpty)
+                                      'patientId': patientId,
+                                    if (patientRegNo.isNotEmpty)
+                                      'patientRegNo': patientRegNo,
+                                    if (globalPatientId.isNotEmpty)
+                                      'globalPatientId': globalPatientId,
+                                    if (patientPhone.isNotEmpty)
+                                      'patientPhone': patientPhone,
+                                    'patientName': patientNameCtrl.text.trim(),
+                                    'doctorName': doctorName,
+                                    'toothNumber': toothCtrl.text.trim(),
+                                    'caseType': caseType,
+                                    'shade': shade,
+                                    'labName': labNameCtrl.text.trim(),
+                                    'labFee': labFeeCtrl.text.trim(),
+                                    'sentDate': sentDateCtrl.text.trim(),
+                                    'dueDate': dueDateCtrl.text.trim(),
+                                    'stage': stage,
+                                    'status': stage,
+                                    'notes': notesCtrl.text.trim(),
+                                    'createdAt':
+                                        existing?['createdAt'] ??
+                                        DateTime.now().toIso8601String(),
+                                    'updatedAt': DateTime.now()
+                                        .toIso8601String(),
+                                  };
+
+                                  final url = existing == null
+                                      ? '${ApiEndpoints.clinicalOpsBase}/${widget.module}'
+                                      : '${ApiEndpoints.clinicalOpsBase}/${widget.module}/${Uri.encodeComponent(existing['id'].toString())}';
+                                  final reqOpts = Options(
+                                    validateStatus: (s) =>
+                                        s != null && s <= 500,
+                                    extra: const {'suppressErrorPage': true},
+                                  );
+                                  final res = existing == null
+                                      ? await _api.post(
+                                          url,
+                                          data: payload,
+                                          options: reqOpts,
+                                        )
+                                      : await _api.put(
+                                          url,
+                                          data: payload,
+                                          options: reqOpts,
+                                        );
+                                  final body = res.data;
+                                  final okStatus =
+                                      res.statusCode != null &&
+                                      res.statusCode! < 300 &&
+                                      !(body is Map && body['status'] == false);
+
+                                  if (okStatus) {
+                                    if (ctx.mounted) {
+                                      Navigator.of(ctx).pop(true);
+                                    }
+                                  } else {
+                                    Get.snackbar(
+                                      'Error',
+                                      ApiServices.extractErrorMessage(body),
+                                      snackPosition: SnackPosition.BOTTOM,
+                                    );
+                                  }
+                                } on DioException catch (e) {
+                                  Get.snackbar(
+                                    'Error',
+                                    ApiServices.extractErrorMessage(
+                                      e.response?.data,
+                                      fallback:
+                                          e.message ??
+                                          'Failed to save lab case',
+                                    ),
+                                    snackPosition: SnackPosition.BOTTOM,
+                                  );
+                                } catch (e) {
+                                  Get.snackbar(
+                                    'Error',
+                                    'Failed to save lab case: $e',
+                                    snackPosition: SnackPosition.BOTTOM,
+                                  );
+                                } finally {
+                                  if (ctx.mounted) {
+                                    setModalState(() => submitting = false);
+                                  }
+                                }
+                              },
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  ),
-                ),
+                  );
+                },
               );
             },
-          );
-        },
-      ).whenComplete(() {
-        caseCodeCtrl.dispose();
-        patientNameCtrl.dispose();
-        toothCtrl.dispose();
-        labNameCtrl.dispose();
-        labFeeCtrl.dispose();
-        sentDateCtrl.dispose();
-        dueDateCtrl.dispose();
-        notesCtrl.dispose();
-      });
+          ).whenComplete(() {
+            caseCodeCtrl.dispose();
+            patientNameCtrl.dispose();
+            toothCtrl.dispose();
+            labNameCtrl.dispose();
+            labFeeCtrl.dispose();
+            sentDateCtrl.dispose();
+            dueDateCtrl.dispose();
+            notesCtrl.dispose();
+          });
 
       if (saved == true) {
         Get.snackbar(

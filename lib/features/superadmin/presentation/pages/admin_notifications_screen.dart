@@ -143,7 +143,9 @@ class _AdminNotificationsScreenState extends State<AdminNotificationsScreen> {
     final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
     final tileBg = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.38 : 0.45);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.38 : 0.45,
+          );
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;

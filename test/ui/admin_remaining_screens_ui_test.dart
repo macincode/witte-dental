@@ -74,9 +74,10 @@ class _StubAdminAuthController extends AuthController {
   @override
   int? get activeHospitalId => 1;
 
-  final Rx<Map<String, dynamic>?> _hospital = Rx<Map<String, dynamic>?>(
-    const {'id': 1, 'name': 'Witte Main Clinic'},
-  );
+  final Rx<Map<String, dynamic>?> _hospital = Rx<Map<String, dynamic>?>(const {
+    'id': 1,
+    'name': 'Witte Main Clinic',
+  });
 
   @override
   Map<String, dynamic>? get currentHospital => _hospital.value;
@@ -293,8 +294,15 @@ class _StubAdminApiServices extends ApiServices {
               'report_notifications': true,
               'payment_confirmations': true,
             },
-            'ai_settings': {'gemini_api_key': 'AIza-test', 'gemini_model': 'gemini-3.8-flash'},
-            'payment_settings': {'key_id': 'rzp_test_1', 'is_live': false, 'source': 'branch'},
+            'ai_settings': {
+              'gemini_api_key': 'AIza-test',
+              'gemini_model': 'gemini-3.8-flash',
+            },
+            'payment_settings': {
+              'key_id': 'rzp_test_1',
+              'is_live': false,
+              'source': 'branch',
+            },
           },
         },
       );
@@ -428,10 +436,7 @@ class _StubAdminApiServices extends ApiServices {
               },
             ],
             'procedures': [
-              {
-                'treatment_procedure': 'Root Canal Molar',
-                'cdt_code': 'D3330',
-              },
+              {'treatment_procedure': 'Root Canal Molar', 'cdt_code': 'D3330'},
             ],
           },
         },
@@ -579,7 +584,8 @@ void main() {
       ..put<SecurityService>(_StubAdminSecurityService())
       ..put<ThemeController>(
         _StubAdminThemeController(
-          mode: theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor
+          mode:
+              theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor
               ? AppThemeMode.pureDark
               : theme.brightness == Brightness.dark
               ? AppThemeMode.dark

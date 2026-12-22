@@ -615,9 +615,7 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
         subtitle: activeBranch.isNotEmpty ? activeBranch : 'Account & Privacy',
         showDrawerLogo: true,
         onOpenDrawer: widget.onOpenDrawer,
-        actions: widget.embedded
-            ? const [AppBarNotificationButton()]
-            : null,
+        actions: widget.embedded ? const [AppBarNotificationButton()] : null,
         // Preserved Refresh action for reuse (with `import 'dart:async' show unawaited;`):
         // AppBarActionButton(
         //   tooltip: 'Refresh',
@@ -731,8 +729,7 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
     required bool pureDark,
   }) {
     final scheme = Theme.of(context).colorScheme;
-    final hasCategory =
-        staffCategory.isNotEmpty && staffCategory != 'Unknown';
+    final hasCategory = staffCategory.isNotEmpty && staffCategory != 'Unknown';
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -850,7 +847,13 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
     final relationship = _displayVal(_patientProfile['relationship']);
     final altContact = _displayVal(_patientProfile['contact_mobile']);
 
-    final values = [address, profession, emergencyName, relationship, altContact];
+    final values = [
+      address,
+      profession,
+      emergencyName,
+      relationship,
+      altContact,
+    ];
     final filledCount = values.where((v) => v != '-').length;
     final missingCount = values.length - filledCount;
     final hasEmergencyData = emergencyName != '-' || altContact != '-';
@@ -892,9 +895,8 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                   children: [
                     Text(
                       'Profile & Emergency Info',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     Text(
                       missingCount == 0
@@ -987,7 +989,9 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          emergencyName == '-' ? 'Contact name not added' : emergencyName,
+                          emergencyName == '-'
+                              ? 'Contact name not added'
+                              : emergencyName,
                           style: TextStyle(
                             fontSize: 14.5,
                             fontWeight: emergencyName == '-'
@@ -1015,14 +1019,15 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                           altContact == '-'
                               ? 'Alternate mobile not added'
                               : altContact,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            fontWeight: altContact == '-'
-                                ? FontWeight.w400
-                                : FontWeight.w600,
-                            color: altContact == '-'
-                                ? scheme.onSurfaceVariant
-                                : scheme.onSurface,
-                          ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                fontWeight: altContact == '-'
+                                    ? FontWeight.w400
+                                    : FontWeight.w600,
+                                color: altContact == '-'
+                                    ? scheme.onSurfaceVariant
+                                    : scheme.onSurface,
+                              ),
                         ),
                       ),
                     ],
@@ -1195,9 +1200,8 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                     value: _security.idleTimeoutMinutes,
                     isDense: true,
                     borderRadius: BorderRadius.circular(14),
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: Theme.of(context).textTheme.labelLarge
+                        ?.copyWith(fontWeight: FontWeight.w700),
                     items: const [
                       DropdownMenuItem(value: 5, child: Text('5 min')),
                       DropdownMenuItem(value: 15, child: Text('15 min')),
@@ -1371,9 +1375,8 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                     children: [
                       Text(
                         'Change Password',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: Theme.of(context).textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       Text(
                         '6–16 chars with uppercase, number & symbol',
@@ -1496,9 +1499,8 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                   children: [
                     Text(
                       'Two-Factor Auth (TOTP)',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     Text(
                       _twoFactorEnabled
@@ -1572,8 +1574,8 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                     onPressed: () {
                       HapticUtils.selection();
                       setState(
-                        () => _showSavedRecoveryCodes =
-                            !_showSavedRecoveryCodes,
+                        () =>
+                            _showSavedRecoveryCodes = !_showSavedRecoveryCodes,
                       );
                     },
                     icon: Icon(
@@ -1755,9 +1757,8 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
             Divider(height: 24, color: borderColor.withValues(alpha: 0.7)),
             Text(
               'Active Devices (${_activeSessions.length})',
-              style: Theme.of(
-                context,
-              ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
             ..._activeSessions.map((s) {

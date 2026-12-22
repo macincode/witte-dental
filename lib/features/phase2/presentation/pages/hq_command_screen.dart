@@ -176,7 +176,8 @@ class _HqCommandScreenState extends State<HqCommandScreen> {
         }
       } else if (body is Map && mounted) {
         setState(() {
-          _error = '${body['message'] ?? 'Unable to load multi-branch analytics.'}';
+          _error =
+              '${body['message'] ?? 'Unable to load multi-branch analytics.'}';
         });
       }
     } catch (_) {
@@ -230,7 +231,9 @@ class _HqCommandScreenState extends State<HqCommandScreen> {
     final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
     final tileBg = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.38 : 0.55);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.38 : 0.55,
+          );
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
@@ -472,8 +475,7 @@ class _HqCommandScreenState extends State<HqCommandScreen> {
                   child: HospitalEmptyState(
                     icon: Icons.apartment_rounded,
                     title: 'No branch data for this window',
-                    subtitle:
-                        'Try selecting a wider reporting range above to inspect branch performance.',
+                    subtitle: 'Try selecting a wider reporting range above to inspect branch performance.',
                     action: FilledButton.tonalIcon(
                       onPressed: _pickDateRange,
                       icon: const Icon(Icons.date_range_rounded, size: 17),
@@ -1184,9 +1186,11 @@ class _ExecutiveDateRangeSheetState extends State<_ExecutiveDateRangeSheet> {
   Future<void> _pickSingleDate({required bool isStart}) async {
     HapticUtils.selection();
     final now = DateTime.now();
-    final lastDate = DateTime(now.year, now.month, now.day).add(
-      const Duration(days: 1),
-    );
+    final lastDate = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).add(const Duration(days: 1));
     final picked = await showDatePicker(
       context: context,
       initialDate: isStart ? _start : _end,
@@ -1211,9 +1215,11 @@ class _ExecutiveDateRangeSheetState extends State<_ExecutiveDateRangeSheet> {
   Future<void> _openFullRangeCalendar() async {
     HapticUtils.selection();
     final now = DateTime.now();
-    final lastDate = DateTime(now.year, now.month, now.day).add(
-      const Duration(days: 1),
-    );
+    final lastDate = DateTime(
+      now.year,
+      now.month,
+      now.day,
+    ).add(const Duration(days: 1));
     final picked = await showDateRangePicker(
       context: context,
       firstDate: DateTime(2023),
@@ -1336,9 +1342,7 @@ class _ExecutiveDateRangeSheetState extends State<_ExecutiveDateRangeSheet> {
                         fontWeight: _preset == p
                             ? FontWeight.w700
                             : FontWeight.w600,
-                        color: _preset == p
-                            ? scheme.primary
-                            : scheme.onSurface,
+                        color: _preset == p ? scheme.primary : scheme.onSurface,
                       ),
                       onSelected: (_) {
                         HapticUtils.selection();
@@ -1439,9 +1443,8 @@ class _ExecutiveDateRangeSheetState extends State<_ExecutiveDateRangeSheet> {
                   child: FilledButton.icon(
                     onPressed: () {
                       HapticUtils.light();
-                      Navigator.of(
-                        context,
-                      ).pop(DateTimeRange(start: _start, end: _end));
+                      Navigator.of(context)
+                          .pop(DateTimeRange(start: _start, end: _end));
                     },
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 13),

@@ -177,7 +177,9 @@ class _FlyingRosterScreenState extends State<FlyingRosterScreen>
         : scheme.outlineVariant;
     final chevronBg = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.45 : 0.55);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.45 : 0.55,
+          );
     final canAssign = _auth.isSuperAdmin || _auth.isAdmin || _auth.isStaff;
 
     return Scaffold(
@@ -643,9 +645,7 @@ class _FlyingRosterScreenState extends State<FlyingRosterScreen>
                             borderRadius: BorderRadius.circular(12),
                           ),
                         ),
-                        onPressed: _clocking
-                            ? null
-                            : () => _clock('check_out'),
+                        onPressed: _clocking ? null : () => _clock('check_out'),
                         icon: const Icon(Icons.logout_rounded, size: 18),
                         label: const Text('Clock Out'),
                       ),
@@ -660,7 +660,11 @@ class _FlyingRosterScreenState extends State<FlyingRosterScreen>
             items: [
               ('Logs', '${_attendances.length}', scheme.primary),
               ('Checked Out', '$completedLogs', AppTheme.successColor),
-              ('Total Hours', '${totalHours.toStringAsFixed(1)}h', AppTheme.tealAccent),
+              (
+                'Total Hours',
+                '${totalHours.toStringAsFixed(1)}h',
+                AppTheme.tealAccent,
+              ),
             ],
             cardColor: cardColor,
             borderColor: borderColor,
@@ -745,7 +749,9 @@ class _FlyingRosterScreenState extends State<FlyingRosterScreen>
                 ),
                 HospitalDetailField(
                   label: 'Clock Out',
-                  value: outAt == null || outAt.isEmpty ? 'Active shift' : outAt,
+                  value: outAt == null || outAt.isEmpty
+                      ? 'Active shift'
+                      : outAt,
                   icon: Icons.logout_rounded,
                 ),
                 HospitalDetailField(

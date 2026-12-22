@@ -1443,8 +1443,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
           ? const HospitalEmptyState(
               icon: Icons.receipt_long_outlined,
               title: 'Payslip not generated yet',
-              subtitle:
-                  'Once payroll processes salary for this period, your payslip PDF will appear here.',
+              subtitle: 'Once payroll processes salary for this period, your payslip PDF will appear here.',
             )
           : Column(
               children: [

@@ -297,8 +297,7 @@ class _DoctorCredentialsContentState extends State<_DoctorCredentialsContent> {
                             child: HospitalEmptyState(
                               icon: Icons.verified_user_outlined,
                               title: 'No credentials uploaded yet',
-                              subtitle:
-                                  'Add dental council registrations, safety certs, or indemnity files.',
+                              subtitle: 'Add dental council registrations, safety certs, or indemnity files.',
                             ),
                           )
                         else

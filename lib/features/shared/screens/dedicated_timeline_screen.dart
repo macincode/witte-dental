@@ -206,7 +206,9 @@ class _DedicatedTimelineScreenState extends State<DedicatedTimelineScreen>
     final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
     final tileBg = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.38 : 0.45);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.38 : 0.45,
+          );
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
@@ -378,8 +380,7 @@ class _DedicatedTimelineScreenState extends State<DedicatedTimelineScreen>
                                   const HospitalEmptyState(
                                     icon: Icons.timeline_rounded,
                                     title: 'No matching timeline events',
-                                    subtitle:
-                                        'Try adjusting your search query or status filter.',
+                                    subtitle: 'Try adjusting your search query or status filter.',
                                   ),
                                   if (_filter != TimelineCategoryFilter.all ||
                                       _searchQuery.trim().isNotEmpty) ...[

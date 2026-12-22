@@ -225,7 +225,12 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
                 ),
               ),
               const SizedBox(height: 12),
-              for (final opt in const ['All Time', 'Today', '7 Days', '30 Days'])
+              for (final opt in const [
+                'All Time',
+                'Today',
+                '7 Days',
+                '30 Days',
+              ])
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Material(
@@ -562,7 +567,10 @@ class _InquirylistManagementState extends State<InquirylistManagement> {
                               _dateFilter = 'All Time';
                             });
                           },
-                          icon: const Icon(Icons.filter_alt_off_rounded, size: 17),
+                          icon: const Icon(
+                            Icons.filter_alt_off_rounded,
+                            size: 17,
+                          ),
                           label: const Text('Reset Filters'),
                         )
                       : null,

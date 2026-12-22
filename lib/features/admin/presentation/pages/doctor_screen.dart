@@ -318,7 +318,9 @@ class _DoctorScreenState extends State<DoctorScreen> {
     final name = formatDoctorName(
       d['name'] ?? '${d['first_name'] ?? ''} ${d['surname'] ?? ''}',
     );
-    final dept = (d['department_name'] ?? 'General Dentistry').toString().trim();
+    final dept = (d['department_name'] ?? 'General Dentistry')
+        .toString()
+        .trim();
     final spec = (d['specialist'] ?? '').toString().trim();
     final empNo = (d['employee_number'] ?? '').toString().trim();
     final phone = (d['phone'] ?? '').toString().trim();

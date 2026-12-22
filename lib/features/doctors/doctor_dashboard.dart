@@ -236,9 +236,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     final isDark = theme.brightness == Brightness.dark;
     final pureDark = _isPureDark(context);
     final cardBg = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
-    final tileBg = pureDark
-        ? AppTheme.pureDarkContainerHigh
-        : scheme.surface;
+    final tileBg = pureDark ? AppTheme.pureDarkContainerHigh : scheme.surface;
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
@@ -742,7 +740,11 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.schedule_rounded, size: 15, color: scheme.primary),
+                    Icon(
+                      Icons.schedule_rounded,
+                      size: 15,
+                      color: scheme.primary,
+                    ),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(

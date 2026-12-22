@@ -825,9 +825,8 @@ class _PatientVisitTimelineContentState
                       'Visit Timeline',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: Theme.of(context).textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -858,10 +857,8 @@ class _PatientVisitTimelineContentState
                 subtleText,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontSize: 11.5,
-                ),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant, fontSize: 11.5),
               ),
             ],
           ),
@@ -1109,9 +1106,7 @@ class _PatientVisitTimelineContentState
                 fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 fontSize: 12.5,
               ),
-              side: BorderSide(
-                color: selected ? _primaryBlue : borderColor,
-              ),
+              side: BorderSide(color: selected ? _primaryBlue : borderColor),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -1206,18 +1201,15 @@ class _PatientVisitTimelineContentState
             _filter == _TimelineFilter.all
                 ? 'No dental visits recorded yet'
                 : 'No visits in this category',
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-            ),
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 6),
           Text(
             'Your consultations, treatment progress notes, and follow-up visits will appear along this timeline.',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-              height: 1.4,
-            ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: scheme.onSurfaceVariant, height: 1.4),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 18),
@@ -1246,7 +1238,9 @@ class _PatientVisitTimelineContentState
     final sheetBg = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
     final tileColor = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.35 : 0.45);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.35 : 0.45,
+          );
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
@@ -1353,7 +1347,9 @@ class _PatientVisitTimelineContentState
                                 children: fields.map((f) {
                                   final isLong = f.$3.length > 26;
                                   return Container(
-                                    width: isLong ? constraints.maxWidth : tileW,
+                                    width: isLong
+                                        ? constraints.maxWidth
+                                        : tileW,
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 12,
                                       vertical: 10,
@@ -1714,10 +1710,10 @@ class _TimelineVisitCard extends StatelessWidget {
         : scheme.outlineVariant;
     final innerSurface = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.35 : 0.45);
-    final medColor = isDark
-        ? const Color(0xFF34D399)
-        : const Color(0xFF047857);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.35 : 0.45,
+          );
+    final medColor = isDark ? const Color(0xFF34D399) : const Color(0xFF047857);
 
     final dateText = _prettyDate(info.dateDisplay);
     final dateTimeLabel = info.timeDisplay.isNotEmpty
@@ -2062,16 +2058,14 @@ class _TimelineVisitCard extends StatelessWidget {
                                             vertical: 4,
                                           ),
                                           decoration: BoxDecoration(
-                                            color: const Color(
-                                              0xFF10B981,
-                                            ).withValues(alpha: 0.14),
+                                            color: const Color(0xFF10B981)
+                                                .withValues(alpha: 0.14),
                                             borderRadius: BorderRadius.circular(
                                               8,
                                             ),
                                             border: Border.all(
-                                              color: const Color(
-                                                0xFF10B981,
-                                              ).withValues(alpha: 0.28),
+                                              color: const Color(0xFF10B981)
+                                                  .withValues(alpha: 0.28),
                                             ),
                                           ),
                                           child: Text(
@@ -2206,9 +2200,8 @@ class _TimelineVisitCard extends StatelessWidget {
         Flexible(
           child: Text(
             text,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              fontWeight: FontWeight.w500,
-            ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(fontWeight: FontWeight.w500),
             overflow: TextOverflow.ellipsis,
           ),
         ),

@@ -248,7 +248,10 @@ class _HospitalBranchesScreenState extends State<HospitalBranchesScreen> {
                     action: (_search.isNotEmpty || _filter != 'all')
                         ? OutlinedButton.icon(
                             onPressed: _clearFilters,
-                            icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
+                            icon: const Icon(
+                              Icons.filter_alt_off_rounded,
+                              size: 16,
+                            ),
                             label: const Text('Clear Filters'),
                           )
                         : null,
@@ -262,7 +265,8 @@ class _HospitalBranchesScreenState extends State<HospitalBranchesScreen> {
                     separatorBuilder: (_, __) => const SizedBox(height: 10),
                     itemBuilder: (context, index) {
                       final branch = hospitals[index];
-                      final isActiveBranch = _auth.activeHospitalId == branch.id;
+                      final isActiveBranch =
+                          _auth.activeHospitalId == branch.id;
                       return _BranchDirectoryCard(
                         branch: branch,
                         isActiveBranch: isActiveBranch,
@@ -362,12 +366,7 @@ class _BranchItem {
 
   Map<String, dynamic> toSwitchPayload() {
     if (rawMap != null) return rawMap!;
-    return {
-      'id': id,
-      'name': name,
-      'code': code,
-      'is_main': isMain,
-    };
+    return {'id': id, 'name': name, 'code': code, 'is_main': isMain};
   }
 }
 
@@ -573,9 +572,7 @@ class _BranchFilterPill extends StatelessWidget {
       color: selected ? scheme.primary : cardColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(999),
-        side: BorderSide(
-          color: selected ? scheme.primary : borderColor,
-        ),
+        side: BorderSide(color: selected ? scheme.primary : borderColor),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -785,10 +782,8 @@ class _MetaTextChip extends StatelessWidget {
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: scheme.onSurfaceVariant,
-              fontSize: 12,
-            ),
+            style: Theme.of(context).textTheme.bodySmall
+                ?.copyWith(color: scheme.onSurfaceVariant, fontSize: 12),
           ),
         ),
       ],

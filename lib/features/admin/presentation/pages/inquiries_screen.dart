@@ -336,8 +336,7 @@ class _InquiryScreenState extends State<InquiryScreen> {
                     child: const HospitalEmptyState(
                       icon: Icons.inbox_outlined,
                       title: 'No patient inquiries yet',
-                      subtitle:
-                          'New patient enquiries submitted via clinic channels appear here.',
+                      subtitle: 'New patient enquiries submitted via clinic channels appear here.',
                     ),
                   )
                 else
@@ -418,7 +417,9 @@ class _InquiryScreenState extends State<InquiryScreen> {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        phone.isNotEmpty ? '$phone • $msg' : msg,
+                                        phone.isNotEmpty
+                                            ? '$phone • $msg'
+                                            : msg,
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: theme.textTheme.bodySmall

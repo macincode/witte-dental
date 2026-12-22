@@ -220,8 +220,7 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
       } else {
         _messages.add({
           'sender': 'assistant',
-          'content':
-              'Could not process that request right now. Please try again in a moment.',
+          'content': 'Could not process that request right now. Please try again in a moment.',
           'provider_used': 'error',
           'retry_query': text,
         });
@@ -229,8 +228,7 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
     } catch (_) {
       _messages.add({
         'sender': 'assistant',
-        'content':
-            'Unable to reach the assistant right now. Check your connection and tap Retry.',
+        'content': 'Unable to reach the assistant right now. Check your connection and tap Retry.',
         'provider_used': 'error',
         'retry_query': text,
       });
@@ -549,11 +547,7 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
               ),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.forum_outlined,
-                    size: 15,
-                    color: scheme.primary,
-                  ),
+                  Icon(Icons.forum_outlined, size: 15, color: scheme.primary),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -826,7 +820,10 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
                           .toList();
                       final rawAnswer = (m['content'] ?? '').toString();
                       final cleanAnswer = rawAnswer
-                          .replaceAll(RegExp(r'^#{1,6}\s+', multiLine: true), '')
+                          .replaceAll(
+                            RegExp(r'^#{1,6}\s+', multiLine: true),
+                            '',
+                          )
                           .replaceAll('**', '')
                           .replaceAll('`', '');
 
@@ -840,7 +837,8 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
                               vertical: 11,
                             ),
                             constraints: BoxConstraints(
-                              maxWidth: MediaQuery.of(context).size.width * 0.84,
+                              maxWidth:
+                                  MediaQuery.of(context).size.width * 0.84,
                             ),
                             decoration: BoxDecoration(
                               color: scheme.primary,
@@ -928,9 +926,7 @@ class _WitteCopilotScreenState extends State<WitteCopilotScreen> {
                                           'Copied',
                                           'Response copied to clipboard',
                                           snackPosition: SnackPosition.BOTTOM,
-                                          duration: const Duration(
-                                            seconds: 2,
-                                          ),
+                                          duration: const Duration(seconds: 2),
                                         );
                                       },
                                       borderRadius: BorderRadius.circular(8),
@@ -1375,10 +1371,11 @@ class _CopilotSessionsSheetState extends State<_CopilotSessionsSheet> {
                                     width: 40,
                                     height: 40,
                                     decoration: BoxDecoration(
-                                      color: (isActive
-                                              ? scheme.primary
-                                              : scheme.secondary)
-                                          .withValues(alpha: 0.12),
+                                      color:
+                                          (isActive
+                                                  ? scheme.primary
+                                                  : scheme.secondary)
+                                              .withValues(alpha: 0.12),
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: Icon(
@@ -1578,8 +1575,7 @@ class _ClinicalIntakeSheetState extends State<_ClinicalIntakeSheet> {
               decoration: hospitalFormDecoration(
                 context,
                 labelText: 'Chief complaint & symptoms',
-                hintText:
-                    'e.g., Throbbing lower right molar pain for 3 days with mild swelling',
+                hintText: 'e.g., Throbbing lower right molar pain for 3 days with mild swelling',
                 prefixIcon: Icons.notes_rounded,
               ),
             ),
@@ -1624,8 +1620,7 @@ class _ClinicalIntakeSheetState extends State<_ClinicalIntakeSheet> {
                       } catch (_) {
                         if (mounted) {
                           setState(
-                            () => _errorMsg =
-                                'Unable to analyze symptoms right now. Please try again.',
+                            () => _errorMsg = 'Unable to analyze symptoms right now. Please try again.',
                           );
                         }
                       } finally {
@@ -1775,10 +1770,7 @@ class _CopilotResponseBody extends StatelessWidget {
       }
       final boldMatch = _boldKvRx.firstMatch(trimmed);
       if (boldMatch != null) {
-        return MapEntry(
-          boldMatch.group(1)!.trim(),
-          boldMatch.group(2)!.trim(),
-        );
+        return MapEntry(boldMatch.group(1)!.trim(), boldMatch.group(2)!.trim());
       }
       if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
         final plainMatch = _plainKvRx.firstMatch(trimmed);
@@ -2256,7 +2248,9 @@ class _CopilotResponseBody extends StatelessWidget {
             )
           else
             Padding(
-              padding: EdgeInsets.only(bottom: idx == blocks.length - 1 ? 0 : 6),
+              padding: EdgeInsets.only(
+                bottom: idx == blocks.length - 1 ? 0 : 6,
+              ),
               child: SelectableText.rich(
                 TextSpan(
                   children: _buildInlineSpans(
@@ -2299,8 +2293,7 @@ class _RespBlock {
     : this._(kind: _BlockKind.heading, text: t);
   const _RespBlock.paragraph(String t)
     : this._(kind: _BlockKind.paragraph, text: t);
-  const _RespBlock.bullet(String t)
-    : this._(kind: _BlockKind.bullet, text: t);
+  const _RespBlock.bullet(String t) : this._(kind: _BlockKind.bullet, text: t);
   const _RespBlock.numbered(String n, String t)
     : this._(kind: _BlockKind.numbered, orderLabel: n, text: t);
   const _RespBlock.metrics(List<MapEntry<String, String>> items)
@@ -2308,11 +2301,7 @@ class _RespBlock {
   const _RespBlock.table({
     required List<String> headers,
     required List<List<String>> rows,
-  }) : this._(
-         kind: _BlockKind.table,
-         tableHeaders: headers,
-         tableRows: rows,
-       );
+  }) : this._(kind: _BlockKind.table, tableHeaders: headers, tableRows: rows);
   const _RespBlock.callout(String t, {bool isWarning = false})
     : this._(kind: _BlockKind.callout, text: t, isWarning: isWarning);
   const _RespBlock.divider() : this._(kind: _BlockKind.divider);

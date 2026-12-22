@@ -324,12 +324,12 @@ class RoleBasedDrawer extends StatelessWidget {
         312,
         MediaQuery.sizeOf(context).width * 0.85,
       );
-      final shellBg = pureDark ? AppTheme.pureDarkBackgroundColor : scheme.surface;
+      final shellBg = pureDark
+          ? AppTheme.pureDarkBackgroundColor
+          : scheme.surface;
       final deckSurface = pureDark
           ? AppTheme.pureDarkContainerHigh
-          : (isDark
-                ? scheme.surfaceContainerHigh
-                : const Color(0xFFF6F8FA));
+          : (isDark ? scheme.surfaceContainerHigh : const Color(0xFFF6F8FA));
       final cardBg = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
       final borderColor = pureDark
           ? AppTheme.pureDarkBorderColor
@@ -629,7 +629,8 @@ class RoleBasedDrawer extends StatelessWidget {
                                                   ],
                                                 ),
                                               ),
-                                              if (identityDetail.isNotEmpty) ...[
+                                              if (identityDetail
+                                                  .isNotEmpty) ...[
                                                 const SizedBox(width: 6),
                                                 Expanded(
                                                   child: Text(
@@ -855,9 +856,7 @@ class RoleBasedDrawer extends StatelessWidget {
                   width: 34,
                   height: 34,
                   decoration: BoxDecoration(
-                    color: isCurrentRoute
-                        ? scheme.primary
-                        : deckSurface,
+                    color: isCurrentRoute ? scheme.primary : deckSurface,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(
@@ -941,7 +940,9 @@ class RoleBasedDrawer extends StatelessWidget {
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      backgroundColor: pureDark ? AppTheme.pureDarkContainerHigh : scheme.surface,
+      backgroundColor: pureDark
+          ? AppTheme.pureDarkContainerHigh
+          : scheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -1030,7 +1031,9 @@ class RoleBasedDrawer extends StatelessWidget {
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      backgroundColor: pureDark ? AppTheme.pureDarkContainerHigh : scheme.surface,
+      backgroundColor: pureDark
+          ? AppTheme.pureDarkContainerHigh
+          : scheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -1321,10 +1324,7 @@ class AppLogoDrawerButton extends StatelessWidget {
                       ),
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(10),
-                        child: Image.asset(
-                          AppAssets.logo,
-                          fit: BoxFit.cover,
-                        ),
+                        child: Image.asset(AppAssets.logo, fit: BoxFit.cover),
                       ),
                     ),
                     Positioned(

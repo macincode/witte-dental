@@ -273,7 +273,9 @@ void main() {
         final askAiFinder = find.byTooltip('Ask AI');
         expect(askAiFinder, findsOneWidget);
         expect(
-          tester.widget<FloatingActionButton>(find.byType(FloatingActionButton)).shape,
+          tester
+              .widget<FloatingActionButton>(find.byType(FloatingActionButton))
+              .shape,
           const CircleBorder(),
         );
         expect(find.text('Ask AI'), findsNothing);

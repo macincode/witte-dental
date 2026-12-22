@@ -137,7 +137,10 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           selectedIcon: Icons.calendar_today_rounded,
         );
       case AppConstants.patientScreen:
-        return (icon: Icons.groups_outlined, selectedIcon: Icons.groups_rounded);
+        return (
+          icon: Icons.groups_outlined,
+          selectedIcon: Icons.groups_rounded,
+        );
       case AppConstants.inquiryScreen:
         return (
           icon: Icons.all_inbox_outlined,
@@ -241,10 +244,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       case AppConstants.payslipRoute:
         return PayslipScreen(embedded: true, onOpenDrawer: _openDrawer);
       case AppConstants.profileSecurityRoute:
-        return ProfileSecurityScreen(
-          embedded: true,
-          onOpenDrawer: _openDrawer,
-        );
+        return ProfileSecurityScreen(embedded: true, onOpenDrawer: _openDrawer);
       default:
         return null;
     }
@@ -412,7 +412,9 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     final cardColor = pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface;
     final tileBg = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.38 : 0.45);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.38 : 0.45,
+          );
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
@@ -520,7 +522,9 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                 decoration: BoxDecoration(
                   color: cardColor,
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: scheme.error.withValues(alpha: 0.4)),
+                  border: Border.all(
+                    color: scheme.error.withValues(alpha: 0.4),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -578,8 +582,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               ClinicalActivityTimeline(
                 mode: ClinicalTimelineMode.staff,
                 title: 'Clinic Operations Timeline',
-                subtitle:
-                    'Live patient visits, lab cases, sterilization & audit activity',
+                subtitle: 'Live patient visits, lab cases, sterilization & audit activity',
                 allowAppointments: allowAppointments,
                 reloadToken: _timelineReloadToken,
               ),
@@ -898,7 +901,9 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             : null,
       );
     }
-    if (k.contains('revenue') || k.contains('bill') || k.contains('collection')) {
+    if (k.contains('revenue') ||
+        k.contains('bill') ||
+        k.contains('collection')) {
       return (
         icon: Icons.payments_outlined,
         accent: AppTheme.successColor,
@@ -907,11 +912,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             : null,
       );
     }
-    return (
-      icon: Icons.insights_rounded,
-      accent: scheme.primary,
-      route: null,
-    );
+    return (icon: Icons.insights_rounded, accent: scheme.primary, route: null);
   }
 
   Widget _buildMetricsGrid(
@@ -1086,18 +1087,19 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       return const SizedBox.shrink();
     }
 
-    final shortcuts = (candidates.isNotEmpty
-            ? candidates
-            : navItems.map(
-                (i) => _StaffShortcut(
-                  label: _shortTabLabel(i),
-                  icon: i.icon,
-                  color: scheme.primary,
-                  route: i.route,
-                ),
-              ))
-        .take(6)
-        .toList();
+    final shortcuts =
+        (candidates.isNotEmpty
+                ? candidates
+                : navItems.map(
+                    (i) => _StaffShortcut(
+                      label: _shortTabLabel(i),
+                      icon: i.icon,
+                      color: scheme.primary,
+                      route: i.route,
+                    ),
+                  ))
+            .take(6)
+            .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

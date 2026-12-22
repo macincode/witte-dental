@@ -123,9 +123,7 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
           return Scaffold(
             backgroundColor: backgroundColor,
             appBar: _buildFallbackAppBar(context, isDark),
-            body: Center(
-              child: CircularProgressIndicator(color: _primaryBlue),
-            ),
+            body: Center(child: CircularProgressIndicator(color: _primaryBlue)),
           );
         }
 
@@ -556,9 +554,8 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                             widget.hospitalName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: Theme.of(ctx).textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                            ),
+                            style: Theme.of(ctx).textTheme.bodySmall
+                                ?.copyWith(color: scheme.onSurfaceVariant),
                           ),
                         ],
                       ),
@@ -677,7 +674,11 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                   color: accentColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(Icons.schedule_rounded, size: 16, color: accentColor),
+                child: Icon(
+                  Icons.schedule_rounded,
+                  size: 16,
+                  color: accentColor,
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -767,8 +768,9 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                         children: [
                           CircleAvatar(
                             radius: 17,
-                            backgroundColor:
-                                accentColor.withValues(alpha: 0.14),
+                            backgroundColor: accentColor.withValues(
+                              alpha: 0.14,
+                            ),
                             child: Icon(
                               Icons.person_outline_rounded,
                               size: 16,
@@ -1002,7 +1004,9 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
     final isUp = trend == 'up';
     final trendIcon = isUp
         ? Icons.trending_up_rounded
-        : (trend == 'down' ? Icons.trending_down_rounded : Icons.remove_rounded);
+        : (trend == 'down'
+              ? Icons.trending_down_rounded
+              : Icons.remove_rounded);
     final trendColor = isUp
         ? AppTheme.successColor
         : (trend == 'down'
@@ -1491,10 +1495,8 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         itemCount: activities.length,
-        separatorBuilder: (c, i) => Divider(
-          height: 1,
-          color: borderColor.withValues(alpha: 0.6),
-        ),
+        separatorBuilder: (c, i) =>
+            Divider(height: 1, color: borderColor.withValues(alpha: 0.6)),
         itemBuilder: (context, index) {
           final activity = activities[index];
           return Padding(
@@ -2308,9 +2310,9 @@ class _HospitalDashboardScreenState extends State<HospitalDashboardScreen> {
                   height: 10,
                   child: revTotal <= 0
                       ? Container(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHighest,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .surfaceContainerHighest,
                         )
                       : Row(
                           children: [

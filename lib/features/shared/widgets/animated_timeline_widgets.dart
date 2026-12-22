@@ -103,11 +103,7 @@ class AnimatedTimelineStep extends StatelessWidget {
                               ),
                             ],
                           ),
-                          child: Icon(
-                            dotIcon,
-                            size: 11.5,
-                            color: Colors.white,
-                          ),
+                          child: Icon(dotIcon, size: 11.5, color: Colors.white),
                         ),
                       ),
                     ),

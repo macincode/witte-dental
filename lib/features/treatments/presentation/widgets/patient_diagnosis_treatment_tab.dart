@@ -909,7 +909,8 @@ class _PatientDiagnosisTreatmentTabState
                   onTap: () => HospitalDetailSheet.show(
                     context,
                     title: entry.problemName,
-                    subtitle: '$toothTag${entry.treatmentId.isNotEmpty ? ' • ${entry.treatmentId}' : ''}',
+                    subtitle:
+                        '$toothTag${entry.treatmentId.isNotEmpty ? ' • ${entry.treatmentId}' : ''}',
                     badge: statusLabel,
                     icon: Icons.medical_information_outlined,
                     fields: [
@@ -1066,7 +1067,8 @@ class _PatientDiagnosisTreatmentTabState
                             ),
                           ],
                         ),
-                        if (_canEdit || (_auth.isPatient && !entry.isBooked)) ...[
+                        if (_canEdit ||
+                            (_auth.isPatient && !entry.isBooked)) ...[
                           const SizedBox(height: 10),
                           Row(
                             mainAxisAlignment: MainAxisAlignment.end,
@@ -1074,7 +1076,10 @@ class _PatientDiagnosisTreatmentTabState
                               if (_canEdit && !entry.isBooked) ...[
                                 IconButton(
                                   tooltip: 'Edit Mapping',
-                                  icon: const Icon(Icons.edit_outlined, size: 19),
+                                  icon: const Icon(
+                                    Icons.edit_outlined,
+                                    size: 19,
+                                  ),
                                   onPressed: _submitting
                                       ? null
                                       : () => _editMappingEntry(entry),
@@ -1107,7 +1112,8 @@ class _PatientDiagnosisTreatmentTabState
                                   ),
                                   label: const Text('Book'),
                                 ),
-                              ] else if (_auth.isPatient && !entry.isBooked) ...[
+                              ] else if (_auth.isPatient &&
+                                  !entry.isBooked) ...[
                                 FilledButton.tonalIcon(
                                   style: FilledButton.styleFrom(
                                     visualDensity: VisualDensity.compact,

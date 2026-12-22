@@ -70,8 +70,7 @@ class _StubDoctorAuthController extends AuthController {
   Map<String, dynamic>? get currentHospital => _mockHospital.value;
 
   @override
-  bool hasModuleAccess(String module) =>
-      enableTimeline || module != 'timeline';
+  bool hasModuleAccess(String module) => enableTimeline || module != 'timeline';
 
   @override
   Future<void> refreshBranchLocalization() async {}
@@ -153,10 +152,7 @@ class _StubDoctorApiServices extends ApiServices {
         requestOptions: RequestOptions(path: path),
         statusCode: 200,
         data: {
-          'dashboard_stats': {
-            'today_appointments': 2,
-            'total_patients': 84,
-          },
+          'dashboard_stats': {'today_appointments': 2, 'total_patients': 84},
         },
       );
     }
@@ -694,11 +690,7 @@ class _StubDoctorApiServices extends ApiServices {
         statusCode: 200,
         data: {
           'status': true,
-          'data': {
-            'pain_score': 8,
-            'duration': '3 days',
-            'urgency': 'High',
-          },
+          'data': {'pain_score': 8, 'duration': '3 days', 'urgency': 'High'},
         },
       );
     }
@@ -805,7 +797,9 @@ Future<void> _pumpDoctorWidget(
     ..put<ThemeController>(themeCtrl)
     ..put<ApiServices>(_StubDoctorApiServices())
     ..put<SecurityService>(_StubDoctorSecurityService())
-    ..put<AuthController>(_StubDoctorAuthController(enableTimeline: enableTimeline));
+    ..put<AuthController>(
+      _StubDoctorAuthController(enableTimeline: enableTimeline),
+    );
 
   await tester.pumpWidget(
     GetMaterialApp(

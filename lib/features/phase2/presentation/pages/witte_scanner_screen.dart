@@ -313,7 +313,9 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
         : scheme.outlineVariant;
     final containerHigh = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.45 : 0.55);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.45 : 0.55,
+          );
     final tealColor = isDark ? AppTheme.tealAccent : Colors.teal.shade700;
 
     return Scaffold(
@@ -521,8 +523,9 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
                                   item['action_type'] != null &&
                                   item['action_type'] != 'open_module';
                               final pColor = _priorityColor(priority, scheme);
-                              final est = ((item['estimated_value'] ?? 0) as num)
-                                  .toDouble();
+                              final est =
+                                  ((item['estimated_value'] ?? 0) as num)
+                                      .toDouble();
 
                               return Material(
                                 color: cardColor,
@@ -1119,7 +1122,9 @@ class _WitteScannerScreenState extends State<WitteScannerScreen> {
                             borderRadius: BorderRadius.circular(14),
                           ),
                         ),
-                        onPressed: _loading ? null : () => unawaited(_runScan()),
+                        onPressed: _loading
+                            ? null
+                            : () => unawaited(_runScan()),
                         icon: _loading
                             ? const SizedBox(
                                 width: 15,
@@ -1222,14 +1227,10 @@ class _QuickPresetPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
-      color: selected
-          ? scheme.primary.withValues(alpha: 0.14)
-          : containerColor,
+      color: selected ? scheme.primary.withValues(alpha: 0.14) : containerColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(999),
-        side: BorderSide(
-          color: selected ? scheme.primary : borderColor,
-        ),
+        side: BorderSide(color: selected ? scheme.primary : borderColor),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -1280,14 +1281,10 @@ class _DockTogglePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Material(
-      color: selected
-          ? scheme.primary.withValues(alpha: 0.14)
-          : containerColor,
+      color: selected ? scheme.primary.withValues(alpha: 0.14) : containerColor,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        side: BorderSide(
-          color: selected ? scheme.primary : borderColor,
-        ),
+        side: BorderSide(color: selected ? scheme.primary : borderColor),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

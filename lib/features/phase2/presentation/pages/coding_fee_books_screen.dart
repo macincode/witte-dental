@@ -202,7 +202,9 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
       final code = (c['code'] ?? '').toString().toLowerCase();
       final title = (c['title'] ?? '').toString().toLowerCase();
       final cat = (c['category'] ?? '').toString().toLowerCase();
-      return code.contains(query) || title.contains(query) || cat.contains(query);
+      return code.contains(query) ||
+          title.contains(query) ||
+          cat.contains(query);
     }).toList();
 
     return Scaffold(
@@ -321,8 +323,7 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
                               _loadOverview();
                             },
                             decoration: InputDecoration(
-                              hintText:
-                                  'Search D2391, K02.9, Extraction...',
+                              hintText: 'Search D2391, K02.9, Extraction...',
                               prefixIcon: const Icon(Icons.search_rounded),
                               isDense: true,
                               fillColor: pureDark
@@ -425,8 +426,7 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
                           ? RefreshIndicator(
                               onRefresh: _loadOverview,
                               child: ListView(
-                                physics:
-                                    const AlwaysScrollableScrollPhysics(),
+                                physics: const AlwaysScrollableScrollPhysics(),
                                 children: [
                                   const SizedBox(height: 60),
                                   HospitalEmptyState(
@@ -502,8 +502,7 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
                         HospitalEmptyState(
                           icon: Icons.layers_outlined,
                           title: 'No fee books configured yet',
-                          subtitle:
-                              'Create branch, insurance, or corporate tariff tiers.',
+                          subtitle: 'Create branch, insurance, or corporate tariff tiers.',
                           action: canEdit
                               ? FilledButton.icon(
                                   onPressed: _openCreateBookSheet,
@@ -632,9 +631,7 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
                       height: 42,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: sysTone.withValues(
-                          alpha: isDark ? 0.18 : 0.12,
-                        ),
+                        color: sysTone.withValues(alpha: isDark ? 0.18 : 0.12),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: sysTone.withValues(alpha: 0.28),
@@ -697,11 +694,7 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
                             color: isDark
-                                ? Color.lerp(
-                                    scheme.primary,
-                                    Colors.white,
-                                    0.25,
-                                  )
+                                ? Color.lerp(scheme.primary, Colors.white, 0.25)
                                 : scheme.primary,
                           ),
                         ),
@@ -805,10 +798,7 @@ class _CodingFeeBooksScreenState extends State<CodingFeeBooksScreen>
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                HospitalStatusBadge(
-                  label: tier.toUpperCase(),
-                  color: tierTone,
-                ),
+                HospitalStatusBadge(label: tier.toUpperCase(), color: tierTone),
                 Text(
                   '$discount% tier off • ${items.length} overrides${payer.isNotEmpty ? ' • $payer' : ''}',
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -1112,9 +1102,8 @@ class _CreateFeeBookSheetState extends State<_CreateFeeBookSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final fieldStyle = Theme.of(
-      context,
-    ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500);
+    final fieldStyle = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(fontWeight: FontWeight.w500);
 
     return HospitalFormSheetScaffold(
       title: 'New Multi-Tier Fee Book',
@@ -1269,9 +1258,8 @@ class _MapProcedureSheetState extends State<_MapProcedureSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final fieldStyle = Theme.of(
-      context,
-    ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500);
+    final fieldStyle = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(fontWeight: FontWeight.w500);
 
     return HospitalFormSheetScaffold(
       title: 'Map Clinical Codes',

@@ -389,130 +389,128 @@ class _ToothChartWidgetState extends State<ToothChartWidget> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: scheme.primary.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'Tooth #$active',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: scheme.primary,
-                        ),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      'Tooth #$active',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: scheme.primary,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _toothDisplayName(activeInt),
-                        style: Theme.of(context).textTheme.bodyMedium
-                            ?.copyWith(fontWeight: FontWeight.w600),
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _toothDisplayName(activeInt),
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ],
-                ),
-
-                if (_viewMode == ToothChartViewMode.clinical) ...[
-                  const SizedBox(height: 12),
-                  _buildClinicalInspector(
-                    context,
-                    active,
-                    activeInt,
-                    activeRecord,
                   ),
                 ],
+              ),
 
-                // Mapped treatment plans on this tooth (both modes)
-                if ((widget.mappedTreatmentsByTooth[active] ?? const [])
-                    .isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    'Mapped Treatments on Tooth #$active',
-                    style: Theme.of(context).textTheme.labelMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 6),
-                  ...widget.mappedTreatmentsByTooth[active]!.map(
-                    (entry) => Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Row(
-                        children: [
-                          Icon(
-                            entry.isBooked
-                                ? Icons.event_available_rounded
-                                : Icons.medical_information_outlined,
-                            size: 16,
+              if (_viewMode == ToothChartViewMode.clinical) ...[
+                const SizedBox(height: 12),
+                _buildClinicalInspector(
+                  context,
+                  active,
+                  activeInt,
+                  activeRecord,
+                ),
+              ],
+
+              // Mapped treatment plans on this tooth (both modes)
+              if ((widget.mappedTreatmentsByTooth[active] ?? const [])
+                  .isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Mapped Treatments on Tooth #$active',
+                  style: Theme.of(context).textTheme.labelMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                ...widget.mappedTreatmentsByTooth[active]!.map(
+                  (entry) => Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Row(
+                      children: [
+                        Icon(
+                          entry.isBooked
+                              ? Icons.event_available_rounded
+                              : Icons.medical_information_outlined,
+                          size: 16,
+                          color: entry.isBooked
+                              ? AppTheme.successColor
+                              : scheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            '${entry.problemName} • ${entry.methodSummary.isNotEmpty ? entry.methodSummary : entry.planNames.join(', ')}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          entry.isBooked ? entry.status : 'Waiting',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
                             color: entry.isBooked
                                 ? AppTheme.successColor
-                                : scheme.primary,
+                                : AppTheme.warningColor,
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              '${entry.problemName} • ${entry.methodSummary.isNotEmpty ? entry.methodSummary : entry.planNames.join(', ')}',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            entry.isBooked ? entry.status : 'Waiting',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                              color: entry.isBooked
-                                  ? AppTheme.successColor
-                                  : AppTheme.warningColor,
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-
-                // Tooth-Specific Database Conditions (interactive mode only)
-                if (!widget.readOnly && widget.toothDiagnoses.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    'Tooth Diagnosis Conditions (Tap to Add/Remove)',
-                    style: Theme.of(context).textTheme.labelMedium
-                        ?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: widget.toothDiagnoses.map((diag) {
-                      final selectedList =
-                          widget.selectedConditionsByTooth[active] ?? const [];
-                      final isSelected = selectedList.any(
-                        (d) => d.id == diag.id,
-                      );
-                      return FilterChip(
-                        selected: isSelected,
-                        showCheckmark: false,
-                        label: Text(
-                          diag.name,
-                          style: const TextStyle(fontSize: 12),
-                        ),
-                        onSelected: (_) {
-                          HapticFeedback.selectionClick();
-                          widget.onToggleToothCondition?.call(active, diag);
-                        },
-                      );
-                    }).toList(),
-                  ),
-                ],
+                ),
               ],
-            ),
+
+              // Tooth-Specific Database Conditions (interactive mode only)
+              if (!widget.readOnly && widget.toothDiagnoses.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Tooth Diagnosis Conditions (Tap to Add/Remove)',
+                  style: Theme.of(context).textTheme.labelMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: widget.toothDiagnoses.map((diag) {
+                    final selectedList =
+                        widget.selectedConditionsByTooth[active] ?? const [];
+                    final isSelected = selectedList.any((d) => d.id == diag.id);
+                    return FilterChip(
+                      selected: isSelected,
+                      showCheckmark: false,
+                      label: Text(
+                        diag.name,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      onSelected: (_) {
+                        HapticFeedback.selectionClick();
+                        widget.onToggleToothCondition?.call(active, diag);
+                      },
+                    );
+                  }).toList(),
+                ),
+              ],
+            ],
+          ),
         ),
       ],
     );

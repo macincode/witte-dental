@@ -826,8 +826,7 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                 ],
               ),
               Divider(height: 22, color: borderColor.withValues(alpha: 0.7)),
-              if (phone != '-')
-                _kvIcon(Icons.phone_outlined, 'Mobile', phone),
+              if (phone != '-') _kvIcon(Icons.phone_outlined, 'Mobile', phone),
               if (email != '-')
                 _kvIcon(Icons.mail_outline_rounded, 'Email', email),
               if (age != '-' || gender != '-')
@@ -1189,8 +1188,7 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                   label: 'Food Instructions',
                   value: p['after_food'] == true || '${p['after_food']}' == '1'
                       ? 'After food'
-                      : p['before_food'] == true ||
-                              '${p['before_food']}' == '1'
+                      : p['before_food'] == true || '${p['before_food']}' == '1'
                       ? 'Before food'
                       : 'Not specified',
                   icon: Icons.restaurant_outlined,
@@ -1270,8 +1268,7 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
       return const HospitalEmptyState(
         icon: Icons.image_search_outlined,
         title: 'No DICOM scans or lab cases yet',
-        subtitle:
-            'Radiographs, 3D intraoral scans, and dental lab cases will appear here.',
+        subtitle: 'Radiographs, 3D intraoral scans, and dental lab cases will appear here.',
       );
     }
 
@@ -1292,8 +1289,9 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                 .toString();
             final labName = (c['labName'] ?? '').toString().trim();
             final tooth = (c['toothNumber'] ?? '').toString().trim();
-            final rawDate = (c['sentDate'] ?? c['sent_date'] ?? c['createdAt'] ?? '')
-                .toString();
+            final rawDate =
+                (c['sentDate'] ?? c['sent_date'] ?? c['createdAt'] ?? '')
+                    .toString();
             final subParts = <String>[
               if (labName.isNotEmpty) labName,
               if (tooth.isNotEmpty) 'Tooth #$tooth',
@@ -1346,7 +1344,9 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
                   ),
                   HospitalDetailField(
                     label: 'Sent Date',
-                    value: formatAppointmentDate(c['sentDate'] ?? c['sent_date']),
+                    value: formatAppointmentDate(
+                      c['sentDate'] ?? c['sent_date'],
+                    ),
                     icon: Icons.outbox_outlined,
                   ),
                   HospitalDetailField(
@@ -1554,7 +1554,9 @@ class _ClinicalRecordCard extends StatelessWidget {
     );
     final chevronBg = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.45 : 0.55);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.45 : 0.55,
+          );
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),

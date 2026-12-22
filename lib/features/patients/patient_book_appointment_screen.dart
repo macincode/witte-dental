@@ -1,3 +1,5 @@
+// ignore_for_file: use_late_for_private_fields_and_variables, unused_field
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -68,9 +70,15 @@ class _PatientBookAppointmentScreenState
   Future<void> _loadDepositPolicy() async {
     try {
       final res = await _api.get(ApiEndpoints.bookingDepositsPolicy);
-      if (res.data is Map && res.data['status'] == true && res.data['data'] is Map) {
+      if (res.data is Map &&
+          res.data['status'] == true &&
+          res.data['data'] is Map) {
         if (mounted) {
-          setState(() => _depositPolicy = Map<String, dynamic>.from(res.data['data'] as Map));
+          setState(
+            () => _depositPolicy = Map<String, dynamic>.from(
+              res.data['data'] as Map,
+            ),
+          );
         }
       }
     } catch (_) {}
@@ -533,16 +541,18 @@ class _PatientBookAppointmentScreenState
                             vertical: 10,
                           ),
                           decoration: BoxDecoration(
-                            color: (consultationFee > 0
-                                    ? scheme.primary
-                                    : scheme.error)
-                                .withValues(alpha: pureDark ? 0.16 : 0.08),
+                            color:
+                                (consultationFee > 0
+                                        ? scheme.primary
+                                        : scheme.error)
+                                    .withValues(alpha: pureDark ? 0.16 : 0.08),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: (consultationFee > 0
-                                      ? scheme.primary
-                                      : scheme.error)
-                                  .withValues(alpha: 0.28),
+                              color:
+                                  (consultationFee > 0
+                                          ? scheme.primary
+                                          : scheme.error)
+                                      .withValues(alpha: 0.28),
                             ),
                           ),
                           child: Row(
@@ -663,9 +673,8 @@ class _PatientBookAppointmentScreenState
                             child: _PickerTile(
                               icon: Icons.calendar_today_rounded,
                               label: DateFormat('EEEE').format(_selectedDate),
-                              value: DateFormat('dd MMM yyyy').format(
-                                _selectedDate,
-                              ),
+                              value: DateFormat('dd MMM yyyy')
+                                  .format(_selectedDate),
                               color: scheme.primary,
                               mutedSurface: mutedSurface,
                               borderColor: borderColor,
@@ -933,9 +942,8 @@ class _BookingSectionCard extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: Theme.of(context).textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     Text(
                       subtitle,
@@ -1009,9 +1017,8 @@ class _PickerTile extends StatelessWidget {
                       label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: Theme.of(context).textTheme.labelSmall
+                          ?.copyWith(fontWeight: FontWeight.w600),
                     ),
                     const SizedBox(height: 1),
                     Text(

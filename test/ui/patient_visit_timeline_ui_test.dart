@@ -66,9 +66,10 @@ class _StubTimelineAuthController extends AuthController {
   @override
   List<Map<String, dynamic>> get patientMembers => _members;
 
-  final Rx<Map<String, dynamic>?> _hospital = Rx<Map<String, dynamic>?>(
-    const {'id': 1, 'name': 'Witte Main Clinic'},
-  );
+  final Rx<Map<String, dynamic>?> _hospital = Rx<Map<String, dynamic>?>(const {
+    'id': 1,
+    'name': 'Witte Main Clinic',
+  });
 
   @override
   Map<String, dynamic>? get currentHospital => _hospital.value;
@@ -228,7 +229,8 @@ void main() {
       ..put<AuthController>(_StubTimelineAuthController())
       ..put<ThemeController>(
         _StubTimelineThemeController(
-          mode: theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor
+          mode:
+              theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor
               ? AppThemeMode.pureDark
               : theme.brightness == Brightness.dark
               ? AppThemeMode.dark
@@ -315,10 +317,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Visit #1'), findsOneWidget);
 
-      await tester.drag(
-        find.byType(Scrollable).first,
-        const Offset(0, 600),
-      );
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 600));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.ensureVisible(find.text('Completed (1)'));
       await tester.pump(const Duration(milliseconds: 200));

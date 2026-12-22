@@ -29,7 +29,7 @@ class _StubSecurityAuthRepo extends AuthRepository {
 
 class _StubSecurityAuthController extends AuthController {
   _StubSecurityAuthController({required this.patient})
-      : super(_StubSecurityAuthRepo());
+    : super(_StubSecurityAuthRepo());
 
   final bool patient;
 
@@ -57,9 +57,10 @@ class _StubSecurityAuthController extends AuthController {
     'profession': 'Architect',
   });
 
-  final Rx<Map<String, dynamic>?> _hospital = Rx<Map<String, dynamic>?>(
-    const {'id': 1, 'name': 'Witte Main Clinic'},
-  );
+  final Rx<Map<String, dynamic>?> _hospital = Rx<Map<String, dynamic>?>(const {
+    'id': 1,
+    'name': 'Witte Main Clinic',
+  });
 
   @override
   User? get currentUser => _user;
@@ -166,7 +167,9 @@ class _StubSecurityApiServices extends ApiServices {
           'status': true,
           'data': {
             'two_factor_enabled': twoFactorEnabled,
-            'recovery_codes': twoFactorEnabled ? ['ABCD-1234', 'EFGH-5678'] : [],
+            'recovery_codes': twoFactorEnabled
+                ? ['ABCD-1234', 'EFGH-5678']
+                : [],
             'sessions': [
               {
                 'id': 1,
@@ -319,10 +322,7 @@ void main() {
       expect(find.byType(AppLogoDrawerButton), findsNothing);
       expect(find.byTooltip('Refresh'), findsNothing);
       expect(find.byTooltip('Notifications'), findsNothing);
-      expect(
-        tester.widget<Scaffold>(find.byType(Scaffold)).drawer,
-        isNull,
-      );
+      expect(tester.widget<Scaffold>(find.byType(Scaffold)).drawer, isNull);
 
       await tester.tap(find.byType(AppBarBackButton));
       await tester.pumpAndSettle();

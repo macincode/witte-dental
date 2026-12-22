@@ -577,7 +577,10 @@ class _ReferralsScreenState extends State<ReferralsScreen> {
                 value: specialty,
                 icon: Icons.medical_services_outlined,
               ),
-            if ((r['specialist_doctor_name'] ?? '').toString().trim().isNotEmpty)
+            if ((r['specialist_doctor_name'] ?? '')
+                .toString()
+                .trim()
+                .isNotEmpty)
               HospitalDetailField(
                 label: 'Specialist Doctor',
                 value: 'Dr. ${r['specialist_doctor_name']}',
@@ -836,7 +839,9 @@ class _CreateReferralSheetState extends State<_CreateReferralSheet> {
         .toList();
 
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1219,7 +1224,9 @@ class _StatusNotesDialogState extends State<_StatusNotesDialog> {
         theme.scaffoldBackgroundColor == AppTheme.pureDarkBackgroundColor;
 
     return AlertDialog(
-      backgroundColor: pureDark ? AppTheme.pureDarkSurfaceColor : scheme.surface,
+      backgroundColor: pureDark
+          ? AppTheme.pureDarkSurfaceColor
+          : scheme.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
         side: BorderSide(
@@ -1230,7 +1237,9 @@ class _StatusNotesDialogState extends State<_StatusNotesDialog> {
       ),
       title: Text(
         'Update to ${widget.nextStatus.toUpperCase()}',
-        style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+        style: theme.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.w800,
+        ),
       ),
       content: TextField(
         controller: _notesCtrl,

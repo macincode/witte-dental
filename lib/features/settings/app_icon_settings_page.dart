@@ -88,7 +88,9 @@ class AppIconSettingsPage extends StatelessWidget {
                                   decoration: BoxDecoration(
                                     color: isSelected
                                         ? scheme.primary
-                                        : scheme.primary.withValues(alpha: 0.12),
+                                        : scheme.primary.withValues(
+                                            alpha: 0.12,
+                                          ),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: Icon(

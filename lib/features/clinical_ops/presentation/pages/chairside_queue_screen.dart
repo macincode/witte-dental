@@ -264,7 +264,9 @@ class _ChairsideQueueScreenState extends State<ChairsideQueueScreen> {
                   unawaited(_moveStage(item, next));
                 },
                 icon: const Icon(Icons.arrow_forward_rounded, size: 17),
-                label: Text('Move to ${next.replaceAll('_', ' ').toUpperCase()}'),
+                label: Text(
+                  'Move to ${next.replaceAll('_', ' ').toUpperCase()}',
+                ),
               ),
             ]
           : const [],
@@ -284,7 +286,9 @@ class _ChairsideQueueScreenState extends State<ChairsideQueueScreen> {
         : scheme.outlineVariant;
     final chevronBg = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.45 : 0.55);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.45 : 0.55,
+          );
 
     final waitingCount = _items
         .where(

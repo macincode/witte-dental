@@ -66,8 +66,10 @@ class _StubPortalAuthController extends AuthController {
   int? get activeHospitalId => 1;
 
   @override
-  Map<String, dynamic>? get currentHospital =>
-      const {'id': 1, 'name': 'Witte Main Clinic'};
+  Map<String, dynamic>? get currentHospital => const {
+    'id': 1,
+    'name': 'Witte Main Clinic',
+  };
 
   @override
   List<dynamic> get patientMembers => const [

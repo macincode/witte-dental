@@ -152,9 +152,8 @@ class _PatientConsentsNotesTabState extends State<PatientConsentsNotesTab> {
                     Expanded(
                       child: Text(
                         'Capture Digital Consent Signature',
-                        style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
+                        style: Theme.of(ctx).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w800),
                       ),
                     ),
                   ],
@@ -449,7 +448,9 @@ class _PatientConsentsNotesTabState extends State<PatientConsentsNotesTab> {
         : scheme.outlineVariant;
     final mutedSurface = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.45 : 0.55);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.45 : 0.55,
+          );
 
     return RefreshIndicator(
       color: scheme.primary,

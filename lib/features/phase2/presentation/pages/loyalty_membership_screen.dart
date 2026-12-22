@@ -109,7 +109,8 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
           ApiEndpoints.loyaltyReceiptVault,
           queryParameters: {if (pid != null) 'patient_id': pid},
         ),
-        if (isClinic && _patients.isEmpty) _api.get(ApiEndpoints.getPatientList),
+        if (isClinic && _patients.isEmpty)
+          _api.get(ApiEndpoints.getPatientList),
       ];
       final res = await Future.wait(futures);
 
@@ -282,7 +283,9 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
         : scheme.outlineVariant;
     final mutedSurface = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.45 : 0.55);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.45 : 0.55,
+          );
 
     final isClinic = !_auth.isPatient;
     final sym = _auth.currencySymbol;
@@ -369,9 +372,7 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         onPressed: _openRefillSheet,
         icon: const Icon(Icons.add_rounded),
         label: const Text(
@@ -570,8 +571,8 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
                 final delta = int.tryParse('${t['points'] ?? 0}') ?? 0;
                 final rawDate = '${t['created_at'] ?? ''}';
                 final formattedDate = formatDisplayDate(rawDate);
-                final title =
-                    (t['description'] ?? t['type'] ?? 'Activity').toString();
+                final title = (t['description'] ?? t['type'] ?? 'Activity')
+                    .toString();
 
                 return _Phase2RecordCard(
                   dateParts: _parseDayMonth(rawDate),
@@ -625,7 +626,8 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
                 status: wTier,
                 tag: '${w['points_balance'] ?? 0} pts',
                 title: (w['patient_name'] ?? 'Patient').toString(),
-                subtitle: 'Credit $sym$cash • Code: ${w['referral_code'] ?? '-'}',
+                subtitle:
+                    'Credit $sym$cash • Code: ${w['referral_code'] ?? '-'}',
                 cardColor: cardColor,
                 borderColor: borderColor,
                 pureDark: pureDark,
@@ -706,8 +708,9 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
                       ),
                       labelStyle: TextStyle(
                         color: selected ? scheme.primary : scheme.onSurface,
-                        fontWeight:
-                            selected ? FontWeight.w700 : FontWeight.w500,
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
                         fontSize: 12.5,
                       ),
                       side: BorderSide(
@@ -770,8 +773,10 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
                                 borderRadius: BorderRadius.circular(10),
                               ),
                             ),
-                            onPressed: () =>
-                                _reviewRefill(int.parse('${rf['id']}'), 'approved'),
+                            onPressed: () => _reviewRefill(
+                              int.parse('${rf['id']}'),
+                              'approved',
+                            ),
                             child: const Text('Approve'),
                           ),
                         FilledButton.tonal(
@@ -868,7 +873,8 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
             final rawDate = (r['date'] ?? '').toString();
             final mode = (r['payment_mode'] ?? 'cash').toString().toUpperCase();
             final cat = (r['category'] ?? 'clinic').toString().toUpperCase();
-            final title = '${r['invoice_no'] ?? '#${r['id']}'} • ${r['branch_name'] ?? 'Clinic'}';
+            final title =
+                '${r['invoice_no'] ?? '#${r['id']}'} • ${r['branch_name'] ?? 'Clinic'}';
             final paidStr = '$sym${r['paid_amount'] ?? 0}';
             final discountNotes = <String>[
               if (walletUsed > 0) 'Wallet -$sym${walletUsed.round()}',
@@ -883,10 +889,7 @@ class _LoyaltyMembershipScreenState extends State<LoyaltyMembershipScreen>
               status: mode,
               tag: cat,
               title: title,
-              subtitle: [
-                'Paid $paidStr',
-                ...discountNotes,
-              ].join(' • '),
+              subtitle: ['Paid $paidStr', ...discountNotes].join(' • '),
               cardColor: cardColor,
               borderColor: borderColor,
               pureDark: pureDark,
@@ -972,7 +975,9 @@ class _Phase2RecordCard extends StatelessWidget {
     );
     final chevronBg = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.45 : 0.55);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.45 : 0.55,
+          );
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),

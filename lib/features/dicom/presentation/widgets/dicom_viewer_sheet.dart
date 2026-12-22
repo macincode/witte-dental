@@ -679,10 +679,7 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
               style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             Text(
-              [
-                modality,
-                if (date.isNotEmpty) date,
-              ].join(' • '),
+              [modality, if (date.isNotEmpty) date].join(' • '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
@@ -844,7 +841,9 @@ class _DicomViewerPageState extends State<_DicomViewerPage> {
                         maxScale: 6,
                         child: Center(
                           child: ColorFiltered(
-                            colorFilter: ColorFilter.matrix(_buildColorMatrix()),
+                            colorFilter: ColorFilter.matrix(
+                              _buildColorMatrix(),
+                            ),
                             child: Image.memory(
                               _imageBytes!,
                               fit: BoxFit.contain,

@@ -312,13 +312,14 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
                               children: [
                                 Text(
                                   AppConstants.appName,
-                                  style: theme.textTheme.headlineLarge?.copyWith(
-                                    fontSize: compact ? 28 : 32,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 3,
-                                    height: 1.05,
-                                    color: colorScheme.onSurface,
-                                  ),
+                                  style: theme.textTheme.headlineLarge
+                                      ?.copyWith(
+                                        fontSize: compact ? 28 : 32,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: 3,
+                                        height: 1.05,
+                                        color: colorScheme.onSurface,
+                                      ),
                                 ),
                                 const SizedBox(height: 8),
                                 Container(
@@ -416,7 +417,9 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
             color: surfaceColor,
             borderRadius: BorderRadius.circular(radius),
             border: Border.all(
-              color: colorScheme.primary.withValues(alpha: isDark ? 0.48 : 0.28),
+              color: colorScheme.primary.withValues(
+                alpha: isDark ? 0.48 : 0.28,
+              ),
               width: 1.5,
             ),
             boxShadow: [
@@ -787,19 +790,20 @@ class _DentalBackdropPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final topGlowPaint = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          primaryColor.withValues(
-            alpha: isPureDark ? 0.14 : (isDark ? 0.18 : 0.08),
-          ),
-          Colors.transparent,
-        ],
-      ).createShader(
-        Rect.fromCircle(
-          center: Offset(size.width * 0.9, size.height * 0.12),
-          radius: size.width * 0.65,
-        ),
-      );
+      ..shader =
+          RadialGradient(
+            colors: [
+              primaryColor.withValues(
+                alpha: isPureDark ? 0.14 : (isDark ? 0.18 : 0.08),
+              ),
+              Colors.transparent,
+            ],
+          ).createShader(
+            Rect.fromCircle(
+              center: Offset(size.width * 0.9, size.height * 0.12),
+              radius: size.width * 0.65,
+            ),
+          );
     canvas.drawCircle(
       Offset(size.width * 0.9, size.height * 0.12),
       size.width * 0.65,
@@ -807,19 +811,20 @@ class _DentalBackdropPainter extends CustomPainter {
     );
 
     final bottomGlowPaint = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          tealColor.withValues(
-            alpha: isPureDark ? 0.10 : (isDark ? 0.14 : 0.07),
-          ),
-          Colors.transparent,
-        ],
-      ).createShader(
-        Rect.fromCircle(
-          center: Offset(size.width * 0.1, size.height * 0.88),
-          radius: size.width * 0.6,
-        ),
-      );
+      ..shader =
+          RadialGradient(
+            colors: [
+              tealColor.withValues(
+                alpha: isPureDark ? 0.10 : (isDark ? 0.14 : 0.07),
+              ),
+              Colors.transparent,
+            ],
+          ).createShader(
+            Rect.fromCircle(
+              center: Offset(size.width * 0.1, size.height * 0.88),
+              radius: size.width * 0.6,
+            ),
+          );
     canvas.drawCircle(
       Offset(size.width * 0.1, size.height * 0.88),
       size.width * 0.6,
@@ -915,9 +920,7 @@ class _DentalSplashEmblemPainter extends CustomPainter {
       final innerR = tickRingRadius - (isCardinal ? 6.5 : 3.5);
       final tickPaint = Paint()
         ..color = (isCardinal ? primaryColor : tealColor).withValues(
-          alpha: (isCardinal
-                  ? (isDark ? 0.55 : 0.42)
-                  : (isDark ? 0.22 : 0.15))
+          alpha: (isCardinal ? (isDark ? 0.55 : 0.42) : (isDark ? 0.22 : 0.15))
               .clamp(0.0, 1.0),
         )
         ..strokeCap = StrokeCap.round

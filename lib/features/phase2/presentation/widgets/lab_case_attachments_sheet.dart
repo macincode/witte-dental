@@ -199,10 +199,7 @@ class _LabAttachmentsContentState extends State<_LabAttachmentsContent> {
       return (icon: Icons.picture_as_pdf_rounded, accent: AppTheme.tealAccent);
     }
     if (lower == 'shade_photo') {
-      return (
-        icon: Icons.photo_camera_outlined,
-        accent: AppTheme.warningColor,
-      );
+      return (icon: Icons.photo_camera_outlined, accent: AppTheme.warningColor);
     }
     return (icon: Icons.insert_drive_file_rounded, accent: scheme.secondary);
   }
@@ -351,7 +348,8 @@ class _LabAttachmentsContentState extends State<_LabAttachmentsContent> {
                         ),
                         const SizedBox(height: 16),
                         HospitalSectionHeader(
-                          title: 'Attached Scans & Files (${_attachments.length})',
+                          title:
+                              'Attached Scans & Files (${_attachments.length})',
                           subtitle: '3D meshes, digital Rx & shade photos',
                         ),
                         const SizedBox(height: 10),
@@ -369,8 +367,7 @@ class _LabAttachmentsContentState extends State<_LabAttachmentsContent> {
                             child: const HospitalEmptyState(
                               icon: Icons.view_in_ar_outlined,
                               title: 'No 3D scans attached yet',
-                              subtitle:
-                                  'Uploaded .STL, .PLY, .OBJ scans, and digital lab attachments appear here.',
+                              subtitle: 'Uploaded .STL, .PLY, .OBJ scans, and digital lab attachments appear here.',
                             ),
                           )
                         else
@@ -390,7 +387,8 @@ class _LabAttachmentsContentState extends State<_LabAttachmentsContent> {
                           HospitalSectionHeader(
                             title:
                                 'Two-Way Portal Updates (${_updates.length})',
-                            subtitle: 'Real-time updates from external lab portal',
+                            subtitle:
+                                'Real-time updates from external lab portal',
                           ),
                           const SizedBox(height: 10),
                           for (var i = 0; i < _updates.length; i++) ...[
@@ -543,11 +541,7 @@ class _LabAttachmentsContentState extends State<_LabAttachmentsContent> {
                       color: scheme.primary,
                     ),
                   )
-                : Icon(
-                    Icons.download_rounded,
-                    color: scheme.primary,
-                    size: 20,
-                  ),
+                : Icon(Icons.download_rounded, color: scheme.primary, size: 20),
             onPressed: isDownloading
                 ? null
                 : () {
@@ -794,7 +788,9 @@ class _LabPartnersContentState extends State<_LabPartnersContent> {
     final cardColor = pureDark
         ? AppTheme.pureDarkContainerHigh
         : scheme.surfaceContainerLowest;
-    final fieldFill = pureDark ? AppTheme.pureDarkBackgroundColor : scheme.surface;
+    final fieldFill = pureDark
+        ? AppTheme.pureDarkBackgroundColor
+        : scheme.surface;
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
@@ -802,7 +798,9 @@ class _LabPartnersContentState extends State<_LabPartnersContent> {
     return FractionallySizedBox(
       heightFactor: 0.85,
       child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -957,8 +955,7 @@ class _LabPartnersContentState extends State<_LabPartnersContent> {
                   ? const HospitalEmptyState(
                       icon: Icons.biotech_outlined,
                       title: 'No external lab partners yet',
-                      subtitle:
-                          'Add a partner above to generate a secure external lab portal link.',
+                      subtitle: 'Add a partner above to generate a secure external lab portal link.',
                     )
                   : ListView.separated(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),

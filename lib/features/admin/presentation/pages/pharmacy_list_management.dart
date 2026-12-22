@@ -369,7 +369,8 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
                                     Icon(
                                       isSelected
                                           ? Icons.check_circle_rounded
-                                          : Icons.radio_button_unchecked_rounded,
+                                          : Icons
+                                                .radio_button_unchecked_rounded,
                                       size: 20,
                                       color: isSelected
                                           ? tone
@@ -683,7 +684,11 @@ class _PharmacylistManagementState extends State<PharmacylistManagement> {
                       final selected = _selectedCategory == c;
                       final chipInk = selected
                           ? (isDark
-                                ? Color.lerp(scheme.primary, Colors.white, 0.25)!
+                                ? Color.lerp(
+                                    scheme.primary,
+                                    Colors.white,
+                                    0.25,
+                                  )!
                                 : scheme.primary)
                           : scheme.onSurface;
                       return ChoiceChip(
@@ -1368,10 +1373,7 @@ class AddPharmacyHelper {
                           ),
                         ),
                       ),
-                      HospitalStatusBadge(
-                        label: stockStatus,
-                        color: stockTone,
-                      ),
+                      HospitalStatusBadge(label: stockStatus, color: stockTone),
                     ],
                   ),
                 ),

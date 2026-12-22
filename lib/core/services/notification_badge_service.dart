@@ -41,7 +41,9 @@ class NotificationBadgeService {
     if (readFlag is num) return readFlag == 0;
     final roleStatusKey = roleSlug.isNotEmpty ? '${roleSlug}_status' : '';
     final status =
-        (item['status'] ?? (roleStatusKey.isNotEmpty ? item[roleStatusKey] : '') ?? '')
+        (item['status'] ??
+                (roleStatusKey.isNotEmpty ? item[roleStatusKey] : '') ??
+                '')
             .toString()
             .trim()
             .toLowerCase();
@@ -77,7 +79,8 @@ class NotificationBadgeService {
   /// Safe to invoke from widget `build` / `initState`: never mutates `unreadCount`
   /// synchronously before an `await`.
   static Future<void> ensureLoaded() async {
-    if (!Get.isRegistered<ApiServices>() || !Get.isRegistered<AuthController>()) {
+    if (!Get.isRegistered<ApiServices>() ||
+        !Get.isRegistered<AuthController>()) {
       return;
     }
     final auth = Get.find<AuthController>();
@@ -105,7 +108,8 @@ class NotificationBadgeService {
 
   /// Forces a fresh unread count fetch for the active session.
   static Future<void> refresh() async {
-    if (!Get.isRegistered<ApiServices>() || !Get.isRegistered<AuthController>()) {
+    if (!Get.isRegistered<ApiServices>() ||
+        !Get.isRegistered<AuthController>()) {
       return;
     }
     final auth = Get.find<AuthController>();
@@ -147,15 +151,15 @@ class NotificationBadgeService {
               final rawCount =
                   body['count'] ??
                   body['unread_count'] ??
-                  (data is Map ? (data['count'] ?? data['unread_count']) : null);
+                  (data is Map
+                      ? (data['count'] ?? data['unread_count'])
+                      : null);
               if (rawCount != null) {
                 count = int.tryParse('$rawCount') ?? 0;
               } else if (data is List) {
                 count = data.length;
               } else {
-                count = parseNotificationsList(
-                  body,
-                ).where(isUnread).length;
+                count = parseNotificationsList(body).where(isUnread).length;
               }
             } else {
               count = 0;
@@ -171,9 +175,7 @@ class NotificationBadgeService {
           );
           if ((response.statusCode ?? 500) < 400) {
             final list = parseNotificationsList(response.data);
-            count = list
-                .where((item) => isUnread(item, roleSlug: role))
-                .length;
+            count = list.where((item) => isUnread(item, roleSlug: role)).length;
           }
         }
 

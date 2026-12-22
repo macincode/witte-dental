@@ -1128,10 +1128,7 @@ class _SummaryMetricTile extends StatelessWidget {
 }
 
 class _PaymentFilterRow extends StatelessWidget {
-  const _PaymentFilterRow({
-    required this.selected,
-    required this.onSelected,
-  });
+  const _PaymentFilterRow({required this.selected, required this.onSelected});
 
   final String selected;
   final ValueChanged<String> onSelected;
@@ -1222,7 +1219,9 @@ class _PaymentRecordCard extends StatelessWidget {
     );
     final chevronBg = pureDark
         ? AppTheme.pureDarkContainerHigh
-        : scheme.surfaceContainerHighest.withValues(alpha: isDark ? 0.45 : 0.55);
+        : scheme.surfaceContainerHighest.withValues(
+            alpha: isDark ? 0.45 : 0.55,
+          );
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
