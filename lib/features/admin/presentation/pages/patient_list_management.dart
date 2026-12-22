@@ -8,6 +8,7 @@ import 'package:witte_dental_pms/core/utils/haptic_utils.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_patient_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/admin_patient_detail_screen.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:witte_dental_pms/features/shared/widgets/app_avatar.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
@@ -664,31 +665,18 @@ class _PatientlistManagementState extends State<PatientlistManagement> {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: categoryColor.withValues(
-                          alpha: isDark ? 0.18 : 0.12,
-                        ),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: categoryColor.withValues(alpha: 0.28),
-                        ),
+                    AppAvatar(
+                      imageUrl: patient['image'],
+                      name: patientName,
+                      size: 40,
+                      backgroundColor: categoryColor.withValues(
+                        alpha: isDark ? 0.18 : 0.12,
                       ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        patientName.isNotEmpty
-                            ? patientName[0].toUpperCase()
-                            : 'P',
-                        style: TextStyle(
-                          color: isDark
-                              ? Color.lerp(categoryColor, Colors.white, 0.25)
-                              : categoryColor,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                        ),
-                      ),
+                      foregroundColor: isDark
+                          ? Color.lerp(categoryColor, Colors.white, 0.25)
+                          : categoryColor,
+                      borderColor: categoryColor.withValues(alpha: 0.28),
+                      fontSize: 15,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -1055,6 +1043,9 @@ class AddPatientHelper {
       text: (patientData?['contact_mobile'] ?? '').toString(),
     );
     var selectedGender = _normalizeGender(patientData?['gender']);
+    Uint8List? pickedImageBytes;
+    String? pickedImageBase64;
+    var photoRemoved = false;
     var submitting = false;
     final isEditing = patientData != null;
 
@@ -1188,6 +1179,33 @@ class AddPatientHelper {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
+                            Center(
+                              child: ProfilePhotoPicker(
+                                displayName:
+                                    '${firstNameController.text.trim()} ${surnameController.text.trim()}'
+                                        .trim(),
+                                existingImageUrl: patientData?['image']
+                                    ?.toString(),
+                                pickedBytes: pickedImageBytes,
+                                removed: photoRemoved,
+                                size: 80,
+                                onImagePicked: (bytes, b64) {
+                                  setModalState(() {
+                                    pickedImageBytes = bytes;
+                                    pickedImageBase64 = b64;
+                                    photoRemoved = false;
+                                  });
+                                },
+                                onImageRemoved: () {
+                                  setModalState(() {
+                                    pickedImageBytes = null;
+                                    pickedImageBase64 = null;
+                                    photoRemoved = true;
+                                  });
+                                },
+                              ),
+                            ),
+                            const SizedBox(height: 12),
                             _buildSheetSection(
                               sheetCtx,
                               title: 'Patient Identity',
@@ -1600,6 +1618,16 @@ class AddPatientHelper {
                                             .trim(),
                                         'contact_mobile':
                                             contactMobileController.text.trim(),
+                                        if (pickedImageBase64 != null)
+                                          'image': pickedImageBase64
+                                        else if (!photoRemoved &&
+                                            (patientData?['image'] ?? '')
+                                                .toString()
+                                                .trim()
+                                                .isNotEmpty)
+                                          'image': patientData!['image']
+                                              .toString()
+                                              .trim(),
                                       };
                                       final patientController =
                                           Get.find<AdminPatientController>();

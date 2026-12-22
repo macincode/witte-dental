@@ -10,6 +10,7 @@ import '../../core/services/dio_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/haptic_utils.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
+import '../shared/widgets/app_avatar.dart';
 import '../shared/widgets/role_based_drawer.dart';
 import '../shared/widgets/theme_aware_app_bar.dart';
 import '../treatments/data/treatment_workflow_service.dart';
@@ -499,6 +500,37 @@ class _PatientBookAppointmentScreenState
                           labelText: 'Select Doctor *',
                           prefixIcon: Icon(Icons.medical_services_outlined),
                         ),
+                        selectedItemBuilder: (context) => _doctors.map((d) {
+                          final name =
+                              (d['name'] ?? d['first_name'] ?? 'Doctor')
+                                  .toString();
+                          final dept = (d['department_name'] ?? '').toString();
+                          final locked = d['bookable'] == false;
+                          return Row(
+                            children: [
+                              AppAvatar(
+                                imageUrl: d['image']?.toString(),
+                                name: name,
+                                size: 22,
+                                backgroundColor: scheme.primary.withValues(
+                                  alpha: 0.12,
+                                ),
+                                foregroundColor: scheme.primary,
+                                fontSize: 10,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  '${dept.isNotEmpty ? 'Dr. $name ($dept)' : 'Dr. $name'}${locked ? ' — [Locked]' : ''}',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: locked
+                                      ? TextStyle(color: scheme.error)
+                                      : null,
+                                ),
+                              ),
+                            ],
+                          );
+                        }).toList(),
                         items: _doctors.map((d) {
                           final id = int.tryParse('${d['id'] ?? 0}') ?? 0;
                           final name =
@@ -509,12 +541,29 @@ class _PatientBookAppointmentScreenState
                           return DropdownMenuItem<int>(
                             value: id,
                             enabled: !locked,
-                            child: Text(
-                              '${dept.isNotEmpty ? 'Dr. $name ($dept)' : 'Dr. $name'}${locked ? ' — [Locked]' : ''}',
-                              overflow: TextOverflow.ellipsis,
-                              style: locked
-                                  ? TextStyle(color: scheme.error)
-                                  : null,
+                            child: Row(
+                              children: [
+                                AppAvatar(
+                                  imageUrl: d['image']?.toString(),
+                                  name: name,
+                                  size: 28,
+                                  backgroundColor: scheme.primary.withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  foregroundColor: scheme.primary,
+                                  fontSize: 11,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    '${dept.isNotEmpty ? 'Dr. $name ($dept)' : 'Dr. $name'}${locked ? ' — [Locked]' : ''}',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: locked
+                                        ? TextStyle(color: scheme.error)
+                                        : null,
+                                  ),
+                                ),
+                              ],
                             ),
                           );
                         }).toList(),

@@ -1,20 +1,22 @@
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/features/shared/widgets/global_widgets.dart';
 
 import 'firebase_service.dart';
 
 class AppConfig {
-  static late PackageInfo _packageInfo;
+  static PackageInfo? _packageInfo;
   static late DeviceInfoPlugin _deviceInfo;
   static Map<String, dynamic>? _deviceData;
 
   // App Information
-  static String get appName => _packageInfo.appName;
-  static String get packageName => _packageInfo.packageName;
-  static String get version => _packageInfo.version;
-  static String get buildNumber => _packageInfo.buildNumber;
+  static String get appName => _packageInfo?.appName ?? AppConstants.appName;
+  static String get packageName =>
+      _packageInfo?.packageName ?? 'com.macincode.wittedental';
+  static String get version => _packageInfo?.version ?? AppConstants.appVersion;
+  static String get buildNumber => _packageInfo?.buildNumber ?? '2';
   static String get fullVersion => '$version+$buildNumber';
 
   // Environment Configuration
@@ -63,15 +65,20 @@ class AppConfig {
   static const int maxLoginAttempts = 5;
   static const Duration lockoutDuration = Duration(minutes: 15);
 
-  /// Initialize app configuration
+  /// Initialize app configuration without blocking cold launch.
   static Future<void> initialize() async {
     try {
-      // Get package info
-      _packageInfo = await PackageInfo.fromPlatform();
+      // Get package info with bounded timeout
+      _packageInfo = await PackageInfo.fromPlatform().timeout(
+        const Duration(seconds: 2),
+      );
 
-      // Get device info
+      // Get device info with bounded timeout
       _deviceInfo = DeviceInfoPlugin();
-      _deviceData = await _getDeviceData();
+      _deviceData = await _getDeviceData().timeout(
+        const Duration(seconds: 2),
+        onTimeout: () => <String, dynamic>{},
+      );
 
       dPrint('✅ App Config initialized');
       dPrint('📱 App: $appName v$fullVersion');

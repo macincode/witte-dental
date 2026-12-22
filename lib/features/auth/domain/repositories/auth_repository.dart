@@ -104,6 +104,9 @@ class AuthRepository {
   List<dynamic>? getSavedMembers() => _hiveService.getMembersList();
   Map<String, dynamic>? getSavedSelectedMember() =>
       _hiveService.getSelectedMember();
+  Map<String, dynamic>? getSavedUserProfile() => _hiveService.getUserProfile();
+  Future<void> saveUserProfile(Map<String, dynamic> profile) =>
+      _hiveService.saveUserProfile(profile);
 
   Future<void> revokeRemoteSession({
     String? deviceToken,

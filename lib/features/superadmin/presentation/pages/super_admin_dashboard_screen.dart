@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -7,9 +9,13 @@ import '../../../../core/controllers/theme_controller.dart';
 import '../../../../core/services/dio_service.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/haptic_utils.dart';
+import '../../../auth/presentation/controllers/auth_controller.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
 import '../../../shared/widgets/theme_aware_app_bar.dart';
+import '../../../tour/data/role_tour_definitions.dart';
+import '../../../tour/services/app_tour_service.dart';
+import '../../../tour/widgets/app_tour_overlay.dart';
 
 class SuperAdminDashboardScreen extends StatefulWidget {
   const SuperAdminDashboardScreen({super.key});
@@ -22,7 +28,15 @@ class SuperAdminDashboardScreen extends StatefulWidget {
 class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
     with SingleTickerProviderStateMixin {
   final ApiServices _api = Get.find<ApiServices>();
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   late final TabController _tabController;
+  final GlobalKey _tourDrawerKey = GlobalKey();
+  final GlobalKey _tourDrawerHeaderKey = GlobalKey();
+  final GlobalKey _tourDrawerMenuKey = GlobalKey();
+  final GlobalKey _tourTopActionsKey = GlobalKey();
+  final GlobalKey _tourTabBarKey = GlobalKey();
+  Worker? _tourReplayWorker;
+  bool _autoTourChecked = false;
 
   bool _isLoading = true;
   String? _error;
@@ -37,13 +51,77 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _tourReplayWorker = ever(AppTourService.replayNonce, (_) {
+      if (mounted) unawaited(_startTour(markCompleted: true));
+    });
     _loadData();
   }
 
   @override
   void dispose() {
+    _tourReplayWorker?.dispose();
     _tabController.dispose();
     super.dispose();
+  }
+
+  Future<void> _maybeStartTour() async {
+    if (!mounted || _isLoading || _error != null) return;
+    if (!Get.isRegistered<AuthController>()) return;
+    final auth = Get.find<AuthController>();
+    final pendingReplay = AppTourService.consumePendingReplay(auth);
+    if (!pendingReplay) {
+      if (_autoTourChecked) return;
+      _autoTourChecked = true;
+      if (!AppTourService.shouldAutoStart(auth)) return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+        unawaited(_startTour(markCompleted: true));
+      }
+    });
+  }
+
+  Future<void> _openDrawerForTour() async {
+    final state = _scaffoldKey.currentState;
+    if (state == null || state.isDrawerOpen) return;
+    state.openDrawer();
+    await Future<void>.delayed(const Duration(milliseconds: 280));
+  }
+
+  Future<void> _closeDrawerForTour() async {
+    final state = _scaffoldKey.currentState;
+    if (state == null || !state.isDrawerOpen) return;
+    state.closeDrawer();
+    await Future<void>.delayed(const Duration(milliseconds: 240));
+  }
+
+  Future<void> _startTour({required bool markCompleted}) async {
+    if (!mounted || AppTourService.isTourActive) return;
+    final tourKey = Get.isRegistered<AuthController>()
+        ? AppTourService.tourKeyFor(Get.find<AuthController>())
+        : '${AppTourService.keyPrefix}1';
+    final steps = RoleTourDefinitions.superAdminSteps(
+      drawerButtonKey: _tourDrawerKey,
+      drawerHeaderKey: _tourDrawerHeaderKey,
+      drawerMenuKey: _tourDrawerMenuKey,
+      tabBarKey: _tourTabBarKey,
+      topActionsKey: _tourTopActionsKey,
+      openDrawer: _openDrawerForTour,
+      closeDrawer: _closeDrawerForTour,
+      switchTab: (tabIdx) async {
+        if (mounted && _tabController.index != tabIdx) {
+          _tabController.animateTo(tabIdx);
+          await Future<void>.delayed(const Duration(milliseconds: 220));
+        }
+      },
+    );
+    await AppTourOverlay.show(
+      context,
+      tourKey: tourKey,
+      steps: steps,
+      markCompletedOnClose: markCompleted,
+      onClose: _closeDrawerForTour,
+    );
   }
 
   bool _isPureDark(BuildContext context) {
@@ -141,6 +219,7 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
+        unawaited(_maybeStartTour());
       }
     }
   }
@@ -296,14 +375,22 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
         : scheme.outlineVariant;
 
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: theme.scaffoldBackgroundColor,
-      drawer: RoleBasedDrawer.forScreen(context),
+      drawer: RoleBasedDrawer.forScreen(
+        context,
+        tourHeaderKey: _tourDrawerHeaderKey,
+        tourMenuKey: _tourDrawerMenuKey,
+      ),
       appBar: AppBar(
         backgroundColor: cardColor,
         surfaceTintColor: Colors.transparent,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
-        leading: AppLogoDrawerButton.auto(context),
+        leading: KeyedSubtree(
+          key: _tourDrawerKey,
+          child: AppLogoDrawerButton.auto(context),
+        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -329,52 +416,60 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
           ],
         ),
         actions: [
-          AppBarActionButton(
-            tooltip: 'Audit Logs',
-            icon: Icons.fact_check_outlined,
-            onPressed: () {
-              HapticUtils.selection();
-              Get.toNamed(AppConstants.auditLogsRoute);
-            },
-          ),
-          const SizedBox(width: 8),
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              AppBarActionButton(
-                tooltip: 'Notifications',
-                icon: Icons.notifications_outlined,
-                onPressed: () async {
-                  HapticUtils.selection();
-                  await Get.toNamed(AppConstants.superAdminNotifications);
-                  await _loadData();
-                },
-              ),
-              if (_unreadCount > 0)
-                Positioned(
-                  right: -2,
-                  top: -2,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 5,
-                      vertical: 1.5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: scheme.error,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: cardColor, width: 1.5),
-                    ),
-                    child: Text(
-                      _unreadCount > 99 ? '99+' : '$_unreadCount',
-                      style: TextStyle(
-                        color: scheme.onError,
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
+          KeyedSubtree(
+            key: _tourTopActionsKey,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppBarActionButton(
+                  tooltip: 'Audit Logs',
+                  icon: Icons.fact_check_outlined,
+                  onPressed: () {
+                    HapticUtils.selection();
+                    Get.toNamed(AppConstants.auditLogsRoute);
+                  },
                 ),
-            ],
+                const SizedBox(width: 8),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    AppBarActionButton(
+                      tooltip: 'Notifications',
+                      icon: Icons.notifications_outlined,
+                      onPressed: () async {
+                        HapticUtils.selection();
+                        await Get.toNamed(AppConstants.superAdminNotifications);
+                        await _loadData();
+                      },
+                    ),
+                    if (_unreadCount > 0)
+                      Positioned(
+                        right: -2,
+                        top: -2,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 1.5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.error,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: cardColor, width: 1.5),
+                          ),
+                          child: Text(
+                            _unreadCount > 99 ? '99+' : '$_unreadCount',
+                            style: TextStyle(
+                              color: scheme.onError,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
           const SizedBox(width: 12),
         ],
@@ -388,17 +483,20 @@ class _SuperAdminDashboardScreenState extends State<SuperAdminDashboardScreen>
                 thickness: 0.8,
                 color: borderColor.withValues(alpha: 0.65),
               ),
-              TabBar(
-                controller: _tabController,
-                indicatorSize: TabBarIndicatorSize.label,
-                labelStyle: const TextStyle(fontWeight: FontWeight.w700),
-                unselectedLabelStyle: const TextStyle(
-                  fontWeight: FontWeight.w500,
+              KeyedSubtree(
+                key: _tourTabBarKey,
+                child: TabBar(
+                  controller: _tabController,
+                  indicatorSize: TabBarIndicatorSize.label,
+                  labelStyle: const TextStyle(fontWeight: FontWeight.w700),
+                  unselectedLabelStyle: const TextStyle(
+                    fontWeight: FontWeight.w500,
+                  ),
+                  tabs: [
+                    Tab(text: 'Businesses (${_businesses.length})'),
+                    Tab(text: 'Subscription Plans (${_plans.length})'),
+                  ],
                 ),
-                tabs: [
-                  Tab(text: 'Businesses (${_businesses.length})'),
-                  Tab(text: 'Subscription Plans (${_plans.length})'),
-                ],
               ),
             ],
           ),

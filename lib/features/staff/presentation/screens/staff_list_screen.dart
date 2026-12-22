@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/staff_list_management.dart';
+import 'package:witte_dental_pms/features/shared/widgets/app_avatar.dart';
 import 'package:witte_dental_pms/features/staff/presentation/controllers/staff_list_controller.dart';
 
 class StaffListScreen extends StatelessWidget {
@@ -388,31 +389,15 @@ class StaffListScreen extends StatelessWidget {
   }
 
   Widget _buildAvatar(String? url, double size) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: Colors.grey.withValues(alpha: 0.1)),
-      ),
-      child: ClipOval(
-        child: url != null && url.isNotEmpty
-            ? CachedNetworkImage(
-                imageUrl: url,
-                fit: BoxFit.cover,
-                placeholder: (context, url) =>
-                    Container(color: Colors.grey[200]),
-                errorWidget: (context, url, error) => _buildFallbackAvatar(),
-              )
-            : _buildFallbackAvatar(),
-      ),
-    );
-  }
-
-  Widget _buildFallbackAvatar() {
-    return ColoredBox(
-      color: const Color(0xFF145BD9).withValues(alpha: 0.05),
-      child: const Icon(Icons.person, color: Color(0xFF145BD9)),
+    final resolved = resolveBackendImageUrl(url);
+    return AppAvatar(
+      imageUrl: resolved,
+      size: size,
+      fallbackIcon: Icons.person,
+      backgroundColor: const Color(0xFF145BD9).withValues(alpha: 0.05),
+      foregroundColor: const Color(0xFF145BD9),
+      borderColor: Colors.grey.withValues(alpha: 0.1),
+      enablePreview: true,
     );
   }
 }

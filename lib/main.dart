@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart' show Firebase;
 import 'package:flutter/foundation.dart';
@@ -40,13 +42,11 @@ void main() async {
   runApp(const WitteDentalApp());
 }
 
-/// Initialize all global services
+/// Initialize all global services required before rendering the first frame;
+/// defer network and messaging initialization so SplashPage appears immediately.
 Future<void> _initializeServices() async {
   try {
-    // Initialize Firebase services
-    await FirebaseService.initialize();
-
-    // Initialize App Configuration
+    // Initialize App Configuration (bounded local platform query)
     await config.AppConfig.initialize();
 
     // Set environment based on build mode
@@ -80,7 +80,11 @@ Future<void> _initializeServices() async {
 
     final versionCheckService = VersionCheckService();
     Get.put(versionCheckService, permanent: true);
-    await versionCheckService.checkForUpdate();
+
+    // Initialize Firebase, Remote Config, Notifications, and version check in background
+    // so runApp() renders SplashPage immediately instead of stalling on native splash.
+    unawaited(FirebaseService.initialize());
+    unawaited(versionCheckService.checkForUpdate());
 
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
@@ -91,7 +95,7 @@ Future<void> _initializeServices() async {
       ),
     );
 
-    dPrint('✅ All services initialized successfully');
+    dPrint('✅ Core services initialized successfully');
   } catch (e, stackTrace) {
     dPrint('❌ Service initialization failed: $e');
     await FirebaseService.logError(
@@ -156,8 +160,11 @@ class WitteDentalApp extends StatelessWidget {
 
         // Navigation observer for analytics
         navigatorObservers: [
-          if (Firebase.apps.isNotEmpty)
-            FirebaseAnalyticsObserver(analytics: FirebaseService.analytics),
+          if (Firebase.apps.isNotEmpty &&
+              FirebaseService.analyticsOrNull != null)
+            FirebaseAnalyticsObserver(
+              analytics: FirebaseService.analyticsOrNull!,
+            ),
         ],
       ),
     );

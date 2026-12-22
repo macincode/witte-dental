@@ -36,6 +36,9 @@ class AuthController extends GetxController {
   final Rx<Map<String, dynamic>?> _selectedMember = Rx<Map<String, dynamic>?>(
     null,
   );
+  final Rx<Map<String, dynamic>> _userProfile = Rx<Map<String, dynamic>>(
+    <String, dynamic>{},
+  );
   final RxBool _isLoading = false.obs;
   final RxString _errorMessage = ''.obs;
   final RxInt hospitalSwitchVersion = 0.obs;
@@ -96,6 +99,29 @@ class AuthController extends GetxController {
   List<dynamic>? get businesses => _businesses;
   List<dynamic> get patientMembers => _patientMembers;
   Map<String, dynamic>? get selectedMember => _selectedMember.value;
+  Map<String, dynamic> get userProfile => _userProfile.value;
+
+  /// Active profile image for the signed-in user (or selected family member
+  /// for patients), falling back across cached profile & login user.
+  String? get activeProfileImage {
+    if (isPatient && _selectedMember.value != null) {
+      final memberImg = (_selectedMember.value!['image'] ?? '')
+          .toString()
+          .trim();
+      if (memberImg.isNotEmpty && memberImg.toLowerCase() != 'null') {
+        return memberImg;
+      }
+    }
+    final profImg = (_userProfile.value['image'] ?? '').toString().trim();
+    if (profImg.isNotEmpty && profImg.toLowerCase() != 'null') {
+      return profImg;
+    }
+    final userImg = (currentUser?.image ?? '').trim();
+    if (userImg.isNotEmpty && userImg.toLowerCase() != 'null') {
+      return userImg;
+    }
+    return null;
+  }
   String? get userType => _authResponse.value?.userType;
   String? get token => _authResponse.value?.token;
   AdminDashboardResponse? get adminDashboard => _adminDashboard.value;
@@ -215,6 +241,13 @@ class AuthController extends GetxController {
         _patientMembers.assignAll(savedMembers);
       } else if (authResponse.membersList != null) {
         _patientMembers.assignAll(authResponse.membersList!);
+      }
+
+      final savedProfile = _authRepository.getSavedUserProfile();
+      if (savedProfile != null) {
+        _userProfile.value = savedProfile;
+      } else if (authResponse.data != null) {
+        _userProfile.value = _baseProfileFromUser(authResponse.data!);
       }
 
       _selectedMember.value = _authRepository.getSavedSelectedMember();
@@ -411,7 +444,14 @@ class AuthController extends GetxController {
     }
     _selectedMember.value = resolvedMember;
 
+    final initialProfile = <String, dynamic>{
+      if (response.data != null) ..._baseProfileFromUser(response.data!),
+      if (response.rawUserData != null) ...response.rawUserData!,
+    };
+    _userProfile.value = initialProfile;
+
     await _authRepository.saveAuthResponse(response);
+    await _authRepository.saveUserProfile(initialProfile);
     await _authRepository.saveTenantContext(
       businesses: _businesses.toList(),
       currentBusiness: _currentBusiness.value,
@@ -427,6 +467,118 @@ class AuthController extends GetxController {
     await _authRepository.saveTenantContext(
       selectedMember: _selectedMember.value,
     );
+  }
+
+  Map<String, dynamic> _baseProfileFromUser(User user) {
+    return <String, dynamic>{
+      'id': user.id,
+      'name': user.name,
+      'email': user.email,
+      'phone': user.phone,
+      'role_id': user.roleId,
+      if (user.staffCategoryId != null)
+        'staff_category_id': user.staffCategoryId,
+      if (user.staffCategoryName != null)
+        'staff_category_name': user.staffCategoryName,
+      if (user.hospitalId != null) 'hospital_id': user.hospitalId,
+      if (user.globalPatientId != null)
+        'global_patient_id': user.globalPatientId,
+      if (user.patientRegNo != null) 'patient_reg_no': user.patientRegNo,
+      if (user.image != null) 'image': user.image,
+    };
+  }
+
+  /// Refreshes the authenticated user's full profile from `/api/user` and
+  /// caches it locally for reactive display across drawer, dashboards & profile.
+  Future<Map<String, dynamic>> fetchCurrentUserProfile() async {
+    final user = currentUser;
+    if (user == null || !Get.isRegistered<ApiServices>()) {
+      return _userProfile.value;
+    }
+
+    try {
+      final res = await Get.find<ApiServices>().get(
+        ApiEndpoints.currentUser,
+        options: Options(extra: const {'suppressErrorPage': true}),
+      );
+      final body = res.data;
+      Map<String, dynamic>? fetched;
+      if (body is Map) {
+        if (body['data'] is Map) {
+          fetched = Map<String, dynamic>.from(body['data'] as Map);
+        } else if (body['id'] != null) {
+          fetched = Map<String, dynamic>.from(body);
+        }
+      }
+      if (fetched != null) {
+        await updateCurrentUserProfile(fetched);
+      }
+    } catch (_) {}
+    return _userProfile.value;
+  }
+
+  /// Updates the reactive user profile, `User` model, and Hive cache after
+  /// fetching or saving profile edits.
+  Future<void> updateCurrentUserProfile(Map<String, dynamic> updated) async {
+    final merged = <String, dynamic>{
+      if (currentUser != null) ..._baseProfileFromUser(currentUser!),
+      ..._userProfile.value,
+      ...updated,
+    };
+
+    final firstName = (merged['first_name'] ?? '').toString().trim();
+    final surname = (merged['surname'] ?? '').toString().trim();
+    final combinedName = '$firstName $surname'.trim();
+    final rawName = (merged['name'] ?? '').toString().trim();
+    final resolvedName = combinedName.isNotEmpty
+        ? combinedName
+        : (rawName.isNotEmpty ? rawName : (currentUser?.name ?? 'User'));
+    merged['name'] = resolvedName;
+
+    _userProfile.value = merged;
+    await _authRepository.saveUserProfile(merged);
+
+    final authRes = _authResponse.value;
+    if (authRes != null && authRes.data != null) {
+      final newImage = merged.containsKey('image')
+          ? (merged['image']?.toString() ?? '')
+          : authRes.data!.image;
+      final newEmail = (merged['email'] ?? '').toString().trim();
+      final newPhone = (merged['phone'] ?? '').toString().trim();
+      final updatedUser = authRes.data!.copyWith(
+        name: resolvedName,
+        email: newEmail.isNotEmpty ? newEmail : authRes.data!.email,
+        phone: newPhone.isNotEmpty ? newPhone : authRes.data!.phone,
+        image: newImage,
+      );
+      final updatedAuth = authRes.copyWith(data: updatedUser);
+      _authResponse.value = updatedAuth;
+      await _authRepository.saveAuthResponse(updatedAuth);
+    }
+
+    if (isPatient) {
+      final targetId = updated['id']?.toString();
+      if (_selectedMember.value != null &&
+          (targetId == null ||
+              targetId == _selectedMember.value!['id']?.toString())) {
+        final nextMember = <String, dynamic>{
+          ..._selectedMember.value!,
+          ...updated,
+        };
+        _selectedMember.value = nextMember;
+        await _authRepository.saveTenantContext(selectedMember: nextMember);
+      }
+      if (targetId != null && _patientMembers.isNotEmpty) {
+        final nextList = _patientMembers.map((m) {
+          if (m is Map && m['id']?.toString() == targetId) {
+            return <String, dynamic>{...Map<String, dynamic>.from(m), ...updated};
+          }
+          return m;
+        }).toList();
+        _patientMembers.assignAll(nextList);
+        await _authRepository.saveTenantContext(membersList: nextList);
+      }
+    }
   }
 
   Future<bool> switchHospital(Map<String, dynamic> hospital) async {
@@ -627,6 +779,7 @@ class AuthController extends GetxController {
       _businesses.clear();
       _patientMembers.clear();
       _selectedMember.value = null;
+      _userProfile.value = <String, dynamic>{};
       _isLoading.value = false;
       if (Get.isRegistered<SecurityService>()) {
         Get.find<SecurityService>().unlockAfterFreshLogin();
@@ -681,6 +834,7 @@ class AuthController extends GetxController {
       _businesses.clear();
       _patientMembers.clear();
       _selectedMember.value = null;
+      _userProfile.value = <String, dynamic>{};
       if (Get.isRegistered<SecurityService>()) {
         final security = Get.find<SecurityService>();
         await security.setBiometricEnabled(false);

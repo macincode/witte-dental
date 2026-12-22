@@ -22,15 +22,21 @@ class AdminLoginResponse extends HiveObject {
     this.currentBusiness,
     this.currentHospital,
     this.membersList,
+    this.rawUserData,
   });
 
   factory AdminLoginResponse.fromJson(Map<String, dynamic> json) {
     final rawData = json['data'];
     User? parsedUser;
+    Map<String, dynamic>? rawUserMap;
     if (rawData is Map<String, dynamic>) {
       if (rawData['user'] is Map<String, dynamic>) {
-        parsedUser = User.fromJson(rawData['user'] as Map<String, dynamic>);
+        rawUserMap = Map<String, dynamic>.from(
+          rawData['user'] as Map<String, dynamic>,
+        );
+        parsedUser = User.fromJson(rawUserMap);
       } else {
+        rawUserMap = Map<String, dynamic>.from(rawData);
         parsedUser = User.fromJson(rawData);
       }
     }
@@ -56,6 +62,7 @@ class AdminLoginResponse extends HiveObject {
       currentBusiness: json['current_business'],
       currentHospital: json['current_hospital'],
       membersList: json['members_list'] as List<dynamic>?,
+      rawUserData: rawUserMap,
     );
   }
 
@@ -94,6 +101,27 @@ class AdminLoginResponse extends HiveObject {
   final dynamic currentBusiness;
   final dynamic currentHospital;
   final List<dynamic>? membersList;
+  final Map<String, dynamic>? rawUserData;
 
   bool get isSuccess => (success ?? false) || (status ?? false);
+
+  AdminLoginResponse copyWith({User? data}) {
+    return AdminLoginResponse(
+      success: success,
+      status: status,
+      message: message,
+      userType: userType,
+      data: data ?? this.data,
+      token: token,
+      settingsAccess: settingsAccess,
+      isOwner: isOwner,
+      needsBusinessSetup: needsBusinessSetup,
+      autoSelectMemberId: autoSelectMemberId,
+      businesses: businesses,
+      currentBusiness: currentBusiness,
+      currentHospital: currentHospital,
+      membersList: membersList,
+      rawUserData: rawUserData,
+    );
+  }
 }

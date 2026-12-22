@@ -5,6 +5,7 @@ import '../../../core/controllers/theme_controller.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/haptic_utils.dart';
 import '../../../core/utils/treatment_formatter.dart';
+import 'app_avatar.dart';
 
 /// Theme switching now lives exclusively in Settings; kept as a zero-size
 /// widget so existing AppBar action slots stay clean without theme clutter.
@@ -274,12 +275,14 @@ class HospitalDetailSheet {
     String? subtitle,
     String? badge,
     IconData icon = Icons.medical_information_rounded,
+    String? imageUrl,
     String? notesTitle,
     String? notes,
     List<Widget> actions = const [],
   }) {
     HapticUtils.light();
     final scheme = Theme.of(context).colorScheme;
+    final resolvedImage = resolveBackendImageUrl(imageUrl);
     final visibleFields = fields
         .where((f) => f.value.trim().isNotEmpty && f.value.trim() != 'null')
         .toList();
@@ -358,14 +361,23 @@ class HospitalDetailSheet {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(11),
-                        decoration: BoxDecoration(
-                          color: scheme.primary.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(14),
+                      if (resolvedImage != null)
+                        AppAvatar(
+                          imageUrl: resolvedImage,
+                          name: title,
+                          size: 48,
+                          borderRadius: 14,
+                          enablePreview: true,
+                        )
+                      else
+                        Container(
+                          padding: const EdgeInsets.all(11),
+                          decoration: BoxDecoration(
+                            color: scheme.primary.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Icon(icon, color: scheme.primary, size: 24),
                         ),
-                        child: Icon(icon, color: scheme.primary, size: 24),
-                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(

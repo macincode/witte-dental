@@ -7,6 +7,7 @@ import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_appointment_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/appointment_screen.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
+import 'package:witte_dental_pms/features/shared/widgets/app_avatar.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
 
@@ -432,6 +433,16 @@ class _AppointmentlistManagementState extends State<AppointmentlistManagement> {
                         children: [
                           Row(
                             children: [
+                              AppAvatar(
+                                imageUrl: (a['image'] ?? a['patient_image'])
+                                    ?.toString(),
+                                name: patientName.isNotEmpty
+                                    ? patientName
+                                    : apptCode,
+                                size: 38,
+                                enablePreview: true,
+                              ),
+                              const SizedBox(width: 10),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,

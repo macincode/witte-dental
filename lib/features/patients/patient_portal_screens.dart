@@ -12,6 +12,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/haptic_utils.dart';
 import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
+import '../shared/widgets/app_avatar.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/medical_reports_section.dart';
 import '../shared/widgets/role_based_drawer.dart';
@@ -2381,7 +2382,6 @@ class PatientFamilyScreen extends StatelessWidget {
             final name = '${m['first_name'] ?? ''} ${m['surname'] ?? ''}'
                 .trim();
             final displayName = name.isNotEmpty ? name : 'Family Member';
-            final initial = displayName[0].toUpperCase();
             final uhid =
                 (m['global_patient_id'] ??
                         m['patient_reg_no'] ??
@@ -2419,29 +2419,18 @@ class PatientFamilyScreen extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      Container(
-                        width: 44,
-                        height: 44,
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? scheme.primary
-                              : scheme.primary.withValues(
-                                  alpha: pureDark ? 0.22 : 0.12,
-                                ),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Center(
-                          child: Text(
-                            initial,
-                            style: TextStyle(
-                              color: isSelected
-                                  ? scheme.onPrimary
-                                  : scheme.primary,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 17,
-                            ),
-                          ),
-                        ),
+                      AppAvatar(
+                        imageUrl: m['image'],
+                        name: displayName,
+                        size: 44,
+                        backgroundColor: isSelected
+                            ? scheme.primary
+                            : scheme.primary.withValues(
+                                alpha: pureDark ? 0.22 : 0.12,
+                              ),
+                        foregroundColor: isSelected
+                            ? scheme.onPrimary
+                            : scheme.primary,
                       ),
                       const SizedBox(width: 12),
                       Expanded(

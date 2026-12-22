@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -16,10 +18,14 @@ import '../clinical_ops/presentation/pages/clinical_ops_screen.dart';
 import '../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
 import '../settings/profile_security_screen.dart';
 import '../shared/widgets/admin_bottom_nav.dart';
+import '../shared/widgets/app_avatar.dart';
 import '../shared/widgets/clinical_activity_timeline.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 import '../shared/widgets/theme_aware_app_bar.dart';
+import '../tour/data/role_tour_definitions.dart';
+import '../tour/services/app_tour_service.dart';
+import '../tour/widgets/app_tour_overlay.dart';
 import 'doctor_appointments_screen.dart';
 
 class DoctorDashboard extends StatefulWidget {
@@ -42,11 +48,86 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
   bool _isLoading = true;
   Map<String, dynamic> _stats = {};
   List<Map<String, dynamic>> _todayAppointments = [];
+  Worker? _tourReplayWorker;
+  bool _autoTourChecked = false;
+
+  final GlobalKey _tourDrawerKey = GlobalKey();
+  final GlobalKey _tourDrawerHeaderKey = GlobalKey();
+  final GlobalKey _tourDrawerMenuKey = GlobalKey();
+  final GlobalKey _tourBottomNavKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
+    _tourReplayWorker = ever(AppTourService.replayNonce, (_) {
+      if (mounted) unawaited(_startTour(markCompleted: true));
+    });
     _loadDashboard();
+  }
+
+  @override
+  void dispose() {
+    _tourReplayWorker?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _maybeStartTour() async {
+    if (!mounted || _isLoading) return;
+    final pendingReplay = AppTourService.consumePendingReplay(_auth);
+    if (!pendingReplay) {
+      if (_autoTourChecked) return;
+      _autoTourChecked = true;
+      if (!AppTourService.shouldAutoStart(_auth)) return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+        unawaited(_startTour(markCompleted: true));
+      }
+    });
+  }
+
+  Future<void> _openDrawerForTour() async {
+    final state = _scaffoldKey.currentState;
+    if (state == null || state.isDrawerOpen) return;
+    state.openDrawer();
+    await Future<void>.delayed(const Duration(milliseconds: 280));
+  }
+
+  Future<void> _closeDrawerForTour() async {
+    final state = _scaffoldKey.currentState;
+    if (state == null || !state.isDrawerOpen) return;
+    state.closeDrawer();
+    await Future<void>.delayed(const Duration(milliseconds: 240));
+  }
+
+  Future<void> _startTour({required bool markCompleted}) async {
+    if (!mounted || AppTourService.isTourActive) return;
+    if (_selectedTab != 0) {
+      setState(() => _selectedTab = 0);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
+    const labels = ['Home', 'Schedule', 'Patients', 'Lab Cases', 'Profile'];
+    final visibleTabLabels = List<int>.generate(
+      5,
+      (i) => i,
+    ).where(_canAccessTab).map((i) => labels[i]).toList();
+    final steps = RoleTourDefinitions.doctorSteps(
+      visibleTabLabels: visibleTabLabels,
+      drawerButtonKey: _tourDrawerKey,
+      drawerHeaderKey: _tourDrawerHeaderKey,
+      drawerMenuKey: _tourDrawerMenuKey,
+      bottomNavKey: _tourBottomNavKey,
+      openDrawer: _openDrawerForTour,
+      closeDrawer: _closeDrawerForTour,
+    );
+    await AppTourOverlay.show(
+      context,
+      tourKey: AppTourService.tourKeyFor(_auth),
+      steps: steps,
+      markCompletedOnClose: markCompleted,
+      onClose: _closeDrawerForTour,
+    );
   }
 
   bool _isPureDark(BuildContext context) {
@@ -130,6 +211,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           _isLoading = false;
           _timelineReloadToken++;
         });
+        unawaited(_maybeStartTour());
       }
     }
   }
@@ -172,20 +254,27 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      drawer: const RoleBasedDrawer(),
+      drawer: RoleBasedDrawer(
+        tourHeaderKey: _tourDrawerHeaderKey,
+        tourMenuKey: _tourDrawerMenuKey,
+      ),
       floatingActionButton: const FloatingCopilotFab(
         circular: true,
         dockAware: true,
         label: 'Ask AI',
       ),
-      bottomNavigationBar: HospitalBottomNavBar(
-        selectedIndex: selectedNavigationIndex < 0
-            ? 0
-            : selectedNavigationIndex,
-        onDestinationSelected: (index) => _selectTab(visibleTabIndexes[index]),
-        destinations: visibleTabIndexes
-            .map((index) => allDestinations[index])
-            .toList(),
+      bottomNavigationBar: KeyedSubtree(
+        key: _tourBottomNavKey,
+        child: HospitalBottomNavBar(
+          selectedIndex: selectedNavigationIndex < 0
+              ? 0
+              : selectedNavigationIndex,
+          onDestinationSelected: (index) =>
+              _selectTab(visibleTabIndexes[index]),
+          destinations: visibleTabIndexes
+              .map((index) => allDestinations[index])
+              .toList(),
+        ),
       ),
       body: Column(
         children: [
@@ -264,7 +353,10 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         surfaceTintColor: Colors.transparent,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
-        leading: AppLogoDrawerButton(onPressed: _openDrawer),
+        leading: KeyedSubtree(
+          key: _tourDrawerKey,
+          child: AppLogoDrawerButton(onPressed: _openDrawer),
+        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -353,7 +445,8 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
               _buildMetricsGrid(
                 context,
                 todayVisits:
-                    (_stats['today_appointments'] ?? _todayAppointments.length)
+                    (_stats['today_appointments'] ??
+                            _todayAppointments.length)
                         .toString(),
                 totalPatients: (_stats['total_patients'] ?? '-').toString(),
                 activeQueue: '$activeQueueCount',
@@ -385,9 +478,9 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 ClinicalActivityTimeline(
                   mode: ClinicalTimelineMode.doctor,
                   doctorId: user?.id,
-                  title: 'Consultation Timeline',
-                  subtitle:
-                      'Chronological patient visits with inline status actions',
+                    title: 'Consultation Timeline',
+                    subtitle:
+                        'Chronological patient visits with inline status actions',
                   reloadToken: _timelineReloadToken,
                   onAppointmentUpdated: _loadDashboard,
                 ),
@@ -499,39 +592,67 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                Text(
-                  '${'welcome'.tr}, Dr. $cleanName',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                if (subtitle.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Row(
+                Obx(() {
+                  final activeName = (_auth.currentUser?.name ?? cleanName)
+                      .trim();
+                  return Row(
                     children: [
-                      Icon(
-                        Icons.local_hospital_outlined,
-                        size: 14,
-                        color: Colors.white.withValues(alpha: 0.85),
+                      AppAvatar(
+                        imageUrl: _auth.activeProfileImage,
+                        name: activeName,
+                        size: 46,
+                        enablePreview: true,
+                        backgroundColor: Colors.white.withValues(alpha: 0.2),
+                        foregroundColor: Colors.white,
+                        borderColor: Colors.white.withValues(alpha: 0.4),
+                        borderWidth: 1.5,
                       ),
-                      const SizedBox(width: 5),
+                      const SizedBox(width: 12),
                       Expanded(
-                        child: Text(
-                          subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.88),
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${'welcome'.tr}, Dr. ${activeName.isNotEmpty ? activeName : 'Doctor'}',
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                            if (subtitle.isNotEmpty) ...[
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.local_hospital_outlined,
+                                    size: 14,
+                                    color: Colors.white.withValues(alpha: 0.85),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Expanded(
+                                    child: Text(
+                                      subtitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white.withValues(
+                                          alpha: 0.88,
+                                        ),
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
                         ),
                       ),
                     ],
-                  ),
-                ],
+                  );
+                }),
                 const SizedBox(height: 16),
                 Row(
                   children: [

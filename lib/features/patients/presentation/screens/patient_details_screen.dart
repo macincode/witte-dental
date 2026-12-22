@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../auth/presentation/controllers/auth_controller.dart';
+import '../../../shared/widgets/app_avatar.dart';
 import '../../data/models/patient_model.dart';
 
 class PatientDetailsScreen extends StatefulWidget {
@@ -307,7 +308,7 @@ class _PatientSmartCard extends StatelessWidget {
 
       if (adminDashboard?.data.hospitals.isNotEmpty ?? false) {
         final hospital = adminDashboard!.data.hospitals.first;
-        final logoUrl = hospital.logo;
+        final logoUrl = resolveBackendImageUrl(hospital.logo);
 
         if (logoUrl != null && logoUrl.isNotEmpty) {
           return ClipRRect(

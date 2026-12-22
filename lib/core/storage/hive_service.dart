@@ -70,6 +70,15 @@ class HiveService {
     }
   }
 
+  Future<void> saveUserProfile(Map<String, dynamic> profile) async {
+    if (!Hive.isBoxOpen(contextBoxName)) return;
+    await Hive.box<String>(
+      contextBoxName,
+    ).put('user_profile', jsonEncode(profile));
+  }
+
+  Map<String, dynamic>? getUserProfile() => _readJsonMap('user_profile');
+
   List<dynamic>? getBusinesses() => _readJsonList('businesses');
   Map<String, dynamic>? getCurrentBusiness() =>
       _readJsonMap('current_business');
@@ -141,6 +150,11 @@ class HiveService {
       'onboarding_completed',
     );
     final savedTheme = HiveConfig.settingsBox.get(StorageKeys.theme);
+    final preservedTourEntries = <dynamic, dynamic>{
+      for (final key in HiveConfig.settingsBox.keys)
+        if (key is String && key.startsWith('app_tour_completed_'))
+          key: HiveConfig.settingsBox.get(key),
+    };
     await HiveConfig.settingsBox.clear();
     if (onboardingCompleted != null) {
       await HiveConfig.settingsBox.put(
@@ -150,6 +164,9 @@ class HiveService {
     }
     if (savedTheme != null) {
       await HiveConfig.settingsBox.put(StorageKeys.theme, savedTheme);
+    }
+    for (final entry in preservedTourEntries.entries) {
+      await HiveConfig.settingsBox.put(entry.key, entry.value);
     }
     if (Hive.isBoxOpen(authBoxName)) {
       await Hive.box<AdminLoginResponse>(authBoxName).clear();

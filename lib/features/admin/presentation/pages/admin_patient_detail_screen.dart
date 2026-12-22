@@ -21,6 +21,7 @@ import '../../../patients/presentation/widgets/patient_estimates_insurance_tab.d
 import '../../../patients/presentation/widgets/patient_safety_alerts_banner.dart';
 import '../../../phase2/presentation/pages/specialty_vitals_screen.dart';
 import '../../../phase2/presentation/widgets/lab_case_attachments_sheet.dart';
+import '../../../shared/widgets/app_avatar.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/medical_reports_section.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
@@ -330,7 +331,6 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
     final borderColor = pureDark
         ? AppTheme.pureDarkBorderColor
         : scheme.outlineVariant;
-    final initial = _fullName.isNotEmpty ? _fullName[0].toUpperCase() : 'P';
     final isActive = _patient['status'] == 1;
 
     return Scaffold(
@@ -376,9 +376,24 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
             tooltip: 'Edit Patient',
             icon: Icons.edit_outlined,
             isAccent: true,
-            onPressed: () {
+            onPressed: () async {
               HapticUtils.light();
-              AddPatientHelper.addPatientSheet(context, patientData: _patient);
+              await AddPatientHelper.addPatientSheet(
+                context,
+                patientData: _patient,
+              );
+              final patientId = _patient['id']?.toString();
+              if (patientId != null &&
+                  Get.isRegistered<AdminPatientController>()) {
+                final match = Get.find<AdminPatientController>()
+                    .adminPatientList
+                    .firstWhereOrNull(
+                      (p) => p is Map && p['id']?.toString() == patientId,
+                    );
+                if (match is Map && mounted) {
+                  setState(() => _patient = Map<String, dynamic>.from(match));
+                }
+              }
             },
           ),
           // Preserved Refresh action for reuse:
@@ -429,19 +444,18 @@ class _AdminPatientDetailScreenState extends State<AdminPatientDetailScreen>
                       children: [
                         Row(
                           children: [
-                            CircleAvatar(
-                              radius: 28,
+                            AppAvatar(
+                              imageUrl: _patient['image'],
+                              name: _fullName,
+                              size: 56,
+                              enablePreview: true,
                               backgroundColor: Colors.white.withValues(
                                 alpha: 0.22,
                               ),
-                              child: Text(
-                                initial,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
+                              foregroundColor: Colors.white,
+                              borderColor: Colors.white.withValues(alpha: 0.4),
+                              borderWidth: 1.5,
+                              fontSize: 22,
                             ),
                             const SizedBox(width: 14),
                             Expanded(

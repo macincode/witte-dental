@@ -44,6 +44,7 @@ class FirebaseService {
       );
 
   static FirebaseAnalytics get analytics => _analytics!;
+  static FirebaseAnalytics? get analyticsOrNull => _analytics;
   static FirebaseCrashlytics get crashlytics => _crashlytics!;
   static FirebasePerformance get performance => _performance;
   static FirebaseMessaging get messaging => _messaging!;
@@ -58,16 +59,16 @@ class FirebaseService {
     _lastUploadedTokenKey = null;
   }
 
-  /// Initialize Firebase services without blocking cold launch on permission prompts.
+  /// Initialize Firebase services without blocking cold launch on network or IPC calls.
   static Future<void> initialize() async {
     try {
-      await Firebase.initializeApp();
+      await Firebase.initializeApp().timeout(const Duration(seconds: 5));
 
       _analytics = FirebaseAnalytics.instance;
-      await _analytics!.setAnalyticsCollectionEnabled(!kDebugMode);
+      unawaited(_analytics!.setAnalyticsCollectionEnabled(!kDebugMode));
 
       _crashlytics = FirebaseCrashlytics.instance;
-      await _crashlytics!.setCrashlyticsCollectionEnabled(!kDebugMode);
+      unawaited(_crashlytics!.setCrashlyticsCollectionEnabled(!kDebugMode));
 
       FlutterError.onError = _crashlytics!.recordFlutterFatalError;
       PlatformDispatcher.instance.onError = (error, stack) {
@@ -77,15 +78,15 @@ class FirebaseService {
 
       final perf = FirebasePerformance.instance;
       _performance = perf;
-      await perf.setPerformanceCollectionEnabled(!kDebugMode);
+      unawaited(perf.setPerformanceCollectionEnabled(!kDebugMode));
 
-      await LocalNotificationService.initialize();
+      unawaited(LocalNotificationService.initialize());
 
       _messaging = FirebaseMessaging.instance;
-      await _setupMessagingListeners();
+      unawaited(_setupMessagingListeners());
 
       _remoteConfig = FirebaseRemoteConfig.instance;
-      await _setupRemoteConfig();
+      unawaited(_setupRemoteConfig());
 
       dPrint('✅ Firebase services initialized successfully');
     } catch (e, stackTrace) {
@@ -127,7 +128,10 @@ class FirebaseService {
         _handleMessage(message);
       });
 
-      final initialMessage = await _messaging!.getInitialMessage();
+      final initialMessage = await _messaging!.getInitialMessage().timeout(
+        const Duration(seconds: 4),
+        onTimeout: () => null,
+      );
       if (initialMessage != null) {
         _handleMessage(initialMessage);
       }
@@ -297,7 +301,7 @@ class FirebaseService {
     try {
       await _remoteConfig!.setConfigSettings(
         RemoteConfigSettings(
-          fetchTimeout: const Duration(minutes: 1),
+          fetchTimeout: const Duration(seconds: 12),
           minimumFetchInterval: kDebugMode
               ? const Duration(minutes: 1)
               : const Duration(hours: 1),
@@ -312,8 +316,16 @@ class FirebaseService {
         'api_base_url': ApiEndpoints.baseUrl,
       });
 
-      await _remoteConfig!.fetchAndActivate();
-      dPrint('✅ Remote Config initialized');
+      // Fetch in background so slow/offline networks never stall app startup.
+      unawaited(
+        _remoteConfig!
+            .fetchAndActivate()
+            .timeout(const Duration(seconds: 12))
+            .then((_) => dPrint('✅ Remote Config initialized'))
+            .catchError((Object e) {
+              dPrint('⚠️ Remote Config fetch skipped: $e');
+            }),
+      );
     } catch (e) {
       dPrint('❌ Remote Config setup failed: $e');
     }

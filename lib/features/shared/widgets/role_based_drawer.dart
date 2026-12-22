@@ -10,6 +10,8 @@ import '../../../core/navigation/role_based_navigation.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/haptic_utils.dart';
 import '../../auth/presentation/controllers/auth_controller.dart';
+import '../../tour/services/app_tour_service.dart';
+import 'app_avatar.dart';
 
 /// Skool Deck-inspired slide-over workspace drawer.
 ///
@@ -20,15 +22,33 @@ import '../../auth/presentation/controllers/auth_controller.dart';
 ///   concise contextual subtitles, and primary active border highlight.
 /// - Clean drawer footer showing Sign Out consistently across roles.
 class RoleBasedDrawer extends StatelessWidget {
-  const RoleBasedDrawer({super.key});
+  const RoleBasedDrawer({
+    super.key,
+    this.tourHeaderKey,
+    this.tourMenuKey,
+    this.tourFooterKey,
+  });
+
+  final GlobalKey? tourHeaderKey;
+  final GlobalKey? tourMenuKey;
+  final GlobalKey? tourFooterKey;
 
   /// Returns `null` when [context] is displaying a pushed non-navbar screen
   /// (so the AppBar back button governs navigation without edge-swipe drawer
   /// interference), and returns [RoleBasedDrawer] otherwise.
-  static Widget? forScreen(BuildContext context) {
+  static Widget? forScreen(
+    BuildContext context, {
+    GlobalKey? tourHeaderKey,
+    GlobalKey? tourMenuKey,
+    GlobalKey? tourFooterKey,
+  }) {
     return AppLogoDrawerButton.shouldShowBackButton(context)
         ? null
-        : const RoleBasedDrawer();
+        : RoleBasedDrawer(
+            tourHeaderKey: tourHeaderKey,
+            tourMenuKey: tourMenuKey,
+            tourFooterKey: tourFooterKey,
+          );
   }
 
   String _sectionTitleForClinicalRoute(String route) {
@@ -532,6 +552,7 @@ class RoleBasedDrawer extends StatelessWidget {
 
                           // Stacked Floating Skool Identity & Switcher Deck Card
                           Container(
+                            key: tourHeaderKey,
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               color: pureDark
@@ -554,106 +575,115 @@ class RoleBasedDrawer extends StatelessWidget {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      width: 40,
-                                      height: 40,
-                                      decoration: BoxDecoration(
-                                        color: scheme.primary,
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: Center(
-                                        child: Text(
-                                          displayName.isNotEmpty
-                                              ? displayName[0].toUpperCase()
-                                              : 'U',
-                                          style: TextStyle(
-                                            color: scheme.onPrimary,
-                                            fontSize: 16,
-                                            fontWeight: FontWeight.w800,
-                                          ),
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(12),
+                                  onTap: () {
+                                    HapticUtils.selection();
+                                    Navigator.pop(context);
+                                    if (Get.currentRoute !=
+                                        AppConstants.profileSecurityRoute) {
+                                      Get.toNamed(
+                                        AppConstants.profileSecurityRoute,
+                                      );
+                                    }
+                                  },
+                                  child: Row(
+                                    children: [
+                                      AppAvatar(
+                                        imageUrl:
+                                            authController.activeProfileImage,
+                                        name: displayName,
+                                        size: 40,
+                                        borderRadius: 12,
+                                        backgroundColor: scheme.primary,
+                                        foregroundColor: scheme.onPrimary,
+                                        borderColor: scheme.primary.withValues(
+                                          alpha: 0.3,
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 11),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            displayName,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: theme.textTheme.titleSmall
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.w700,
-                                                  fontSize: 14,
-                                                ),
-                                          ),
-                                          const SizedBox(height: 3),
-                                          Row(
-                                            children: [
-                                              Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                      horizontal: 6,
-                                                      vertical: 2,
-                                                    ),
-                                                decoration: BoxDecoration(
-                                                  color: scheme.primary
-                                                      .withValues(alpha: 0.12),
-                                                  borderRadius:
-                                                      BorderRadius.circular(6),
-                                                ),
-                                                child: Row(
-                                                  mainAxisSize:
-                                                      MainAxisSize.min,
-                                                  children: [
-                                                    Icon(
-                                                      _getRoleIcon(roleSlug),
-                                                      size: 11,
-                                                      color: scheme.primary,
-                                                    ),
-                                                    const SizedBox(width: 4),
-                                                    Text(
-                                                      roleDisplayName,
-                                                      style: TextStyle(
-                                                        color: scheme.primary,
-                                                        fontSize: 10,
-                                                        fontWeight:
-                                                            FontWeight.w700,
+                                      const SizedBox(width: 11),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              displayName,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.titleSmall
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.w700,
+                                                    fontSize: 14,
+                                                  ),
+                                            ),
+                                            const SizedBox(height: 3),
+                                            Row(
+                                              children: [
+                                                Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                        horizontal: 6,
+                                                        vertical: 2,
                                                       ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                              if (identityDetail
-                                                  .isNotEmpty) ...[
-                                                const SizedBox(width: 6),
-                                                Expanded(
-                                                  child: Text(
-                                                    identityDetail,
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: TextStyle(
-                                                      color: scheme
-                                                          .onSurfaceVariant,
-                                                      fontSize: 11,
-                                                      fontWeight:
-                                                          FontWeight.w600,
-                                                    ),
+                                                  decoration: BoxDecoration(
+                                                    color: scheme.primary
+                                                        .withValues(
+                                                          alpha: 0.12,
+                                                        ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          6,
+                                                        ),
+                                                  ),
+                                                  child: Row(
+                                                    mainAxisSize:
+                                                        MainAxisSize.min,
+                                                    children: [
+                                                      Icon(
+                                                        _getRoleIcon(roleSlug),
+                                                        size: 11,
+                                                        color: scheme.primary,
+                                                      ),
+                                                      const SizedBox(width: 4),
+                                                      Text(
+                                                        roleDisplayName,
+                                                        style: TextStyle(
+                                                          color: scheme.primary,
+                                                          fontSize: 10,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
                                                 ),
+                                                if (identityDetail
+                                                    .isNotEmpty) ...[
+                                                  const SizedBox(width: 6),
+                                                  Expanded(
+                                                    child: Text(
+                                                      identityDetail,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        color: scheme
+                                                            .onSurfaceVariant,
+                                                        fontSize: 11,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
                                               ],
-                                            ],
-                                          ),
-                                        ],
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
                                 if (isPatientView &&
                                     patientMembers.length > 1) ...[
@@ -709,6 +739,7 @@ class RoleBasedDrawer extends StatelessWidget {
               // Layered Skool Deck Navigation Cards
               Expanded(
                 child: ColoredBox(
+                  key: tourMenuKey,
                   color: pureDark
                       ? AppTheme.pureDarkBackgroundColor
                       : deckSurface.withValues(alpha: isDark ? 0.35 : 0.6),
@@ -772,10 +803,11 @@ class RoleBasedDrawer extends StatelessWidget {
                 ),
               ),
 
-              // Footer Action: Sign Out
+              // Footer Action: App Tour & Sign Out
               SafeArea(
                 top: false,
                 child: Container(
+                  key: tourFooterKey,
                   padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
                   decoration: BoxDecoration(
                     color: shellBg,
@@ -787,6 +819,20 @@ class RoleBasedDrawer extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
+                      Expanded(
+                        child: _buildBottomAction(
+                          context,
+                          icon: Icons.explore_outlined,
+                          title: 'App Tour',
+                          pureDark: pureDark,
+                          onTap: () {
+                            HapticUtils.selection();
+                            Navigator.pop(context);
+                            AppTourService.requestReplay(authController);
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: _buildBottomAction(
                           context,

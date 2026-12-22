@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
@@ -13,9 +15,13 @@ import '../auth/presentation/controllers/auth_controller.dart';
 import '../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
 import '../settings/profile_security_screen.dart';
 import '../shared/widgets/admin_bottom_nav.dart';
+import '../shared/widgets/app_avatar.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 import '../shared/widgets/theme_aware_app_bar.dart';
+import '../tour/data/role_tour_definitions.dart';
+import '../tour/services/app_tour_service.dart';
+import '../tour/widgets/app_tour_overlay.dart';
 import 'patient_my_details_screen.dart';
 import 'patient_portal_screens.dart';
 import 'patient_visit_timeline_screen.dart';
@@ -42,6 +48,13 @@ class _PatientDashboardState extends State<PatientDashboard> {
   bool _isLoading = true;
   Map<String, dynamic> _stats = {};
   List<Map<String, dynamic>> _upcomingAppointments = [];
+  Worker? _tourReplayWorker;
+  bool _autoTourChecked = false;
+
+  final GlobalKey _tourDrawerKey = GlobalKey();
+  final GlobalKey _tourDrawerHeaderKey = GlobalKey();
+  final GlobalKey _tourDrawerMenuKey = GlobalKey();
+  final GlobalKey _tourBottomNavKey = GlobalKey();
 
   @override
   void initState() {
@@ -51,7 +64,76 @@ class _PatientDashboardState extends State<PatientDashboard> {
       _selectedTab = _canAccessTab(idx) ? idx : 0;
       _visitedTabs.add(_selectedTab);
     }
+    _tourReplayWorker = ever(AppTourService.replayNonce, (_) {
+      if (mounted) unawaited(_startTour(markCompleted: true));
+    });
     _loadDashboard();
+  }
+
+  @override
+  void dispose() {
+    _tourReplayWorker?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _maybeStartTour() async {
+    if (!mounted || _isLoading) return;
+    final pendingReplay = AppTourService.consumePendingReplay(_auth);
+    if (!pendingReplay) {
+      if (_autoTourChecked) return;
+      _autoTourChecked = true;
+      if (!AppTourService.shouldAutoStart(_auth)) return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+        unawaited(_startTour(markCompleted: true));
+      }
+    });
+  }
+
+  Future<void> _openDrawerForTour() async {
+    final state = _scaffoldKey.currentState;
+    if (state == null || state.isDrawerOpen) return;
+    state.openDrawer();
+    await Future<void>.delayed(const Duration(milliseconds: 280));
+  }
+
+  Future<void> _closeDrawerForTour() async {
+    final state = _scaffoldKey.currentState;
+    if (state == null || !state.isDrawerOpen) return;
+    state.closeDrawer();
+    await Future<void>.delayed(const Duration(milliseconds: 240));
+  }
+
+  Future<void> _startTour({required bool markCompleted}) async {
+    if (!mounted || AppTourService.isTourActive) return;
+    if (_selectedTab != 0) {
+      setState(() => _selectedTab = 0);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
+    const labels = ['Home', 'Visits', 'Clinical', 'Meds', 'Profile'];
+    final visibleTabLabels = List<int>.generate(
+      5,
+      (i) => i,
+    ).where(_canAccessTab).map((i) => labels[i]).toList();
+    final steps = RoleTourDefinitions.patientSteps(
+      hasMultipleFamilyMembers: _auth.patientMembers.length > 1,
+      visibleTabLabels: visibleTabLabels,
+      drawerButtonKey: _tourDrawerKey,
+      drawerHeaderKey: _tourDrawerHeaderKey,
+      drawerMenuKey: _tourDrawerMenuKey,
+      bottomNavKey: _tourBottomNavKey,
+      openDrawer: _openDrawerForTour,
+      closeDrawer: _closeDrawerForTour,
+    );
+    await AppTourOverlay.show(
+      context,
+      tourKey: AppTourService.tourKeyFor(_auth),
+      steps: steps,
+      markCompletedOnClose: markCompleted,
+      onClose: _closeDrawerForTour,
+    );
   }
 
   void _selectTab(int index) {
@@ -184,6 +266,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
           _isLoading = false;
           _timelineReloadToken++;
         });
+        unawaited(_maybeStartTour());
       }
     }
   }
@@ -245,19 +328,26 @@ class _PatientDashboardState extends State<PatientDashboard> {
     return Scaffold(
       key: _scaffoldKey,
       backgroundColor: theme.scaffoldBackgroundColor,
-      drawer: const RoleBasedDrawer(),
+      drawer: RoleBasedDrawer(
+        tourHeaderKey: _tourDrawerHeaderKey,
+        tourMenuKey: _tourDrawerMenuKey,
+      ),
       floatingActionButton: const FloatingCopilotFab(
         circular: true,
         label: 'Ask AI',
       ),
-      bottomNavigationBar: HospitalBottomNavBar(
-        selectedIndex: selectedNavigationIndex < 0
-            ? 0
-            : selectedNavigationIndex,
-        onDestinationSelected: (index) => _selectTab(visibleTabIndexes[index]),
-        destinations: visibleTabIndexes
-            .map((index) => allDestinations[index])
-            .toList(),
+      bottomNavigationBar: KeyedSubtree(
+        key: _tourBottomNavKey,
+        child: HospitalBottomNavBar(
+          selectedIndex: selectedNavigationIndex < 0
+              ? 0
+              : selectedNavigationIndex,
+          onDestinationSelected: (index) =>
+              _selectTab(visibleTabIndexes[index]),
+          destinations: visibleTabIndexes
+              .map((index) => allDestinations[index])
+              .toList(),
+        ),
       ),
       body: Obx(() {
         final profileKey =
@@ -332,7 +422,10 @@ class _PatientDashboardState extends State<PatientDashboard> {
             : scheme.surface,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
-        leading: AppLogoDrawerButton(onPressed: _openDrawer),
+        leading: KeyedSubtree(
+          key: _tourDrawerKey,
+          child: AppLogoDrawerButton(onPressed: _openDrawer),
+        ),
         title: Obx(() {
           final branch = (_auth.currentHospital?['name'] ?? '')
               .toString()
@@ -416,9 +509,7 @@ class _PatientDashboardState extends State<PatientDashboard> {
             .toString()
             .trim();
         final activeName = _activeMemberName();
-        final initial = activeName.isNotEmpty
-            ? activeName[0].toUpperCase()
-            : 'P';
+        final activePhoto = _auth.activeProfileImage;
 
         return RefreshIndicator(
           color: scheme.primary,
@@ -559,29 +650,20 @@ class _PatientDashboardState extends State<PatientDashboard> {
                             const SizedBox(height: 16),
                             Row(
                               children: [
-                                Container(
-                                  width: 48,
-                                  height: 48,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: Colors.white.withValues(alpha: 0.2),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.4,
-                                      ),
-                                      width: 1.5,
-                                    ),
+                                AppAvatar(
+                                  imageUrl: activePhoto,
+                                  name: activeName,
+                                  size: 48,
+                                  enablePreview: true,
+                                  backgroundColor: Colors.white.withValues(
+                                    alpha: 0.2,
                                   ),
-                                  child: Center(
-                                    child: Text(
-                                      initial,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.w800,
-                                      ),
-                                    ),
+                                  foregroundColor: Colors.white,
+                                  borderColor: Colors.white.withValues(
+                                    alpha: 0.4,
                                   ),
+                                  borderWidth: 1.5,
+                                  fontSize: 20,
                                 ),
                                 const SizedBox(width: 14),
                                 Expanded(

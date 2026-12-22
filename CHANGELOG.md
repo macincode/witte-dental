@@ -5,6 +5,40 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ---
 
+## [Unreleased] — 2026-12-22 — Self-Service Profile Editing, Cross-Role Profile Visibility, Interactive App Tour & Startup Hardening
+
+### ✨ Added
+- **Shared Profile Avatar, Image Resolver & Photo Picker** (`lib/features/shared/widgets/app_avatar.dart`):
+  - Added `resolveBackendImageUrl`, `tryDecodeDataImage`, `showProfileImagePreview`, `AppAvatar` (supporting network images, base64 `data:image/` URIs, initials/icon fallbacks, and tap-to-preview lightbox), and `ProfilePhotoPicker` (Camera/Gallery image selection compressed to `800x800` base64 data URIs plus removal).
+- **Self-Service Profile Edit Modal for Clinical & Admin Roles** (`lib/features/settings/widgets/profile_edit_sheet.dart`):
+  - Added `ProfileEditSheet.show` for **Super Admin (1)**, **Admin (2)**, **Doctor (3)**, and **Staff (4)** with `ProfilePhotoPicker`, pinned header with back button (`Icons.arrow_back_rounded`), auto-calculated age from DOB, and role-aware submission to `/admin_profile`, `/doctor_profile`, `/update_staff`, and `/staff_profile`.
+- **Interactive Role-Based Spotlight App Tour** (`lib/features/tour/models/app_tour_step.dart`, `lib/features/tour/widgets/app_tour_overlay.dart`, `lib/features/tour/services/app_tour_service.dart`, `lib/features/tour/data/role_tour_definitions.dart`):
+  - Built `AppTourOverlay` with animated spotlight cutouts (`_SpotlightPainter`), directional tooltip pointer beak (`_TooltipBeakPainter`), consistent Step-1 accent color theming, pinned header/footer navigation (`Skip`, `Back`, `Next`/`Finish`), and exact `rectTransform` tab-slot spotlighting across `Light`, `Dark`, and `Pure Dark` themes.
+  - Built `RoleTourDefinitions` walking users through the live opened **App Drawer** (menu button, identity & branch/family switcher deck, role-scoped modules) and every visible **Navbar Tab** across all five roles (`Super Admin`, `Admin/Owner`, `Doctor`, `Staff`, `Patient`).
+  - Added Hive persistence (`app_tour_completed_*` preserved across `HiveService.clearAllData()`) via `AppTourService` plus on-demand replay triggers in the Drawer footer (`App Tour`) and `ProfileSecurityScreen` (`Interactive App Tour` -> `Start`).
+
+### 🔄 Changed
+- **Profile State Sync & Auth Persistence** (`lib/core/constants/api_endpoints.dart`, `lib/core/storage/hive_service.dart`, `lib/features/auth/data/models/user_model.dart`, `lib/features/auth/data/models/admin_login_response.dart`, `lib/features/auth/domain/repositories/auth_repository.dart`, `lib/features/auth/presentation/controllers/auth_controller.dart`):
+  - Added `ApiEndpoints.currentUser` (`'/user'`), Hive JSON profile storage (`saveUserProfile` / `getUserProfile`) preserving binary `UserAdapter` compatibility, `copyWith` model helpers, reactive `userProfile` / `activeProfileImage`, `fetchCurrentUserProfile()`, and `updateCurrentUserProfile()`.
+- **Profile & Security & Edit Profile UX** (`lib/features/settings/profile_security_screen.dart`, `lib/features/patients/patient_profile_edit_sheet.dart`):
+  - Updated `ProfileSecurityScreen` to show `AppAvatar(..., enablePreview: true)`, fetch full `/user` profile details, add a `Profile Details` card for Roles 1–4, remove duplicate `Edit` buttons inside `Profile Details` (commented out) and `Profile & Emergency Info`, and retain the top account summary `Edit` button.
+  - Upgraded `PatientProfileEditSheet` with `ProfilePhotoPicker` and added a pinned header with a leading back button (`Icons.arrow_back_rounded`) to both `PatientProfileEditSheet` and `ProfileEditSheet`.
+- **Cross-Role Profile Photo Visibility & Form Pickers** (`lib/features/shared/widgets/hospital_ui.dart`, `lib/features/shared/widgets/role_based_drawer.dart`, `lib/features/admin/presentation/pages/admin_home_screen.dart`, `admin_patient_detail_screen.dart`, `patient_screen.dart`, `patient_list_management.dart`, `doctor_screen.dart`, `doctor_list_management.dart`, `staff_screen.dart`, `staff_list_management.dart`, `appointment_list_management.dart`, `lib/features/doctors/doctor_dashboard.dart`, `doctor_appointments_screen.dart`, `lib/features/staff/presentation/pages/staff_dashboard_screen.dart`, `staff_list_screen.dart`, `lib/features/patients/patient_dashboard.dart`, `patient_my_details_screen.dart`, `patient_portal_screens.dart`, `patient_book_appointment_screen.dart`, `patient_list_screen.dart`, `patient_details_screen.dart`):
+  - Added `imageUrl` preview support to `HospitalDetailSheet.show`, replaced initial-only avatars with `AppAvatar` across dashboards, drawer, patient/doctor/staff directories, family profiles, appointment cards, and Patient doctor booking dropdowns, and integrated `ProfilePhotoPicker` into Admin Add/Edit sheets for Patients, Doctors, and Staff.
+- **Role Dashboard Tour Integration** (`super_admin_dashboard_screen.dart`, `admin_home_screen.dart`, `doctor_dashboard.dart`, `staff_dashboard_screen.dart`, `patient_dashboard.dart`, `role_based_drawer.dart`):
+  - Wired `GlobalKey` anchors (`tourHeaderKey`, `tourMenuKey`, navbar keys) and programmatic open/close drawer hooks (`_scaffoldKey`) across all five role dashboards.
+- **Non-Blocking Cold Startup Initialization** (`lib/main.dart`, `lib/core/services/app_config.dart`, `lib/core/services/firebase_service.dart`):
+  - Bounded `PackageInfo` / `DeviceInfoPlugin` calls with timeouts (`2s`), deferred `FirebaseService.initialize()` and `versionCheckService.checkForUpdate()` to run in background (`unawaited`) so `SplashPage` renders immediately, added `FirebaseService.analyticsOrNull` guard in `WitteDentalApp.navigatorObservers`, and set bounded timeouts on Firebase Messaging / Remote Config fetches.
+
+### 🧪 Verification & Widget Tests
+- **Widget Tests** (`test/ui/profile_security_ui_test.dart`, `test/ui/app_tour_ui_test.dart`):
+  - Added UI coverage for `AppAvatar` URL resolution & base64 decoding, opening and dismissing `ProfileEditSheet` / `PatientProfileEditSheet` via back button, `RoleTourDefinitions` for all 5 roles, `RoleBasedDrawer` `App Tour` footer action, and `AppTourOverlay` spotlighting live drawer/navbar tabs with Step-1 color consistency and bottom-bar proximity across `Light`, `Dark`, and `Pure Dark` themes.
+- **Verified Checks**:
+  - `flutter analyze`: **0 issues found**.
+  - `flutter test test/ui`: **88 / 88 tests passed**.
+
+---
+
 ## [1.0.1+2] — 2026-12-18 — Navigation Refactor, Patient & Admin Role UI/UX Overhaul, and Visit Card Unification (`f8fc4a0`)
 
 ### 🎨 Role-Wide UI/UX Standardization, Visit Timeline & Card Redesign — by @Karthick

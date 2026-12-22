@@ -20,10 +20,14 @@ import '../../../payroll/payslip_screen.dart';
 import '../../../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
 import '../../../settings/profile_security_screen.dart';
 import '../../../shared/widgets/admin_bottom_nav.dart';
+import '../../../shared/widgets/app_avatar.dart';
 import '../../../shared/widgets/clinical_activity_timeline.dart';
 import '../../../shared/widgets/hospital_ui.dart';
 import '../../../shared/widgets/role_based_drawer.dart';
 import '../../../shared/widgets/theme_aware_app_bar.dart';
+import '../../../tour/data/role_tour_definitions.dart';
+import '../../../tour/services/app_tour_service.dart';
+import '../../../tour/widgets/app_tour_overlay.dart';
 
 class StaffDashboardScreen extends StatefulWidget {
   const StaffDashboardScreen({super.key});
@@ -46,6 +50,13 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   Map<String, dynamic> _stats = {};
   String? _error;
   Worker? _hospitalWorker;
+  Worker? _tourReplayWorker;
+  bool _autoTourChecked = false;
+
+  final GlobalKey _tourDrawerKey = GlobalKey();
+  final GlobalKey _tourDrawerHeaderKey = GlobalKey();
+  final GlobalKey _tourDrawerMenuKey = GlobalKey();
+  final GlobalKey _tourBottomNavKey = GlobalKey();
 
   @override
   void initState() {
@@ -53,13 +64,88 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     _hospitalWorker = ever(_auth.hospitalSwitchVersion, (_) {
       if (mounted) unawaited(_loadDashboard());
     });
+    _tourReplayWorker = ever(AppTourService.replayNonce, (_) {
+      if (mounted) unawaited(_startTour(markCompleted: true));
+    });
     _loadDashboard();
   }
 
   @override
   void dispose() {
     _hospitalWorker?.dispose();
+    _tourReplayWorker?.dispose();
     super.dispose();
+  }
+
+  Future<void> _maybeStartTour() async {
+    if (!mounted || _isLoading) return;
+    final pendingReplay = AppTourService.consumePendingReplay(_auth);
+    if (!pendingReplay) {
+      if (_autoTourChecked) return;
+      _autoTourChecked = true;
+      if (!AppTourService.shouldAutoStart(_auth)) return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+        unawaited(_startTour(markCompleted: true));
+      }
+    });
+  }
+
+  Future<void> _openDrawerForTour() async {
+    final state = _scaffoldKey.currentState;
+    if (state == null || state.isDrawerOpen) return;
+    state.openDrawer();
+    await Future<void>.delayed(const Duration(milliseconds: 280));
+  }
+
+  Future<void> _closeDrawerForTour() async {
+    final state = _scaffoldKey.currentState;
+    if (state == null || !state.isDrawerOpen) return;
+    state.closeDrawer();
+    await Future<void>.delayed(const Duration(milliseconds: 240));
+  }
+
+  Future<void> _startTour({required bool markCompleted}) async {
+    if (!mounted || AppTourService.isTourActive) return;
+    if (_selectedTab != 0) {
+      setState(() => _selectedTab = 0);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
+    final user = _auth.currentUser;
+    final categoryName = _auth.staffCategoryName.isNotEmpty
+        ? _auth.staffCategoryName
+        : 'Staff Member';
+    final navItems = RoleBasedNavigation.getNavigationItemsForUser(
+      roleId: user?.roleId ?? AppConstants.roleIdStaff,
+      staffCategoryId: _auth.effectiveStaffCategoryId,
+      isOwner: _auth.isOwner,
+      rolePermissions: user?.rolePermissions,
+      staffPermissions: user?.permissions,
+      isAdminStaff: _auth.isAdminStaff,
+    ).where((item) => item.route != AppConstants.staffDashboard).toList();
+    final visibleTabs = _buildStaffTabs(navItems)
+        .map((t) => (label: t.label, route: t.route))
+        .toList();
+
+    final steps = RoleTourDefinitions.staffSteps(
+      categoryName: categoryName,
+      visibleTabs: visibleTabs,
+      drawerButtonKey: _tourDrawerKey,
+      drawerHeaderKey: _tourDrawerHeaderKey,
+      drawerMenuKey: _tourDrawerMenuKey,
+      bottomNavKey: _tourBottomNavKey,
+      openDrawer: _openDrawerForTour,
+      closeDrawer: _closeDrawerForTour,
+    );
+    await AppTourOverlay.show(
+      context,
+      tourKey: AppTourService.tourKeyFor(_auth),
+      steps: steps,
+      markCompletedOnClose: markCompleted,
+      onClose: _closeDrawerForTour,
+    );
   }
 
   bool _isPureDark(BuildContext context) {
@@ -291,6 +377,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           _isLoading = false;
           _timelineReloadToken++;
         });
+        unawaited(_maybeStartTour());
       }
     }
   }
@@ -325,43 +412,49 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
       return Scaffold(
         key: _scaffoldKey,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        drawer: const RoleBasedDrawer(),
+        drawer: RoleBasedDrawer(
+          tourHeaderKey: _tourDrawerHeaderKey,
+          tourMenuKey: _tourDrawerMenuKey,
+        ),
         floatingActionButton: const FloatingCopilotFab(
           circular: true,
           dockAware: true,
           label: 'Ask AI',
         ),
         bottomNavigationBar: tabs.length >= 2
-            ? HospitalBottomNavBar(
-                selectedIndex: safeTabIndex,
-                onDestinationSelected: (idx) {
-                  HapticUtils.selection();
-                  if (idx == 0) {
-                    setState(() {
-                      _selectedTab = 0;
-                      _visitedTabs.add(0);
-                    });
-                    return;
-                  }
-                  final targetRoute = tabs[idx].route;
-                  if (_buildEmbeddedPageForRoute(targetRoute) != null) {
-                    setState(() {
-                      _selectedTab = idx;
-                      _visitedTabs.add(idx);
-                    });
-                  } else {
-                    Get.toNamed(targetRoute);
-                  }
-                },
-                destinations: tabs
-                    .map(
-                      (t) => NavigationDestination(
-                        icon: Icon(t.icon),
-                        selectedIcon: Icon(t.selectedIcon),
-                        label: t.label,
-                      ),
-                    )
-                    .toList(),
+            ? KeyedSubtree(
+                key: _tourBottomNavKey,
+                child: HospitalBottomNavBar(
+                  selectedIndex: safeTabIndex,
+                  onDestinationSelected: (idx) {
+                    HapticUtils.selection();
+                    if (idx == 0) {
+                      setState(() {
+                        _selectedTab = 0;
+                        _visitedTabs.add(0);
+                      });
+                      return;
+                    }
+                    final targetRoute = tabs[idx].route;
+                    if (_buildEmbeddedPageForRoute(targetRoute) != null) {
+                      setState(() {
+                        _selectedTab = idx;
+                        _visitedTabs.add(idx);
+                      });
+                    } else {
+                      Get.toNamed(targetRoute);
+                    }
+                  },
+                  destinations: tabs
+                      .map(
+                        (t) => NavigationDestination(
+                          icon: Icon(t.icon),
+                          selectedIcon: Icon(t.selectedIcon),
+                          label: t.label,
+                        ),
+                      )
+                      .toList(),
+                ),
               )
             : null,
         body: Column(
@@ -431,7 +524,10 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
         surfaceTintColor: Colors.transparent,
         leadingWidth: AppLogoDrawerButton.barLeadingWidth,
         titleSpacing: AppLogoDrawerButton.barTitleSpacing,
-        leading: AppLogoDrawerButton(onPressed: _openDrawer),
+        leading: KeyedSubtree(
+          key: _tourDrawerKey,
+          child: AppLogoDrawerButton(onPressed: _openDrawer),
+        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -582,7 +678,8 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               ClinicalActivityTimeline(
                 mode: ClinicalTimelineMode.staff,
                 title: 'Clinic Operations Timeline',
-                subtitle: 'Live patient visits, lab cases, sterilization & audit activity',
+                subtitle:
+                    'Live patient visits, lab cases, sterilization & audit activity',
                 allowAppointments: allowAppointments,
                 reloadToken: _timelineReloadToken,
               ),
@@ -750,33 +847,55 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                   ],
                 ),
                 const SizedBox(height: 14),
-                Text(
-                  'Welcome, $cleanName',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const SizedBox(height: 4),
                 Row(
                   children: [
-                    Icon(
-                      Icons.local_hospital_outlined,
-                      size: 14,
-                      color: Colors.white.withValues(alpha: 0.85),
+                    AppAvatar(
+                      imageUrl: _auth.activeProfileImage,
+                      name: cleanName,
+                      size: 46,
+                      enablePreview: true,
+                      backgroundColor: Colors.white.withValues(alpha: 0.2),
+                      foregroundColor: Colors.white,
+                      borderColor: Colors.white.withValues(alpha: 0.4),
+                      borderWidth: 1.5,
                     ),
-                    const SizedBox(width: 5),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        hospitalName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.88),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Welcome, $cleanName',
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.local_hospital_outlined,
+                                size: 14,
+                                color: Colors.white.withValues(alpha: 0.85),
+                              ),
+                              const SizedBox(width: 5),
+                              Expanded(
+                                child: Text(
+                                  hospitalName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.88),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ],

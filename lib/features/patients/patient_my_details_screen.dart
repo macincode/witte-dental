@@ -13,6 +13,7 @@ import '../../core/utils/treatment_formatter.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../dicom/presentation/widgets/dicom_viewer_sheet.dart';
 import '../phase2/presentation/widgets/lab_case_attachments_sheet.dart';
+import '../shared/widgets/app_avatar.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/medical_reports_section.dart';
 import '../shared/widgets/role_based_drawer.dart';
@@ -760,20 +761,16 @@ class _PatientMyDetailsScreenState extends State<PatientMyDetailsScreen>
             children: [
               Row(
                 children: [
-                  Container(
-                    width: 38,
-                    height: 38,
-                    decoration: BoxDecoration(
-                      color: scheme.primary.withValues(
-                        alpha: pureDark ? 0.2 : 0.12,
-                      ),
-                      borderRadius: BorderRadius.circular(11),
+                  AppAvatar(
+                    imageUrl: _profile['image'] ?? _auth.activeProfileImage,
+                    name: _fullName,
+                    size: 42,
+                    borderRadius: 11,
+                    enablePreview: true,
+                    backgroundColor: scheme.primary.withValues(
+                      alpha: pureDark ? 0.2 : 0.12,
                     ),
-                    child: Icon(
-                      Icons.badge_outlined,
-                      color: scheme.primary,
-                      size: 19,
-                    ),
+                    foregroundColor: scheme.primary,
                   ),
                   const SizedBox(width: 10),
                   Expanded(

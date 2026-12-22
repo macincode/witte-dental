@@ -9,6 +9,7 @@ import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_doctor_controller.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/phase2/presentation/widgets/doctor_credentials_sheet.dart';
+import 'package:witte_dental_pms/features/shared/widgets/app_avatar.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
 import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
@@ -89,6 +90,7 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
       subtitle: (doctor['department_name'] ?? 'General Dentistry').toString(),
       badge: isActive ? 'Active' : 'Inactive',
       icon: Icons.medical_services_rounded,
+      imageUrl: doctor['image']?.toString(),
       fields: [
         HospitalDetailField(
           label: 'Employee Number',
@@ -114,6 +116,23 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
           label: 'Email Address',
           value: (doctor['email'] ?? '').toString(),
           icon: Icons.email_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Gender',
+          value: (doctor['gender'] ?? '').toString(),
+          icon: Icons.wc_rounded,
+        ),
+        HospitalDetailField(
+          label: 'Experience',
+          value: (doctor['experience'] ?? '').toString().trim().isNotEmpty
+              ? '${doctor['experience']} yrs'
+              : '',
+          icon: Icons.work_history_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Address',
+          value: (doctor['address'] ?? '').toString(),
+          icon: Icons.location_on_outlined,
         ),
       ],
       actions: [
@@ -855,13 +874,6 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
     ];
     final accent = accents[index % accents.length];
 
-    final cleanForInitial = doctorName
-        .replaceFirst(RegExp(r'^dr\.?\s*', caseSensitive: false), '')
-        .trim();
-    final initial = cleanForInitial.isNotEmpty
-        ? cleanForInitial[0].toUpperCase()
-        : 'D';
-
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
@@ -888,27 +900,17 @@ class _DoctorlistManagementState extends State<DoctorlistManagement> {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: isDark ? 0.18 : 0.12),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: accent.withValues(alpha: 0.28),
-                        ),
+                    AppAvatar(
+                      imageUrl: doctor['image'],
+                      name: doctorName,
+                      size: 42,
+                      backgroundColor: accent.withValues(
+                        alpha: isDark ? 0.18 : 0.12,
                       ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        initial,
-                        style: TextStyle(
-                          color: isDark
-                              ? Color.lerp(accent, Colors.white, 0.25)
-                              : accent,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
-                        ),
-                      ),
+                      foregroundColor: isDark
+                          ? Color.lerp(accent, Colors.white, 0.25)
+                          : accent,
+                      borderColor: accent.withValues(alpha: 0.28),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -1228,6 +1230,9 @@ class AddDoctorHelper {
             ? doctorCtrl.departments.first['id']?.toString() ?? '1'
             : '1');
     var selectedGender = doctorData?['gender']?.toString();
+    Uint8List? pickedImageBytes;
+    String? pickedImageBase64;
+    var photoRemoved = false;
     var submitting = false;
     var showPassword = false;
     var showConfirmPassword = false;
@@ -1332,6 +1337,11 @@ class AddDoctorHelper {
                 'experience': experienceController.text.trim(),
                 'awards_achievements': awardsController.text.trim(),
                 'journey': journeyController.text.trim(),
+                if (pickedImageBase64 != null)
+                  'image': pickedImageBase64
+                else if (!photoRemoved &&
+                    (doctorData['image'] ?? '').toString().trim().isNotEmpty)
+                  'image': doctorData['image'].toString().trim(),
               };
 
               final ok = await doctorCtrl.updateDoctorData(updatedData);
@@ -1364,6 +1374,7 @@ class AddDoctorHelper {
                 'journey': journeyController.text.trim(),
                 'password': passwordController.text,
                 'confirm_password': confirmPasswordController.text,
+                if (pickedImageBase64 != null) 'image': pickedImageBase64,
               };
               final ok = await doctorCtrl.addDoctorData(addData);
               if (ok && ctx.mounted) {
@@ -1384,6 +1395,32 @@ class AddDoctorHelper {
             body: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Center(
+                  child: ProfilePhotoPicker(
+                    displayName:
+                        '${firstNameController.text.trim()} ${surnameController.text.trim()}'
+                            .trim(),
+                    existingImageUrl: doctorData?['image']?.toString(),
+                    pickedBytes: pickedImageBytes,
+                    removed: photoRemoved,
+                    size: 80,
+                    onImagePicked: (bytes, b64) {
+                      setModalState(() {
+                        pickedImageBytes = bytes;
+                        pickedImageBase64 = b64;
+                        photoRemoved = false;
+                      });
+                    },
+                    onImageRemoved: () {
+                      setModalState(() {
+                        pickedImageBytes = null;
+                        pickedImageBase64 = null;
+                        photoRemoved = true;
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
                 const HospitalFormSectionHeader(
                   title: 'Basic Information',
                   icon: Icons.person_outline_rounded,

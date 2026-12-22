@@ -21,10 +21,13 @@ import '../../core/utils/haptic_utils.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
 import '../patients/patient_profile_edit_sheet.dart';
 import '../phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
+import '../shared/widgets/app_avatar.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 import '../shared/widgets/theme_aware_app_bar.dart';
+import '../tour/services/app_tour_service.dart';
 import 'legal_document_screen.dart';
+import 'widgets/profile_edit_sheet.dart';
 import 'widgets/totp_qr_card.dart';
 
 class ProfileSecurityScreen extends StatefulWidget {
@@ -81,6 +84,7 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
       _pushEnabled = true;
     }
     _security.refreshBiometricCapabilities();
+    _auth.fetchCurrentUserProfile();
     _loadPatientProfile();
     _loadSecuritySettings();
   }
@@ -105,6 +109,7 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
   Future<void> _refreshAll() async {
     await Future.wait([
       _security.refreshBiometricCapabilities(),
+      _auth.fetchCurrentUserProfile(),
       _loadPatientProfile(),
       _loadSecuritySettings(),
     ]);
@@ -575,8 +580,39 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
         if (sName.isNotEmpty) return sName;
       }
     }
+    final prof = _auth.userProfile;
+    final pFirst = (prof['first_name'] ?? '').toString().trim();
+    final pSurname = (prof['surname'] ?? '').toString().trim();
+    final pCombined = '$pFirst $pSurname'.trim();
+    if (pCombined.isNotEmpty) return pCombined;
+    final pName = (prof['name'] ?? '').toString().trim();
+    if (pName.isNotEmpty) return pName;
     final userName = (_auth.currentUser?.name ?? '').trim();
     return userName.isNotEmpty ? userName : 'User';
+  }
+
+  void _openEditProfileSheet() {
+    HapticUtils.light();
+    if (_auth.isPatient) {
+      PatientProfileEditSheet.show(
+        context,
+        initialProfile: _patientProfile,
+        onSaved: (updated) {
+          if (mounted) {
+            setState(() => _patientProfile = updated);
+          }
+        },
+      );
+      return;
+    }
+
+    ProfileEditSheet.show(
+      context,
+      initialProfile: _auth.userProfile,
+      onSaved: (_) {
+        if (mounted) setState(() {});
+      },
+    );
   }
 
   @override
@@ -599,13 +635,6 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
     final activeBranch = (_auth.currentHospital?['name'] ?? '')
         .toString()
         .trim();
-    final displayName = _resolvedDisplayName();
-    final email = _displayVal(
-      _auth.isPatient ? (_patientProfile['email'] ?? user?.email) : user?.email,
-    );
-    final phone = _displayVal(
-      _auth.isPatient ? (_patientProfile['phone'] ?? user?.phone) : user?.phone,
-    );
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -635,32 +664,70 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
           ),
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
           children: [
-            _buildAccountSummaryCard(
-              context,
-              displayName: displayName,
-              email: email,
-              phone: phone,
-              staffCategory: _auth.staffCategoryName,
-              cardColor: cardColor,
-              borderColor: borderColor,
-              pureDark: pureDark,
-            ),
+            Obx(() {
+              final reactiveUser = _auth.currentUser;
+              final reactiveProfile = _auth.userProfile;
+              final reactiveName = _resolvedDisplayName();
+              final reactiveEmail = _displayVal(
+                _auth.isPatient
+                    ? (_patientProfile['email'] ?? reactiveUser?.email)
+                    : (reactiveProfile['email'] ?? reactiveUser?.email),
+              );
+              final reactivePhone = _displayVal(
+                _auth.isPatient
+                    ? (_patientProfile['phone'] ?? reactiveUser?.phone)
+                    : (reactiveProfile['phone'] ?? reactiveUser?.phone),
+              );
+              final activePhoto = _auth.isPatient
+                  ? (_patientProfile['image'] ?? _auth.activeProfileImage)
+                  : _auth.activeProfileImage;
 
-            if (roleId == AppConstants.roleIdPatient) ...[
-              const SizedBox(height: 20),
-              const HospitalSectionHeader(
-                title: 'Personal & Emergency Details',
-                subtitle: 'Contact details on file for your care team',
-              ),
-              const SizedBox(height: 10),
-              _buildPatientDetailsCard(
-                context,
-                cardColor: cardColor,
-                borderColor: borderColor,
-                mutedSurface: mutedSurface,
-                pureDark: pureDark,
-              ),
-            ],
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildAccountSummaryCard(
+                    context,
+                    displayName: reactiveName,
+                    email: reactiveEmail,
+                    phone: reactivePhone,
+                    imageUrl: activePhoto,
+                    staffCategory: _auth.staffCategoryName,
+                    cardColor: cardColor,
+                    borderColor: borderColor,
+                    pureDark: pureDark,
+                  ),
+                  if (roleId == AppConstants.roleIdPatient) ...[
+                    const SizedBox(height: 20),
+                    const HospitalSectionHeader(
+                      title: 'Personal & Emergency Details',
+                      subtitle: 'Contact details on file for your care team',
+                    ),
+                    const SizedBox(height: 10),
+                    _buildPatientDetailsCard(
+                      context,
+                      cardColor: cardColor,
+                      borderColor: borderColor,
+                      mutedSurface: mutedSurface,
+                      pureDark: pureDark,
+                    ),
+                  ] else ...[
+                    const SizedBox(height: 20),
+                    const HospitalSectionHeader(
+                      title: 'Personal Information',
+                      subtitle: 'Profile photo, contact & clinical details',
+                    ),
+                    const SizedBox(height: 10),
+                    _buildGeneralProfileDetailsCard(
+                      context,
+                      profile: reactiveProfile,
+                      cardColor: cardColor,
+                      borderColor: borderColor,
+                      pureDark: pureDark,
+                    ),
+                  ],
+                ],
+              );
+            }),
 
             const SizedBox(height: 20),
             const HospitalSectionHeader(
@@ -723,6 +790,7 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
     required String displayName,
     required String email,
     required String phone,
+    required dynamic imageUrl,
     required String staffCategory,
     required Color cardColor,
     required Color borderColor,
@@ -741,14 +809,15 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              color: scheme.primary.withValues(alpha: pureDark ? 0.22 : 0.12),
-              shape: BoxShape.circle,
+          AppAvatar(
+            imageUrl: imageUrl,
+            name: displayName,
+            size: 56,
+            enablePreview: true,
+            backgroundColor: scheme.primary.withValues(
+              alpha: pureDark ? 0.22 : 0.12,
             ),
-            child: Icon(Icons.person_rounded, color: scheme.primary, size: 24),
+            foregroundColor: scheme.primary,
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -828,6 +897,149 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
               ],
             ),
           ),
+          const SizedBox(width: 8),
+          FilledButton.tonalIcon(
+            onPressed: _openEditProfileSheet,
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            icon: const Icon(Icons.edit_outlined, size: 15),
+            label: const Text(
+              'Edit',
+              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGeneralProfileDetailsCard(
+    BuildContext context, {
+    required Map<String, dynamic> profile,
+    required Color cardColor,
+    required Color borderColor,
+    required bool pureDark,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final user = _auth.currentUser;
+    final firstName = _displayVal(profile['first_name'] ?? user?.name);
+    final surname = _displayVal(profile['surname']);
+    final dob = _displayVal(profile['dob']);
+    final age = _displayVal(profile['age']);
+    final gender = _displayVal(profile['gender']);
+    final qualification = _displayVal(profile['qualification']);
+    final address = _displayVal(profile['address']);
+    final specialist = _displayVal(profile['specialist']);
+    final experience = _displayVal(profile['experience']);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _TonalIconBadge(
+                icon: Icons.badge_outlined,
+                color: scheme.primary,
+                pureDark: pureDark,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Profile Details',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      'Visible across clinic directories',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              // FilledButton.tonalIcon(
+              //   onPressed: _openEditProfileSheet,
+              //   style: FilledButton.styleFrom(
+              //     padding: const EdgeInsets.symmetric(
+              //       horizontal: 12,
+              //       vertical: 8,
+              //     ),
+              //     shape: RoundedRectangleBorder(
+              //       borderRadius: BorderRadius.circular(12),
+              //     ),
+              //   ),
+              //   icon: const Icon(Icons.edit_outlined, size: 16),
+              //   label: const Text(
+              //     'Edit',
+              //     style: TextStyle(fontWeight: FontWeight.w700),
+              //   ),
+              // ),
+            ],
+          ),
+          Divider(height: 22, color: borderColor.withValues(alpha: 0.7)),
+          _profileInfoRow(
+            context,
+            icon: Icons.person_outline_rounded,
+            label: 'Name',
+            value: surname != '-' ? '$firstName $surname' : firstName,
+          ),
+          const SizedBox(height: 10),
+          _profileInfoRow(
+            context,
+            icon: Icons.cake_outlined,
+            label: 'Date of Birth & Age',
+            value: dob != '-' || age != '-'
+                ? '${dob != '-' ? dob : 'Not added'}${age != '-' ? ' ($age yrs)' : ''}'
+                : '-',
+          ),
+          const SizedBox(height: 10),
+          _profileInfoRow(
+            context,
+            icon: Icons.wc_rounded,
+            label: 'Gender',
+            value: gender,
+          ),
+          const SizedBox(height: 10),
+          _profileInfoRow(
+            context,
+            icon: Icons.school_outlined,
+            label: 'Qualification',
+            value: qualification,
+          ),
+          if (specialist != '-') ...[
+            const SizedBox(height: 10),
+            _profileInfoRow(
+              context,
+              icon: Icons.star_outline_rounded,
+              label: 'Specialist',
+              value: experience != '-'
+                  ? '$specialist • $experience yrs'
+                  : specialist,
+            ),
+          ],
+          const SizedBox(height: 10),
+          _profileInfoRow(
+            context,
+            icon: Icons.home_outlined,
+            label: 'Address',
+            value: address,
+          ),
         ],
       ),
     );
@@ -905,23 +1117,6 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
-                ),
-              ),
-              FilledButton.tonalIcon(
-                onPressed: openEditSheet,
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                icon: const Icon(Icons.edit_outlined, size: 16),
-                label: const Text(
-                  'Edit',
-                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ],
@@ -1306,6 +1501,44 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
                 const SizedBox(height: 12),
                 const HospitalThemeModePicker(),
               ],
+            ),
+          ),
+          Divider(height: 1, color: dividerColor),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 6,
+            ),
+            leading: _TonalIconBadge(
+              icon: Icons.explore_outlined,
+              color: AppTheme.tealAccent,
+              pureDark: pureDark,
+            ),
+            title: const Text(
+              'Interactive App Tour',
+              style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5),
+            ),
+            subtitle: const Text('Replay the guided feature tour for your role'),
+            trailing: FilledButton.tonalIcon(
+              onPressed: () {
+                HapticUtils.selection();
+                AppTourService.requestReplay(_auth);
+              },
+              style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                minimumSize: Size.zero,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(11),
+                ),
+              ),
+              icon: const Icon(Icons.play_arrow_rounded, size: 17),
+              label: const Text(
+                'Start',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
             ),
           ),
         ],

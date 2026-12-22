@@ -5,7 +5,9 @@ import 'package:witte_dental_pms/core/constants/app_constants.dart';
 import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/core/utils/haptic_utils.dart';
+
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_staff_controller.dart';
+import 'package:witte_dental_pms/features/shared/widgets/app_avatar.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
 import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
@@ -79,6 +81,7 @@ class _StafflistManagementState extends State<StafflistManagement> {
       subtitle: (s['staff_category'] ?? 'Staff').toString(),
       badge: isActive ? 'Active' : 'Inactive',
       icon: Icons.badge_rounded,
+      imageUrl: s['image']?.toString(),
       fields: [
         HospitalDetailField(
           label: 'Employee Number',
@@ -841,7 +844,6 @@ class _StafflistManagementState extends State<StafflistManagement> {
       AppTheme.secondaryColor,
     ];
     final accent = accents[index % accents.length];
-    final initial = staffName.isNotEmpty ? staffName[0].toUpperCase() : 'S';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -869,27 +871,18 @@ class _StafflistManagementState extends State<StafflistManagement> {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: accent.withValues(alpha: isDark ? 0.18 : 0.12),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: accent.withValues(alpha: 0.28),
-                        ),
+                    AppAvatar(
+                      imageUrl: staff['image']?.toString(),
+                      name: staffName.isNotEmpty ? staffName : 'S',
+                      size: 42,
+                      backgroundColor: accent.withValues(
+                        alpha: isDark ? 0.18 : 0.12,
                       ),
-                      child: Text(
-                        initial,
-                        style: TextStyle(
-                          color: isDark
-                              ? Color.lerp(accent, Colors.white, 0.25)
-                              : accent,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
-                        ),
-                      ),
+                      foregroundColor: isDark
+                          ? Color.lerp(accent, Colors.white, 0.25)
+                          : accent,
+                      borderColor: accent.withValues(alpha: 0.28),
+                      fontSize: 16,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -1064,6 +1057,10 @@ class AddStaffHelper {
     var showPassword = false;
     var showConfirmPassword = false;
     final isEdit = staffData != null;
+    Uint8List? pickedPhotoBytes;
+    String? pickedPhotoBase64;
+    var photoRemoved = false;
+    final existingImage = (staffData?['image'] ?? '').toString();
 
     return showModalBottomSheet<void>(
       context: context,
@@ -1134,6 +1131,12 @@ class AddStaffHelper {
               'gender': selectedGender,
               'qualification': qualificationController.text.trim(),
               'address': addressController.text.trim(),
+              if (pickedPhotoBase64 != null)
+                'image': pickedPhotoBase64
+              else if (isEdit && photoRemoved)
+                'image': ''
+              else if (isEdit && existingImage.isNotEmpty)
+                'image': existingImage,
               if (!isEdit) ...{
                 'password': passwordController.text,
                 'confirm_password': confirmPasswordController.text,
@@ -1160,6 +1163,35 @@ class AddStaffHelper {
             body: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Center(
+                  child: ProfilePhotoPicker(
+                    displayName:
+                        '${firstNameController.text} ${surnameController.text}'
+                            .trim()
+                            .isNotEmpty
+                        ? '${firstNameController.text} ${surnameController.text}'
+                              .trim()
+                        : 'Staff Member',
+                    existingImageUrl: existingImage,
+                    pickedBytes: pickedPhotoBytes,
+                    removed: photoRemoved,
+                    onImagePicked: (bytes, base64Uri) {
+                      setModalState(() {
+                        pickedPhotoBytes = bytes;
+                        pickedPhotoBase64 = base64Uri;
+                        photoRemoved = false;
+                      });
+                    },
+                    onImageRemoved: () {
+                      setModalState(() {
+                        pickedPhotoBytes = null;
+                        pickedPhotoBase64 = null;
+                        photoRemoved = true;
+                      });
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
                 const HospitalFormSectionHeader(
                   title: 'Personal Details',
                   icon: Icons.person_outline_rounded,

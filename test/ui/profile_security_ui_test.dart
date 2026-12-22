@@ -16,6 +16,7 @@ import 'package:witte_dental_pms/features/auth/data/models/user_model.dart';
 import 'package:witte_dental_pms/features/auth/domain/repositories/auth_repository.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
 import 'package:witte_dental_pms/features/settings/profile_security_screen.dart';
+import 'package:witte_dental_pms/features/shared/widgets/app_avatar.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
 import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
@@ -340,10 +341,12 @@ void main() {
         twoFactorEnabled: true,
       );
 
-      expect(find.text('Dr. Karthik Rao'), findsOneWidget);
+      expect(find.text('Dr. Karthik Rao'), findsNWidgets(2));
       expect(find.text('Phone: 9876543210'), findsOneWidget);
       expect(find.text('ADMINISTRATOR'), findsNothing);
       expect(find.text('Witte Scanner Bottom Bar'), findsOneWidget);
+      expect(find.text('Profile Details'), findsOneWidget);
+      expect(find.text('Visible across clinic directories'), findsOneWidget);
       expect(find.text('Personal & Emergency Details'), findsNothing);
 
       await tester.scrollUntilVisible(
@@ -365,6 +368,90 @@ void main() {
       await tester.tap(find.text('Disable 2FA'));
       await tester.pumpAndSettle();
       expect(find.text('Disable Two-Factor Auth?'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Admin and Patient can open profile edit sheets with photo picker',
+    (tester) async {
+      await pumpProfileScreen(
+        tester,
+        theme: AppTheme.lightTheme,
+        patient: false,
+      );
+
+      final editButtons = find.widgetWithText(FilledButton, 'Edit');
+      expect(editButtons, findsWidgets);
+      await tester.tap(editButtons.first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit Profile'), findsOneWidget);
+      expect(find.byType(ProfilePhotoPicker), findsOneWidget);
+      expect(find.text('Save Changes'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Profile'), findsNothing);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      Get.reset();
+
+      await pumpProfileScreen(
+        tester,
+        theme: AppTheme.lightTheme,
+      );
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Edit').first);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Profile & Personal Info'), findsOneWidget);
+      expect(find.byType(ProfilePhotoPicker), findsOneWidget);
+      expect(find.text('Save Details'), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back_rounded), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('Profile & Personal Info'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'AppAvatar resolves backend image paths and decodes base64 data URIs',
+    (tester) async {
+      expect(resolveBackendImageUrl(null), isNull);
+      expect(resolveBackendImageUrl('   '), isNull);
+      expect(resolveBackendImageUrl('null'), isNull);
+      expect(
+        resolveBackendImageUrl('https://cdn.example.com/a.png'),
+        'https://cdn.example.com/a.png',
+      );
+      final expectedOrigin = ApiEndpoints.baseUrl.replaceFirst(
+        RegExp(r'/api/?$'),
+        '',
+      );
+      expect(
+        resolveBackendImageUrl('uploads/users/doc.png'),
+        '$expectedOrigin/uploads/users/doc.png',
+      );
+
+      const tinyPngDataUri =
+          'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Row(
+              children: [
+                AppAvatar(name: 'Karthik Rao', size: 48),
+                AppAvatar(imageUrl: tinyPngDataUri, name: 'Aarav', size: 48),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('K'), findsOneWidget);
+      expect(find.byType(Image), findsOneWidget);
     },
   );
 }

@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:dio/dio.dart' show Options;
 import 'package:flutter/material.dart';
@@ -19,11 +21,15 @@ import 'package:witte_dental_pms/features/dashboard/presentation/screens/hospita
 import 'package:witte_dental_pms/features/dashboard/presentation/widgets/appointment_calendar_card.dart';
 import 'package:witte_dental_pms/features/phase2/presentation/widgets/witte_copilot_scanner_widgets.dart';
 import 'package:witte_dental_pms/features/shared/widgets/admin_bottom_nav.dart';
+import 'package:witte_dental_pms/features/shared/widgets/app_avatar.dart';
 import 'package:witte_dental_pms/features/shared/widgets/clinical_activity_timeline.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/network_aware_widget.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
 import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
+import 'package:witte_dental_pms/features/tour/data/role_tour_definitions.dart';
+import 'package:witte_dental_pms/features/tour/services/app_tour_service.dart';
+import 'package:witte_dental_pms/features/tour/widgets/app_tour_overlay.dart';
 
 class AdminHomeScreen extends StatefulWidget {
   const AdminHomeScreen({super.key});
@@ -34,6 +40,7 @@ class AdminHomeScreen extends StatefulWidget {
 
 class _AdminHomeScreenState extends State<AdminHomeScreen> {
   final authController = Get.find<AuthController>();
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   DateTime? _lastBackPressed;
 
   bool _loadingCalendarStats = false;
@@ -43,6 +50,13 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
   String? _loadedHospitalName;
   int _timelineReloadToken = 0;
   Worker? _hospitalSwitchWorker;
+  Worker? _tourReplayWorker;
+  bool _autoTourChecked = false;
+
+  final GlobalKey _tourDrawerKey = GlobalKey();
+  final GlobalKey _tourDrawerHeaderKey = GlobalKey();
+  final GlobalKey _tourDrawerMenuKey = GlobalKey();
+  final GlobalKey _tourBottomNavKey = GlobalKey();
 
   @override
   void initState() {
@@ -56,16 +70,70 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
         _loadActiveBranchOverview();
       }
     });
+    _tourReplayWorker = ever(AppTourService.replayNonce, (_) {
+      if (mounted) unawaited(_startTour(markCompleted: true));
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await authController.loadAdminDashboard();
       await _loadActiveBranchOverview();
+      if (mounted) unawaited(_maybeStartTour());
     });
   }
 
   @override
   void dispose() {
     _hospitalSwitchWorker?.dispose();
+    _tourReplayWorker?.dispose();
     super.dispose();
+  }
+
+  Future<void> _maybeStartTour() async {
+    if (!mounted || authController.adminDashboard == null) return;
+    final pendingReplay = AppTourService.consumePendingReplay(authController);
+    if (!pendingReplay) {
+      if (_autoTourChecked) return;
+      _autoTourChecked = true;
+      if (!AppTourService.shouldAutoStart(authController)) return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? true)) {
+        unawaited(_startTour(markCompleted: true));
+      }
+    });
+  }
+
+  Future<void> _openDrawerForTour() async {
+    final state = _scaffoldKey.currentState;
+    if (state == null || state.isDrawerOpen) return;
+    state.openDrawer();
+    await Future<void>.delayed(const Duration(milliseconds: 280));
+  }
+
+  Future<void> _closeDrawerForTour() async {
+    final state = _scaffoldKey.currentState;
+    if (state == null || !state.isDrawerOpen) return;
+    state.closeDrawer();
+    await Future<void>.delayed(const Duration(milliseconds: 240));
+  }
+
+  Future<void> _startTour({required bool markCompleted}) async {
+    if (!mounted || AppTourService.isTourActive) return;
+    final steps = RoleTourDefinitions.adminSteps(
+      auth: authController,
+      drawerButtonKey: _tourDrawerKey,
+      drawerHeaderKey: _tourDrawerHeaderKey,
+      drawerMenuKey: _tourDrawerMenuKey,
+      bottomNavKey: _tourBottomNavKey,
+      openDrawer: _openDrawerForTour,
+      closeDrawer: _closeDrawerForTour,
+    );
+    await AppTourOverlay.show(
+      context,
+      tourKey: AppTourService.tourKeyFor(authController),
+      steps: steps,
+      markCompletedOnClose: markCompleted,
+      onClose: _closeDrawerForTour,
+    );
   }
 
   Future<void> _loadActiveBranchOverview({String? month}) async {
@@ -184,14 +252,22 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       },
       child: NetworkAwareWidget(
         child: Scaffold(
+          key: _scaffoldKey,
           backgroundColor: theme.scaffoldBackgroundColor,
-          drawer: const RoleBasedDrawer(),
+          drawer: RoleBasedDrawer(
+            tourHeaderKey: _tourDrawerHeaderKey,
+            tourMenuKey: _tourDrawerMenuKey,
+          ),
           floatingActionButton: const FloatingCopilotFab(
             circular: true,
             dockAware: true,
             label: 'Ask AI',
           ),
-          bottomNavigationBar: AdminBottomNavBar.forCurrentUser(),
+          bottomNavigationBar: () {
+            final nav = AdminBottomNavBar.forCurrentUser();
+            if (nav == null) return null;
+            return KeyedSubtree(key: _tourBottomNavKey, child: nav);
+          }(),
           body: Column(
             children: [
               Expanded(
@@ -355,7 +431,10 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
       iconTheme: IconThemeData(color: colorScheme.onSurface),
       leadingWidth: AppLogoDrawerButton.barLeadingWidth,
       titleSpacing: AppLogoDrawerButton.barTitleSpacing,
-      leading: AppLogoDrawerButton.auto(context),
+      leading: KeyedSubtree(
+        key: _tourDrawerKey,
+        child: AppLogoDrawerButton.auto(context),
+      ),
       title: Obx(() {
         final activeBranch = (authController.currentHospital?['name'] ?? '')
             .toString()
@@ -515,6 +594,18 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                   letterSpacing: -0.4,
                   color: colorScheme.onSurface,
                 ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            GestureDetector(
+              onTap: () {
+                HapticUtils.selection();
+                Get.toNamed(AppConstants.profileSecurityRoute);
+              },
+              child: AppAvatar(
+                imageUrl: authController.activeProfileImage,
+                name: displayName,
+                size: 42,
               ),
             ),
           ],

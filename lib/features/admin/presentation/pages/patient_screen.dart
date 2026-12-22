@@ -9,6 +9,7 @@ import 'package:witte_dental_pms/features/admin/presentation/pages/admin_patient
 import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/patient_list_management.dart';
 import 'package:witte_dental_pms/features/shared/widgets/admin_bottom_nav.dart';
+import 'package:witte_dental_pms/features/shared/widgets/app_avatar.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
 import 'package:witte_dental_pms/features/shared/widgets/theme_aware_app_bar.dart';
@@ -332,7 +333,6 @@ class _PatientScreenState extends State<PatientScreen> {
         : (statusRaw == 1 || statusRaw == '1' || statusRaw == true
               ? 'Active'
               : 'Inactive');
-    final initial = name.isNotEmpty ? name[0].toUpperCase() : 'P';
     final accent = gender.toLowerCase() == 'female'
         ? AppTheme.tertiaryColor
         : AppTheme.tealAccent;
@@ -361,25 +361,15 @@ class _PatientScreenState extends State<PatientScreen> {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: isDark ? 0.18 : 0.12),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: accent.withValues(alpha: 0.25)),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    initial,
-                    style: TextStyle(
-                      color: isDark
-                          ? Color.lerp(accent, Colors.white, 0.25)
-                          : accent,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                    ),
-                  ),
+                AppAvatar(
+                  imageUrl: p['image'],
+                  name: name,
+                  size: 42,
+                  backgroundColor: accent.withValues(alpha: isDark ? 0.18 : 0.12),
+                  foregroundColor: isDark
+                      ? Color.lerp(accent, Colors.white, 0.25)
+                      : accent,
+                  borderColor: accent.withValues(alpha: 0.25),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

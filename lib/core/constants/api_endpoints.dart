@@ -7,6 +7,7 @@ class ApiEndpoints {
 
   // Auth & App Config
   static const String appVersion = '/app-version';
+  static const String currentUser = '/user';
   static const String enhancedLogin = '/enhanced/login';
   static const String checkPatientMobile = '/check_patient_mobile';
   static const String superAdminLogin = '/superadmin/login';

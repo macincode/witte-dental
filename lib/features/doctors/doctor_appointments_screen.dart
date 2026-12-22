@@ -10,6 +10,7 @@ import '../../core/utils/haptic_utils.dart';
 import '../../core/utils/treatment_formatter.dart';
 import '../admin/presentation/pages/admin_patient_detail_screen.dart';
 import '../auth/presentation/controllers/auth_controller.dart';
+import '../shared/widgets/app_avatar.dart';
 import '../shared/widgets/hospital_ui.dart';
 import '../shared/widgets/role_based_drawer.dart';
 import '../shared/widgets/theme_aware_app_bar.dart';
@@ -702,6 +703,7 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
             : 'Scheduled Consultation',
         badge: status,
         icon: Icons.event_available_rounded,
+        imageUrl: (appt['image'] ?? appt['patient_image'])?.toString(),
         fields: [
           HospitalDetailField(
             label: 'Treatment / Procedure',
@@ -745,6 +747,7 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
                       'phone': appt['patient_phone'] ?? appt['phone'] ?? '',
                       'global_patient_id': appt['global_patient_id'] ?? '',
                       'patient_reg_no': appt['patient_reg_no'] ?? '',
+                      'image': appt['image'] ?? appt['patient_image'] ?? '',
                     },
                   ),
                 );
@@ -831,6 +834,14 @@ class _DoctorAppointmentsScreenState extends State<DoctorAppointmentsScreen> {
                   children: [
                     Row(
                       children: [
+                        AppAvatar(
+                          imageUrl: (appt['image'] ?? appt['patient_image'])
+                              ?.toString(),
+                          name: patient,
+                          size: 28,
+                          enablePreview: true,
+                        ),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             patient,

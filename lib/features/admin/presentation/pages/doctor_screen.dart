@@ -8,6 +8,7 @@ import 'package:witte_dental_pms/core/utils/treatment_formatter.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_doctor_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/doctor_list_management.dart';
+import 'package:witte_dental_pms/features/shared/widgets/app_avatar.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
 
@@ -50,6 +51,7 @@ class _DoctorScreenState extends State<DoctorScreen> {
       subtitle: (d['department_name'] ?? 'General Dentistry').toString(),
       badge: isActive ? 'Active' : 'Inactive',
       icon: Icons.medical_services_rounded,
+      imageUrl: d['image']?.toString(),
       fields: [
         HospitalDetailField(
           label: 'Employee Number',
@@ -75,6 +77,23 @@ class _DoctorScreenState extends State<DoctorScreen> {
           label: 'Email Address',
           value: (d['email'] ?? '').toString(),
           icon: Icons.email_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Gender',
+          value: (d['gender'] ?? '').toString(),
+          icon: Icons.wc_rounded,
+        ),
+        HospitalDetailField(
+          label: 'Experience',
+          value: (d['experience'] ?? '').toString().trim().isNotEmpty
+              ? '${d['experience']} yrs'
+              : '',
+          icon: Icons.work_history_outlined,
+        ),
+        HospitalDetailField(
+          label: 'Address',
+          value: (d['address'] ?? '').toString(),
+          icon: Icons.location_on_outlined,
         ),
       ],
       // actions: [
@@ -335,12 +354,6 @@ class _DoctorScreenState extends State<DoctorScreen> {
       AppTheme.secondaryColor,
     ];
     final accent = accents[index % accents.length];
-    final cleanInitial = name
-        .replaceFirst(RegExp(r'^dr\.?\s*', caseSensitive: false), '')
-        .trim();
-    final initial = cleanInitial.isNotEmpty
-        ? cleanInitial[0].toUpperCase()
-        : 'D';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -365,25 +378,16 @@ class _DoctorScreenState extends State<DoctorScreen> {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: isDark ? 0.18 : 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: accent.withValues(alpha: 0.28)),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    initial,
-                    style: TextStyle(
-                      color: isDark
-                          ? Color.lerp(accent, Colors.white, 0.25)
-                          : accent,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                    ),
-                  ),
+                AppAvatar(
+                  imageUrl: d['image'],
+                  name: name,
+                  size: 44,
+                  borderRadius: 12,
+                  backgroundColor: accent.withValues(alpha: isDark ? 0.18 : 0.12),
+                  foregroundColor: isDark
+                      ? Color.lerp(accent, Colors.white, 0.25)
+                      : accent,
+                  borderColor: accent.withValues(alpha: 0.28),
                 ),
                 const SizedBox(width: 12),
                 Expanded(

@@ -97,4 +97,30 @@ class User extends HiveObject {
 
   @HiveField(12)
   final List<String> permissions;
+
+  User copyWith({
+    String? name,
+    String? email,
+    String? phone,
+    String? image,
+    String? globalPatientId,
+    String? patientRegNo,
+    String? staffCategoryName,
+  }) {
+    return User(
+      id: id,
+      name: name ?? this.name,
+      email: email ?? this.email,
+      phone: phone ?? this.phone,
+      roleId: roleId,
+      staffCategoryId: staffCategoryId,
+      staffCategoryName: staffCategoryName ?? this.staffCategoryName,
+      hospitalId: hospitalId,
+      globalPatientId: globalPatientId ?? this.globalPatientId,
+      patientRegNo: patientRegNo ?? this.patientRegNo,
+      image: image ?? this.image,
+      rolePermissions: rolePermissions,
+      permissions: permissions,
+    );
+  }
 }

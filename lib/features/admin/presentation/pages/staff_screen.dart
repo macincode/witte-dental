@@ -7,6 +7,7 @@ import 'package:witte_dental_pms/core/utils/haptic_utils.dart';
 import 'package:witte_dental_pms/features/admin/presentation/controllers/admin_staff_controller.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/details_card.dart';
 import 'package:witte_dental_pms/features/admin/presentation/pages/staff_list_management.dart';
+import 'package:witte_dental_pms/features/shared/widgets/app_avatar.dart';
 import 'package:witte_dental_pms/features/shared/widgets/hospital_ui.dart';
 import 'package:witte_dental_pms/features/shared/widgets/role_based_drawer.dart';
 
@@ -47,6 +48,7 @@ class _StaffScreenState extends State<StaffScreen> {
       subtitle: (s['staff_category'] ?? 'Staff').toString(),
       badge: isActive ? 'Active' : 'Inactive',
       icon: Icons.badge_rounded,
+      imageUrl: s['image']?.toString(),
       fields: [
         HospitalDetailField(
           label: 'Employee Number',
@@ -327,7 +329,6 @@ class _StaffScreenState extends State<StaffScreen> {
       AppTheme.secondaryColor,
     ];
     final accent = accents[index % accents.length];
-    final initial = name.isNotEmpty ? name[0].toUpperCase() : 'S';
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -352,25 +353,19 @@ class _StaffScreenState extends State<StaffScreen> {
             ),
             child: Row(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: isDark ? 0.18 : 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: accent.withValues(alpha: 0.28)),
+                AppAvatar(
+                  imageUrl: s['image']?.toString(),
+                  name: name.isNotEmpty ? name : 'S',
+                  size: 44,
+                  borderRadius: 12,
+                  backgroundColor: accent.withValues(
+                    alpha: isDark ? 0.18 : 0.12,
                   ),
-                  child: Text(
-                    initial,
-                    style: TextStyle(
-                      color: isDark
-                          ? Color.lerp(accent, Colors.white, 0.25)
-                          : accent,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 16,
-                    ),
-                  ),
+                  foregroundColor: isDark
+                      ? Color.lerp(accent, Colors.white, 0.25)
+                      : accent,
+                  borderColor: accent.withValues(alpha: 0.28),
+                  fontSize: 16,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
