@@ -1,9 +1,11 @@
+import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:witte_dental_pms/core/controllers/theme_controller.dart';
+import 'package:witte_dental_pms/core/services/firebase_service.dart';
 import 'package:witte_dental_pms/core/services/version_check_service.dart';
 import 'package:witte_dental_pms/core/theme/app_theme.dart';
 import 'package:witte_dental_pms/features/auth/presentation/controllers/auth_controller.dart';
@@ -127,7 +129,11 @@ class _SplashPageState extends State<SplashPage> with TickerProviderStateMixin {
       final authController = Get.find<AuthController>()..checkAuthStatus();
 
       if (authController.token != null && authController.currentUser != null) {
-        await Get.offAllNamed(authController.getDashboardRouteForCurrentUser());
+        final dashboardRoute = authController.getDashboardRouteForCurrentUser();
+        unawaited(
+          Future<void>.microtask(FirebaseService.consumePendingNotification),
+        );
+        await Get.offAllNamed(dashboardRoute);
       } else {
         final onboardingCompleted =
             HiveService.getSetting<bool>('onboarding_completed') ?? false;

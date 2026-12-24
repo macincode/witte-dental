@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:io';
 
 import 'package:dio/dio.dart' show Options;
@@ -463,15 +464,35 @@ class _ProfileSecurityScreenState extends State<ProfileSecurityScreen> {
           StorageKeys.notificationsEnabled,
           granted,
         );
+        unawaited(_syncPushPreference(granted));
         if (mounted) setState(() => _pushEnabled = granted);
       } else {
         await FirebaseService.unregisterDeviceToken();
         await LocalNotificationService.cancelAll();
         await HiveService.saveSetting(StorageKeys.notificationsEnabled, false);
+        unawaited(_syncPushPreference(false));
         if (mounted) setState(() => _pushEnabled = false);
       }
     } finally {
       if (mounted) setState(() => _syncingPush = false);
+    }
+  }
+
+  Future<void> _syncPushPreference(bool enabled) async {
+    try {
+      if (!Get.isRegistered<ApiServices>()) return;
+      await Get.find<ApiServices>().put(
+        ApiEndpoints.notificationPreferences,
+        data: {'push_enabled': enabled},
+        options: Options(
+          validateStatus: (status) => status != null && status <= 499,
+          sendTimeout: const Duration(seconds: 8),
+          receiveTimeout: const Duration(seconds: 8),
+          extra: const {'suppressErrorPage': true, 'skipOfflineQueue': true},
+        ),
+      );
+    } catch (_) {
+      // Best-effort sync; local Hive preference and device token state already updated.
     }
   }
 

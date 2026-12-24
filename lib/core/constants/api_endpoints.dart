@@ -228,6 +228,7 @@ class ApiEndpoints {
 
   // Push Device Tokens & Self-Service Account Deletion
   static const String deviceTokens = '/device-tokens';
+  static const String notificationPreferences = '/notifications/preferences';
   static const String deleteAccount = '/account/delete';
 
   // Phase 1A & 1B Clinical Safety, Queue, Consents, Notes, Estimates, Insurance/EMI & 2FA

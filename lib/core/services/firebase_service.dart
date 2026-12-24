@@ -33,6 +33,7 @@ class FirebaseService {
   static Future<void>? _inFlightTokenUpload;
   static String? _inFlightTokenKey;
   static String? _lastUploadedTokenKey;
+  static Map<String, dynamic>? _pendingNotificationData;
 
   static Options _deviceTokenRequestOptions({Map<String, dynamic>? headers}) =>
       Options(
@@ -57,6 +58,7 @@ class FirebaseService {
   /// Clears session upload cache so the next signed-in user registers cleanly.
   static void resetSessionRegistration() {
     _lastUploadedTokenKey = null;
+    _pendingNotificationData = null;
   }
 
   /// Initialize Firebase services without blocking cold launch on network or IPC calls.
@@ -115,8 +117,17 @@ class FirebaseService {
         RemoteMessage message,
       ) {
         dPrint('📨 Received foreground message: ${message.messageId}');
-        NotificationBadgeService.increment();
-        _showForegroundLocalNotification(message);
+        final enabled =
+            HiveService.getSetting<bool>(StorageKeys.notificationsEnabled) ??
+            true;
+        final hasVisibleContent =
+            message.notification != null ||
+            (message.data['title']?.toString().isNotEmpty ?? false) ||
+            (message.data['body']?.toString().isNotEmpty ?? false);
+        if (enabled && hasVisibleContent) {
+          NotificationBadgeService.increment();
+          _showForegroundLocalNotification(message);
+        }
         _trackMessageAnalytics(message);
       });
 
@@ -149,7 +160,6 @@ class FirebaseService {
 
       if (requestPermissionIfNeeded) {
         final settings = await _messaging!.requestPermission();
-        await LocalNotificationService.requestPermissions();
         final granted =
             settings.authorizationStatus == AuthorizationStatus.authorized ||
             settings.authorizationStatus == AuthorizationStatus.provisional;
@@ -336,14 +346,41 @@ class FirebaseService {
     handleNotificationPayload(message.data);
   }
 
-  static void handleNotificationPayload(Map<String, dynamic> data) {
-    if (!Get.isRegistered<AuthController>()) return;
-    final auth = Get.find<AuthController>();
-    if (!auth.isLoggedIn) return;
+  /// Routes any notification payload queued while on splash or before login.
+  static void consumePendingNotification() {
+    final pending = _pendingNotificationData;
+    if (pending == null) return;
+    _pendingNotificationData = null;
+    handleNotificationPayload(pending);
+  }
 
-    final type = (data['type'] ?? '').toString();
+  static void handleNotificationPayload(Map<String, dynamic> data) {
+    final currentRoute = Get.currentRoute;
+    final onSplashOrUnready =
+        currentRoute.isEmpty ||
+        currentRoute == AppConstants.splashRoute ||
+        !Get.isRegistered<AuthController>();
+    if (onSplashOrUnready) {
+      _pendingNotificationData = Map<String, dynamic>.from(data);
+      return;
+    }
+
+    final auth = Get.find<AuthController>();
+    if (!auth.isLoggedIn) {
+      _pendingNotificationData = Map<String, dynamic>.from(data);
+      return;
+    }
+
+    final type = (data['type'] ?? '').toString().trim().toLowerCase();
     switch (type) {
       case 'appointment_reminder':
+      case 'appointment_booked':
+      case 'appointment_rescheduled':
+      case 'appointment_status_updated':
+      case 'appointment_cancelled':
+      case 'appointment_delay':
+      case 'queue_update':
+      case 'waitlist_offer':
         if (auth.isPatient) {
           Get.toNamed(AppConstants.patientAppointmentsRoute);
         } else if (auth.isDoctor) {
@@ -353,13 +390,22 @@ class FirebaseService {
         }
         break;
       case 'payment_due':
+      case 'payment_received':
+      case 'payment_success':
+      case 'invoice':
+      case 'billing_emi':
         if (auth.isPatient) {
           Get.toNamed(AppConstants.patientPaymentsRoute);
         } else {
           Get.toNamed(AppConstants.billings);
         }
         break;
+      case 'salary_paid':
+      case 'salary_credited':
+        Get.toNamed(AppConstants.payslipRoute);
+        break;
       case 'enquiry':
+      case 'inquiry':
         if (auth.isPatient) {
           Get.toNamed(AppConstants.patientEnquiryRoute);
         } else {
@@ -376,6 +422,8 @@ class FirebaseService {
       default:
         if (auth.isSuperAdmin) {
           Get.toNamed(AppConstants.superAdminNotifications);
+        } else {
+          Get.toNamed(AppConstants.notificationsRoute);
         }
     }
   }

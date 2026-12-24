@@ -715,7 +715,9 @@ class AuthController extends GetxController {
         break;
       default:
         navigateBasedOnUserType(userType);
+        return;
     }
+    Future.microtask(FirebaseService.consumePendingNotification);
   }
 
   void navigateBasedOnUserType(String? userType) {
@@ -737,7 +739,9 @@ class AuthController extends GetxController {
         break;
       default:
         Get.offAllNamed(AppConstants.loginRoute);
+        return;
     }
+    Future.microtask(FirebaseService.consumePendingNotification);
   }
 
   String getRoleFromRoleId(int roleId) {

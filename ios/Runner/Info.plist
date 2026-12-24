@@ -68,6 +68,10 @@
 	<true/>
 	<key>FirebaseMessagingInstallationIdEnabled</key>
 	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Use Face ID to quickly and securely unlock your Witte Dental PMS session.</string>
 </dict>

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' show Color;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -60,6 +61,12 @@ class LocalNotificationService {
 
       _initialized = true;
       dPrint('✅ LocalNotificationService initialized');
+
+      final launchDetails = await _plugin.getNotificationAppLaunchDetails();
+      if ((launchDetails?.didNotificationLaunchApp ?? false) &&
+          launchDetails?.notificationResponse != null) {
+        _onNotificationTap(launchDetails!.notificationResponse!);
+      }
     } catch (e) {
       dPrint('❌ LocalNotificationService init failed: $e');
     }
@@ -118,6 +125,8 @@ class LocalNotificationService {
         importance: Importance.high,
         priority: Priority.high,
         icon: 'ic_notification',
+        largeIcon: DrawableResourceAndroidBitmap('@mipmap/ic_launcher'),
+        color: Color(0xFF145BD9),
       ),
       iOS: DarwinNotificationDetails(
         presentAlert: true,
