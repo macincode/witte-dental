@@ -55,24 +55,24 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return _auth.getRoleFromRoleId(user.roleId);
   }
 
-  int _targetId() {
-    final user = _auth.currentUser;
-    if (_auth.isPatient) {
-      final selectedId = int.tryParse('${_auth.selectedMember?['id'] ?? ''}');
-      if (selectedId != null && selectedId > 0) return selectedId;
-    }
-    return user?.id ?? 0;
-  }
-
   Future<void> _loadNotifications() async {
     setState(() {
       _isLoading = true;
       _error = null;
     });
     try {
-      final response = await _api.post(
-        ApiEndpoints.getNotifications,
-        data: {'role': _roleSlug(), 'id': _targetId()},
+      final selectedMemberId = _auth.isPatient
+          ? int.tryParse('${_auth.selectedMember?['id'] ?? ''}')
+          : null;
+      final response = await _api.get(
+        ApiEndpoints.notifications,
+        queryParameters: {
+          'scope': 'all',
+          'days': 90,
+          'limit': 200,
+          if (selectedMemberId != null && selectedMemberId > 0)
+            'member_id': selectedMemberId,
+        },
         options: Options(
           validateStatus: (s) => s != null && s < 500,
           extra: const {'suppressErrorPage': true, 'skipOfflineQueue': true},
@@ -131,14 +131,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     HapticUtils.medium();
     final nowIso = DateTime.now().toIso8601String();
-    final idsToSync = <int>[];
-    for (final item in unreadItems) {
-      final rawNotifId = item['notification_id'] ?? item['id'];
-      final notifId = int.tryParse('${rawNotifId ?? ''}');
-      if (notifId != null && notifId > 0) {
-        idsToSync.add(notifId);
-      }
-    }
 
     setState(() {
       _isMarkingAll = true;
@@ -160,8 +152,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             extra: const {'suppressErrorPage': true, 'skipOfflineQueue': true},
           ),
         );
-      } else if (idsToSync.isNotEmpty) {
-        await Future.wait(idsToSync.map(_syncReadOnServer));
+      } else {
+        final selectedMemberId = _auth.isPatient
+            ? int.tryParse('${_auth.selectedMember?['id'] ?? ''}')
+            : null;
+        await _api.post(
+          ApiEndpoints.markAllNotificationsRead,
+          data: {
+            'scope': 'all',
+            if (selectedMemberId != null && selectedMemberId > 0)
+              'member_id': selectedMemberId,
+          },
+          options: Options(
+            validateStatus: (s) => s != null && s <= 599,
+            extra: const {'suppressErrorPage': true, 'skipOfflineQueue': true},
+          ),
+        );
       }
     } catch (_) {
       // Already marked read locally; avoid blocking the UI on server error.
@@ -174,23 +180,17 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Future<void> _syncReadOnServer(int notifId) async {
     try {
-      final endpoint = _auth.isSuperAdmin
-          ? ApiEndpoints.markAdminNotificationRead.replaceAll(
-              '{id}',
-              notifId.toString(),
-            )
-          : ApiEndpoints.changeNotificationStatus;
-      final payload = _auth.isSuperAdmin
-          ? const <String, dynamic>{}
-          : <String, dynamic>{
-              'role': _roleSlug(),
-              'id': _targetId(),
-              'notification_id': notifId,
-            };
-
       await _api.post(
-        endpoint,
-        data: payload,
+        _auth.isSuperAdmin
+            ? ApiEndpoints.markAdminNotificationRead.replaceAll(
+                '{id}',
+                notifId.toString(),
+              )
+            : ApiEndpoints.markNotificationRead.replaceAll(
+                '{id}',
+                notifId.toString(),
+              ),
+        data: const <String, dynamic>{},
         options: Options(
           validateStatus: (s) => s != null && s <= 599,
           extra: const {'suppressErrorPage': true, 'skipOfflineQueue': true},

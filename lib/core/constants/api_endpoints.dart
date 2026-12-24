@@ -191,6 +191,9 @@ class ApiEndpoints {
   // Notifications & Enquiries
   static const String getNotifications = '/get_notificationsList';
   static const String changeNotificationStatus = '/change_notification_status';
+  static const String notifications = '/notifications';
+  static const String markAllNotificationsRead = '/notifications/read-all';
+  static const String markNotificationRead = '/notifications/{id}/read';
   static const String storeEnquiry = '/store_enquiry';
   static const String getEnquiryList = '/get_enquiry_list';
   static const String updateEnquiryStatus = '/update_enquiry_status';

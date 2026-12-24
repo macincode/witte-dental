@@ -166,16 +166,23 @@ class NotificationBadgeService {
             }
           }
         } else {
-          final role = roleSlugFor(auth);
-          final targetId = targetIdFor(auth);
-          final response = await api.post(
-            ApiEndpoints.getNotifications,
-            data: {'role': role, 'id': targetId},
+          final selectedMemberId = auth.isPatient
+              ? int.tryParse('${auth.selectedMember?['id'] ?? ''}')
+              : null;
+          final response = await api.get(
+            ApiEndpoints.notifications,
+            queryParameters: {
+              'scope': 'all',
+              'days': 90,
+              'limit': 200,
+              if (selectedMemberId != null && selectedMemberId > 0)
+                'member_id': selectedMemberId,
+            },
             options: opts,
           );
           if ((response.statusCode ?? 500) < 400) {
             final list = parseNotificationsList(response.data);
-            count = list.where((item) => isUnread(item, roleSlug: role)).length;
+            count = list.where(isUnread).length;
           }
         }
 
